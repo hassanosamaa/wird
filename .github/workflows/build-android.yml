@@ -1,0 +1,110 @@
+name: بناء تطبيق ورد (Android)
+
+# Run it by hand from the Actions tab — building on every push would burn
+# EAS build minutes for changes that are not meant to ship.
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: 'ملف تعريف البناء (preview = APK قابل للتثبيت)'
+        required: true
+        default: preview
+        type: choice
+        options:
+          - preview
+          - production
+      notify:
+        description: 'افتح issue بالرابط ليصلك إشعار بالبريد'
+        required: false
+        default: true
+        type: boolean
+
+jobs:
+  build:
+    name: EAS Build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+
+    steps:
+      - name: جلب الكود
+        uses: actions/checkout@v4
+
+      - name: تهيئة Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: تهيئة EAS
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: تثبيت الحزم
+        run: npm ci
+
+      - name: فحص المشروع
+        run: npx expo-doctor
+        continue-on-error: true
+
+      - name: البناء والانتظار حتى ينتهي
+        id: build
+        run: |
+          set -o pipefail
+          # --json sends machine output to stdout and logs to stderr,
+          # so redirecting stdout gives clean JSON.
+          npx eas-cli build \
+            --platform android \
+            --profile "${{ inputs.profile }}" \
+            --non-interactive \
+            --wait \
+            --json > build.json
+
+      - name: استخراج الرابط
+        id: link
+        env:
+          BUILD_PROFILE: ${{ inputs.profile }}
+        run: node .github/scripts/extract-build-link.mjs build.json
+
+      - name: حفظ مخرجات البناء
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eas-build-output
+          path: build.json
+          if-no-files-found: warn
+
+      - name: إرسال الرابط عبر issue
+        if: ${{ success() && inputs.notify }}
+        uses: actions/github-script@v7
+        env:
+          # Passed through env rather than interpolated into the script body,
+          # which is the documented way to avoid script injection.
+          APK_URL: ${{ steps.link.outputs.apk }}
+          PAGE_URL: ${{ steps.link.outputs.page }}
+          BUILD_PROFILE: ${{ inputs.profile }}
+        with:
+          script: |
+            const apk  = process.env.APK_URL;
+            const page = process.env.PAGE_URL;
+            const body = [
+              '# تطبيق ورد — بناء جديد',
+              '',
+              apk  ? `**تحميل مباشر (APK):** ${apk}` : '',
+              page ? `**صفحة البناء (رمز QR):** ${page}` : '',
+              '',
+              `- ملف التعريف: \`${process.env.BUILD_PROFILE}\``,
+              `- التشغيل: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+              '',
+              '> روابط EAS تنتهي صلاحيتها بعد مدة — نزّل الملف إن أردت الاحتفاظ به.',
+            ].filter(Boolean).join('\n');
+
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: `رابط تحميل ورد — ${new Date().toISOString().slice(0, 10)}`,
+              body,
+            });

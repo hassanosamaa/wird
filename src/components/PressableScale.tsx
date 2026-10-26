@@ -1,0 +1,88 @@
+import React, { useCallback } from 'react'
+import {
+  type GestureResponderEvent,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native'
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+  useReducedMotion,
+} from 'react-native-reanimated'
+import { Pressable } from 'react-native'
+import * as Haptics from 'expo-haptics'
+import { spring } from '@/animations/motion'
+
+interface PressableScaleProps {
+  onPress?: (e: GestureResponderEvent) => void
+  onLongPress?: (e: GestureResponderEvent) => void
+  children: React.ReactNode
+  style?: StyleProp<ViewStyle>
+  /** Scale factor when pressed (defaults to 0.96) */
+  scaleTo?: number
+  /** Haptic style on press (defaults to Light) */
+  haptic?: keyof typeof Haptics.ImpactFeedbackStyle | null
+  disabled?: boolean
+  activeOpacity?: number
+}
+
+/**
+ * Drop-in Pressable replacement that adds:
+ *  - Reanimated scale feedback (UI-thread, 60fps)
+ *  - Optional expo-haptics on press
+ *  - Respects Reduce Motion accessibility setting
+ */
+export function PressableScale({
+  onPress,
+  onLongPress,
+  children,
+  style,
+  scaleTo = 0.96,
+  haptic = 'Light',
+  disabled = false,
+  activeOpacity,
+}: PressableScaleProps) {
+  const scale = useSharedValue(1)
+  const reducedMotion = useReducedMotion()
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+    opacity: activeOpacity !== undefined && scale.value < 1 ? activeOpacity : 1,
+  }))
+
+  const handlePressIn = useCallback(() => {
+    if (reducedMotion) return
+    scale.value = withSpring(scaleTo, spring.snappy)
+  }, [reducedMotion, scale, scaleTo])
+
+  const handlePressOut = useCallback(() => {
+    if (reducedMotion) return
+    scale.value = withSpring(1, spring.snappy)
+  }, [reducedMotion, scale])
+
+  const handlePress = useCallback(
+    (e: GestureResponderEvent) => {
+      if (haptic) {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle[haptic]).catch(() => {})
+      }
+      onPress?.(e)
+    },
+    [haptic, onPress],
+  )
+
+  return (
+    <Animated.View style={[animatedStyle, style]}>
+      <Pressable
+        onPress={handlePress}
+        onLongPress={onLongPress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        disabled={disabled}
+        style={{ flex: 1 }}
+      >
+        {children}
+      </Pressable>
+    </Animated.View>
+  )
+}

@@ -1,0 +1,62 @@
+import React from 'react'
+import { StyleSheet, Text, View } from 'react-native'
+import { PressableScale } from '@/components/PressableScale'
+import { Icon } from '@/components/Icons'
+import { useTokens } from '@/theme/ThemeProvider'
+
+interface SectionHeadingProps {
+  title: string
+  /** Small muted label to the side — counts, hints. */
+  meta?: string
+  /** Trailing "see all" affordance. */
+  onMore?: () => void
+  moreLabel?: string
+}
+
+/** Right-aligned section title used between content blocks. */
+export function SectionHeading({
+  title,
+  meta,
+  onMore,
+  moreLabel = 'الكل',
+}: SectionHeadingProps) {
+  const { colors, typography } = useTokens()
+
+  return (
+    <View style={s.row}>
+      {onMore ? (
+        <PressableScale onPress={onMore} haptic="Light" scaleTo={0.95}>
+          <View style={s.more}>
+            <Text style={[s.moreText, { color: colors.primary }]}>{moreLabel}</Text>
+            <Icon name="arrow" size={13} color={colors.primary} />
+          </View>
+        </PressableScale>
+      ) : null}
+      <View style={s.spacer} />
+      {meta ? (
+        <Text style={[s.meta, { color: colors.textSecondary }]}>{meta}</Text>
+      ) : null}
+      <Text
+        style={[s.title, { color: colors.textPrimary, fontSize: typography.subtitle }]}
+      >
+        {title}
+      </Text>
+    </View>
+  )
+}
+
+const s = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 20,
+    marginTop: 22,
+    marginBottom: 10,
+  },
+  spacer: { flex: 1 },
+  title: { fontWeight: '700', textAlign: 'right' },
+  meta: { fontSize: 12 },
+  more: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  moreText: { fontSize: 13, fontWeight: '600' },
+})

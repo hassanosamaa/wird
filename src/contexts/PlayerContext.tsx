@@ -1,0 +1,399 @@
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import {
+  createAudioPlayer,
+  setAudioModeAsync,
+  type AudioStatus,
+} from 'expo-audio'
+
+const PLAYBACK_STATUS_UPDATE = 'playbackStatusUpdate'
+import type { AudioItem } from '@/data'
+import { useDownloads } from '@/store/downloads'
+import { downloadAudio, deleteAudioAt } from '@/services/offlineAudio'
+
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type RepeatMode = 'none' | 'one' | 'all'
+
+export interface PlayerState {
+  current: AudioItem | null
+  queue: AudioItem[]
+  playing: boolean
+  progress: number
+  currentTime: number  // seconds
+  duration: number     // seconds
+  rate: number
+  shuffle: boolean
+  repeat: RepeatMode
+  sleepTimerEnd: number | null  // Date.now() ms when timer expires
+  /** Slugs whose audio is saved on the device. */
+  downloaded: Set<string>
+  /** Slug → 0–1 progress (or -1 when the size is unknown) while downloading. */
+  downloading: Map<string, number>
+  play: (item: AudioItem, queue?: AudioItem[]) => void
+  toggle: () => void
+  seek: (v: number) => void  // 0–1
+  seekTo: (seconds: number) => void
+  setRate: (r: number) => void
+  next: () => void
+  prev: () => void
+  setShuffle: (v: boolean) => void
+  setRepeat: (mode: RepeatMode) => void
+  setSleepTimer: (minutes: number | null) => void
+  addToQueue: (items: AudioItem[], afterCurrent?: boolean) => void
+  removeFromQueue: (index: number) => void
+  /** Save an item's audio for offline playback. Resolves false on failure. */
+  download: (item: AudioItem) => Promise<boolean>
+  removeDownload: (slug: string) => void
+  /** Last download error, for surfacing in the UI. */
+  downloadError: string | null
+  clearDownloadError: () => void
+}
+
+const PlayerCtx = createContext<PlayerState>(null as unknown as PlayerState)
+export const usePlayer = () => useContext(PlayerCtx)
+
+// ─────────────────────────────────────────────────────────────────────────────
+
+export function PlayerProvider({ children }: { children: React.ReactNode }) {
+  const [current, setCurrent] = useState<AudioItem | null>(null)
+  const [queue, setQueue] = useState<AudioItem[]>([])
+  const [playing, setPlaying] = useState(false)
+  const [progress, setProgress] = useState(0)
+  const [currentTime, setCurrentTime] = useState(0)
+  const [duration, setDuration] = useState(0)
+  const [rate, setRate] = useState(1)
+  const [shuffle, setShuffle] = useState(false)
+  const [repeat, setRepeat] = useState<RepeatMode>('none')
+  const [sleepTimerEnd, setSleepTimerEnd] = useState<number | null>(null)
+  const [downloading, setDownloading] = useState<Map<string, number>>(new Map())
+  const [downloadError, setDownloadError] = useState<string | null>(null)
+
+  const downloadItems = useDownloads((s) => s.items)
+  const addDownloadItem = useDownloads((s) => s.addItem)
+  const removeDownloadItem = useDownloads((s) => s.removeItem)
+
+  // Derived from the persisted store, so downloads survive a restart.
+  const downloaded = useMemo(
+    () => new Set(downloadItems.map((d) => d.id)),
+    [downloadItems],
+  )
+
+  type Player = ReturnType<typeof createAudioPlayer>
+  const playerRef = useRef<Player | null>(null)
+  const statusSubRef = useRef<{ remove: () => void } | null>(null)
+  const sleepTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  /** Bumped on every play; lets stale listeners detect they are superseded. */
+  const playGenerationRef = useRef(0)
+
+  const queueRef = useRef(queue)
+  const currentRef = useRef(current)
+  const rateRef = useRef(rate)
+  const shuffleRef = useRef(shuffle)
+  const repeatRef = useRef(repeat)
+
+  useEffect(() => { queueRef.current = queue }, [queue])
+  useEffect(() => { currentRef.current = current }, [current])
+  useEffect(() => { rateRef.current = rate }, [rate])
+  useEffect(() => { shuffleRef.current = shuffle }, [shuffle])
+  useEffect(() => { repeatRef.current = repeat }, [repeat])
+
+  useEffect(() => {
+    setAudioModeAsync({
+      playsInSilentMode: true,
+      shouldPlayInBackground: true,
+      // Without this, expo-audio defaults to 'mixWithOthers', so our audio
+      // layers on top of whatever else is playing. 'doNotMix' takes exclusive
+      // audio focus, which pauses other apps when a recitation starts.
+      interruptionMode: 'doNotMix',
+    }).catch(() => {})
+
+    return () => {
+      playGenerationRef.current += 1
+      statusSubRef.current?.remove()
+      statusSubRef.current = null
+      const player = playerRef.current
+      playerRef.current = null
+      try { player?.pause() } catch { /* already released */ }
+      try { player?.remove() } catch { /* already released */ }
+      if (sleepTimerRef.current) clearInterval(sleepTimerRef.current)
+    }
+  }, [])
+
+  // ── Sleep timer tick ──────────────────────────────────────────────────────
+  useEffect(() => {
+    if (sleepTimerRef.current) clearInterval(sleepTimerRef.current)
+    if (!sleepTimerEnd) return
+
+    sleepTimerRef.current = setInterval(() => {
+      if (Date.now() >= sleepTimerEnd) {
+        playerRef.current?.pause()
+        setSleepTimerEnd(null)
+        if (sleepTimerRef.current) clearInterval(sleepTimerRef.current)
+      }
+    }, 10_000)
+
+    return () => {
+      if (sleepTimerRef.current) clearInterval(sleepTimerRef.current)
+    }
+  }, [sleepTimerEnd])
+
+  // ── Pick next item respecting shuffle/repeat ──────────────────────────────
+  const pickNext = useCallback((q: AudioItem[], currentItem: AudioItem | null) => {
+    if (!currentItem || q.length === 0) return null
+    const repeat = repeatRef.current
+
+    if (repeat === 'one') return currentItem
+
+    const idx = q.findIndex((x) => x.slug === currentItem?.slug)
+
+    if (shuffleRef.current) {
+      const pool = q.filter((x) => x.slug !== currentItem?.slug)
+      if (pool.length === 0) return repeat === 'all' ? currentItem : null
+      return pool[Math.floor(Math.random() * pool.length)]
+    }
+
+    if (idx >= 0 && idx < q.length - 1) return q[idx + 1]
+    return repeat === 'all' && q.length > 0 ? q[0] : null
+  }, [])
+
+  // ── Core play function ────────────────────────────────────────────────────
+  /** Local file URI for a slug, when it is on disk. */
+  const getDownloadedUri = useCallback((slug: string): string | null => {
+    const entry = useDownloads.getState().items.find((d) => d.id === slug)
+    return entry?.localUri ?? null
+  }, [])
+
+  /**
+   * Stop and release the active player.
+   * `remove()` alone can leave a still-playing native player audible for a
+   * moment, so it is always paused first.
+   */
+  const teardownPlayer = useCallback(() => {
+    statusSubRef.current?.remove()
+    statusSubRef.current = null
+
+    const player = playerRef.current
+    playerRef.current = null
+    if (!player) return
+
+    try { player.pause() } catch { /* already released */ }
+    try { player.remove() } catch { /* already released */ }
+  }, [])
+
+  const playItem = useCallback(async (item: AudioItem, q?: AudioItem[]) => {
+    // Every new track invalidates the one before it, so a status callback
+    // that arrives late cannot restart playback or advance the queue.
+    const generation = ++playGenerationRef.current
+
+    teardownPlayer()
+
+    setCurrent(item)
+    setQueue(q ?? [item])
+    setProgress(0)
+    setCurrentTime(0)
+    setDuration(0)
+    setPlaying(false)
+
+    if (!item.url) {
+      setPlaying(true)
+      return
+    }
+
+    try {
+      // Play the saved file when there is one, so downloads work offline.
+      const local = getDownloadedUri(item.slug)
+      const source = local ?? item.url
+
+      const player = createAudioPlayer({ uri: source }, { updateInterval: 250 })
+      playerRef.current = player
+
+      let finished = false
+
+      const sub = player.addListener(PLAYBACK_STATUS_UPDATE, (status: AudioStatus) => {
+        // A superseded player may still deliver queued events — ignore them.
+        if (generation !== playGenerationRef.current) return
+        if (!status.isLoaded) return
+
+        const dur = status.duration ?? 0
+        const t = status.currentTime ?? 0
+        setCurrentTime(t)
+        setDuration(dur)
+        if (dur > 0) setProgress(t / dur)
+        setPlaying(status.playing)
+
+        // `didJustFinish` can stay true across several status updates; without
+        // this latch the queue would advance more than once and stack players.
+        if (status.didJustFinish && !finished) {
+          finished = true
+          const currentQ = queueRef.current
+          const currentItem = currentRef.current
+          const next = pickNext(currentQ, currentItem)
+          if (next) {
+            playItem(next, currentQ)
+          } else {
+            setPlaying(false)
+            setProgress(1)
+          }
+        }
+      })
+      statusSubRef.current = sub
+
+      player.setPlaybackRate(rateRef.current)
+      player.play()
+    } catch {
+      setPlaying(true)
+    }
+  }, [pickNext, getDownloadedUri, teardownPlayer])
+
+  const toggle = useCallback(() => {
+    const player = playerRef.current
+    if (!player) { setPlaying((p) => !p); return }
+    if (player.playing) { player.pause() } else { player.play() }
+  }, [])
+
+  const seek = useCallback((v: number) => {
+    setProgress(v)
+    const player = playerRef.current
+    if (player && player.isLoaded && player.duration > 0) {
+      player.seekTo(v * player.duration).catch(() => {})
+    }
+  }, [])
+
+  const seekTo = useCallback((seconds: number) => {
+    const player = playerRef.current
+    if (player && player.isLoaded) {
+      player.seekTo(seconds).catch(() => {})
+    }
+  }, [])
+
+  const setRateHandler = useCallback((r: number) => {
+    setRate(r)
+    playerRef.current?.setPlaybackRate(r)
+  }, [])
+
+  const goNext = useCallback(() => {
+    const q = queueRef.current
+    const c = currentRef.current
+    const next = pickNext(q, c)
+    if (next) playItem(next, q)
+  }, [playItem, pickNext])
+
+  const goPrev = useCallback(() => {
+    const q = queueRef.current
+    const c = currentRef.current
+    const i = q.findIndex((x) => x.slug === c?.slug)
+    if (i > 0) playItem(q[i - 1], q)
+  }, [playItem])
+
+  const addToQueue = useCallback((items: AudioItem[], afterCurrent = false) => {
+    setQueue((q) => {
+      if (!afterCurrent) return [...q, ...items]
+      const c = currentRef.current
+      const idx = q.findIndex((x) => x.slug === c?.slug)
+      if (idx < 0) return [...q, ...items]
+      return [...q.slice(0, idx + 1), ...items, ...q.slice(idx + 1)]
+    })
+  }, [])
+
+  const removeFromQueue = useCallback((index: number) => {
+    setQueue((q) => q.filter((_, i) => i !== index))
+  }, [])
+
+  // ── Offline downloads ─────────────────────────────────────────────────────
+  const setProgressFor = useCallback((slug: string, value: number | null) => {
+    setDownloading((prev) => {
+      const next = new Map(prev)
+      if (value === null) next.delete(slug)
+      else next.set(slug, value)
+      return next
+    })
+  }, [])
+
+  const handleDownload = useCallback(async (item: AudioItem): Promise<boolean> => {
+    if (useDownloads.getState().items.some((d) => d.id === item.slug)) return true
+
+    setDownloadError(null)
+    setProgressFor(item.slug, 0)
+
+    try {
+      const { promise } = downloadAudio(item, (fraction) => {
+        setProgressFor(item.slug, fraction)
+      })
+      const { uri, size } = await promise
+
+      addDownloadItem({
+        id: item.slug,
+        title: item.title,
+        reciterName: item.sheikh,
+        localUri: uri,
+        size,
+        downloadedAt: Date.now(),
+      })
+      return true
+    } catch (e) {
+      setDownloadError(e instanceof Error ? e.message : 'تعذّر التحميل')
+      return false
+    } finally {
+      setProgressFor(item.slug, null)
+    }
+  }, [addDownloadItem, setProgressFor])
+
+  const handleRemoveDownload = useCallback((slug: string) => {
+    const entry = useDownloads.getState().items.find((d) => d.id === slug)
+    deleteAudioAt(entry?.localUri)
+    removeDownloadItem(slug)
+  }, [removeDownloadItem])
+
+  const setSleepTimerHandler = useCallback((minutes: number | null) => {
+    if (minutes === null) {
+      setSleepTimerEnd(null)
+    } else {
+      setSleepTimerEnd(Date.now() + minutes * 60_000)
+    }
+  }, [])
+
+  return (
+    <PlayerCtx.Provider
+      value={{
+        current,
+        queue,
+        playing,
+        progress,
+        currentTime,
+        duration,
+        rate,
+        shuffle,
+        repeat,
+        sleepTimerEnd,
+        downloaded,
+        downloading,
+        play: playItem,
+        toggle,
+        seek,
+        seekTo,
+        setRate: setRateHandler,
+        next: goNext,
+        prev: goPrev,
+        setShuffle,
+        setRepeat,
+        setSleepTimer: setSleepTimerHandler,
+        addToQueue,
+        removeFromQueue,
+        download: handleDownload,
+        removeDownload: handleRemoveDownload,
+        downloadError,
+        clearDownloadError: () => setDownloadError(null),
+      }}
+    >
+      {children}
+    </PlayerCtx.Provider>
+  )
+}

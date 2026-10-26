@@ -1,0 +1,10 @@
+{
+  "description": "Online Arabic Islamic audio library offering Quranic tafsir, hadiths, and lectures with offline listening and PWA support for seamless access.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

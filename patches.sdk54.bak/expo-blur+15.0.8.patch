@@ -1,0 +1,16 @@
+diff --git a/node_modules/expo-blur/build/BlurView.js b/node_modules/expo-blur/build/BlurView.js
+index f84e56b..acdeaa4 100644
+--- a/node_modules/expo-blur/build/BlurView.js
++++ b/node_modules/expo-blur/build/BlurView.js
+@@ -16,9 +16,9 @@ export default class BlurView extends React.Component {
+         return this.blurViewRef?.current;
+     }
+     render() {
+-        const { tint = 'default', intensity = 50, blurReductionFactor = 4, experimentalBlurMethod = 'none', style, children, ...props } = this.props;
++        const { tint = 'default', intensity = 50, blurReductionFactor = 4, style, children, ...props } = this.props;
+         return (<View {...props} style={[styles.container, style]}>
+-        <NativeBlurView ref={this.blurViewRef} tint={tint} intensity={intensity} blurReductionFactor={blurReductionFactor} experimentalBlurMethod={experimentalBlurMethod} style={StyleSheet.absoluteFill}/>
++        <NativeBlurView ref={this.blurViewRef} tint={tint} intensity={intensity} blurReductionFactor={blurReductionFactor} style={StyleSheet.absoluteFill}/>
+         {children}
+       </View>);
+     }

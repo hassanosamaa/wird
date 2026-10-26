@@ -1,0 +1,34 @@
+{
+  "expo": {
+    "name": "ورد",
+    "slug": "islamic-audio-library",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "islamicaudio",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.islamicaudio.library",
+      "infoPlist": {
+        "UIBackgroundModes": [
+          "audio"
+        ]
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#070708"
+      },
+      "package": "com.islamicaudio.library"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-asset",
+      "expo-audio",
+      "expo-video"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
