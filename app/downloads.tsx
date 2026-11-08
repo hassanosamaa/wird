@@ -110,7 +110,7 @@ export default function DownloadsScreen() {
                 <Stat value={formatBytes(totalBytes)} label="مساحة مُستخدمة" />
               </View>
             </SurfaceCard>
-          ) : null
+          ) : undefined
         }
         renderItem={({ item, index }) => {
           const active = player.current?.slug === item.id

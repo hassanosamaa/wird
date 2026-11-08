@@ -1,5 +1,7 @@
-import React, { useMemo, useState } from 'react'
-import { FlatList, Platform, StyleSheet, Text, View } from 'react-native'
+import React, { useMemo, useRef, useState } from 'react'
+import {
+  ActionSheetIOS, FlatList, Platform, StyleSheet, Text, View,
+} from 'react-native'
 import { useRouter } from 'expo-router'
 import { Picker } from '@react-native-picker/picker'
 import { normalizeAr } from '@/data'
@@ -7,6 +9,7 @@ import { getReciters, getRiwayat, parseSurahList, type Reciter } from '@/api'
 import { useApi } from '@/hooks/useApi'
 import { useFavorites } from '@/store/favorites'
 import { Icon } from '@/components/Icons'
+import { PressableScale } from '@/components/PressableScale'
 import {
   Screen, ScreenHeader, SearchField, ListRow, IconBadge,
   SkeletonList, ErrorState, EmptyState, Stagger,
@@ -42,6 +45,37 @@ export default function RecitersScreen() {
 
   const borderWidth = Platform.OS === 'android' ? StyleSheet.hairlineWidth : 1
 
+  const chosen = riwayat?.find((r) => Number(r.id) === rewayaId)
+
+  /**
+   * Hands the choice to the phone.
+   *
+   * Twenty recitations with names as long as "قالون عن نافع من طريق أبي
+   * نشيط" are what a platform list is for, and people already know how
+   * their own one works. iOS has an action sheet to ask with; on Android
+   * and the web the choice lives on a Picker sitting invisibly over the
+   * button, so the tap lands on the system control and the button is only
+   * what it looks like.
+   */
+  const pickerRef = useRef<Picker<number> | null>(null)
+
+  const openRiwaya = () => {
+    if (!riwayat?.length) return
+    if (Platform.OS !== 'ios') return
+
+    const names = riwayat.map((r) => r.name ?? '')
+    ActionSheetIOS.showActionSheetWithOptions(
+      {
+        title: 'القراءة',
+        options: [...names, 'إلغاء'],
+        cancelButtonIndex: names.length,
+      },
+      (i) => {
+        if (i >= 0 && i < riwayat.length) setRewayaId(Number(riwayat[i].id))
+      },
+    )
+  }
+
   const renderItem = ({ item: r, index }: { item: Reciter; index: number }) => {
     const firstMoshaf = r.moshaf?.[0]
     const suwarCount =
@@ -75,51 +109,66 @@ export default function RecitersScreen() {
     <Screen>
       <ScreenHeader
         title="القراء"
-        subtitle={reciters ? `${toArabicNum(reciters.length)} قارئ` : undefined}
+        subtitle={reciters ? `${toArabicNum(filtered.length)} قارئ` : undefined}
         onBack={false}
         right={<ThemeToggle size={42} />}
       />
 
-      <View style={s.filterRow}>
-        <View style={s.searchFlex}>
-          <SearchField
-            value={search}
-            onChangeText={setSearch}
-            placeholder="ابحث عن قارئ…"
-          />
-        </View>
-        {riwayat ? (
-          <View
-            style={[
-              s.pickerWrap,
-              {
-                borderRadius: radius.lg,
-                borderWidth,
-                borderColor: colors.border,
-                backgroundColor: colors.surface,
-              },
-            ]}
-          >
+      <View style={s.searchRow}>
+        <SearchField
+          value={search}
+          onChangeText={setSearch}
+          placeholder="ابحث عن قارئ…"
+        />
+      </View>
+
+      {riwayat?.length ? (
+        <View style={s.riwayaRow}>
+          <PressableScale onPress={openRiwaya} haptic="Light" scaleTo={0.98}>
+            <View
+              style={[
+                s.riwayaBtn,
+                {
+                  borderRadius: radius.lg,
+                  borderWidth,
+                  borderColor: colors.border,
+                  backgroundColor: colors.surface,
+                },
+              ]}
+            >
+              <Icon name="chevron" size={16} color={colors.textSecondary} />
+              <Text
+                style={[s.riwayaText, { color: colors.textPrimary }]}
+                numberOfLines={1}
+              >
+                {chosen?.name ?? 'القراءة'}
+              </Text>
+              <Icon name="book" size={16} color={colors.primary} />
+            </View>
+          </PressableScale>
+
+          {Platform.OS !== 'ios' ? (
             <Picker
+              ref={pickerRef}
               selectedValue={rewayaId}
               onValueChange={(v) => setRewayaId(Number(v))}
-              style={{ color: colors.textPrimary, height: 48 }}
-              dropdownIconColor={colors.textSecondary}
+              mode="dialog"
+              prompt="القراءة"
+              // Invisible, but it is the thing being tapped: the styled
+              // button underneath is only the face of it.
+              style={s.pickerOverlay}
             >
               {riwayat.map((r) => (
                 <Picker.Item
                   key={String(r.id)}
                   label={r.name ?? ''}
-                  value={r.id}
-                  color={Platform.OS === 'ios' ? colors.textPrimary : undefined}
-                  style={{ backgroundColor: colors.surfaceSolid, color: colors.textPrimary }}
+                  value={Number(r.id)}
                 />
               ))}
             </Picker>
-          </View>
-        ) : null}
-      </View>
-
+          ) : null}
+        </View>
+      ) : null}
       {loading ? <SkeletonList count={7} /> : null}
       {error && !loading ? <ErrorState message={error} /> : null}
       {!loading && !error ? (
@@ -144,13 +193,23 @@ export default function RecitersScreen() {
 }
 
 const s = StyleSheet.create({
-  filterRow: {
+  searchRow: { paddingHorizontal: 16, paddingBottom: 10 },
+  riwayaRow: { paddingHorizontal: 16, paddingBottom: 14 },
+  riwayaBtn: {
     flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingBottom: 12,
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    height: 48,
   },
-  searchFlex: { flex: 1 },
-  pickerWrap: { overflow: 'hidden', minWidth: 132, justifyContent: 'center' },
+  riwayaText: { flex: 1, fontSize: 14, fontWeight: '700', textAlign: 'right' },
+  pickerOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 16,
+    left: 16,
+    height: 48,
+    opacity: 0,
+  },
   list: { paddingHorizontal: 16, paddingBottom: 140, gap: 10 },
 })

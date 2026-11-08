@@ -23,12 +23,14 @@ const GROUPS: { heading: string; items: MoreItem[] }[] = [
     items: [
       { label: 'البحث في القرآن', desc: 'ابحث في كلمات القرآن الكريم', icon: 'search', route: '/quran/search', gold: true },
       { label: 'العلامات المرجعية', desc: 'الآيات المحفوظة وآخر موضع قراءة', icon: 'bookmark', route: '/quran/bookmarks', gold: true },
+      { label: 'الختمة', desc: 'تقدّمك في المصحف وورد اليوم', icon: 'clock', route: '/quran/khatmah', gold: true },
       { label: 'التفاسير', desc: 'تفسير القرآن الكريم صوتيًا', icon: 'book', route: '/tafasir', gold: true },
     ],
   },
   {
     heading: 'العبادة',
     items: [
+      { label: 'مواقيت الصلاة', desc: 'الصلاة القادمة ومواقيت يومك', icon: 'mosque', route: '/prayer' },
       { label: 'الأذكار', desc: 'أذكار الصباح والمساء والأوراد', icon: 'beads', route: '/azkar' },
     ],
   },

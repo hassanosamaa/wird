@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react'
 import { Animated, Pressable, StyleSheet, View } from 'react-native'
 import Svg, { Path, Circle, G } from 'react-native-svg'
 import * as Haptics from 'expo-haptics'
+import { useReducedMotion } from 'react-native-reanimated'
 import { useTheme } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 
@@ -24,8 +25,16 @@ export function ThemeToggle({ size = 40 }: ThemeToggleProps) {
   const fadeAnim = useRef(new Animated.Value(isDark ? 0 : 1)).current
   const rotateAnim = useRef(new Animated.Value(isDark ? 1 : 0)).current
   const scaleAnim = useRef(new Animated.Value(1)).current
+  const reducedMotion = useReducedMotion()
 
   useEffect(() => {
+    if (reducedMotion) {
+      // The icon still swaps; it just doesn't spin to get there.
+      rotateAnim.setValue(isDark ? 1 : 0)
+      fadeAnim.setValue(isDark ? 0 : 1)
+      return
+    }
+
     Animated.parallel([
       Animated.spring(rotateAnim, {
         toValue: isDark ? 1 : 0,
@@ -39,11 +48,15 @@ export function ThemeToggle({ size = 40 }: ThemeToggleProps) {
         useNativeDriver: true,
       }),
     ]).start()
-  }, [isDark, fadeAnim, rotateAnim])
+  }, [isDark, fadeAnim, rotateAnim, reducedMotion])
 
   const handlePress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
     // Bounce
+    if (reducedMotion) {
+      toggleDark()
+      return
+    }
     Animated.sequence([
       Animated.spring(scaleAnim, { toValue: 0.88, damping: 8, stiffness: 300, useNativeDriver: true }),
       Animated.spring(scaleAnim, { toValue: 1, damping: 12, stiffness: 200, useNativeDriver: true }),

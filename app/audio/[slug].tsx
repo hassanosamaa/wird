@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import React, { useMemo, useRef } from 'react'
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
 import { usePlayer } from '@/contexts/PlayerContext'
@@ -30,6 +30,9 @@ function formatDuration(seconds: number): string {
  * the playing item, the queue, then the offline library — so it works for
  * recitations fetched from the API, not just a fixed catalogue.
  */
+/** Enough to read as a waveform, few enough to stay crisp on a phone. */
+const WAVE_BARS = 56
+
 export default function AudioDetailScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>()
   const player = usePlayer()
@@ -84,18 +87,48 @@ export default function AudioDetailScreen() {
 
   const queueIndex = player.queue.findIndex((a) => a.slug === slug)
 
+  /**
+   * The bars behind the progress.
+   *
+   * Drawn from the track's id, not from the audio. Real peaks mean decoding
+   * the whole file, which is minutes of work for a recitation and not possible
+   * at all over a stream — so this is a shape, the same shape every time for a
+   * given recitation. It shows where you are, not what is loud.
+   */
+  const bars = useMemo(() => {
+    let h = 2166136261
+    for (let i = 0; i < item.slug.length; i++) {
+      h = Math.imul(h ^ item.slug.charCodeAt(i), 16777619) >>> 0
+    }
+    const next = () => {
+      h = (Math.imul(h, 1664525) + 1013904223) >>> 0
+      return h / 4294967296
+    }
+    return Array.from({ length: WAVE_BARS }, (_, i) => {
+      // A gentle arc under the noise, so it reads as one recitation rather
+      // than a flat band of static.
+      const arc = 0.55 + 0.45 * Math.sin((i / (WAVE_BARS - 1)) * Math.PI)
+      return Math.max(0.16, Math.min(1, (0.3 + 0.7 * next()) * arc))
+    })
+  }, [item.slug])
+
+  /** Width of the bar, so a touch along it can be read as a fraction. */
+  const trackW = useRef(0)
+  const seekAt = (x: number) => {
+    if (trackW.current <= 0) return
+    player.seek(Math.max(0, Math.min(1, x / trackW.current)))
+  }
+
+  /**
+   * What is left after the clear-out.
+   *
+   * The rest — how long it runs, how large the file is, where it sits in
+   * the queue, which surah number it is, whether it is saved — was a grid
+   * of six cells repeating what the title, the progress bar and the save
+   * button already say in place.
+   */
   const meta: [string, string][] = [
     ['المُلقي', item.sheikh || '—'],
-    ['المدة', isCurrent && player.duration ? formatDuration(player.duration) : item.duration],
-    ['الحالة', isDownloaded ? 'محفوظ على الجهاز' : 'بث عبر الإنترنت'],
-    ['الحجم', savedEntry ? formatBytes(savedEntry.size) : '—'],
-    [
-      'الترتيب',
-      queueIndex >= 0
-        ? `${toArabicNum(queueIndex + 1)} من ${toArabicNum(player.queue.length)}`
-        : '—',
-    ],
-    ['السورة', item.order ? toArabicNum(item.order) : '—'],
   ]
 
   return (
@@ -125,13 +158,36 @@ export default function AudioDetailScreen() {
           {/* Progress, when this is the playing track */}
           {isCurrent && player.duration > 0 ? (
             <View style={s.progressWrap}>
-              <View style={[s.progressTrack, { backgroundColor: alpha(colors.primary, 0.16) }]}>
-                <View
-                  style={[
-                    s.progressFill,
-                    { backgroundColor: colors.primary, width: `${player.progress * 100}%` },
-                  ]}
-                />
+              {/*
+                The bar is the control, not a readout.
+               *
+               * It showed the position and offered no way to change it, so a
+               * long recitation could only be moved through by waiting. The
+               * whole row is the target rather than a thumb: a four-point
+               * line is not something to catch hold of with a finger.
+               */}
+              <View
+                style={s.seekArea}
+                onLayout={(e) => { trackW.current = e.nativeEvent.layout.width }}
+                onStartShouldSetResponder={() => true}
+                onMoveShouldSetResponder={() => true}
+                onResponderGrant={(e) => seekAt(e.nativeEvent.locationX)}
+                onResponderMove={(e) => seekAt(e.nativeEvent.locationX)}
+              >
+                {bars.map((height, i) => (
+                  <View
+                    key={i}
+                    style={[
+                      s.waveBar,
+                      {
+                        height: `${height * 100}%`,
+                        backgroundColor: i / WAVE_BARS <= player.progress
+                          ? colors.primary
+                          : alpha(colors.textSecondary, 0.3),
+                      },
+                    ]}
+                  />
+                ))}
               </View>
               <View style={s.progressRow}>
                 <Text style={[s.progressTime, { color: colors.textSecondary }]}>
@@ -145,43 +201,21 @@ export default function AudioDetailScreen() {
             </View>
           ) : null}
 
+          {/* Icons alone: the shapes say it, and the words were taking a whole
+              row to repeat them. */}
           <View style={s.actions}>
-            <PressableScale
-              onPress={() => (isCurrent ? player.toggle() : player.play(item, player.queue))}
-              haptic="Medium"
-              scaleTo={0.95}
-              style={s.flex}
-            >
-              <View
-                style={[
-                  s.primaryBtn,
-                  { backgroundColor: colors.primary, borderRadius: radius.lg, ...shadows.primary },
-                ]}
-              >
-                <Icon
-                  name={isPlaying ? 'pause' : 'play'}
-                  size={19}
-                  color={colors.textOnPrimary}
-                />
-                <Text style={[s.primaryTxt, { color: colors.textOnPrimary }]}>
-                  {isPlaying ? 'إيقاف' : 'استماع'}
-                </Text>
-              </View>
-            </PressableScale>
-
             <PressableScale
               onPress={() =>
                 isDownloaded ? player.removeDownload(item.slug) : player.download(item)
               }
               disabled={isDownloading}
               haptic="Light"
-              scaleTo={0.95}
+              scaleTo={0.9}
             >
               <View
                 style={[
-                  s.ghostBtn,
+                  s.roundBtn,
                   {
-                    borderRadius: radius.lg,
                     borderColor: isDownloaded ? alpha(colors.success, 0.45) : colors.border,
                     backgroundColor: isDownloaded ? alpha(colors.success, 0.1) : colors.surface,
                   },
@@ -196,21 +230,32 @@ export default function AudioDetailScreen() {
                     color={isDownloaded ? colors.success : colors.textPrimary}
                   />
                 )}
-                <Text
-                  style={[
-                    s.ghostTxt,
-                    { color: isDownloaded ? colors.success : colors.textPrimary },
-                  ]}
-                >
-                  {isDownloaded
-                    ? 'حذف'
-                    : isDownloading
-                      ? (dlProgress >= 0 ? toArabicNum(Math.round(dlProgress * 100)) + '٪' : 'جارٍ…')
-                      : 'تحميل'}
-                </Text>
+              </View>
+            </PressableScale>
+
+            <PressableScale
+              onPress={() => (isCurrent ? player.toggle() : player.play(item, player.queue))}
+              haptic="Medium"
+              scaleTo={0.93}
+            >
+              <View
+                style={[s.playBtn, { backgroundColor: colors.primary, ...shadows.primary }]}
+              >
+                <Icon
+                  name={isPlaying ? 'pause' : 'play'}
+                  size={28}
+                  color={colors.textOnPrimary}
+                />
               </View>
             </PressableScale>
           </View>
+
+          {/* The percentage has nowhere to sit on a round button. */}
+          {isDownloading && dlProgress >= 0 ? (
+            <Text style={[s.dlProgress, { color: colors.textSecondary }]}>
+              {toArabicNum(Math.round(dlProgress * 100))}٪
+            </Text>
+          ) : null}
         </GlassCard>
 
         <View style={s.metaGrid}>
@@ -246,29 +291,39 @@ const s = StyleSheet.create({
   sheikh: { fontSize: 13, marginTop: 4 },
 
   progressWrap: { alignSelf: 'stretch', marginTop: 18 },
-  progressTrack: { height: 4, borderRadius: 2, overflow: 'hidden' },
-  progressFill: { height: '100%', borderRadius: 2 },
-  progressRow: { flexDirection: 'row', marginTop: 6 },
+  // The bars are the control, so the row is as tall as a finger needs.
+  seekArea: {
+    height: 54,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  waveBar: { flex: 1, marginHorizontal: 1, borderRadius: 1.5, minHeight: 3 },
+  progressRow: { flexDirection: 'row', marginTop: 4 },
   progressTime: { fontSize: 11 },
 
-  actions: { flexDirection: 'row', gap: 10, marginTop: 18, alignSelf: 'stretch' },
-  primaryBtn: {
+  actions: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 13,
+    gap: 22,
+    marginTop: 20,
   },
-  primaryTxt: { fontWeight: '700', fontSize: 15 },
-  ghostBtn: {
-    flexDirection: 'row',
+  playBtn: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
     alignItems: 'center',
-    gap: 8,
-    borderWidth: 1,
-    paddingHorizontal: 18,
-    paddingVertical: 13,
+    justifyContent: 'center',
   },
-  ghostTxt: { fontSize: 14, fontWeight: '600' },
+  roundBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  dlProgress: { fontSize: 11, fontWeight: '600', marginTop: 10 },
 
   metaGrid: {
     flexDirection: 'row',

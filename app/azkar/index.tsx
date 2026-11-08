@@ -45,7 +45,6 @@ export default function AzkarScreen() {
       <ScreenHeader
         title="الأذكار والأدعية"
         subtitle="حصّن يومك بذكر الله"
-        onBack={false}
         right={<ThemeToggle size={42} />}
       />
 

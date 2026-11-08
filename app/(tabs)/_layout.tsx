@@ -52,8 +52,6 @@ export default function TabsLayout() {
           tabBarIcon: ({ color }) => <TabIcon name="menu" color={color} />,
         }}
       />
-      {/* azkar still accessible via /azkar route but not shown in tab bar */}
-      <Tabs.Screen name="azkar" options={{ href: null }} />
     </Tabs>
   )
 }

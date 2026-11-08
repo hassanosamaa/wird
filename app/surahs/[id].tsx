@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native'
-import { useLocalSearchParams } from 'expo-router'
+import { FlatList, StyleSheet, View } from 'react-native'
+import { useLocalSearchParams, useRouter } from 'expo-router'
 import {
-  getReciters, buildSurahUrl, parseSurahList, SURAH_NAMES,
+  getReciters, parseSurahList, SURAH_NAMES,
   type ApiReciter, type ApiMoshaf,
 } from '@/api'
 import { usePlayer } from '@/contexts/PlayerContext'
+import { surahAudioItem } from '@/recitation'
 import { PressableScale } from '@/components/PressableScale'
 import { useFavorites } from '@/store/favorites'
 import { Icon } from '@/components/Icons'
@@ -15,30 +16,14 @@ import {
 } from '@/components/ui'
 import { normalizeAr } from '@/data'
 import { useTokens } from '@/theme/ThemeProvider'
-import type { AudioItem } from '@/data'
 
-function makeAudioItem(reciter: ApiReciter, moshaf: ApiMoshaf, surahId: number): AudioItem {
-  return {
-    slug: `r${reciter.id}-m${moshaf.id}-s${surahId}`,
-    title: SURAH_NAMES[surahId] ?? `سورة ${surahId}`,
-    sheikh: reciter.name ?? '',
-    category: 'quran',
-    parentId: String(reciter.id ?? ''),
-    order: surahId,
-    duration: '--:--',
-    size: '~',
-    description: '',
-    published: true,
-    version: 1,
-    url: buildSurahUrl(String(moshaf.server ?? ''), surahId),
-  }
-}
 
 interface ReciterWithMoshaf { reciter: ApiReciter; moshaf: ApiMoshaf }
 
 export default function SurahRecitersScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const { play, toggle, current, playing } = usePlayer()
+  const router = useRouter()
   const { colors } = useTokens()
   const { hasSurah, addSurah, removeSurah } = useFavorites()
 
@@ -80,14 +65,14 @@ export default function SurahRecitersScreen() {
   }, [items, search])
 
   const handlePlay = (reciter: ApiReciter, moshaf: ApiMoshaf) => {
-    const item = makeAudioItem(reciter, moshaf, surahId)
+    const item = surahAudioItem(reciter, moshaf, surahId)
 
     // Already the loaded track — pause/resume instead of restarting it.
     if (current?.slug === item.slug) { toggle(); return }
 
     const suwarList = parseSurahList(moshaf.surah_list)
     const allSurahs = suwarList.length > 0 ? suwarList : [surahId]
-    const queue = allSurahs.map((sid) => makeAudioItem(reciter, moshaf, sid))
+    const queue = allSurahs.map((sid) => surahAudioItem(reciter, moshaf, sid))
     play(item, queue)
   }
 
@@ -140,15 +125,23 @@ export default function SurahRecitersScreen() {
                   noChevron
                   trailing={
                     <View style={s.trailing}>
-                      <DownloadButton item={makeAudioItem(item.reciter, item.moshaf, surahId)} />
-                      <Icon
-                        name={active && playing ? 'pause' : 'play'}
-                        size={20}
-                        color={colors.primary}
-                      />
+                      {/* Plays without leaving the list; the row opens the
+                          recitation's own page, which is where saving it for
+                          offline lives. */}
+                      <PressableScale
+                        onPress={() => handlePlay(item.reciter, item.moshaf)}
+                        haptic="Light"
+                        scaleTo={0.85}
+                      >
+                        <Icon
+                          name={active && playing ? 'pause' : 'play'}
+                          size={20}
+                          color={colors.primary}
+                        />
+                      </PressableScale>
                     </View>
                   }
-                  onPress={() => handlePlay(item.reciter, item.moshaf)}
+                  onPress={() => router.push(`/audio/${slug}` as never)}
                 />
               </Stagger>
             )
@@ -165,22 +158,6 @@ export default function SurahRecitersScreen() {
   )
 }
 
-/** Save / saved / in-progress control for one recitation. */
-function DownloadButton({ item }: { item: AudioItem }) {
-  const player = usePlayer()
-  const { colors } = useTokens()
-
-  const saved = player.downloaded.has(item.slug)
-  const progress = player.downloading.get(item.slug)
-
-  if (saved) return <Icon name="check" size={17} color={colors.success} />
-  if (progress !== undefined) return <ActivityIndicator size="small" color={colors.primary} />
-  return (
-    <PressableScale onPress={() => player.download(item)} haptic="Light" scaleTo={0.85}>
-      <Icon name="download" size={18} color={colors.iconInactive} />
-    </PressableScale>
-  )
-}
 
 const s = StyleSheet.create({
   searchBlock: { marginHorizontal: 16, marginBottom: 12 },

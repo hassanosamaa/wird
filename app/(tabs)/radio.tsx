@@ -4,7 +4,6 @@ import { normalizeAr } from '@/data'
 import { getRadios, type RadioStation } from '@/api'
 import { useApi } from '@/hooks/useApi'
 import { usePlayer } from '@/contexts/PlayerContext'
-import { useFavorites } from '@/store/favorites'
 import { Icon } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
 import {
@@ -27,7 +26,6 @@ function makeStreamItem(id: string, title: string, url: string): AudioItem {
 export default function RadioScreen() {
   const player = usePlayer()
   const { colors, radius, shadows, typography } = useTokens()
-  const { hasRadio, addRadio, removeRadio } = useFavorites()
 
   const [search, setSearch] = useState('')
   const { data: stations, loading, error } = useApi(getRadios)
@@ -43,7 +41,6 @@ export default function RadioScreen() {
     const slug = `radio-${st.id}`
     const active = player.current?.slug === slug
     const isPlaying = active && player.playing
-    const isFav = hasRadio(st.id ?? '')
     const streamItem = makeStreamItem(slug, st.name ?? 'إذاعة', st.url ?? '')
 
     return (
@@ -73,29 +70,7 @@ export default function RadioScreen() {
               >
                 {st.name ?? 'إذاعة'}
               </Text>
-              <View style={s.liveRow}>
-                <Icon name="wifi" size={12} color={colors.textSecondary} />
-                <Text style={[s.liveTxt, { color: colors.textSecondary }]}>
-                  بث مباشر على مدار الساعة
-                </Text>
-              </View>
             </View>
-
-            <PressableScale
-              onPress={() =>
-                isFav
-                  ? removeRadio(st.id ?? '')
-                  : addRadio({ id: st.id ?? '', name: st.name ?? 'إذاعة', url: st.url ?? '' })
-              }
-              haptic="Light"
-              scaleTo={0.85}
-            >
-              <Icon
-                name="heart"
-                size={19}
-                color={isFav ? colors.secondary : colors.iconInactive}
-              />
-            </PressableScale>
 
             <PressableScale
               onPress={() => (active ? player.toggle() : player.play(streamItem))}
@@ -167,8 +142,6 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   info: { flex: 1 },
   name: { fontWeight: '600', textAlign: 'right' },
-  liveRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 3 },
-  liveTxt: { fontSize: 11 },
   liveDot: {
     position: 'absolute',
     top: -2,

@@ -1,42 +1,26 @@
-import React, { useMemo } from 'react'
-import { ActivityIndicator, SectionList, StyleSheet, Text, View } from 'react-native'
-import { useLocalSearchParams } from 'expo-router'
+import React, { useMemo, useState } from 'react'
+import { FlatList, ActivityIndicator, SectionList, StyleSheet, Text, View } from 'react-native'
+import { useLocalSearchParams, useRouter } from 'expo-router'
 import {
-  buildSurahUrl, parseSurahList, SURAH_NAMES,
+  parseSurahList, SURAH_NAMES,
   type Reciter, type ApiMoshaf,
 } from '@/api'
 import { usePlayer } from '@/contexts/PlayerContext'
+import { surahAudioItem } from '@/recitation'
 import { useFavorites } from '@/store/favorites'
 import { Icon } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
 import {
   Screen, ScreenHeader, HeaderAction, SurfaceCard, ListRow, NumberTile,
-  EmptyState, Stagger,
+  EmptyState, Stagger, IconBadge,
 } from '@/components/ui'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
-import type { AudioItem } from '@/data'
 
 function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
 }
 
-function makeItem(reciter: Reciter, moshaf: ApiMoshaf, surahId: number): AudioItem {
-  return {
-    slug: `r${reciter.id}-m${moshaf.id}-s${surahId}`,
-    title: SURAH_NAMES[surahId] ?? `سورة ${surahId}`,
-    sheikh: reciter.name ?? '',
-    category: 'quran',
-    parentId: String(reciter.id ?? ''),
-    order: surahId,
-    duration: '--:--',
-    size: '~',
-    description: '',
-    published: true,
-    version: 1,
-    url: buildSurahUrl(String(moshaf.server ?? ''), surahId),
-  }
-}
 
 interface SurahSection {
   moshaf: ApiMoshaf
@@ -46,8 +30,19 @@ interface SurahSection {
 export default function ReciterDetailScreen() {
   const params = useLocalSearchParams<{ id: string; data: string }>()
   const player = usePlayer()
-  const { colors, radius, shadows, typography } = useTokens()
+  const router = useRouter()
+  const { colors, radius, shadows } = useTokens()
   const { hasReciter, addReciter, removeReciter } = useFavorites()
+
+  /**
+   * Which recitation is open, by moshaf id.
+   *
+   * The page used to lay every recitation out at once, one after another,
+   * so a reciter with five of them opened on six hundred rows and the
+   * question of which recording you wanted was answered by scrolling.
+   * Now it is asked first.
+   */
+  const [openMoshaf, setOpenMoshaf] = useState<number | null>(null)
 
   const reciter: Reciter | null = useMemo(() => {
     try { return JSON.parse(params.data) } catch { return null }
@@ -70,6 +65,11 @@ export default function ReciterDetailScreen() {
     )
   }
 
+  // One recitation is no choice at all, so it opens straight away.
+  const only = sections.length === 1 ? sections[0] : null
+  const chosen =
+    only ?? sections.find((sec) => Number(sec.moshaf.id) === openMoshaf) ?? null
+
   const isFav = hasReciter(reciter.id ?? '')
   const totalSurahs = sections.reduce((sum, sec) => sum + sec.data.length, 0)
 
@@ -89,7 +89,14 @@ export default function ReciterDetailScreen() {
     <Screen>
       <ScreenHeader
         title={reciter.name ?? 'قارئ'}
-        subtitle={`${toArabicNum(reciter.moshaf?.length ?? 0)} رواية · ${toArabicNum(totalSurahs)} سورة`}
+        subtitle={
+          chosen
+            ? `${chosen.moshaf.name ?? 'رواية'} · ${toArabicNum(chosen.data.length)} سورة`
+            : `${toArabicNum(reciter.moshaf?.length ?? 0)} رواية · ${toArabicNum(totalSurahs)} سورة`
+        }
+        // Backing out of a recitation returns to the list of them, not off
+        // the page — unless there was only ever one to choose from.
+        onBack={chosen && !only ? () => setOpenMoshaf(null) : undefined}
         right={
           <HeaderAction
             icon="heart"
@@ -100,14 +107,35 @@ export default function ReciterDetailScreen() {
         }
       />
 
+      {!chosen ? (
+        <FlatList
+          data={sections}
+          keyExtractor={(sec) => String(sec.moshaf.id)}
+          contentContainerStyle={s.list}
+          showsVerticalScrollIndicator={false}
+          renderItem={({ item: sec, index }) => (
+            <Stagger index={index}>
+              <ListRow
+                title={sec.moshaf.name ?? 'رواية'}
+                subtitle={`${toArabicNum(sec.data.length)} سورة`}
+                leading={<IconBadge icon="book" />}
+                onPress={() => setOpenMoshaf(Number(sec.moshaf.id))}
+              />
+            </Stagger>
+          )}
+          ListEmptyComponent={
+            <EmptyState icon="mic" title="لا توجد روايات متاحة لهذا القارئ" />
+          }
+        />
+      ) : (
       <SectionList
-        sections={sections}
+        sections={[chosen]}
         keyExtractor={(item, idx) => `${idx}-${item}`}
         contentContainerStyle={s.list}
         stickySectionHeadersEnabled={false}
         showsVerticalScrollIndicator={false}
         renderSectionHeader={({ section }) => {
-          const allItems = section.data.map((id) => makeItem(reciter, section.moshaf, id))
+          const allItems = section.data.map((id) => surahAudioItem(reciter, section.moshaf, id))
           return (
             <View style={s.sectionHeader}>
               <PressableScale
@@ -128,25 +156,12 @@ export default function ReciterDetailScreen() {
                 </View>
               </PressableScale>
 
-              <View style={s.flex}>
-                <Text
-                  style={[
-                    s.sectionTitle,
-                    { color: colors.textPrimary, fontSize: typography.subtitle },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {section.moshaf.name ?? 'رواية'}
-                </Text>
-                <Text style={[s.sectionMeta, { color: colors.textSecondary }]}>
-                  {toArabicNum(section.data.length)} سورة
-                </Text>
-              </View>
+              <View style={s.flex} />
             </View>
           )
         }}
         renderItem={({ item: surahId, section, index }) => {
-          const audioItem = makeItem(reciter, section.moshaf, surahId)
+          const audioItem = surahAudioItem(reciter, section.moshaf, surahId)
           const active = player.current?.slug === audioItem.slug
           const isPlaying = active && player.playing
 
@@ -159,7 +174,18 @@ export default function ReciterDetailScreen() {
                 noChevron
                 trailing={
                   <View style={s.trailing}>
-                    <DownloadButton item={audioItem} />
+                    {/* Plays without leaving the list; the row itself opens
+                        the surah, which is where saving it lives. */}
+                    <PressableScale
+                      onPress={() => {
+                        if (active) { player.toggle(); return }
+                        const all = section.data.map((sid) =>
+                          surahAudioItem(reciter, section.moshaf, sid))
+                        player.play(audioItem, all)
+                      }}
+                      haptic="Light"
+                      scaleTo={0.88}
+                    >
                     <View
                       style={[
                         s.playDot,
@@ -177,51 +203,27 @@ export default function ReciterDetailScreen() {
                         color={isPlaying ? colors.textOnPrimary : colors.primary}
                       />
                     </View>
+                    </PressableScale>
                   </View>
                 }
-                onPress={() => {
-                  // Tapping the track that is already loaded pauses/resumes it;
-                  // calling play() again would tear the player down and restart.
-                  if (active) { player.toggle(); return }
-                  const allItems = section.data.map((id) => makeItem(reciter, section.moshaf, id))
-                  player.play(audioItem, allItems)
-                }}
+                // The row opens the surah rather than starting it. Saving it
+                // for offline belongs on that page, and an icon per row was
+                // putting the same control a hundred and fourteen times in a
+                // list most people scroll past.
+                onPress={() => router.push(`/audio/${audioItem.slug}` as never)}
               />
             </Stagger>
           )
         }}
         ListEmptyComponent={
-          <EmptyState icon="mic" title="لا توجد روايات متاحة لهذا القارئ" />
+          <EmptyState icon="book" title="لا توجد سور في هذه الرواية" />
         }
       />
+      )}
     </Screen>
   )
 }
 
-/** Save / saved / in-progress control for one recitation. */
-function DownloadButton({ item }: { item: AudioItem }) {
-  const player = usePlayer()
-  const { colors } = useTokens()
-
-  const saved = player.downloaded.has(item.slug)
-  const progress = player.downloading.get(item.slug)
-
-  if (saved) {
-    return <Icon name="check" size={17} color={colors.success} />
-  }
-  if (progress !== undefined) {
-    return <ActivityIndicator size="small" color={colors.primary} />
-  }
-  return (
-    <PressableScale
-      onPress={() => player.download(item)}
-      haptic="Light"
-      scaleTo={0.85}
-    >
-      <Icon name="download" size={18} color={colors.iconInactive} />
-    </PressableScale>
-  )
-}
 
 const s = StyleSheet.create({
   list: { paddingHorizontal: 16, paddingBottom: 140, gap: 10 },
@@ -233,8 +235,6 @@ const s = StyleSheet.create({
     marginTop: 18,
     marginBottom: 4,
   },
-  sectionTitle: { fontWeight: '700', textAlign: 'right' },
-  sectionMeta: { fontSize: 11, textAlign: 'right', marginTop: 1 },
   playAll: {
     flexDirection: 'row',
     alignItems: 'center',

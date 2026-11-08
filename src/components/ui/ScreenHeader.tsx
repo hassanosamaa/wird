@@ -7,16 +7,17 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native'
-import { useRouter } from 'expo-router'
 import { Icon } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
 import { useTokens } from '@/theme/ThemeProvider'
+import { useGoBack } from '@/hooks/useGoBack'
 import { alpha } from '@/theme/tokens'
 
 interface ScreenHeaderProps {
   title: string
   subtitle?: string
-  /** Show a back chevron. Defaults to calling `router.back()`. */
+  /** Show a back chevron. Defaults to stepping back, or home if there is
+   *  nothing to step back to. */
   onBack?: (() => void) | false
   /** Trailing slot — action buttons, toggles. */
   right?: React.ReactNode
@@ -35,11 +36,11 @@ export function ScreenHeader({
   style,
 }: ScreenHeaderProps) {
   const { colors, typography, shadows } = useTokens()
-  const router = useRouter()
+  const goBack = useGoBack()
   const borderWidth = Platform.OS === 'android' ? StyleSheet.hairlineWidth : 1
 
   const showBack = onBack !== false
-  const handleBack = typeof onBack === 'function' ? onBack : () => router.back()
+  const handleBack = typeof onBack === 'function' ? onBack : goBack
 
   return (
     <View style={[s.row, style]}>

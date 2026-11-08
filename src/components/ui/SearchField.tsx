@@ -1,6 +1,5 @@
 import React from 'react'
 import {
-  I18nManager,
   Platform,
   StyleSheet,
   TextInput,
@@ -59,8 +58,17 @@ export function SearchField({
         style={[
           s.input,
           { color: colors.textPrimary, fontSize: typography.body },
+          // A web input draws the browser's focus ring, a hard dark outline
+          // that has nothing to do with the rest of the field. The field
+          // already shows focus through the caret and the keyboard.
+          Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null,
         ]}
-        textAlign={I18nManager.isRTL ? 'right' : 'left'}
+        // Right, not `isRTL ? right : left`: forceRTL only takes effect after
+        // the app is restarted, and never on the web, so the flag reads false
+        // on a first run and the Arabic placeholder starts on the wrong side.
+        // Nothing in this app is written left to right.
+        textAlign="right"
+        underlineColorAndroid="transparent"
       />
       {value.length > 0 ? (
         <PressableScale onPress={() => onChangeText('')} haptic="Light" scaleTo={0.85}>
@@ -79,5 +87,9 @@ const s = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: Platform.OS === 'ios' ? 12 : 6,
   },
-  input: { flex: 1, paddingVertical: Platform.OS === 'android' ? 6 : 0 },
+  input: {
+    flex: 1,
+    paddingVertical: Platform.OS === 'android' ? 6 : 0,
+    writingDirection: 'rtl',
+  },
 })

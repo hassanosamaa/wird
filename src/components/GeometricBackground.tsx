@@ -2,6 +2,17 @@ import React, { memo } from 'react'
 import { StyleSheet } from 'react-native'
 import Svg, { Defs, Pattern, Rect, G, Path, Circle } from 'react-native-svg'
 
+/**
+ * The rotated squares are turned with an SVG transform string rather than the
+ * `rotation` + `origin` pair react-native-svg also accepts.
+ *
+ * Those two are a shorthand meant for native: on web the library turns them
+ * into a kebab-case `transform-origin` attribute, which React 19 refuses with
+ * "Invalid DOM property transform-origin". A transform string carries its own
+ * centre of rotation and is read on both platforms, so the shape is unchanged
+ * and nothing reaches the DOM that it will not take.
+ */
+
 interface GeometricBackgroundProps {
   /** Stroke color — include opacity in the value, e.g. rgba(212,175,55,0.05) */
   color?: string
@@ -41,8 +52,7 @@ export const GeometricBackground = memo(function GeometricBackground({
               y={half - q * 0.6}
               width={q * 1.2}
               height={q * 1.2}
-              rotation={45}
-              origin={`${half},${half}`}
+              transform={`rotate(45 ${half} ${half})`}
             />
             {/* Corner dots */}
             <Circle cx={0} cy={0} r={2} />
@@ -63,8 +73,7 @@ export const GeometricBackground = memo(function GeometricBackground({
               y={half - 10}
               width={20}
               height={20}
-              rotation={45}
-              origin={`${half},${half}`}
+              transform={`rotate(45 ${half} ${half})`}
             />
           </G>
         )
@@ -91,8 +100,7 @@ export const GeometricBackground = memo(function GeometricBackground({
               y={half - q * 0.95}
               width={q * 1.9}
               height={q * 1.9}
-              rotation={45}
-              origin={`${half},${half}`}
+              transform={`rotate(45 ${half} ${half})`}
             />
             {/* Inner circle */}
             <Circle cx={half} cy={half} r={q * 0.3} />

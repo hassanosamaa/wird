@@ -33,6 +33,21 @@ interface PressableScaleProps {
  *  - Optional expo-haptics on press
  *  - Respects Reduce Motion accessibility setting
  */
+/**
+ * Fills a sized wrapper, and is measured by its content when there is none.
+ *
+ * This was `flex: 1`, which in React Native also means `flexBasis: 0`. Where
+ * the wrapper is given a size that is right, but `PressableScale` is usually
+ * called without one — and then the wrapper measures itself from its child,
+ * the child's basis is zero, and the whole thing collapses to no height. A
+ * child with its own padding still drew its background, so what came out was
+ * a button-shaped block of colour with its label measured to nothing inside
+ * it, which is exactly how the reader's "تم" button looked.
+ *
+ * `flexBasis: 'auto'` keeps the filling and restores the measuring.
+ */
+const fill = { flexGrow: 1, flexShrink: 1, flexBasis: 'auto' } as const
+
 export function PressableScale({
   onPress,
   onLongPress,
@@ -79,7 +94,7 @@ export function PressableScale({
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
         disabled={disabled}
-        style={{ flex: 1 }}
+        style={fill}
       >
         {children}
       </Pressable>

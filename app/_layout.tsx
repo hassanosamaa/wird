@@ -1,26 +1,71 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useState } from 'react'
 import { I18nManager, StyleSheet, View } from 'react-native'
 import { Stack } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import * as SplashScreen from 'expo-splash-screen'
+import { loadAsync as loadFontAsync, useFonts } from 'expo-font'
 import { GestureWrapper } from '@/components/GestureWrapper'
 import { PlayerProvider } from '@/contexts/PlayerContext'
 import { GlobalPlayer } from '@/components/GlobalPlayer'
+import { SettingsDrawer } from '@/components/SettingsDrawer'
 import { DownloadToast } from '@/components/DownloadToast'
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider'
+import { applyUIFont } from '@/theme/applyUIFont'
+import { syncReminders } from '@/reminders'
 
 SplashScreen.preventAutoHideAsync()
+
+// Must run before the first render so no text paints in the system face.
+// It reports whether it took, but a false here is cosmetic, never fatal.
+applyUIFont()
+
+/**
+ * Registers the icon face before anything renders.
+ *
+ * Every icon from `@expo/vector-icons` reads `Font.isLoaded` in its
+ * constructor and, finding the face missing, waits on it from
+ * `componentDidMount` before drawing anything. On the web that wait gives up
+ * after twelve seconds, and when it does the icon is left holding an empty
+ * `<Text/>` for good — the state that would let it draw is set on the line
+ * after the one that threw. So a slow first paint does not make the icons
+ * late; it makes them never arrive.
+ *
+ * Registering the face here heads that off. The web loader writes its
+ * `@font-face` rule synchronously, so by the time React builds the first icon
+ * `isLoaded` already answers yes, and no icon ever waits on anything. The
+ * browser then paints the glyphs as soon as it has fetched the file, which is
+ * what a `@font-face` rule is for.
+ *
+ * `useFonts` would be the obvious home for this and is the wrong one: it
+ * loads from an effect, and React runs a child's effects before its parent's,
+ * so every icon on the first screen has already given up by then.
+ */
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+loadFontAsync({ ionicons: require('@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Ionicons.ttf') })
+  // The face is registered either way; a rejection here only means the bytes
+  // were slow, and left unhandled it would surface as a crash in development.
+  .catch(() => {})
 
 // Force RTL layout for the entire app
 I18nManager.forceRTL(true)
 
-function ThemedStack() {
+function ThemedStack({ ready }: { ready: boolean }) {
   const { theme, resolvedMode } = useTheme()
   const { colors } = theme
 
   useEffect(() => {
-    SplashScreen.hideAsync()
-  }, [])
+    if (ready) SplashScreen.hideAsync().catch(() => {})
+  }, [ready])
+
+  /**
+   * Re-books the reminders on every start.
+   *
+   * Prayer times shift a few minutes from one day to the next, and a
+   * schedule booked a week ago is drifting against them. Booking them again
+   * from the day the app is opened on keeps the adhan honest, and costs
+   * nothing when no reminder is switched on.
+   */
+  useEffect(() => { void syncReminders() }, [])
 
   return (
     <>
@@ -47,20 +92,45 @@ function ThemedStack() {
         <Stack.Screen name="quran/[surahId]" options={{ headerShown: false }} />
         <Stack.Screen name="quran/search" options={{ headerShown: false }} />
         <Stack.Screen name="quran/bookmarks" options={{ headerShown: false }} />
+        <Stack.Screen name="quran/khatmah" options={{ headerShown: false }} />
       </Stack>
       <GlobalPlayer />
       <DownloadToast />
+      {/* Last, so it draws over the player and anything else on screen. */}
+      <SettingsDrawer />
     </>
   )
 }
 
 export default function RootLayout() {
+  /** The mushaf page is typeset in KFGQPC Uthmanic Hafs, so the splash stays up until
+   *  the face is registered — otherwise the first paint uses the system font
+   *  and visibly reflows once the real one swaps in. */
+  const [fontsLoaded, fontError] = useFonts({
+    UthmanicHafs: require('../assets/fonts/UthmanicHafs.ttf'),
+    'IBMPlexSansArabic-Regular': require('../assets/fonts/IBMPlexSansArabic-Regular.ttf'),
+    'IBMPlexSansArabic-SemiBold': require('../assets/fonts/IBMPlexSansArabic-SemiBold.ttf'),
+  })
+
+  /**
+   * A font that neither resolves nor errors would otherwise hold the splash
+   * screen forever, which reads as a hang. Showing the app in the system face
+   * is far better than never showing it.
+   */
+  const [waitedLongEnough, setWaitedLongEnough] = useState(false)
+  useEffect(() => {
+    const id = setTimeout(() => setWaitedLongEnough(true), 3000)
+    return () => clearTimeout(id)
+  }, [])
+
+  const ready = fontsLoaded || fontError != null || waitedLongEnough
+
   return (
     <GestureWrapper style={s.root}>
       <ThemeProvider>
         <PlayerProvider>
           <View style={s.root}>
-            <ThemedStack />
+            <ThemedStack ready={ready} />
           </View>
         </PlayerProvider>
       </ThemeProvider>

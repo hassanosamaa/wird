@@ -40,6 +40,9 @@ export interface ColorTokens {
 
   // Quran / Mushaf text
   quranText: string
+  quranPaper: string        // the mushaf sheet behind the text
+  quranPaperBorder: string  // hairline framing that sheet
+  quranOrnament: string     // ayah rosettes and header rules
 
   // Glass system
   glassBackground: string
@@ -81,6 +84,7 @@ export interface ColorTokens {
 export interface TypographyTokens {
   // Font family names (must be loaded via expo-font)
   arabicUI: string
+  arabicUIBold: string
   arabicQuran: string
   english: string
 
@@ -178,9 +182,10 @@ export interface Theme {
 // Shared (non-color) tokens
 // ─────────────────────────────────────────────────────────────────────────────
 
-const typography: TypographyTokens = {
+export const typography: TypographyTokens = {
   arabicUI: 'IBMPlexSansArabic-Regular',
-  arabicQuran: 'KFGQPCHafs',
+  arabicUIBold: 'IBMPlexSansArabic-SemiBold',
+  arabicQuran: 'UthmanicHafs',
   english: 'Inter-Regular',
 
   display: 34,
@@ -237,8 +242,8 @@ const motion: MotionTokens = {
 
 const lightColors: ColorTokens = {
   bgFrom: '#FEFCF6',
-  bgTo: '#F4ECD9',
-  bgMid: '#FAF5E8',
+  bgTo: '#F1EDE4',
+  bgMid: '#F9F7F0',
 
   surface: 'rgba(255,255,255,0.75)',
   surface2: 'rgba(255,255,255,0.52)',
@@ -262,6 +267,9 @@ const lightColors: ColorTokens = {
   textOnGlass: '#241C0C',
 
   quranText: '#1C1608',
+  quranPaper: '#FAF8F1',
+  quranPaperBorder: 'rgba(154,117,38,0.22)',
+  quranOrnament: '#9A7526',
 
   glassBackground: 'rgba(255,255,255,0.72)',
   glassBorder: 'rgba(154,117,38,0.18)',
@@ -367,6 +375,9 @@ const darkColors: ColorTokens = {
   textOnGlass: '#F4F0E6',
 
   quranText: '#F8F3E6',
+  quranPaper: '#17150F',
+  quranPaperBorder: 'rgba(212,175,55,0.22)',
+  quranOrnament: '#D4AF37',
 
   glassBackground: 'rgba(255,255,255,0.06)',
   glassBorder: 'rgba(212,175,55,0.20)',
@@ -447,13 +458,13 @@ export const darkTheme: Theme = {
 // ─────────────────────────────────────────────────────────────────────────────
 
 const sepiaColors: ColorTokens = {
-  bgFrom: '#F5EDD6',
-  bgTo: '#EDE0C4',
-  bgMid: '#F0E7CC',
+  bgFrom: '#F4F1E7',
+  bgTo: '#EAE4D8',
+  bgMid: '#EEEBDF',
 
-  surface: 'rgba(245,237,214,0.80)',
-  surface2: 'rgba(245,237,214,0.55)',
-  surfaceSolid: '#F5EDD6',
+  surface: 'rgba(244,241,231,0.80)',
+  surface2: 'rgba(244,241,231,0.55)',
+  surfaceSolid: '#F4F1E7',
 
   border: 'rgba(160,130,80,0.25)',
   borderStrong: 'rgba(120,90,40,0.30)',
@@ -467,18 +478,21 @@ const sepiaColors: ColorTokens = {
 
   textPrimary: '#2D1F0E',
   textSecondary: '#6B5035',
-  textOnPrimary: '#F5EDD6',
+  textOnPrimary: '#F4F1E7',
   textOnGlass: '#2D1F0E',
 
   quranText: '#1C1208',
+  quranPaper: '#F4EFE5',
+  quranPaperBorder: 'rgba(123,91,42,0.26)',
+  quranOrnament: '#7B5B2A',
 
-  glassBackground: 'rgba(245,237,214,0.80)',
+  glassBackground: 'rgba(244,241,231,0.80)',
   glassBorder: 'rgba(160,130,80,0.30)',
   glassHighlight: 'rgba(255,240,200,0.30)',
   glassTint: 'light',
   glassBlurIntensity: 20,
 
-  tabBarBg: 'rgba(240,229,200,0.95)',
+  tabBarBg: 'rgba(237,233,220,0.95)',
   tabBarBorder: 'rgba(160,130,80,0.30)',
   tabBarPill: '#7B5B2A',
 

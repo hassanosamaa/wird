@@ -219,7 +219,82 @@ export interface ApiAyatTiming {
 export interface PrayerTimings {
   Fajr: string; Sunrise: string; Dhuhr: string
   Asr: string; Maghrib: string; Isha: string
+  /** Also returned, and used where it saves working something out. */
+  Imsak?: string; Midnight?: string; Lastthird?: string
 }
+
+/** A day of prayer times with the calendar and the authority behind them. */
+export interface PrayerDay {
+  timings: PrayerTimings
+  /** "21-05-1448" and the month name, as the API gives them. */
+  hijri: string
+  hijriMonth: string
+  gregorian: string
+  /** The calculation authority these times came from. */
+  method: string
+  timezone: string
+}
+
+/** Where the times are reckoned for. */
+export interface PrayerPlace {
+  city: string
+  country: string
+  label: string
+}
+
+/**
+ * The places on offer.
+ *
+ * A fixed list rather than the device location: reading the location needs
+ * a native module the app does not carry, and adding one means every reader
+ * reinstalling. A city is close enough — prayer times move by a minute or
+ * two across a city, not across a list.
+ */
+export const PRAYER_PLACES: PrayerPlace[] = [
+  { city: 'Cairo', country: 'EG', label: 'القاهرة' },
+  { city: 'Alexandria', country: 'EG', label: 'الإسكندرية' },
+  { city: 'Giza', country: 'EG', label: 'الجيزة' },
+  { city: 'Mecca', country: 'SA', label: 'مكة المكرمة' },
+  { city: 'Medina', country: 'SA', label: 'المدينة المنورة' },
+  { city: 'Riyadh', country: 'SA', label: 'الرياض' },
+  { city: 'Jeddah', country: 'SA', label: 'جدة' },
+  { city: 'Dubai', country: 'AE', label: 'دبي' },
+  { city: 'Abu Dhabi', country: 'AE', label: 'أبو ظبي' },
+  { city: 'Doha', country: 'QA', label: 'الدوحة' },
+  { city: 'Kuwait City', country: 'KW', label: 'الكويت' },
+  { city: 'Manama', country: 'BH', label: 'المنامة' },
+  { city: 'Muscat', country: 'OM', label: 'مسقط' },
+  { city: 'Amman', country: 'JO', label: 'عمّان' },
+  { city: 'Jerusalem', country: 'PS', label: 'القدس' },
+  { city: 'Gaza', country: 'PS', label: 'غزة' },
+  { city: 'Beirut', country: 'LB', label: 'بيروت' },
+  { city: 'Damascus', country: 'SY', label: 'دمشق' },
+  { city: 'Baghdad', country: 'IQ', label: 'بغداد' },
+  { city: 'Sanaa', country: 'YE', label: 'صنعاء' },
+  { city: 'Khartoum', country: 'SD', label: 'الخرطوم' },
+  { city: 'Tripoli', country: 'LY', label: 'طرابلس' },
+  { city: 'Tunis', country: 'TN', label: 'تونس' },
+  { city: 'Algiers', country: 'DZ', label: 'الجزائر' },
+  { city: 'Casablanca', country: 'MA', label: 'الدار البيضاء' },
+  { city: 'Rabat', country: 'MA', label: 'الرباط' },
+  { city: 'Istanbul', country: 'TR', label: 'إسطنبول' },
+  { city: 'London', country: 'GB', label: 'لندن' },
+  { city: 'Paris', country: 'FR', label: 'باريس' },
+  { city: 'Berlin', country: 'DE', label: 'برلين' },
+  { city: 'New York', country: 'US', label: 'نيويورك' },
+  { city: 'Toronto', country: 'CA', label: 'تورنتو' },
+]
+
+/** The calculation authorities worth offering, by the API's own ids. */
+export const PRAYER_METHODS: { id: number; label: string }[] = [
+  { id: 5, label: 'الهيئة المصرية العامة للمساحة' },
+  { id: 4, label: 'أم القرى، مكة المكرمة' },
+  { id: 3, label: 'رابطة العالم الإسلامي' },
+  { id: 8, label: 'جامعة العلوم الإسلامية، كراتشي' },
+  { id: 2, label: 'الجمعية الإسلامية لأمريكا الشمالية' },
+  { id: 13, label: 'ديانة، تركيا' },
+  { id: 1, label: 'جامعة العلوم الإسلامية، كراتشي (حنفي)' },
+]
 
 // hisnmuslim.com returns SCREAMING_CASE keys, and wraps both payloads in a
 // single object keyed by an Arabic string ("العربية" for the category list, the
@@ -413,13 +488,53 @@ export async function getAyatTiming(surahId: number, readId: number): Promise<Ap
 
 // ── External APIs ─────────────────────────────────────────────────────────────
 
-export async function getPrayerTimes(): Promise<PrayerTimings | null> {
+interface AladhanDay {
+  timings?: PrayerTimings
+  date?: {
+    readable?: string
+    hijri?: { date?: string; month?: { ar?: string }; year?: string }
+  }
+  meta?: { timezone?: string; method?: { name?: string } }
+}
+
+/**
+ * A day of prayer times for one city.
+ *
+ * Cached for an hour: the times for a given day do not change, and the hour
+ * only matters around midnight when the day turns over.
+ */
+export async function getPrayerDay(
+  city = 'Cairo',
+  country = 'EG',
+  method = 5,
+): Promise<PrayerDay | null> {
   try {
-    const r = await get<{ data?: { timings?: PrayerTimings } }>(
-      `${ALADHAN}/timingsByCity?city=Cairo&country=EG&method=5`, 10 * 60_000
+    const r = await get<{ data?: AladhanDay }>(
+      `${ALADHAN}/timingsByCity?city=${encodeURIComponent(city)}`
+      + `&country=${encodeURIComponent(country)}&method=${method}`,
+      60 * 60_000,
     )
-    return r?.data?.timings ?? null
+    const d = r?.data
+    if (!d?.timings) return null
+
+    return {
+      timings: d.timings,
+      hijri: d.date?.hijri?.date ?? '',
+      hijriMonth: d.date?.hijri?.month?.ar ?? '',
+      gregorian: d.date?.readable ?? '',
+      method: d.meta?.method?.name ?? '',
+      timezone: d.meta?.timezone ?? '',
+    }
   } catch { return null }
+}
+
+/** Just the times, for the callers that only need those. */
+export async function getPrayerTimes(
+  city = 'Cairo',
+  country = 'EG',
+  method = 5,
+): Promise<PrayerTimings | null> {
+  return (await getPrayerDay(city, country, method))?.timings ?? null
 }
 
 /** Pull the first array value out of hisnmuslim's Arabic-keyed envelope. */

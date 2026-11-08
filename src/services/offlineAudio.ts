@@ -8,6 +8,7 @@
 
 import { Directory, File, Paths } from 'expo-file-system'
 import type { AudioItem } from '@/data'
+import { canStoreFiles, NO_STORAGE_REASON } from '@/services/storage'
 
 const FOLDER = 'audio'
 
@@ -31,6 +32,7 @@ export function localFileFor(item: AudioItem): File {
 
 /** True when the item's audio is already on disk. */
 export function isDownloaded(item: AudioItem): boolean {
+  if (!canStoreFiles()) return false
   try {
     const file = localFileFor(item)
     return file.exists && file.size > 0
@@ -64,6 +66,7 @@ export function downloadAudio(
   const controller = new AbortController()
 
   const promise = (async (): Promise<DownloadResult> => {
+    if (!canStoreFiles()) throw new Error(NO_STORAGE_REASON)
     if (!item.url) throw new Error('لا يوجد رابط لهذا المقطع')
     if (item.duration === 'مباشر') throw new Error('لا يمكن تحميل بث مباشر')
 
@@ -103,6 +106,7 @@ export function downloadAudio(
 
 /** Remove an item's audio from disk. Safe to call when it isn't there. */
 export function deleteAudio(item: AudioItem): void {
+  if (!canStoreFiles()) return
   deleteAudioAt(localFileFor(item).uri)
 }
 
@@ -119,6 +123,7 @@ export function deleteAudioAt(uri: string | undefined | null): void {
 
 /** Total bytes currently held by downloaded audio. */
 export function usedBytes(): number {
+  if (!canStoreFiles()) return 0
   try {
     return audioDir()
       .list()
@@ -130,6 +135,7 @@ export function usedBytes(): number {
 
 /** Delete every downloaded file. Returns how many were removed. */
 export function clearAll(): number {
+  if (!canStoreFiles()) return 0
   try {
     const entries = audioDir().list()
     let removed = 0

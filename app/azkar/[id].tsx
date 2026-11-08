@@ -7,11 +7,13 @@ import { usePlayer } from '@/contexts/PlayerContext'
 import { Icon } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
 import {
-  Screen, ScreenHeader, SurfaceCard, SkeletonList, ErrorState, EmptyState, Stagger,
+  Screen, ScreenHeader, HeaderAction, SurfaceCard, SkeletonList, ErrorState,
+  EmptyState, Stagger,
 } from '@/components/ui'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 import type { AudioItem } from '@/data'
+import { useAzkarProgress } from '@/store/azkarProgress'
 
 function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
@@ -23,6 +25,21 @@ export default function AzkarDetailScreen() {
   const { colors, radius, typography } = useTokens()
   const { data: detail, loading, error } = useApi(() => getAzkarDetail(Number(id)), [id])
 
+  const { remaining, count, done, reset } = useAzkarProgress()
+  const totals = detail?.items.map((it) => Math.max(1, it.REPEAT)) ?? []
+  const finished = done(String(id), totals)
+
+  /** Every dhikr in the set that has a recording, in order. */
+  const withAudio = (detail?.items ?? [])
+    .map((it, i) => ({ it, i }))
+    .filter((x) => x.it.AUDIO)
+
+  const listenAll = () => {
+    if (!withAudio.length) return
+    const queue = withAudio.map((x) => makeAudioItem(x.it, x.i))
+    player.play(queue[0], queue)
+  }
+
   const makeAudioItem = (item: AzkarItem, index: number): AudioItem => ({
     slug: `zikr-${id}-${index}`,
     title: title ?? 'ذكر',
@@ -30,7 +47,9 @@ export default function AzkarDetailScreen() {
     category: 'lectures',
     parentId: '',
     order: index,
-    duration: 'مباشر',
+    // Not 'مباشر': the player treats that as a live stream and takes away
+    // the position bar and the controls for moving through a recording.
+    duration: '—',
     size: '—',
     description: '',
     published: true,
@@ -43,9 +62,13 @@ export default function AzkarDetailScreen() {
     const isCurrent = player.current?.slug === slug
     const isPlaying = isCurrent && player.playing
 
+    const total = Math.max(1, item.REPEAT)
+    const left = remaining(String(id), index) ?? total
+    const complete = left === 0
+
     return (
       <Stagger index={index}>
-        <SurfaceCard padding={18}>
+        <SurfaceCard padding={18} style={complete ? s.cardDone : undefined}>
           {/* Ordinal marker */}
           <View style={s.cardHead}>
             <View
@@ -62,28 +85,55 @@ export default function AzkarDetailScreen() {
                 {toArabicNum(index + 1)}
               </Text>
             </View>
+
+            {complete ? (
+              <View style={s.doneRow}>
+                <Icon name="check" size={14} color={colors.success} />
+                <Text style={[s.doneTxt, { color: colors.success }]}>تمّت</Text>
+              </View>
+            ) : null}
           </View>
 
-          {/* The dhikr itself */}
-          <Text
-            style={[
-              s.arabic,
-              {
-                color: colors.quranText,
-                fontSize: typography.quranDefault,
-                lineHeight: typography.quranDefault * typography.lineHeightArabic,
-              },
-            ]}
+          {/*
+            The text is the counter.
+           *
+           * Only the text, not the whole card: the listen button sits in the
+           * footer, and inside the counter its taps would be taken by the tally
+           * instead of starting the recording.
+           */}
+          <PressableScale
+            onPress={() => { if (!complete) count(String(id), index, total) }}
+            haptic="Light"
+            scaleTo={0.99}
+            disabled={complete}
           >
-            {item.ARABIC_TEXT}
-          </Text>
+            <Text
+              style={[
+                s.arabic,
+                {
+                  color: colors.quranText,
+                  fontSize: typography.quranDefault,
+                  lineHeight: typography.quranDefault * typography.lineHeightArabic,
+                },
+              ]}
+            >
+              {item.ARABIC_TEXT}
+            </Text>
+          </PressableScale>
 
           {/* Repeat count + listen */}
           <View style={[s.footer, { borderTopColor: colors.separator }]}>
             <View style={s.repeatRow}>
               <Icon name="repeat" size={14} color={colors.secondary} />
-              <Text style={[s.repeatTxt, { color: colors.textSecondary }]}>
-                {toArabicNum(item.REPEAT)} {item.REPEAT === 1 ? 'مرة' : 'مرات'}
+              <Text
+                style={[
+                  s.repeatTxt,
+                  { color: complete ? colors.success : colors.textPrimary },
+                ]}
+              >
+                {complete
+                  ? `${toArabicNum(total)} / ${toArabicNum(total)}`
+                  : `${toArabicNum(total - left)} / ${toArabicNum(total)}`}
               </Text>
             </View>
 
@@ -143,8 +193,35 @@ export default function AzkarDetailScreen() {
     <Screen>
       <ScreenHeader
         title={title ?? 'الأذكار'}
-        subtitle={detail ? `${toArabicNum(detail.items.length)} ذكر` : undefined}
+        subtitle={
+          detail
+            ? `${toArabicNum(finished)} من ${toArabicNum(detail.items.length)} تمّت`
+            : undefined
+        }
+        right={
+          finished > 0 ? (
+            <HeaderAction icon="repeat" onPress={() => reset(String(id))} />
+          ) : undefined
+        }
       />
+
+      {withAudio.length ? (
+        <View style={s.allRow}>
+          <PressableScale onPress={listenAll} haptic="Medium" scaleTo={0.97}>
+            <View
+              style={[
+                s.allBtn,
+                { backgroundColor: colors.primary, borderRadius: radius.md },
+              ]}
+            >
+              <Icon name="play" size={15} color={colors.textOnPrimary} />
+              <Text style={[s.allTxt, { color: colors.textOnPrimary }]}>
+                استماع للأذكار كلها
+              </Text>
+            </View>
+          </PressableScale>
+        </View>
+      ) : null}
 
       {loading ? <SkeletonList count={4} /> : null}
       {error && !loading ? <ErrorState message={error} /> : null}
@@ -158,13 +235,46 @@ export default function AzkarDetailScreen() {
           ListEmptyComponent={<EmptyState icon="beads" title="لا توجد أذكار في هذا القسم" />}
         />
       ) : null}
+
+      {/*
+        Nothing loaded, and nothing said why.
+       *
+       * getAzkarDetail catches its own failures and answers with null, so the
+       * error above stays empty and every other branch is false — which left
+       * the screen blank with no sign that anything had gone wrong.
+       */}
+      {!loading && !error && !detail ? (
+        <EmptyState
+          icon="beads"
+          title="تعذّر فتح هذا القسم"
+          hint="تأكد من الاتصال بالإنترنت ثم أعد المحاولة."
+        />
+      ) : null}
     </Screen>
   )
 }
 
 const s = StyleSheet.create({
   list: { paddingHorizontal: 16, paddingBottom: 140, gap: 12 },
-  cardHead: { alignItems: 'flex-end', marginBottom: 10 },
+  cardHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  cardDone: { opacity: 0.6 },
+  doneRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  doneTxt: { fontSize: 12, fontWeight: '700' },
+
+  allRow: { paddingHorizontal: 16, paddingBottom: 12 },
+  allBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 13,
+  },
+  allTxt: { fontSize: 14, fontWeight: '700' },
   ordinal: {
     minWidth: 28,
     height: 28,
@@ -184,7 +294,7 @@ const s = StyleSheet.create({
     marginTop: 14,
   },
   repeatRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  repeatTxt: { fontSize: 13 },
+  repeatTxt: { fontSize: 14, fontWeight: '700' },
   listenBtn: {
     flexDirection: 'row',
     alignItems: 'center',

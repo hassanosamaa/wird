@@ -10,8 +10,12 @@ export type IconName =
   | 'filter' | 'chevron' | 'home' | 'headphones' | 'beads'
   | 'moon' | 'compass' | 'heart' | 'bookmark' | 'bell'
   | 'mosque' | 'share' | 'settings' | 'live' | 'sun'
+  | 'options' | 'textSize' | 'school' | 'expand' | 'palette' | 'scroll'
+  | 'bookmarkFilled' | 'plus' | 'edit'
 
 const MAP: Record<IconName, keyof typeof Ionicons.glyphMap> = {
+  plus: 'add',
+  edit: 'create-outline',
   play: 'play',
   pause: 'pause',
   download: 'download-outline',
@@ -45,6 +49,15 @@ const MAP: Record<IconName, keyof typeof Ionicons.glyphMap> = {
   settings: 'settings-outline',
   live: 'pulse-outline',
   sun: 'sunny-outline',
+  options: 'options-outline',
+  textSize: 'text-outline',
+  school: 'school-outline',
+  expand: 'expand-outline',
+  palette: 'color-palette-outline',
+  scroll: 'arrow-down-circle-outline',
+  // Solid, unlike the outline used in menus: on the page it has to read as a
+  // mark at body size, where an outline closes up into a smudge.
+  bookmarkFilled: 'bookmark',
 }
 
 export function Icon({

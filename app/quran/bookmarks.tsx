@@ -42,7 +42,7 @@ export default function QuranBookmarksScreen() {
   const renderItem = ({ item, index }: { item: QuranBookmark; index: number }) => (
     <Stagger index={index}>
       <PressableScale
-        onPress={() => router.push(`/quran/${item.surahId}` as any)}
+        onPress={() => router.push(`/quran/${item.surahId}?ayah=${item.ayahNum}` as any)}
         haptic="Light"
         scaleTo={0.98}
       >
@@ -113,7 +113,7 @@ export default function QuranBookmarksScreen() {
         ListHeaderComponent={
           lastRead ? (
             <PressableScale
-              onPress={() => router.push(`/quran/${lastRead.surahId}` as any)}
+              onPress={() => router.push(`/quran/${lastRead.surahId}?ayah=${lastRead.ayahNum}` as any)}
               haptic="Light"
               scaleTo={0.98}
               style={s.lastRead}
@@ -133,7 +133,7 @@ export default function QuranBookmarksScreen() {
                 </View>
               </SurfaceCard>
             </PressableScale>
-          ) : null
+          ) : undefined
         }
         ListEmptyComponent={
           <EmptyState

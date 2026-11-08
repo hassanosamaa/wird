@@ -38,6 +38,18 @@ export interface PlayerState {
   /** Slug → 0–1 progress (or -1 when the size is unknown) while downloading. */
   downloading: Map<string, number>
   play: (item: AudioItem, queue?: AudioItem[]) => void
+  /**
+   * Replays still owed on the track, counting down to zero.
+   *
+   * Separate from `repeat`, which is the endless kind — this is "play this
+   * surah three times and then carry on", which is how someone drilling a
+   * surah actually asks for it.
+   */
+  trackRepeatsLeft: number
+  setTrackRepeats: (times: number) => void
+
+  /** Ends playback and clears the track, which takes the bar away. */
+  stop: () => void
   toggle: () => void
   seek: (v: number) => void  // 0–1
   seekTo: (seconds: number) => void
@@ -72,6 +84,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const [rate, setRate] = useState(1)
   const [shuffle, setShuffle] = useState(false)
   const [repeat, setRepeat] = useState<RepeatMode>('none')
+  const [trackRepeatsLeft, setTrackRepeatsLeft] = useState(0)
   const [sleepTimerEnd, setSleepTimerEnd] = useState<number | null>(null)
   const [downloading, setDownloading] = useState<Map<string, number>>(new Map())
   const [downloadError, setDownloadError] = useState<string | null>(null)
@@ -98,12 +111,15 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const rateRef = useRef(rate)
   const shuffleRef = useRef(shuffle)
   const repeatRef = useRef(repeat)
+  // Read inside the status callback, where a rendered value would be stale.
+  const trackRepeatsRef = useRef(trackRepeatsLeft)
 
   useEffect(() => { queueRef.current = queue }, [queue])
   useEffect(() => { currentRef.current = current }, [current])
   useEffect(() => { rateRef.current = rate }, [rate])
   useEffect(() => { shuffleRef.current = shuffle }, [shuffle])
   useEffect(() => { repeatRef.current = repeat }, [repeat])
+  useEffect(() => { trackRepeatsRef.current = trackRepeatsLeft }, [trackRepeatsLeft])
 
   useEffect(() => {
     setAudioModeAsync({
@@ -195,6 +211,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
     teardownPlayer()
 
+    // A count belongs to the track it was asked for.
+    trackRepeatsRef.current = 0
+    setTrackRepeatsLeft(0)
+
     setCurrent(item)
     setQueue(q ?? [item])
     setProgress(0)
@@ -212,7 +232,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       const local = getDownloadedUri(item.slug)
       const source = local ?? item.url
 
-      const player = createAudioPlayer({ uri: source }, { updateInterval: 250 })
+      const player = createAudioPlayer({ uri: source }, { updateInterval: 500 })
       playerRef.current = player
 
       let finished = false
@@ -233,6 +253,18 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         // this latch the queue would advance more than once and stack players.
         if (status.didJustFinish && !finished) {
           finished = true
+
+          // A counted replay comes before the queue: the listener asked
+          // for this track again, not for whatever follows it.
+          if (trackRepeatsRef.current > 0) {
+            trackRepeatsRef.current -= 1
+            setTrackRepeatsLeft(trackRepeatsRef.current)
+            finished = false
+            player.seekTo(0).catch(() => {})
+            player.play()
+            return
+          }
+
           const currentQ = queueRef.current
           const currentItem = currentRef.current
           const next = pickNext(currentQ, currentItem)
@@ -252,6 +284,33 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       setPlaying(true)
     }
   }, [pickNext, getDownloadedUri, teardownPlayer])
+
+  /**
+   * Puts the player away.
+   *
+   * Pausing leaves the bar sitting over every screen with no way to be rid
+   * of it. This releases the track as well, which is what actually clears
+   * it — and the queue goes with it, since what remains of a queue whose
+   * track has been dismissed is not something to resume into.
+   */
+  /** `times` is how many plays in total; one of them is the one running. */
+  const setTrackRepeats = useCallback((times: number) => {
+    const left = Math.max(0, Math.round(times) - 1)
+    trackRepeatsRef.current = left
+    setTrackRepeatsLeft(left)
+  }, [])
+
+  const stop = useCallback(() => {
+    // Anything still in flight for the old track is from a past generation.
+    playGenerationRef.current++
+    teardownPlayer()
+    setCurrent(null)
+    setQueue([])
+    setPlaying(false)
+    setProgress(0)
+    setCurrentTime(0)
+    setDuration(0)
+  }, [teardownPlayer])
 
   const toggle = useCallback(() => {
     const player = playerRef.current
@@ -360,40 +419,60 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
-  return (
-    <PlayerCtx.Provider
-      value={{
-        current,
-        queue,
-        playing,
-        progress,
-        currentTime,
-        duration,
-        rate,
-        shuffle,
-        repeat,
-        sleepTimerEnd,
-        downloaded,
-        downloading,
-        play: playItem,
-        toggle,
-        seek,
-        seekTo,
-        setRate: setRateHandler,
-        next: goNext,
-        prev: goPrev,
-        setShuffle,
-        setRepeat,
-        setSleepTimer: setSleepTimerHandler,
-        addToQueue,
-        removeFromQueue,
-        download: handleDownload,
-        removeDownload: handleRemoveDownload,
-        downloadError,
-        clearDownloadError: () => setDownloadError(null),
-      }}
-    >
-      {children}
-    </PlayerCtx.Provider>
+  /**
+   * One object per change, rather than one per render.
+   *
+   * Every screen that calls usePlayer re-renders whenever this value is a
+   * new object. It was a literal, so an unrelated state change anywhere in
+   * the provider rebuilt it and re-rendered all of them.
+   */
+  const clearDownloadError = useCallback(() => setDownloadError(null), [])
+
+  const value = useMemo<PlayerState>(
+    () => ({
+      current,
+      queue,
+      playing,
+      progress,
+      currentTime,
+      duration,
+      rate,
+      shuffle,
+      repeat,
+      sleepTimerEnd,
+      downloaded,
+      downloading,
+      trackRepeatsLeft,
+      setTrackRepeats,
+      play: playItem,
+      stop,
+      toggle,
+      seek,
+      seekTo,
+      setRate: setRateHandler,
+      next: goNext,
+      prev: goPrev,
+      setShuffle,
+      setRepeat,
+      setSleepTimer: setSleepTimerHandler,
+      addToQueue,
+      removeFromQueue,
+      download: handleDownload,
+      removeDownload: handleRemoveDownload,
+      downloadError,
+      clearDownloadError,
+    }),
+    [
+      current, queue, playing, progress, currentTime, duration, rate,
+      shuffle, repeat, sleepTimerEnd, downloaded, downloading, playItem,
+      trackRepeatsLeft, setTrackRepeats,
+      stop, toggle, seek, seekTo, setRateHandler, goNext, goPrev, setShuffle,
+      setRepeat, setSleepTimerHandler, addToQueue, removeFromQueue,
+      handleDownload, handleRemoveDownload, downloadError,
+      clearDownloadError
+    ]
+
   )
+
+  return <PlayerCtx.Provider value={value}>{children}</PlayerCtx.Provider>
 }

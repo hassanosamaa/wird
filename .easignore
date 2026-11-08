@@ -1,0 +1,14 @@
+node_modules/
+.expo/
+dist/
+build/
+.git/
+patches.sdk54.bak/
+*.log
+.github/
+api-1.yaml
+
+# The original recordings. The notification sounds are generated from these
+# into assets/sounds by `npm run build:sounds`, and only the generated files
+# are referenced from app.json — so these 21MB never need to be uploaded.
+sound-sources/

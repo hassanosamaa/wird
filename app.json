@@ -17,18 +17,75 @@
     },
     "android": {
       "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#070708"
       },
-      "package": "com.islamicaudio.library"
+      "package": "com.islamicaudio.library",
+      "permissions": [
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      ],
+      "versionCode": 3,
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.WRITE_SETTINGS"
+      ]
     },
     "plugins": [
       "expo-router",
       "expo-asset",
       "expo-audio",
-      "expo-video"
+      "expo-video",
+      [
+        "expo-notifications",
+        {
+          "sounds": [
+            "./assets/sounds/adhan_hussary.mp3",
+            "./assets/sounds/adhan_refaat.mp3",
+            "./assets/sounds/adhan_makkah.mp3",
+            "./assets/sounds/adhan_afasy.mp3",
+            "./assets/sounds/adhan_trablsy.mp3",
+            "./assets/sounds/adhan_haddad.mp3",
+            "./assets/sounds/adhan_classic.mp3",
+            "./assets/sounds/qiyam.mp3",
+            "./assets/sounds/qiyam_alarm.mp3",
+            "./assets/sounds/salawat.mp3",
+            "./assets/sounds/azkar.mp3"
+          ],
+          "icon": "./assets/notification-icon.png",
+          "color": "#D4AF37"
+        }
+      ],
+      "expo-brightness",
+      "expo-sharing",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "backgroundColor": "#070708",
+          "imageWidth": 180
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "55da8219-05d2-46e0-9c8e-d701085307ae"
+      }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/55da8219-05d2-46e0-9c8e-d701085307ae"
+    },
+    "assetBundlePatterns": [
+      "assets/**/*"
+    ],
+    "icon": "./assets/icon.png"
   }
 }
