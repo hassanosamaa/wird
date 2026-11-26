@@ -1,13 +1,16 @@
 import React from 'react'
+import { confirmRemoveDownload } from '@/components/AppAlert'
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { Icon } from '@/components/Icons'
+import { DownloadRing } from '@/components/DownloadRing'
 import { PressableScale } from '@/components/PressableScale'
 import { SurfaceCard } from '@/components/ui'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 import type { AudioItem } from '@/data'
+import { rememberAudio } from '@/audioRegistry'
 
 export function AudioRow({ item, queue }: { item: AudioItem; queue: AudioItem[] }) {
   const player = usePlayer()
@@ -55,9 +58,9 @@ export function AudioRow({ item, queue }: { item: AudioItem; queue: AudioItem[] 
 
         {/* Title block */}
         <PressableScale
-          onPress={() => { if (!isLive) router.push(`/audio/${item.slug}` as any) }}
-          haptic={isLive ? null : 'Light'}
-          scaleTo={isLive ? 1 : 0.99}
+          onPress={() => { rememberAudio(item, queue); router.push(`/audio/${item.slug}` as any) }}
+          haptic="Light"
+          scaleTo={0.99}
           style={s.info}
         >
           <View>
@@ -86,12 +89,19 @@ export function AudioRow({ item, queue }: { item: AudioItem; queue: AudioItem[] 
 
         {/* Download state */}
         {isDownloaded ? (
-          <View style={[s.dlDone, { backgroundColor: alpha(colors.success, 0.15) }]}>
-            <Icon name="check" size={14} color={colors.success} />
-          </View>
+          <PressableScale
+            onPress={() => confirmRemoveDownload(item.title, () => player.removeDownload(item.slug))}
+            haptic="Light"
+            scaleTo={0.85}
+            accessibilityLabel="حذف التحميل"
+          >
+            <View style={[s.dlDone, { backgroundColor: alpha(colors.success, 0.15) }]}>
+              <Icon name="check" size={14} color={colors.success} />
+            </View>
+          </PressableScale>
         ) : isDownloading ? (
           <View style={s.dlProgress}>
-            <ActivityIndicator size="small" color={colors.primary} />
+            <DownloadRing progress={progress ?? -1} size={28} onCancel={() => player.cancelDownload(item.slug)} />
             {progressPct !== null ? (
               <Text style={[s.dlPct, { color: colors.textSecondary }]}>
                 {progressPct}٪
@@ -122,8 +132,8 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   info: { flex: 1 },
-  title: { fontWeight: '600', textAlign: 'right' },
-  sub: { fontSize: 12, marginTop: 2, textAlign: 'right' },
+  title: { fontWeight: '600', textAlign: 'start' },
+  sub: { fontSize: 12, marginTop: 2, textAlign: 'start' },
   liveBadge: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -1,6 +1,13 @@
 import { create } from 'zustand'
+import {
+  after, pageStart, planByUnit, planFrom, sameOrAfter, UNIT_PAGES,
+  type AyahPos, type WirdPlan, type WirdUnit,
+} from '@/wird'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import AsyncStorage from '@react-native-async-storage/async-storage'
+
+/** Al-Muyassar, the simple one from published works, or the very simple one written for this app. */
+export type TafsirStyle = 'muyassar' | 'simple' | 'easy'
 
 export interface QuranBookmark {
   surahId: number
@@ -44,8 +51,19 @@ export interface Khatmah {
   pagesRead: number[]
   /** The daily wird, in pages. */
   dailyPages: number
+  /** The daily wird as a juz, hizb or quarter — when set, the day's share ends on that boundary. */
+  wirdUnit?: WirdUnit
   /** Pages finished per day, keyed YYYY-MM-DD, for the streak count. */
   history: Record<string, number>
+  /**
+   * Today's pages in the order they were read, and the day they belong to.
+   *
+   * `history` keeps the count, which is all a streak needs. The reader needs
+   * more than the count: to say "your wird ended here" on the page itself it
+   * has to know *which* page was the last of the day's share. Absent on a
+   * khatmah saved before this existed, and empty again every new day.
+   */
+  today?: { day: string; pages: number[] }
 }
 
 /** Warm overlay for night reading: always, never, or after sunset. */
@@ -68,6 +86,15 @@ interface QuranStore {
   // Bookmarks
   bookmarks: QuranBookmark[]
   addBookmark: (b: QuranBookmark) => void
+  /**
+   * Flags a verse and settles the reading position in a single write.
+   *
+   * Marking a verse means both things at once, and doing them as two `set`
+   * calls re-rendered the reader twice and serialised this whole store to
+   * disk twice. In Al-Baqarah that was two rebuilds of two hundred and
+   * eighty-six verses for one tap.
+   */
+  markHere: (b: QuranBookmark) => void
   removeBookmark: (surahId: number, ayahNum: number) => void
   isBookmarked: (surahId: number, ayahNum: number) => boolean
 
@@ -85,6 +112,13 @@ interface QuranStore {
   // Show translation toggle
   showTranslation: boolean
   setShowTranslation: (v: boolean) => void
+
+  /**
+   * Which tafsir explains an ayah: Al-Muyassar as before, or the simple one —
+   * plain meaning, word meanings, and why this word was chosen.
+   */
+  tafsirStyle: TafsirStyle
+  setTafsirStyle: (v: TafsirStyle) => void
 
   // Reading comfort
   keepAwake: boolean
@@ -116,23 +150,36 @@ interface QuranStore {
   autoScrollSpeed: number
   setAutoScrollSpeed: (n: number) => void
 
-  // Tajweed: colours the rules of recitation over the page.
-  tajweed: boolean
-  setTajweed: (v: boolean) => void
-
   /** How many times the player should loop a single ayah. 0 = off. */
   repeatAyahCount: number
   setRepeatAyahCount: (n: number) => void
+  /** Listening to a whole surah: how many times the surah goes round. */
+  repeatSurahCount: number
+  setRepeatSurahCount: (n: number) => void
 
   // Khatmah / daily wird
   khatmah: Khatmah
   markPageRead: (page: number) => void
   setDailyPages: (n: number) => void
+  /** A juz, a hizb or a quarter a day. */
+  setWirdUnit: (unit: WirdUnit) => void
   setKhatmahTarget: (days: number | null) => void
   resetKhatmah: () => void
 
   reminder: WirdReminder
   setReminder: (r: WirdReminder) => void
+
+  /** Today's wird as a span of ayat, fixed for the day. */
+  wirdPlan: (WirdPlan & { pages: number; unit?: WirdUnit }) | null
+  /** Where the next day's wird begins: just after the last mark in it. */
+  wirdNext: AyahPos | null
+  /** Makes sure today has its span, and returns it. */
+  ensureWirdPlan: () => WirdPlan
+  /**
+   * A mark put down in the mushaf, as the wird reads it: 'done' when it is
+   * at or past the end of today's span, 'progress' when inside it.
+   */
+  noteWirdMark: (pos: AyahPos) => 'done' | 'progress' | null
 }
 
 /** Local calendar day, which is what a wird streak is counted in. */
@@ -141,6 +188,37 @@ function todayKey(): string {
   const m = String(d.getMonth() + 1).padStart(2, '0')
   const day = String(d.getDate()).padStart(2, '0')
   return d.getFullYear() + '-' + m + '-' + day
+}
+
+/** How many pages of the khatmah were read today. The streak's number. */
+export function pagesToday(k: Khatmah): number {
+  return k.history[todayKey()] ?? 0
+}
+
+/**
+ * Which pages they were, in the order they were read.
+ *
+ * Shorter than `pagesToday` on the day this first shipped, and on a khatmah
+ * carried over from before it — the count was always kept, the list was not.
+ * Everything reading this treats a short list as "not known yet" rather than
+ * as a smaller day.
+ */
+export function pagesReadToday(k: Khatmah): number[] {
+  return k.today && k.today.day === todayKey() ? k.today.pages : []
+}
+
+/** Where the first span starts when nothing has been marked under the new scheme. */
+function firstWirdStart(st: { bookmarks: QuranBookmark[]; khatmah: Khatmah }): AyahPos {
+  const flag = st.bookmarks
+    .filter((b) => b.kind === 'khatmah')
+    .sort((a, b) => b.savedAt - a.savedAt)[0]
+  if (flag) return after([flag.surahId, flag.ayahNum])
+  const read = st.khatmah.pagesRead
+  if (read.length) {
+    const last = read[read.length - 1]
+    return last >= 604 ? [1, 1] : pageStart(last + 1)
+  }
+  return [1, 1]
 }
 
 const EMPTY_KHATMAH: Khatmah = {
@@ -165,6 +243,19 @@ export const useQuranStore = create<QuranStore>()(
         set((s) => ({
           bookmarks: [b, ...s.bookmarks.filter((x) => x.surahId !== b.surahId)],
         })),
+      markHere: (b) =>
+        set((s) => ({
+          bookmarks: [b, ...s.bookmarks.filter((x) => x.surahId !== b.surahId)],
+          // The reader saying "this is where I stopped" settles the position
+          // outright, rather than leaving it to wherever the page is scrolled.
+          lastRead: {
+            surahId: b.surahId,
+            ayahNum: b.ayahNum,
+            surahName: b.surahName,
+            savedAt: b.savedAt,
+          },
+        })),
+
       removeBookmark: (surahId, ayahNum) =>
         set((s) => ({
           bookmarks: s.bookmarks.filter(
@@ -187,6 +278,9 @@ export const useQuranStore = create<QuranStore>()(
 
       showTranslation: false,
       setShowTranslation: (showTranslation) => set({ showTranslation }),
+
+      tafsirStyle: 'muyassar',
+      setTafsirStyle: (tafsirStyle) => set({ tafsirStyle }),
 
       keepAwake: true,
       setKeepAwake: (keepAwake) => set({ keepAwake }),
@@ -218,12 +312,13 @@ export const useQuranStore = create<QuranStore>()(
       setAutoScrollSpeed: (n) =>
         set({ autoScrollSpeed: Math.max(6, Math.min(96, Math.round(n))) }),
 
-      tajweed: false,
-      setTajweed: (tajweed) => set({ tajweed }),
 
       repeatAyahCount: 0,
       setRepeatAyahCount: (repeatAyahCount) =>
         set({ repeatAyahCount: Math.max(0, Math.min(99, repeatAyahCount)) }),
+      repeatSurahCount: 1,
+      setRepeatSurahCount: (n) =>
+        set({ repeatSurahCount: Math.max(1, Math.min(99, Math.round(n))) }),
 
       khatmah: EMPTY_KHATMAH,
       markPageRead: (page) =>
@@ -231,18 +326,30 @@ export const useQuranStore = create<QuranStore>()(
           if (!Number.isFinite(page) || page < 1 || page > 604) return s
           if (s.khatmah.pagesRead.includes(page)) return s
           const key = todayKey()
+          // Yesterday's list is not today's. The count in `history` is left
+          // to its own arithmetic: on the day this first ships the list
+          // starts empty while the count carries on, and they agree again
+          // from the next day.
+          const prev = s.khatmah.today
+          const todays = prev && prev.day === key ? prev.pages : []
           return {
             khatmah: {
               ...s.khatmah,
               startedAt: s.khatmah.startedAt ?? Date.now(),
               pagesRead: [...s.khatmah.pagesRead, page].sort((a, b) => a - b),
               history: { ...s.khatmah.history, [key]: (s.khatmah.history[key] ?? 0) + 1 },
+              today: { day: key, pages: [...todays, page] },
             },
           }
         }),
       setDailyPages: (n) =>
         set((s) => ({
           khatmah: { ...s.khatmah, dailyPages: Math.max(1, Math.min(60, Math.round(n))) },
+        })),
+
+      setWirdUnit: (unit) =>
+        set((s) => ({
+          khatmah: { ...s.khatmah, wirdUnit: unit, dailyPages: UNIT_PAGES[unit] },
         })),
 
       setKhatmahTarget: (days) =>
@@ -258,11 +365,32 @@ export const useQuranStore = create<QuranStore>()(
       resetKhatmah: () =>
         set((s) => ({
           // The streak history survives a reset; only the current run restarts.
-          khatmah: { ...EMPTY_KHATMAH, dailyPages: s.khatmah.dailyPages, history: s.khatmah.history },
+          khatmah: { ...EMPTY_KHATMAH, dailyPages: s.khatmah.dailyPages, wirdUnit: s.khatmah.wirdUnit, history: s.khatmah.history },
         })),
 
       reminder: { enabled: false, hour: 20, minute: 0 },
       setReminder: (reminder) => set({ reminder }),
+
+      wirdPlan: null,
+      wirdNext: null,
+      ensureWirdPlan: () => {
+        const st = get()
+        const day = todayKey()
+        const pages = Math.max(1, st.khatmah.dailyPages)
+        const unit = st.khatmah.wirdUnit
+        const cur = st.wirdPlan
+        if (cur && cur.day === day && cur.pages === pages && cur.unit === unit) return cur
+        const from = cur && cur.day === day ? cur.from : (st.wirdNext ?? firstWirdStart(st))
+        const plan = { ...(unit ? planByUnit(from, unit, day) : planFrom(from, pages, day)), pages, unit }
+        set({ wirdPlan: plan })
+        return plan
+      },
+      noteWirdMark: (pos) => {
+        const plan = get().ensureWirdPlan()
+        if (!sameOrAfter(pos, plan.from)) return null
+        set({ wirdNext: after(pos) })
+        return sameOrAfter(pos, plan.to) ? 'done' : 'progress'
+      },
     }),
     {
       name: 'islamic-quran',

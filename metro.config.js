@@ -25,6 +25,11 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   return context.resolveRequest(context, moduleName, platform)
 }
 
+// The very-simple tafsir ships as one `.tfs` file per surah (JSON inside).
+// As an asset rather than a `.json` module it stays out of the JS bundle, and
+// only the surah being read is ever opened.
+config.resolver.assetExts = [...config.resolver.assetExts, 'tfs']
+
 // Inject polyfills at the very start of the bundle
 config.serializer = config.serializer || {}
 const originalGetPolyfills = config.serializer.getPolyfills

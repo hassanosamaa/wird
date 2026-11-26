@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import Svg, { Circle } from 'react-native-svg'
 import {
   getPrayerDay, PRAYER_PLACES, PRAYER_METHODS,
   type PrayerDay, type PrayerTimings,
@@ -7,9 +8,8 @@ import {
 import { usePrayerSettings } from '@/store/prayer'
 import { Icon, type IconName } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
-import {
-  Screen, ScreenHeader, SurfaceCard, SkeletonList, EmptyState,
-} from '@/components/ui'
+import { SkeletonList, EmptyState } from '@/components/ui'
+import { SettingsPage, SettingsGroup, SettingsRow, useSettingsCard } from '@/components/SettingsGroup'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 
@@ -43,21 +43,79 @@ interface Slot {
   key: keyof PrayerTimings
   label: string
   icon: IconName
+  /**
+   * The hour's own mihrab, drawn in the next-prayer card when it is next.
+   *
+   * Sunrise borrows the noon arch: it has no adhan and so no scene of its
+   * own, and of the five the high sun is the nearest thing to it.
+   */
+  scene: IconName
   /** Sunrise is not a prayer; it is shown because the Fajr window ends there. */
   prayer: boolean
 }
 
 const SLOTS: Slot[] = [
-  { key: 'Fajr', label: 'الفجر', icon: 'moon', prayer: true },
-  { key: 'Sunrise', label: 'الشروق', icon: 'sun', prayer: false },
-  { key: 'Dhuhr', label: 'الظهر', icon: 'sun', prayer: true },
-  { key: 'Asr', label: 'العصر', icon: 'sun', prayer: true },
-  { key: 'Maghrib', label: 'المغرب', icon: 'moon', prayer: true },
-  { key: 'Isha', label: 'العشاء', icon: 'moon', prayer: true },
+  { key: 'Fajr', label: 'الفجر', icon: 'moon', scene: 'adhanFajr', prayer: true },
+  { key: 'Sunrise', label: 'الشروق', icon: 'sun', scene: 'adhanDhuhr', prayer: false },
+  { key: 'Dhuhr', label: 'الظهر', icon: 'sun', scene: 'adhanDhuhr', prayer: true },
+  { key: 'Asr', label: 'العصر', icon: 'sun', scene: 'adhanAsr', prayer: true },
+  { key: 'Maghrib', label: 'المغرب', icon: 'moon', scene: 'adhanMaghrib', prayer: true },
+  { key: 'Isha', label: 'العشاء', icon: 'moon', scene: 'adhanIsha', prayer: true },
 ]
 
+/**
+ * How much of the gap between two adhans is behind you.
+ *
+ * The number beneath it already says how long is left; the ring says what
+ * share of the wait that is, which a number cannot — ten minutes before Asr
+ * and ten minutes before Fajr are the same sentence and very different
+ * positions in a day.
+ *
+ * Drawn as a dashed circle whose gap is the part not yet elapsed, started at
+ * the top rather than at three o'clock.
+ */
+function CountdownRing({
+  progress, size, color, track,
+}: {
+  progress: number
+  size: number
+  color: string
+  track: string
+}) {
+  const stroke = Math.max(3, Math.round(size * 0.075))
+  const r = (size - stroke) / 2
+  const circumference = 2 * Math.PI * r
+  const done = Math.min(1, Math.max(0, progress))
+
+  return (
+    <Svg width={size} height={size}>
+      <Circle
+        cx={size / 2}
+        cy={size / 2}
+        r={r}
+        stroke={track}
+        strokeWidth={stroke}
+        fill="none"
+      />
+      <Circle
+        cx={size / 2}
+        cy={size / 2}
+        r={r}
+        stroke={color}
+        strokeWidth={stroke}
+        strokeLinecap="round"
+        fill="none"
+        strokeDasharray={`${circumference} ${circumference}`}
+        strokeDashoffset={circumference * (1 - done)}
+        transform={`rotate(-90 ${size / 2} ${size / 2})`}
+      />
+    </Svg>
+  )
+}
+
 export default function PrayerTimesScreen() {
-  const { colors, radius, typography } = useTokens()
+  const { colors, typography } = useTokens()
+  const glassCard = useSettingsCard()
   const { city, country, method, setPlace, setMethod } = usePrayerSettings()
 
   const [day, setDay] = useState<PrayerDay | null>(null)
@@ -65,10 +123,10 @@ export default function PrayerTimesScreen() {
   const [pickPlace, setPickPlace] = useState(false)
   const [pickMethod, setPickMethod] = useState(false)
 
-  /** Ticks each minute so the countdown stays true without a timer per second. */
-  const [, tick] = useState(0)
+  /** The countdown reads to the second, so the clock moves with it. */
+  const [now, setNow] = useState(() => new Date())
   useEffect(() => {
-    const id = setInterval(() => tick((n) => n + 1), 30_000)
+    const id = setInterval(() => setNow(new Date()), 1_000)
     return () => clearInterval(id)
   }, [])
 
@@ -96,8 +154,8 @@ export default function PrayerTimesScreen() {
    */
   const next = useMemo(() => {
     if (!day) return null
-    const now = new Date()
     const nowAt = now.getHours() * 60 + now.getMinutes()
+    const nowSecs = nowAt * 60 + now.getSeconds()
 
     const prayers = SLOTS.filter((s) => s.prayer)
       .map((s) => ({ slot: s, at: toMinutes(day.timings[s.key]) }))
@@ -108,152 +166,164 @@ export default function PrayerTimesScreen() {
     const target = upcoming ?? (prayers.length ? { ...prayers[0], at: prayers[0].at + 24 * 60 } : null)
     if (!target) return null
 
-    const left = target.at - nowAt
+    /*
+     * How long the whole wait was, so the ring has something to be a share
+     * of: from the adhan before this one to this one. Before the day's first
+     * adhan that is yesterday's Isha, which is not loaded, so the gap falls
+     * back to the longest the five ever leave between them.
+     */
+    const earlier = prayers.filter((x) => x.at <= nowAt)
+    const from = earlier.length
+      ? earlier[earlier.length - 1].at
+      : target.at - 8 * 60
+    const span = Math.max(1, (target.at - from) * 60)
+    const left = Math.max(0, target.at * 60 - nowSecs)
+
     return {
       label: target.slot.label,
-      hours: Math.floor(left / 60),
-      minutes: left % 60,
+      scene: target.slot.scene,
+      hours: Math.floor(left / 3600),
+      minutes: Math.floor((left % 3600) / 60),
+      seconds: left % 60,
+      through: Math.min(1, Math.max(0, (span - left) / span)),
     }
-  }, [day])
+  }, [day, now])
 
   const nextKey = useMemo(() => {
     if (!day) return null
-    const now = new Date()
     const nowAt = now.getHours() * 60 + now.getMinutes()
     const prayers = SLOTS.filter((s) => s.prayer)
       .map((s) => ({ key: s.key, at: toMinutes(day.timings[s.key]) }))
       .filter((x): x is { key: keyof PrayerTimings; at: number } => x.at != null)
     return (prayers.find((x) => x.at > nowAt) ?? prayers[0])?.key ?? null
-  }, [day])
+  }, [day, now])
+
+  const border = Platform.OS === 'android' ? StyleSheet.hairlineWidth : 1
 
   return (
-    <Screen pattern="star8">
-      <ScreenHeader title="مواقيت الصلاة" subtitle={placeLabel} />
+    <SettingsPage title="مواقيت الصلاة" subtitle={placeLabel}>
+      {loading ? <View style={s.state}><SkeletonList count={3} /></View> : null}
 
-      <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
-        {loading ? <SkeletonList count={3} /> : null}
-
-        {!loading && !day ? (
+      {!loading && !day ? (
+        <View style={s.state}>
           <EmptyState
             icon="wifi"
             tone="error"
             title="تعذّر جلب المواقيت"
             hint="تأكد من الاتصال بالإنترنت ثم أعد المحاولة."
           />
-        ) : null}
+        </View>
+      ) : null}
 
-        {day ? (
-          <>
-            {/* ── The next prayer, which is the question being asked ──── */}
-            {next ? (
-              <SurfaceCard padding={20} tone>
-                <Text style={[s.nextLabel, { color: colors.textSecondary }]}>
-                  الصلاة القادمة
-                </Text>
-                <Text
-                  style={[s.nextName, { color: colors.primary, fontSize: typography.title }]}
-                >
-                  {next.label}
-                </Text>
-                <Text style={[s.nextIn, { color: colors.textPrimary }]}>
-                  {next.hours > 0
-                    ? `بعد ${toArabicNum(next.hours)} ساعة و${toArabicNum(next.minutes)} دقيقة`
-                    : `بعد ${toArabicNum(next.minutes)} دقيقة`}
-                </Text>
-                {day.hijri ? (
-                  <Text style={[s.hijri, { color: colors.textSecondary }]}>
-                    {day.hijriMonth} · {day.gregorian}
+      {day ? (
+        <>
+          {/* ── The next prayer, which is the question being asked ──── */}
+          {next ? (
+            <View
+              style={[
+                s.hero,
+                glassCard.style,
+              ]}
+            >
+              <View style={s.nextRow}>
+                <CountdownRing
+                  progress={next.through}
+                  size={74}
+                  color={colors.secondary}
+                  track={alpha(colors.secondary, 0.18)}
+                />
+                <View style={s.flex}>
+                  <Text style={[s.nextLabel, { color: colors.textSecondary }]}>
+                    الصلاة القادمة
                   </Text>
-                ) : null}
-              </SurfaceCard>
-            ) : null}
-
-            {/* ── The day ──────────────────────────────────────────────── */}
-            <SurfaceCard padding={0}>
-              {SLOTS.map((slot, i) => {
-                const isNext = slot.key === nextKey
-                return (
-                  <View
-                    key={slot.key}
-                    style={[
-                      s.row,
-                      i < SLOTS.length - 1 ? { borderBottomColor: colors.separator } : null,
-                      i < SLOTS.length - 1 ? s.rowDivided : null,
-                      isNext ? { backgroundColor: alpha(colors.primary, 0.08) } : null,
-                    ]}
+                  <Text
+                    style={[s.nextName, { color: colors.primary, fontSize: typography.title }]}
                   >
-                    <Icon
-                      name={slot.icon}
-                      size={18}
-                      color={isNext ? colors.primary : colors.iconInactive}
-                    />
+                    {next.label}
+                  </Text>
+                  <Text style={[s.nextIn, { color: colors.textPrimary }]}>
+                    {next.hours > 0
+                      ? `بعد ${toArabicNum(next.hours)} ساعة و${toArabicNum(next.minutes)} دقيقة و${toArabicNum(next.seconds)} ثانية`
+                      : next.minutes > 0
+                        ? `بعد ${toArabicNum(next.minutes)} دقيقة و${toArabicNum(next.seconds)} ثانية`
+                        : `بعد ${toArabicNum(next.seconds)} ثانية`}
+                  </Text>
+                  {day.hijri ? (
+                    <Text style={[s.hijri, { color: colors.textSecondary }]}>
+                      {day.hijriMonth} · {day.gregorian}
+                    </Text>
+                  ) : null}
+                </View>
+                {/* The coming hour under its own arch. */}
+                <Icon name={next.scene} size={52} />
+              </View>
+            </View>
+          ) : null}
+
+          {/* ── The day ──────────────────────────────────────────────── */}
+          <SettingsGroup title="مواقيت اليوم">
+            {SLOTS.map((slot) => {
+              const isNext = slot.key === nextKey
+              return (
+                <SettingsRow
+                  key={slot.key}
+                  icon={slot.icon}
+                  iconColor={isNext ? colors.secondary : undefined}
+                  label={slot.label}
+                  desc={isNext ? 'الصلاة القادمة' : undefined}
+                  right={
                     <Text
                       style={[
-                        s.rowLabel,
+                        s.rowTime,
                         {
-                          color: slot.prayer ? colors.textPrimary : colors.textSecondary,
+                          color: isNext
+                            ? colors.secondary
+                            : slot.prayer ? colors.textPrimary : colors.textSecondary,
                           fontWeight: isNext ? '800' : '600',
                         },
                       ]}
                     >
-                      {slot.label}
-                    </Text>
-                    <Text
-                      style={[
-                        s.rowTime,
-                        { color: isNext ? colors.primary : colors.textPrimary },
-                      ]}
-                    >
                       {arabicClock(day.timings[slot.key])}
                     </Text>
-                  </View>
-                )
-              })}
-            </SurfaceCard>
+                  }
+                />
+              )
+            })}
+          </SettingsGroup>
 
-            {/* ── The night, for whoever stands in it ───────────────────── */}
-            {day.timings.Lastthird || day.timings.Imsak ? (
-              <SurfaceCard padding={16}>
-                {day.timings.Imsak ? (
-                  <View style={s.minorRow}>
-                    <Text style={[s.minorLabel, { color: colors.textSecondary }]}>الإمساك</Text>
-                    <Text style={[s.minorTime, { color: colors.textPrimary }]}>
-                      {arabicClock(day.timings.Imsak)}
-                    </Text>
-                  </View>
-                ) : null}
-                {day.timings.Lastthird ? (
-                  <View style={s.minorRow}>
-                    <Text style={[s.minorLabel, { color: colors.textSecondary }]}>
-                      الثلث الأخير من الليل
-                    </Text>
-                    <Text style={[s.minorTime, { color: colors.textPrimary }]}>
-                      {arabicClock(day.timings.Lastthird)}
-                    </Text>
-                  </View>
-                ) : null}
-              </SurfaceCard>
-            ) : null}
+          {/* ── The night, for whoever stands in it ───────────────────── */}
+          {day.timings.Lastthird || day.timings.Imsak ? (
+            <SettingsGroup title="الليل">
+              {day.timings.Imsak ? (
+                <SettingsRow icon="moon" label="الإمساك" value={arabicClock(day.timings.Imsak)} />
+              ) : null}
+              {day.timings.Lastthird ? (
+                <SettingsRow
+                  icon="compass"
+                  label="الثلث الأخير من الليل"
+                  value={arabicClock(day.timings.Lastthird)}
+                />
+              ) : null}
+            </SettingsGroup>
+          ) : null}
 
-            {/* ── What the times depend on ─────────────────────────────── */}
-            <SurfaceCard padding={0}>
-              <Chooser
-                icon="mosque"
-                label="المدينة"
-                value={placeLabel}
-                onPress={() => setPickPlace(true)}
-                divided
-              />
-              <Chooser
-                icon="settings"
-                label="طريقة الحساب"
-                value={methodLabel}
-                onPress={() => setPickMethod(true)}
-              />
-            </SurfaceCard>
-          </>
-        ) : null}
-      </ScrollView>
+          {/* ── What the times depend on ─────────────────────────────── */}
+          <SettingsGroup title="الإعدادات">
+            <SettingsRow
+              icon="mosque"
+              label="المدينة"
+              value={placeLabel}
+              onPress={() => setPickPlace(true)}
+            />
+            <SettingsRow
+              icon="settings"
+              label="طريقة الحساب"
+              value={methodLabel}
+              onPress={() => setPickMethod(true)}
+            />
+          </SettingsGroup>
+        </>
+      ) : null}
 
       <PickSheet
         visible={pickPlace}
@@ -278,40 +348,7 @@ export default function PrayerTimesScreen() {
         }))}
         onClose={() => setPickMethod(false)}
       />
-    </Screen>
-  )
-}
-
-function Chooser({
-  icon, label, value, onPress, divided = false,
-}: {
-  icon: IconName
-  label: string
-  value: string
-  onPress: () => void
-  divided?: boolean
-}) {
-  const { colors } = useTokens()
-  return (
-    <PressableScale onPress={onPress} haptic="Light" scaleTo={0.98}>
-      <View
-        style={[
-          s.chooser,
-          divided ? { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator } : null,
-        ]}
-      >
-        <Icon name={icon} size={18} color={colors.primary} />
-        <View style={s.flex}>
-          <Text style={[s.chooserLabel, { color: colors.textSecondary }]}>{label}</Text>
-          <Text style={[s.chooserValue, { color: colors.textPrimary }]} numberOfLines={1}>
-            {value}
-          </Text>
-        </View>
-        <View style={s.chevron}>
-          <Icon name="chevron" size={16} color={colors.textSecondary} />
-        </View>
-      </View>
-    </PressableScale>
+    </SettingsPage>
   )
 }
 
@@ -382,44 +419,17 @@ function PickSheet({
 }
 
 const s = StyleSheet.create({
-  body: { paddingHorizontal: 16, paddingBottom: 140, gap: 12 },
   flex: { flex: 1 },
+  state: { marginTop: 20 },
 
+  hero: { marginTop: 20, borderRadius: 18, padding: 18 },
+  nextRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   nextLabel: { fontSize: 12, fontWeight: '600', textAlign: 'center' },
   nextName: { fontWeight: '800', textAlign: 'center', marginTop: 4 },
   nextIn: { fontSize: 15, fontWeight: '700', textAlign: 'center', marginTop: 6 },
   hijri: { fontSize: 11, textAlign: 'center', marginTop: 10 },
 
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-  },
-  rowDivided: { borderBottomWidth: StyleSheet.hairlineWidth },
-  rowLabel: { flex: 1, fontSize: 15 },
-  rowTime: { fontSize: 16, fontWeight: '800' },
-
-  minorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 5,
-  },
-  minorLabel: { fontSize: 12 },
-  minorTime: { fontSize: 13, fontWeight: '700' },
-
-  chooser: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-  },
-  chooserLabel: { fontSize: 11, fontWeight: '600' },
-  chooserValue: { fontSize: 14, fontWeight: '700', marginTop: 2 },
-  chevron: { transform: [{ rotate: '90deg' }] },
+  rowTime: { fontSize: 15 },
 
   overlay: { flex: 1, justifyContent: 'flex-end' },
   sheet: {

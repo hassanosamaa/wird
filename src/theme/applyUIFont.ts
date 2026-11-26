@@ -1,5 +1,5 @@
 import React from 'react'
-import { Text, TextInput } from 'react-native'
+import { Platform, StyleSheet, Text, TextInput, type StyleProp, type TextStyle } from 'react-native'
 import { typography } from './tokens'
 
 /**
@@ -34,8 +34,36 @@ function withDefaultFamily(
   props: Record<string, unknown> | null | undefined
 ): Record<string, unknown> | null | undefined {
   if (!props || !isTextLike(type)) return props
+  /*
+   * Android's default "highQuality" line breaking measures some Arabic runs
+   * a hair narrower than it draws them, and a one-line label then loses its
+   * last letters to an ellipsis — "الف." for الفجر. The simple strategy
+   * measures what it draws. A component can still ask for another.
+   */
+  if (Platform.OS === 'android' && type === Text && props.textBreakStrategy == null) {
+    props = { ...props, textBreakStrategy: 'simple' }
+  }
   const style = (props as { style?: unknown }).style
+  const flat = (StyleSheet.flatten(style as StyleProp<TextStyle>) ?? {}) as TextStyle
+  /*
+   * Bold text gets the real SemiBold face. Asking Android for a bold weight
+   * of the Regular file makes it fake one: the line is measured at regular
+   * width and drawn wider, so the last word of a label is cut off.
+   */
+  if (!flat.fontFamily && isBold(flat.fontWeight)) {
+    return {
+      ...props,
+      style: [{ fontFamily: typography.arabicUIBold }, style, { fontWeight: 'normal' }],
+    }
+  }
   return { ...props, style: [{ fontFamily: typography.arabicUI }, style] }
+}
+
+function isBold(weight: TextStyle['fontWeight']): boolean {
+  if (weight == null) return false
+  if (weight === 'bold') return true
+  const n = Number(weight)
+  return Number.isFinite(n) && n >= 600
 }
 
 function wrap(mod: Record<string, unknown>, key: string): boolean {

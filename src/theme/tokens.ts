@@ -20,8 +20,15 @@ export interface ColorTokens {
   surfaceSolid: string   // opaque fallback for low-end devices
 
   // Borders
-  border: string
-  borderStrong: string
+  border: string        // the hairline between rows: a divider, never an outline
+  borderStrong: string  // a card's own edge
+  /**
+   * The edge of anything you can operate: a checkbox, an input, an outline
+   * button. Clears 3:1 against surface, surface2 and the page in all three
+   * themes. `border` and `borderStrong` do not, so they must never be used
+   * for this.
+   */
+  borderControl: string
 
   // Primary — Emerald
   primary: string
@@ -72,6 +79,13 @@ export interface ColorTokens {
   // Separator
   separator: string
 
+  /** A row while a thumb is on it. The only state that changes a surface. */
+  surfacePressed: string
+  /** A translucent gold ground behind an icon, or under a selected row. */
+  goldWash: string
+  /** The unplayed part of a waveform, and of any progress bar. */
+  waveTrack: string
+
   // Overlay (modal backdrop)
   overlay: string
 
@@ -86,6 +100,15 @@ export interface TypographyTokens {
   arabicUI: string
   arabicUIBold: string
   arabicQuran: string
+  /**
+   * Long-form Arabic reading that is not the Quran itself — a hadith, a
+   * chapter of Riyad as-Salihin, a du'a. `arabicQuran` is shaped for exact
+   * Uthmani verse text and renders anything else with missing or malformed
+   * glyphs; this is an ordinary book face instead.
+   */
+  arabicBook: string
+  /** The book face's own bold cut, for headings inside a reading page. */
+  arabicBookBold: string
   english: string
 
   // Scale
@@ -146,8 +169,8 @@ export interface ShadowTokens {
   sm: ShadowToken
   md: ShadowToken
   lg: ShadowToken
-  primary: ShadowToken   // emerald glow
-  secondary: ShadowToken // gold glow
+  primary: ShadowToken   // gold glow
+  secondary: ShadowToken // pale gold glow
 }
 
 // ── Motion ───────────────────────────────────────────────────────────────────
@@ -186,6 +209,13 @@ export const typography: TypographyTokens = {
   arabicUI: 'IBMPlexSansArabic-Regular',
   arabicUIBold: 'IBMPlexSansArabic-SemiBold',
   arabicQuran: 'UthmanicHafs',
+  /*
+   * Amiri's own regular cut — the general-purpose Naskh, not AmiriQuran —
+   * which is what printed hadith and fiqh books are set in. (The Quran faces
+   * are cut for exact Uthmani text only and break on ordinary prose.)
+   */
+  arabicBook: 'Amiri-Regular',
+  arabicBookBold: 'Amiri-Bold',
   english: 'Inter-Regular',
 
   display: 34,
@@ -237,100 +267,128 @@ const motion: MotionTokens = {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// LIGHT theme — warm ivory page, antique-gold accent
+// Nova — three grounds
+//
+// The values below are the Nova design system, which was built from this file
+// and now feeds back into it. Three things changed from the system that came
+// before, and each of them is a decision rather than a repaint:
+//
+//  - The page is ONE colour. `bgFrom`, `bgMid` and `bgTo` are identical, so
+//    the three-stop gradient every screen used to draw collapses to a flat
+//    fill. The arabesque behind it is still there, and still still.
+//  - The surfaces are OPAQUE and stepped — surface, surface2, surfacePressed.
+//    `glassBlurIntensity` is 0 and `glassHighlight` transparent, so the
+//    glassmorphism is gone: the blur cost real frames on the cheap Android
+//    phones this app is for, and a flat surface reads better in sunlight.
+//  - Control edges are their own token. `border` and `borderStrong` do not
+//    clear 3:1 against the surfaces they sit on, so they are dividers only;
+//    `borderControl` does clear it, and is what a checkbox or an input takes.
+//
+// Every text colour here clears 4.5:1 against every surface it is used on, in
+// all three themes — `textSecondary` included, so a reciter's name or a page
+// count is real information and not a decorative grey.
 // ─────────────────────────────────────────────────────────────────────────────
 
+// ── LIGHT · نهار — warm ivory, gold dark enough to carry text ───────────────
+
 const lightColors: ColorTokens = {
-  bgFrom: '#FEFCF6',
-  bgTo: '#F1EDE4',
-  bgMid: '#F9F7F0',
+  bgFrom: '#FDFBF5',
+  bgTo: '#FDFBF5',
+  bgMid: '#FDFBF5',
 
-  surface: 'rgba(255,255,255,0.75)',
-  surface2: 'rgba(255,255,255,0.52)',
-  surfaceSolid: '#FCF9F0',
+  surface: '#FFFFFF',
+  surface2: '#F4F0E6',
+  surfaceSolid: '#FFFFFF',
 
-  border: 'rgba(154,117,38,0.16)',
-  borderStrong: 'rgba(154,117,38,0.34)',
+  border: '#E5DFD1',
+  borderStrong: '#CDC3AB',
+  borderControl: '#8D8470',
 
-  // Deep antique gold — dark enough to carry label text on ivory.
-  primary: '#8A6A1C',
+  // Emerald is the action. Gold stayed the accent for a long time and did
+  // both jobs; now it keeps only the one it is good at — marking.
+  primary: '#8A6A1E',
   primaryLight: '#A8842C',
-  primaryGlow: '#A8842C',
+  primaryGlow: '#8A6A1E',
 
-  // Ornament gold — ayah markers, surah titles, bookmarks.
-  secondary: '#9A7726',
-  secondaryLight: '#B8913A',
+  secondary: '#A8842C',
+  secondaryLight: '#A8842C',
 
-  textPrimary: '#241C0C',
-  textSecondary: '#6B5E47',
-  textOnPrimary: '#FFFDF7',
-  textOnGlass: '#241C0C',
+  textPrimary: '#1A1510',
+  textSecondary: '#645C4E',
+  textOnPrimary: '#FDFDF8',
+  textOnGlass: '#1A1510',
 
   quranText: '#1C1608',
   quranPaper: '#FAF8F1',
   quranPaperBorder: 'rgba(154,117,38,0.22)',
   quranOrnament: '#9A7526',
 
-  glassBackground: 'rgba(255,255,255,0.72)',
-  glassBorder: 'rgba(154,117,38,0.18)',
-  glassHighlight: 'rgba(255,255,255,0.50)',
+  glassBackground: '#FFFFFF',
+  glassBorder: '#CDC3AB',
+  glassHighlight: 'transparent',
   glassTint: 'light',
-  glassBlurIntensity: 40,
+  glassBlurIntensity: 0,
 
-  tabBarBg: 'rgba(253,250,243,0.92)',
-  tabBarBorder: 'rgba(154,117,38,0.16)',
-  tabBarPill: '#8A6A1C',
+  tabBarBg: '#FFFFFF',
+  tabBarBorder: '#CDC3AB',
+  tabBarPill: '#8A6A1E',
 
-  success: '#2E7D4F',
-  warning: '#B45309',
+  success: '#856616',
+  warning: '#A14A07',
   error: '#B3261E',
 
   ayahHighlight: 'rgba(154,117,38,0.12)',
-  ayahHighlightBorder: 'rgba(154,117,38,0.30)',
+  ayahHighlightBorder: 'rgba(154,117,38,0.22)',
 
-  iconActive: '#8A6A1C',
-  iconInactive: '#A09576',
+  iconActive: '#8A6A1E',
+  iconInactive: '#645C4E',
 
-  separator: 'rgba(154,117,38,0.14)',
+  separator: '#E5DFD1',
   overlay: 'rgba(36,28,12,0.45)',
   starField: 'transparent',
+
+  surfacePressed: '#EAE4D6',
+  goldWash: 'rgba(133,102,22,0.12)',
+  waveTrack: '#DED7C6',
 }
 
 const lightShadows: ShadowTokens = {
   sm: {
     shadowColor: '#4A3A14',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.07,
-    shadowRadius: 6,
-    elevation: 2,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 2,
+    elevation: 1,
   },
   md: {
     shadowColor: '#4A3A14',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.10,
-    shadowRadius: 14,
-    elevation: 4,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 10,
+    elevation: 2,
   },
+  // Cast upward: everything that takes this — a bottom sheet, a toast, a
+  // menu — sits below the content it shadows.
   lg: {
     shadowColor: '#4A3A14',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.14,
-    shadowRadius: 20,
+    shadowOffset: { width: 0, height: -8 },
+    shadowOpacity: 0.16,
+    shadowRadius: 32,
     elevation: 8,
   },
   primary: {
-    shadowColor: '#8A6A1C',
+    shadowColor: '#8A6A1E',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.28,
-    shadowRadius: 10,
+    shadowOpacity: 0.25,
+    shadowRadius: 16,
     elevation: 4,
   },
   secondary: {
-    shadowColor: '#9A7726',
+    shadowColor: '#A8842C',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.28,
-    shadowRadius: 10,
-    elevation: 4,
+    shadowOpacity: 0.20,
+    shadowRadius: 12,
+    elevation: 3,
   },
 }
 
@@ -345,100 +403,102 @@ export const lightTheme: Theme = {
   isSepia: false,
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// DARK theme — near-black ground, illuminated gold
-// ─────────────────────────────────────────────────────────────────────────────
+// ── DARK · ليل — near-black ground, illuminated gold ────────────────────────
 
 const darkColors: ColorTokens = {
-  bgFrom: '#070708',
-  bgTo: '#141109',
-  bgMid: '#0D0C0A',
+  bgFrom: '#08080A',
+  bgTo: '#08080A',
+  bgMid: '#08080A',
 
-  surface: 'rgba(255,255,255,0.055)',
-  surface2: 'rgba(255,255,255,0.035)',
-  surfaceSolid: '#121110',
+  surface: '#131316',
+  surface2: '#1C1C20',
+  surfaceSolid: '#131316',
 
-  border: 'rgba(212,175,55,0.18)',
-  borderStrong: 'rgba(212,175,55,0.38)',
+  border: '#2A2A30',
+  borderStrong: '#3F3F49',
+  borderControl: '#6B6B78',
 
-  primary: '#D4AF37',
-  primaryLight: '#E7C963',
-  primaryGlow: '#D4AF37',
+  primary: '#E7C963',
+  primaryLight: '#F2DC95',
+  primaryGlow: '#E7C963',
 
-  // Pale champagne — reads as illumination against black.
-  secondary: '#E8D9A8',
-  secondaryLight: '#F2E8C4',
+  secondary: '#F3DFA0',
+  secondaryLight: '#F3DFA0',
 
-  textPrimary: '#F4F0E6',
-  textSecondary: '#9C9382',
-  textOnPrimary: '#0A0906',
-  textOnGlass: '#F4F0E6',
+  textPrimary: '#F5F1E8',
+  textSecondary: '#9C9488',
+  textOnPrimary: '#1A1206',
+  textOnGlass: '#F5F1E8',
 
   quranText: '#F8F3E6',
-  quranPaper: '#17150F',
+  quranPaper: '#15130E',
   quranPaperBorder: 'rgba(212,175,55,0.22)',
   quranOrnament: '#D4AF37',
 
-  glassBackground: 'rgba(255,255,255,0.06)',
-  glassBorder: 'rgba(212,175,55,0.20)',
-  glassHighlight: 'rgba(255,255,255,0.05)',
+  glassBackground: '#131316',
+  glassBorder: '#3F3F49',
+  glassHighlight: 'transparent',
   glassTint: 'dark',
-  glassBlurIntensity: 30,
+  glassBlurIntensity: 0,
 
-  tabBarBg: 'rgba(8,8,9,0.90)',
-  tabBarBorder: 'rgba(212,175,55,0.16)',
-  tabBarPill: '#D4AF37',
+  tabBarBg: '#131316',
+  tabBarBorder: '#3F3F49',
+  tabBarPill: '#E7C963',
 
-  success: '#4ADE80',
+  success: '#D4AF37',
   warning: '#FBBF24',
   error: '#F87171',
 
   ayahHighlight: 'rgba(212,175,55,0.14)',
-  ayahHighlightBorder: 'rgba(212,175,55,0.38)',
+  ayahHighlightBorder: 'rgba(212,175,55,0.22)',
 
-  iconActive: '#D4AF37',
-  iconInactive: '#6A6354',
+  iconActive: '#E7C963',
+  iconInactive: '#9C9488',
 
-  separator: 'rgba(212,175,55,0.12)',
+  separator: '#2A2A30',
   overlay: 'rgba(0,0,0,0.72)',
-  starField: 'rgba(255,255,255,0.025)',
+  starField: 'transparent',
+
+  surfacePressed: '#26262B',
+  goldWash: 'rgba(212,175,55,0.12)',
+  waveTrack: '#34343C',
 }
 
 const darkShadows: ShadowTokens = {
   sm: {
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.45,
-    shadowRadius: 6,
-    elevation: 3,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.50,
+    shadowRadius: 2,
+    elevation: 1,
   },
   md: {
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.55,
-    shadowRadius: 14,
-    elevation: 6,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.60,
+    shadowRadius: 10,
+    elevation: 3,
   },
   lg: {
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.65,
-    shadowRadius: 24,
-    elevation: 12,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: -8 },
+    shadowOpacity: 0.70,
+    shadowRadius: 32,
+    elevation: 10,
   },
   primary: {
-    shadowColor: '#D4AF37',
+    shadowColor: '#E7C963',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.40,
-    shadowRadius: 14,
-    elevation: 6,
+    shadowOpacity: 0.35,
+    shadowRadius: 16,
+    elevation: 4,
   },
   secondary: {
-    shadowColor: '#E8D9A8',
+    shadowColor: '#F3DFA0',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.30,
+    shadowOpacity: 0.25,
     shadowRadius: 12,
-    elevation: 5,
+    elevation: 3,
   },
 }
 
@@ -453,62 +513,107 @@ export const darkTheme: Theme = {
   isSepia: false,
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// SEPIA (Mushaf reading) theme — warm parchment, minimal distraction
-// ─────────────────────────────────────────────────────────────────────────────
+// ── SEPIA · ورق — parchment, for an hour with the mushaf ────────────────────
+//
+// Not a dimmer light theme: the lowest contrast of the three and still well
+// clear of 4.5:1, because reading for an hour is not the same as glancing at
+// a settings screen for a second.
 
 const sepiaColors: ColorTokens = {
-  bgFrom: '#F4F1E7',
-  bgTo: '#EAE4D8',
-  bgMid: '#EEEBDF',
+  bgFrom: '#F2EFE4',
+  bgTo: '#F2EFE4',
+  bgMid: '#F2EFE4',
 
-  surface: 'rgba(244,241,231,0.80)',
-  surface2: 'rgba(244,241,231,0.55)',
-  surfaceSolid: '#F4F1E7',
+  surface: '#FAF7EC',
+  surface2: '#EAE5D6',
+  surfaceSolid: '#FAF7EC',
 
-  border: 'rgba(160,130,80,0.25)',
-  borderStrong: 'rgba(120,90,40,0.30)',
+  border: '#D9D2BF',
+  borderStrong: '#BFB49A',
+  borderControl: '#857C66',
 
-  primary: '#7B5B2A',
-  primaryLight: '#9A7040',
-  primaryGlow: '#9A7040',
+  primary: '#7E601B',
+  primaryLight: '#9A7726',
+  primaryGlow: '#7E601B',
 
-  secondary: '#A67C3A',
-  secondaryLight: '#B8904E',
+  secondary: '#9A7726',
+  secondaryLight: '#9A7726',
 
-  textPrimary: '#2D1F0E',
-  textSecondary: '#6B5035',
-  textOnPrimary: '#F4F1E7',
-  textOnGlass: '#2D1F0E',
+  textPrimary: '#2B2416',
+  textSecondary: '#5F5540',
+  textOnPrimary: '#FDFAF0',
+  textOnGlass: '#2B2416',
 
-  quranText: '#1C1208',
-  quranPaper: '#F4EFE5',
-  quranPaperBorder: 'rgba(123,91,42,0.26)',
-  quranOrnament: '#7B5B2A',
+  quranText: '#241C0E',
+  quranPaper: '#F6F1E2',
+  quranPaperBorder: 'rgba(125,95,24,0.25)',
+  quranOrnament: '#7D5F18',
 
-  glassBackground: 'rgba(244,241,231,0.80)',
-  glassBorder: 'rgba(160,130,80,0.30)',
-  glassHighlight: 'rgba(255,240,200,0.30)',
+  glassBackground: '#FAF7EC',
+  glassBorder: '#BFB49A',
+  glassHighlight: 'transparent',
   glassTint: 'light',
-  glassBlurIntensity: 20,
+  glassBlurIntensity: 0,
 
-  tabBarBg: 'rgba(237,233,220,0.95)',
-  tabBarBorder: 'rgba(160,130,80,0.30)',
-  tabBarPill: '#7B5B2A',
+  tabBarBg: '#FAF7EC',
+  tabBarBorder: '#BFB49A',
+  tabBarPill: '#7E601B',
 
-  success: '#4A7C35',
-  warning: '#A06020',
-  error: '#A03020',
+  success: '#7D5F18',
+  warning: '#9C4A08',
+  error: '#A3221B',
 
-  ayahHighlight: 'rgba(123,91,42,0.12)',
-  ayahHighlightBorder: 'rgba(123,91,42,0.35)',
+  ayahHighlight: 'rgba(125,95,24,0.14)',
+  ayahHighlightBorder: 'rgba(125,95,24,0.25)',
 
-  iconActive: '#7B5B2A',
-  iconInactive: '#9A7C55',
+  iconActive: '#7E601B',
+  iconInactive: '#5F5540',
 
-  separator: 'rgba(120,90,40,0.15)',
-  overlay: 'rgba(45,31,14,0.50)',
+  separator: '#D9D2BF',
+  overlay: 'rgba(43,36,22,0.45)',
   starField: 'transparent',
+
+  surfacePressed: '#DED8C6',
+  goldWash: 'rgba(125,95,24,0.12)',
+  waveTrack: '#D2CAB4',
+}
+
+const sepiaShadows: ShadowTokens = {
+  sm: {
+    shadowColor: '#5A3A10',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.09,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  md: {
+    shadowColor: '#5A3A10',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.13,
+    shadowRadius: 10,
+    elevation: 2,
+  },
+  lg: {
+    shadowColor: '#5A3A10',
+    shadowOffset: { width: 0, height: -8 },
+    shadowOpacity: 0.17,
+    shadowRadius: 32,
+    elevation: 8,
+  },
+  primary: {
+    shadowColor: '#7E601B',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 16,
+    elevation: 4,
+  },
+  secondary: {
+    shadowColor: '#9A7726',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.20,
+    shadowRadius: 12,
+    elevation: 3,
+  },
 }
 
 export const sepiaTheme: Theme = {
@@ -516,13 +621,7 @@ export const sepiaTheme: Theme = {
   typography,
   spacing,
   radius,
-  shadows: {
-    sm: { shadowColor: '#5A3A10', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.10, shadowRadius: 6, elevation: 2 },
-    md: { shadowColor: '#5A3A10', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.13, shadowRadius: 14, elevation: 4 },
-    lg: { shadowColor: '#5A3A10', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.16, shadowRadius: 20, elevation: 8 },
-    primary: { shadowColor: '#7B5B2A', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.30, shadowRadius: 10, elevation: 4 },
-    secondary: { shadowColor: '#A67C3A', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.30, shadowRadius: 10, elevation: 4 },
-  },
+  shadows: sepiaShadows,
   motion,
   isDark: false,
   isSepia: true,

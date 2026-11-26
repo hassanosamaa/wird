@@ -1,6 +1,6 @@
-import React, { useCallback, useState } from 'react'
+import React, { useCallback, useRef, useState } from 'react'
 import {
-  ActivityIndicator,
+  Image,
   Platform,
   StyleSheet,
   Text,
@@ -15,15 +15,26 @@ import { alpha } from '@/theme/tokens'
 import { useLowEndDevice } from '@/hooks/useLowEndDevice'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { useTabBar } from '@/store/tabBar'
-import { Crescent, Icon } from '@/components/Icons'
+import { useFocus } from '@/store/focus'
+import { Icon } from '@/components/Icons'
+import { artFor } from '@/soundArt'
 import { RepeatSheet, type RepeatTarget } from '@/components/RepeatSheet'
 import { SURAH_NAMES } from '@/api'
 import { useAyahLoop, useAyatTiming } from '@/hooks/useAyatTiming'
 import { useAyahRepeat } from '@/store/ayahRepeat'
+import { useScrub } from '@/hooks/useScrub'
 
 
-function toArabicNum(n: number) {
+function toArabicNum(n: number | string) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
+}
+
+function clock(seconds: number): string {
+  if (!seconds || !isFinite(seconds) || seconds < 0) return toArabicNum('0:00')
+  const h = Math.floor(seconds / 3600)
+  const m = Math.floor((seconds % 3600) / 60)
+  const sec = String(Math.floor(seconds % 60)).padStart(2, '0')
+  return toArabicNum(h > 0 ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`)
 }
 
 export function GlobalPlayer() {
@@ -32,8 +43,11 @@ export function GlobalPlayer() {
   const { colors, radius, shadows } = useTokens()
   const lowEnd = useLowEndDevice()
   const tabBarHeight = useTabBar((st) => st.height)
+  const focus = useFocus((st) => st.on)
   const insets = useSafeAreaInsets()
   const segments = useSegments()
+  // Followed under the finger, and the audio moved once on letting go.
+  const seekBar = useScrub((f) => player.seek(f))
 
   /**
    * Whether a tab bar is actually on screen under this card.
@@ -108,11 +122,23 @@ export function GlobalPlayer() {
   const onLoopFinish = useCallback(() => setLoop(null), [setLoop])
   useAyahLoop(surahId, loop, setLoop, onLoopFinish)
 
+  // Focus mode means the page and nothing else, this bar included. The audio
+  // keeps playing; only its bar steps out of the way.
+  if (focus) return null
   if (!current) return null
+  // The audio page is the big version of this bar; both at once covered the
+  // page's own controls.
+  if (segments[0] === 'audio') return null
 
   const isLive = current.duration === 'مباشر'
 
   const borderWidth = Platform.OS === 'android' ? StyleSheet.hairlineWidth : 1
+  const art = artFor(current.slug)
+  const open = () => router.push(`/audio/${current.slug}`)
+
+
+  const WHITE = '#FFFFFF'
+  const SOFT = 'rgba(255,255,255,0.7)'
 
   return (
     <>
@@ -126,140 +152,99 @@ export function GlobalPlayer() {
             bottom: liftedBy + 6,
             borderRadius: radius.xl,
             borderWidth,
-            borderColor: colors.glassBorder,
-            overflow: 'hidden',
+            borderColor: 'rgba(255,255,255,0.18)',
             ...shadows.md,
           },
         ]}
       >
-        {/* Glass background */}
-        {!lowEnd ? (
-          <BlurView
-            intensity={colors.glassBlurIntensity}
-            tint={colors.glassTint}
-            style={StyleSheet.absoluteFill}
-          />
-        ) : null}
-        <View
-          style={[StyleSheet.absoluteFill, { backgroundColor: colors.glassBackground }]}
-        />
+        {/* Tinted by its own picture, blurred, like a lock-screen player. */}
+        <Image source={art} style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={lowEnd ? 12 : 40} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.42)' }]} />
 
-        {/* Progress bar */}
-        <View style={[s.barTrack, { backgroundColor: colors.separator }]}>
-          {!isLive && (
-            <View
-              style={[
-                s.barFill,
-                { width: `${player.progress * 100}%`, backgroundColor: colors.primary },
-              ]}
-            />
-          )}
-          {isLive && player.playing && (
-            <View style={[s.barFill, { width: '100%', backgroundColor: colors.secondary, opacity: 0.4 }]} />
-          )}
-        </View>
-
-        <View style={s.inner}>
-          {/* Track info */}
-          <TouchableOpacity
-            style={s.trackInfo}
-            onPress={() => {
-              if (!isLive) router.push(`/audio/${current.slug}`)
-            }}
-            activeOpacity={isLive ? 1 : 0.7}
-          >
-            <View
-              style={[
-                s.albumArt,
-                {
-                  backgroundColor: alpha(colors.primary, 0.12),
-                  borderColor: alpha(colors.secondary, 0.30),
-                },
-              ]}
-            >
-              <Crescent size={28} color={colors.secondary} />
-              {isLive && player.playing && (
-                <View style={[s.liveDot, { backgroundColor: colors.secondary }]} />
-              )}
-            </View>
-            <View style={s.trackText}>
-              <Text style={[s.trackTitle, { color: colors.textPrimary }]} numberOfLines={1}>
-                {current.title}
-              </Text>
-              <Text style={[s.trackSub, { color: colors.textSecondary }]} numberOfLines={1}>
-                {current.sheikh}
-              </Text>
-            </View>
+        <View style={s.top}>
+          <TouchableOpacity onPress={open} activeOpacity={0.8} style={s.artBox}>
+            <Image source={art} style={s.artImg} resizeMode="cover" />
+            {isLive && player.playing ? (
+              <View style={[s.liveDot, { backgroundColor: colors.error }]} />
+            ) : null}
           </TouchableOpacity>
 
-          {/* Controls */}
-          <View style={s.controls}>
-            {!isLive && !isRecitation && (
-              <TouchableOpacity onPress={player.prev} style={s.ctrlBtn}>
-                <Icon name="prev" size={20} color={colors.textSecondary} />
+          <View style={s.side}>
+            <View style={s.headRow}>
+              <TouchableOpacity onPress={open} activeOpacity={0.7} style={s.trackText}>
+                <Text style={[s.trackTitle, { color: WHITE }]} numberOfLines={1}>
+                  {current.title}
+                </Text>
+                <Text style={[s.trackSub, { color: SOFT }]} numberOfLines={1}>
+                  {isLive ? 'بث مباشر' : current.sheikh}
+                </Text>
               </TouchableOpacity>
-            )}
-            <TouchableOpacity
-              onPress={player.toggle}
-              style={[s.playBtn, { backgroundColor: colors.primary, ...shadows.primary }]}
-            >
-              <Icon name={player.playing ? 'pause' : 'play'} size={22} color={colors.textOnPrimary} />
-            </TouchableOpacity>
-            {!isLive && !isRecitation && (
-              <TouchableOpacity onPress={player.next} style={s.ctrlBtn}>
-                <Icon name="next" size={20} color={colors.textSecondary} />
+
+              {/* What is being repeated, and how many times are left. */}
+              {!isLive ? (
+                <TouchableOpacity
+                  onPress={() => setAskRepeat(true)}
+                  hitSlop={8}
+                  style={[
+                    s.chip,
+                    { backgroundColor: repeating ? alpha(colors.primary, 0.3) : 'rgba(255,255,255,0.14)' },
+                  ]}
+                >
+                  <Icon name="repeat" size={13} color={repeating ? colors.primaryLight : WHITE} />
+                  {repeating ? (
+                    <Text style={[s.chipText, { color: colors.primaryLight }]}>
+                      {toArabicNum(repeating.times) + '×'}
+                    </Text>
+                  ) : null}
+                </TouchableOpacity>
+              ) : null}
+
+              {/* Dismiss: the only way to be rid of the bar short of leaving. */}
+              <TouchableOpacity
+                onPress={() => { setLoop(null); player.stop() }}
+                hitSlop={10}
+                style={[s.chip, { backgroundColor: 'rgba(255,255,255,0.14)' }]}
+              >
+                <Icon name="x" size={13} color={WHITE} />
               </TouchableOpacity>
-            )}
+            </View>
+
+            <View style={s.controls}>
+              {!isLive ? (
+                <TouchableOpacity onPress={player.prev} hitSlop={8} style={s.ctrlBtn} accessibilityLabel="السابق">
+                  <View style={s.mirror}><Icon name="rewind" size={22} color={WHITE} /></View>
+                </TouchableOpacity>
+              ) : null}
+              <TouchableOpacity onPress={player.toggle} hitSlop={8} style={s.playBtn}>
+                <Icon name={player.playing ? 'pause' : 'play'} size={28} color={WHITE} />
+              </TouchableOpacity>
+              {!isLive ? (
+                <TouchableOpacity onPress={player.next} hitSlop={8} style={s.ctrlBtn} accessibilityLabel="التالي">
+                  <View style={s.mirror}><Icon name="forward" size={22} color={WHITE} /></View>
+                </TouchableOpacity>
+              ) : null}
+            </View>
           </View>
+        </View>
 
-          {/* Dismiss: the only way to be rid of the bar short of leaving. */}
-        <TouchableOpacity
-          onPress={() => { setLoop(null); player.stop() }}
-          hitSlop={10}
-          style={s.closeBtn}
-        >
-          <Icon name="x" size={16} color={colors.textSecondary} />
-        </TouchableOpacity>
-
-        {/* What is being repeated, and how many times are left. */}
+        {/* Where in it, and how long is left. A live stream has no length. */}
         {!isLive ? (
-          <TouchableOpacity
-            onPress={() => setAskRepeat(true)}
-            hitSlop={8}
-            style={[
-              s.rateBtn,
-              {
-                borderColor: repeating ? colors.primary : colors.border,
-                backgroundColor: repeating ? alpha(colors.primary, 0.12) : 'transparent',
-              },
-            ]}
-          >
-            <Icon
-              name="repeat"
-              size={13}
-              color={repeating ? colors.primary : colors.textSecondary}
-            />
-            <Text
-              style={[
-                s.rateText,
-                { color: repeating ? colors.primary : colors.textSecondary },
-              ]}
-            >
-              {repeating ? toArabicNum(repeating.times) + '×' : 'تكرار'}
-            </Text>
-          </TouchableOpacity>
-        ) : null}
-
-        {/* The live badge, where the save button used to be: saving a
-            recitation belongs on its own page, not on a bar that follows
-            the reader around. */}
-        {isLive ? (
-          <View style={s.liveTag}>
-            <View style={[s.liveDotSm, { backgroundColor: colors.primaryLight }]} />
-            <Text style={[s.liveTagText, { color: colors.primaryLight }]}>مباشر</Text>
+          <View style={s.progress}>
+            <View ref={seekBar.ref} style={s.barHit} {...seekBar.handlers}>
+              <View style={[s.barTrack, seekBar.drag != null && s.barTrackActive]}>
+                <View style={[s.barFill, { width: `${Math.min(100, (seekBar.shown ?? player.progress) * 100)}%` }]} />
+              </View>
+            </View>
+            <View style={s.times}>
+              <Text style={[s.time, { color: SOFT }]}>
+                {clock(seekBar.shown != null ? seekBar.shown * player.duration : player.currentTime)}
+              </Text>
+              <Text style={[s.time, { color: SOFT }]}>
+                {player.duration > 0 ? `‎-${clock(player.duration - player.currentTime)}` : ''}
+              </Text>
+            </View>
           </View>
         ) : null}
-        </View>
       </View>
 
       <RepeatSheet
@@ -282,70 +267,53 @@ const s = StyleSheet.create({
     right: 10,
     // Above the tab bar, below the settings panel.
     zIndex: 30,
+    overflow: 'hidden',
+    paddingHorizontal: 10,
+    paddingTop: 10,
+    paddingBottom: 6,
   },
-  barTrack: { height: 3 },
-  barFill: { height: '100%' },
-  inner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    gap: 8,
-  },
-  trackInfo: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    minWidth: 0,
-  },
-  albumArt: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  artBox: { width: 58, height: 58, borderRadius: 10, overflow: 'hidden' },
+  artImg: { width: 58, height: 58 },
   liveDot: {
     position: 'absolute',
-    top: -4,
-    right: -4,
+    top: 6,
+    right: 6,
     width: 10,
     height: 10,
     borderRadius: 5,
   },
-  trackText: { flex: 1, alignItems: 'flex-end' },
-  trackTitle: { fontSize: 13, fontWeight: '600', textAlign: 'right' },
-  trackSub: { fontSize: 11, textAlign: 'right' },
-  controls: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  ctrlBtn: { padding: 8 },
-  playBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  closeBtn: {
-    width: 30,
-    height: 30,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rateBtn: {
+  side: { flex: 1, minWidth: 0 },
+  headRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  trackText: { flex: 1, minWidth: 0 },
+  trackTitle: { fontSize: 14, fontWeight: '800', textAlign: 'left' },
+  trackSub: { fontSize: 11, marginTop: 1, textAlign: 'left' },
+  chip: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    minWidth: 42,
+    gap: 3,
+    minWidth: 24,
+    height: 24,
+    paddingHorizontal: 6,
+    borderRadius: 12,
   },
-  rateText: { fontSize: 12, fontWeight: '600' },
-  liveTag: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  liveDotSm: { width: 6, height: 6, borderRadius: 3 },
-  liveTagText: { fontSize: 11, fontWeight: '500' },
+  chipText: { fontSize: 11, fontWeight: '700' },
+  controls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 22,
+    marginTop: 0,
+  },
+  ctrlBtn: { padding: 4 },
+  playBtn: { width: 38, height: 32, alignItems: 'center', justifyContent: 'center' },
+  mirror: { transform: [{ scaleX: -1 }] },
+  progress: { marginTop: 4 },
+  barHit: { height: 16, justifyContent: 'center' },
+  barTrackActive: { height: 8, borderRadius: 4 },
+  barTrack: { height: 4, borderRadius: 2, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.25)' },
+  barFill: { position: 'absolute', top: 0, bottom: 0, start: 0, borderRadius: 3, backgroundColor: '#FFFFFF' },
+  times: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 2 },
+  time: { fontSize: 10, fontWeight: '600', fontVariant: ['tabular-nums'] },
 })

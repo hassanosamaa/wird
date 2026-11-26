@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
+import { confirmRemoveDownload } from '@/components/AppAlert'
 import {
   ActivityIndicator, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View,
 } from 'react-native'
@@ -46,6 +47,10 @@ interface Props {
   surahName: string
   onPick: (source: ListenSource) => void
   onClose: () => void
+}
+
+function toArabicPct(fraction: number) {
+  return String(Math.round(fraction * 100)).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]) + '٪'
 }
 
 function formatBytes(bytes: number) {
@@ -277,16 +282,26 @@ export function ListenSourceSheet({
                       <SmallBtn
                         icon="trash"
                         label="حذف التحميل"
-                        onPress={() => item && player.removeDownload(item.slug)}
+                        onPress={() => item && confirmRemoveDownload(item.title, () => player.removeDownload(item.slug))}
                       />
                     ) : (
-                      <SmallBtn
-                        icon="download"
-                        label={busy ? 'جارٍ التحميل' : 'تحميل السورة'}
-                        tone="primary"
-                        disabled={busy}
-                        onPress={() => { if (item) void player.download(item) }}
-                      />
+                      busy ? (
+                        // Under way: the same button stops it.
+                        <SmallBtn
+                          icon="x"
+                          label={progress != null && progress >= 0
+                            ? `إيقاف التحميل ${toArabicPct(progress)}`
+                            : 'إيقاف التحميل'}
+                          onPress={() => { if (item) player.cancelDownload(item.slug) }}
+                        />
+                      ) : (
+                        <SmallBtn
+                          icon="download"
+                          label="تحميل السورة"
+                          tone="primary"
+                          onPress={() => { if (item) void player.download(item) }}
+                        />
+                      )
                     )
                   ) : null}
                 </View>

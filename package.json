@@ -5,10 +5,12 @@
   "scripts": {
     "postinstall": "patch-package",
     "start": "expo start",
+    "dev": "expo start --dev-client",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
     "build:sounds": "node scripts/build-notification-sounds.mjs",
+    "build:reflect": "node scripts/build-reflect.mjs",
     "build:icons": "node scripts/build-app-icons.mjs"
   },
   "dependencies": {

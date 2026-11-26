@@ -1,6 +1,6 @@
-import React, { useCallback, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native'
-import { useRouter } from 'expo-router'
+import { useLocalSearchParams, useRouter } from 'expo-router'
 import { searchQuran } from '@/quranApi'
 import { SURAH_NAMES } from '@/api'
 import { Icon } from '@/components/Icons'
@@ -20,14 +20,15 @@ export default function QuranSearchScreen() {
   const router = useRouter()
   const { colors, radius, shadows, typography } = useTokens()
 
-  const [query, setQuery] = useState('')
+  const { q: asked } = useLocalSearchParams<{ q?: string }>()
+  const [query, setQuery] = useState(asked ?? '')
   const [results, setResults] = useState<any[]>([])
   const [loading, setLoading] = useState(false)
   const [searched, setSearched] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const handleSearch = useCallback(async () => {
-    const q = query.trim()
+  const handleSearch = useCallback(async (text?: string) => {
+    const q = (text ?? query).trim()
     if (q.length < 2) return
     setLoading(true)
     setError(null)
@@ -37,11 +38,17 @@ export default function QuranSearchScreen() {
       setResults(data?.matches ?? [])
       setSearched(true)
     } catch {
-      setError('تعذّر البحث. تحقق من الاتصال بالإنترنت.')
+      setError('البحث بدون إنترنت يعمل بعد تحميل المصحف من الإعدادات ← القراءة بدون إنترنت.')
     } finally {
       setLoading(false)
     }
   }, [query])
+
+  // Arriving from the surah list with a word already typed: search it at once.
+  useEffect(() => {
+    if (asked && asked.trim().length >= 2) void handleSearch(asked)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked])
 
   const renderItem = ({ item, index }: { item: any; index: number }) => {
     const surahNum = item.surah?.number
@@ -50,7 +57,7 @@ export default function QuranSearchScreen() {
     return (
       <Stagger index={index}>
         <PressableScale
-          onPress={() => router.push(`/quran/${surahNum}` as any)}
+          onPress={() => router.push(`/quran/${surahNum}?ayah=${item.numberInSurah}` as any)}
           haptic="Light"
           scaleTo={0.98}
         >
@@ -102,11 +109,11 @@ export default function QuranSearchScreen() {
             value={query}
             onChangeText={setQuery}
             placeholder="ابحث في كلمات القرآن…"
-            onSubmit={handleSearch}
+            onSubmit={() => handleSearch()}
             autoFocus
           />
         </View>
-        <PressableScale onPress={handleSearch} haptic="Medium" scaleTo={0.92}>
+        <PressableScale onPress={() => handleSearch()} haptic="Medium" scaleTo={0.92}>
           <View
             style={[
               s.searchBtn,
@@ -128,7 +135,7 @@ export default function QuranSearchScreen() {
       ) : null}
 
       {error && !loading ? (
-        <ErrorState message={error} onRetry={handleSearch} />
+        <ErrorState message={error} onRetry={() => handleSearch()} />
       ) : null}
 
       {!loading && !error ? (
@@ -184,11 +191,11 @@ const s = StyleSheet.create({
   },
   center: { paddingVertical: 60, alignItems: 'center', gap: 12 },
   loadingText: { fontSize: 13 },
-  count: { fontSize: 12, textAlign: 'right', paddingHorizontal: 20, marginBottom: 8 },
-  list: { paddingHorizontal: 16, paddingBottom: 140, gap: 10 },
+  count: { fontSize: 12, textAlign: 'start', paddingHorizontal: 20, marginBottom: 8 },
+  list: { paddingHorizontal: 16, paddingBottom: 200, gap: 10 },
   tagRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
   ayahTag: { paddingHorizontal: 8, paddingVertical: 3 },
   ayahTagText: { fontSize: 11, fontWeight: '600' },
   surahName: { fontSize: 14, fontWeight: '700' },
-  ayahText: { textAlign: 'right' },
+  ayahText: { textAlign: 'start' },
 })

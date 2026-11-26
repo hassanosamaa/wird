@@ -167,8 +167,8 @@ const s = StyleSheet.create({
   overlayText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600', textAlign: 'center' },
   overlaySub: { color: 'rgba(255,255,255,0.7)', fontSize: 11, textAlign: 'center' },
   body: { padding: 16, gap: 10 },
-  title: { fontWeight: '700', textAlign: 'right' },
-  hint: { fontSize: 12, marginTop: 6, textAlign: 'right', lineHeight: 20 },
+  title: { fontWeight: '700', textAlign: 'start' },
+  hint: { fontSize: 12, marginTop: 6, textAlign: 'start', lineHeight: 20 },
   liveBadge: {
     flexDirection: 'row',
     alignItems: 'center',

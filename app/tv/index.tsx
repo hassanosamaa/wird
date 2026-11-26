@@ -89,7 +89,7 @@ export default function LiveTVScreen() {
 }
 
 const s = StyleSheet.create({
-  list: { paddingHorizontal: 16, paddingBottom: 140, gap: 10 },
+  list: { paddingHorizontal: 16, paddingBottom: 200, gap: 10 },
   badge: {
     flexDirection: 'row',
     alignItems: 'center',

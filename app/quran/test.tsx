@@ -5,7 +5,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useLocalSearchParams } from 'expo-router'
 import {
-  getJuzAyahs, getJuzTajweed, getAyahTafsir, getQuranSurah,
+  getJuzAyahs, getAyahTafsir, getQuranSurah,
   juzOfHizb, juzOfQuarter, ayahBracket,
   type QuranJuzAyah,
 } from '@/quranApi'
@@ -38,7 +38,7 @@ const SCOPES: QuizScope[] = ['juz', 'hizb', 'rub']
  */
 const AS_PAGE: QuizMode[] = ['ayah', 'words']
 
-const MODES: QuizMode[] = ['ayah', 'words', 'listen', 'tajweed', 'tafsir']
+const MODES: QuizMode[] = ['ayah', 'words', 'listen', 'tafsir']
 
 export default function QuranTestScreen() {
   const { colors, radius, typography } = useTokens()
@@ -140,11 +140,6 @@ export default function QuranTestScreen() {
       const all = await getJuzAyahs(sourceJuz)
       const chosen = narrow(all, scope, hizb, rub)
 
-      let tajweedText: Record<number, string> = {}
-      if (mode === 'tajweed') {
-        // The marked-up edition of the same juz, keyed the same way.
-        tajweedText = await getJuzTajweed(sourceJuz)
-      }
 
       const seed = Date.now()
       setRevealed(new Set())
@@ -159,7 +154,7 @@ export default function QuranTestScreen() {
         return
       }
 
-      const qs = buildQuiz(mode, chosen, tajweedText, seed)
+      const qs = buildQuiz(mode, chosen, seed)
       if (!qs.length) {
         setError('لا توجد أسئلة في هذا النطاق. جرّب نطاقًا أوسع أو نوعًا آخر.')
       }
@@ -305,8 +300,7 @@ export default function QuranTestScreen() {
                     <Icon
                       name={m === 'ayah' ? 'book'
                         : m === 'words' ? 'textSize'
-                          : m === 'listen' ? 'headphones'
-                            : m === 'tajweed' ? 'palette' : 'school'}
+                          : m === 'listen' ? 'headphones' : 'school'}
                       size={17}
                       color={mode === m ? colors.primary : colors.textSecondary}
                     />
@@ -518,14 +512,12 @@ export default function QuranTestScreen() {
                 <Text
                   style={[
                     s.verse,
-                    mode === 'tajweed'
-                      ? { color: colors.textPrimary, fontSize: 20, lineHeight: 32 }
-                      : {
-                          color: colors.quranText,
-                          fontSize,
-                          lineHeight: fontSize * 2.1,
-                          fontFamily: typography.arabicQuran,
-                        },
+                    {
+                      color: colors.quranText,
+                      fontSize,
+                      lineHeight: fontSize * 2.1,
+                      fontFamily: typography.arabicQuran,
+                    },
                   ]}
                 >
                   {q.answer}
@@ -779,7 +771,7 @@ const s = StyleSheet.create({
   hearText: { fontSize: 15, fontWeight: '700' },
 
   answerLabel: { fontSize: 11, fontWeight: '800', marginBottom: 8, textAlign: 'center' },
-  tafsir: { fontSize: 14, lineHeight: 26, textAlign: 'right', writingDirection: 'rtl' },
+  tafsir: { fontSize: 14, lineHeight: 26, textAlign: 'left', writingDirection: 'rtl' },
 
   reveal: {
     flexDirection: 'row',

@@ -1,50 +1,67 @@
-import React, { useMemo, useRef } from 'react'
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { useLocalSearchParams } from 'expo-router'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { confirmRemoveDownload } from '@/components/AppAlert'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import {
+  I18nManager, Image, Platform, StyleSheet, Text, View,
+  type GestureResponderEvent,
+} from 'react-native'
+import { useLocalSearchParams, useRouter } from 'expo-router'
+import { StatusBar } from 'expo-status-bar'
+import { BlurView } from 'expo-blur'
+import { LinearGradient } from 'expo-linear-gradient'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { useDownloads } from '@/store/downloads'
-import { formatBytes } from '@/services/offlineAudio'
-import { Crescent, Icon } from '@/components/Icons'
+import { Icon, type IconName } from '@/components/Icons'
+import { DownloadRing } from '@/components/DownloadRing'
 import { PressableScale } from '@/components/PressableScale'
-import { GlassCard } from '@/components/GlassCard'
-import {
-  Screen, ScreenHeader, SurfaceCard, EmptyState,
-} from '@/components/ui'
-import { useTokens } from '@/theme/ThemeProvider'
+import { Screen, ScreenHeader, EmptyState } from '@/components/ui'
+import { ThemeScope, useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 import type { AudioItem } from '@/data'
+import { artFor } from '@/soundArt'
+import { lookupAudio } from '@/audioRegistry'
+import { useScrub } from '@/hooks/useScrub'
 
 function toArabicNum(n: number | string) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
 }
 
-function formatDuration(seconds: number): string {
-  if (!seconds || !isFinite(seconds)) return '—'
-  const m = Math.floor(seconds / 60)
-  const s = Math.floor(seconds % 60)
-  return toArabicNum(`${m}:${String(s).padStart(2, '0')}`)
+function clock(seconds: number): string {
+  if (!seconds || !isFinite(seconds) || seconds < 0) return toArabicNum('0:00')
+  const h = Math.floor(seconds / 3600)
+  const m = Math.floor((seconds % 3600) / 60)
+  const s = String(Math.floor(seconds % 60)).padStart(2, '0')
+  return toArabicNum(h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`)
 }
 
 /**
- * Detail view for a single track. The slug is resolved against live state —
- * the playing item, the queue, then the offline library — so it works for
- * recitations fetched from the API, not just a fixed catalogue.
+ * One recitation, shown the way a player on a phone's lock screen shows a
+ * song: its picture, blurred, filling the page; the same picture sharp in a
+ * card; the name, a thin bar to move through it, and the three buttons.
+ *
+ * Always in the dark scope — it is a picture behind it, and light ink on it.
  */
-/** Enough to read as a waveform, few enough to stay crisp on a phone. */
-const WAVE_BARS = 56
-
 export default function AudioDetailScreen() {
+  return (
+    <ThemeScope mode="dark">
+      <StatusBar style="light" />
+      <AudioDetail />
+    </ThemeScope>
+  )
+}
+
+function AudioDetail() {
   const { slug } = useLocalSearchParams<{ slug: string }>()
   const player = usePlayer()
-  const { colors, radius, shadows, typography } = useTokens()
+  const { colors, radius, typography } = useTokens()
   const downloads = useDownloads((s) => s.items)
 
   const item: AudioItem | null = useMemo(() => {
     if (player.current?.slug === slug) return player.current
-
     const fromQueue = player.queue.find((a) => a.slug === slug)
     if (fromQueue) return fromQueue
-
+    const opened = lookupAudio(slug)
+    if (opened) return opened.item
     const saved = downloads.find((d) => d.id === slug)
     if (saved) {
       return {
@@ -65,6 +82,31 @@ export default function AudioDetailScreen() {
     return null
   }, [slug, player.current, player.queue, downloads])
 
+  const insets = useSafeAreaInsets()
+  const router = useRouter()
+
+  /**
+   * Following the player to the next track. When what this page shows was
+   * playing and the player moves on — the next or previous button, or the
+   * track ending — the page moves with it rather than staying on the old one.
+   */
+  const shownWasPlaying = useRef(player.current?.slug === slug)
+  useEffect(() => {
+    const now = player.current?.slug
+    if (now && now !== slug && shownWasPlaying.current) {
+      router.setParams({ slug: now })
+      return
+    }
+    shownWasPlaying.current = now === slug
+  }, [player.current?.slug, slug, router])
+  const [area, setArea] = useState({ w: 0, h: 0 })
+  const [availH, setAvailH] = useState(0)
+  const [restH, setRestH] = useState(0)
+
+  // The finger is followed on the bar and the audio moved once, on letting go.
+  const seekBar = useScrub((f) => { if (player.current?.slug === slug) player.seek(f) })
+  const volBar = useScrub((f) => player.setVolume(f), true)
+
   if (!item) {
     return (
       <Screen>
@@ -78,261 +120,313 @@ export default function AudioDetailScreen() {
     )
   }
 
+  const art = artFor(item.slug)
   const isCurrent = player.current?.slug === slug
   const isPlaying = isCurrent && player.playing
-  const savedEntry = downloads.find((d) => d.id === item.slug)
-  const isDownloaded = Boolean(savedEntry)
+  const isDownloaded = downloads.some((d) => d.id === item.slug)
   const dlProgress = player.downloading.get(item.slug)
   const isDownloading = dlProgress !== undefined
 
-  const queueIndex = player.queue.findIndex((a) => a.slug === slug)
+  const duration = isCurrent ? player.duration : 0
+  const elapsed = isCurrent ? player.currentTime : 0
+  const progress = isCurrent ? player.progress : 0
 
-  /**
-   * The bars behind the progress.
-   *
-   * Drawn from the track's id, not from the audio. Real peaks mean decoding
-   * the whole file, which is minutes of work for a recitation and not possible
-   * at all over a stream — so this is a shape, the same shape every time for a
-   * given recitation. It shows where you are, not what is loud.
-   */
-  const bars = useMemo(() => {
-    let h = 2166136261
-    for (let i = 0; i < item.slug.length; i++) {
-      h = Math.imul(h ^ item.slug.charCodeAt(i), 16777619) >>> 0
-    }
-    const next = () => {
-      h = (Math.imul(h, 1664525) + 1013904223) >>> 0
-      return h / 4294967296
-    }
-    return Array.from({ length: WAVE_BARS }, (_, i) => {
-      // A gentle arc under the noise, so it reads as one recitation rather
-      // than a flat band of static.
-      const arc = 0.55 + 0.45 * Math.sin((i / (WAVE_BARS - 1)) * Math.PI)
-      return Math.max(0.16, Math.min(1, (0.3 + 0.7 * next()) * arc))
-    })
-  }, [item.slug])
 
-  /** Width of the bar, so a touch along it can be read as a fraction. */
-  const trackW = useRef(0)
-  const seekAt = (x: number) => {
-    if (trackW.current <= 0) return
-    player.seek(Math.max(0, Math.min(1, x / trackW.current)))
+  const isLive = item.duration === 'مباشر'
+
+  const togglePlay = () => {
+    if (isCurrent) { player.toggle(); return }
+    const queue = lookupAudio(item.slug)?.queue
+      ?? (player.queue.some((a) => a.slug === item.slug) ? player.queue : undefined)
+    player.play(item, queue)
   }
 
-  /**
-   * What is left after the clear-out.
-   *
-   * The rest — how long it runs, how large the file is, where it sits in
-   * the queue, which surah number it is, whether it is saved — was a grid
-   * of six cells repeating what the title, the progress bar and the save
-   * button already say in place.
-   */
-  const meta: [string, string][] = [
-    ['المُلقي', item.sheikh || '—'],
-  ]
-
   return (
-    <Screen>
-      <ScreenHeader title={item.title} subtitle={item.sheikh} />
+    <Screen
+      pattern={false}
+      backdrop={
+        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          <Image source={art} style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={28} />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: alpha('#000000', 0.45) }]} />
+        </View>
+      }
+    >
+      <ScreenHeader title="" />
 
-      <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
-        <GlassCard padding={20} style={s.hero}>
+      {/* No scrolling: the card is the height of the screen below the header. */}
+      <View
+        style={[s.content, { paddingBottom: insets.bottom + 12 }]}
+        onLayout={(e) => setAvailH(e.nativeEvent.layout.height - 4 - (insets.bottom + 12))}
+      >
+        <View
+          style={[
+            s.card,
+            {
+              borderRadius: radius.xl * 1.6,
+              borderColor: alpha('#FFFFFF', 0.22),
+            },
+          ]}
+        >
+          {/* Frosted glass: the blurred picture behind shows through a pale
+              tint, with a lit top edge. iOS blurs live; Android's live blur
+              needs more native setup than an update can carry, and over an
+              already-blurred backdrop the tint reads the same. */}
+          {Platform.OS === 'ios' ? (
+            <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} />
+          ) : null}
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: alpha('#FFFFFF', 0.08) }]} />
+          <LinearGradient
+            colors={[alpha('#FFFFFF', 0.16), alpha('#FFFFFF', 0)]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 0.6, y: 0.6 }}
+            style={StyleSheet.absoluteFill}
+            pointerEvents="none"
+          />
+          {/* The picture is the same square the bar below shows, as large as
+              the space the rest leaves allows, and centred in it. */}
           <View
-            style={[
-              s.coverArt,
-              {
-                borderRadius: radius.xl,
-                backgroundColor: alpha(colors.secondary, 0.1),
-                borderColor: alpha(colors.secondary, 0.3),
-              },
-            ]}
+            style={s.artArea}
+            onLayout={(e) => setArea({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
           >
-            <Crescent size={72} color={colors.secondary} />
+            {area.w > 0 ? (() => {
+              // A square, the card's full width — unless the screen is too
+              // short for that, when it gives way so nothing needs scrolling.
+              const room = availH > 0 && restH > 0 ? availH - restH : area.w
+              const side = Math.floor(Math.max(140, Math.min(area.w, room)))
+              const box = { width: side, height: side }
+              return (
+                <View style={[s.art, { ...box, borderRadius: radius.xl }]}>
+                  {/* Sized in pixels rather than absoluteFill or percentages:
+                      on Android the image grew past the box and pinned to its
+                      top corner, which showed only a blurry slice of it. */}
+                  <Image source={art} style={box} resizeMode="cover" />
+                </View>
+              )
+            })() : null}
           </View>
 
-          <Text style={[s.title, { color: colors.textPrimary, fontSize: typography.title }]}>
-            {item.title}
-          </Text>
-          <Text style={[s.sheikh, { color: colors.textSecondary }]}>{item.sheikh}</Text>
-
-          {/* Progress, when this is the playing track */}
-          {isCurrent && player.duration > 0 ? (
-            <View style={s.progressWrap}>
-              {/*
-                The bar is the control, not a readout.
-               *
-               * It showed the position and offered no way to change it, so a
-               * long recitation could only be moved through by waiting. The
-               * whole row is the target rather than a thumb: a four-point
-               * line is not something to catch hold of with a finger.
-               */}
-              <View
-                style={s.seekArea}
-                onLayout={(e) => { trackW.current = e.nativeEvent.layout.width }}
-                onStartShouldSetResponder={() => true}
-                onMoveShouldSetResponder={() => true}
-                onResponderGrant={(e) => seekAt(e.nativeEvent.locationX)}
-                onResponderMove={(e) => seekAt(e.nativeEvent.locationX)}
+          {/* Everything under the picture, measured so the picture knows how much room is left. */}
+          <View style={s.below} onLayout={(e) => setRestH(Math.round(e.nativeEvent.layout.height) + 36 + 4)}>
+          {/* ── Name, and the save button where a lock screen puts its output switch ── */}
+          <View style={s.infoRow}>
+            <View style={s.flex}>
+              <Text style={[s.kicker, { color: colors.textSecondary }]}>
+                {isLive ? '● بث مباشر' : item.category === 'quran' ? 'تلاوة' : 'استماع'}
+              </Text>
+              <Text
+                style={[s.title, { color: colors.textPrimary, fontSize: typography.title }]}
+                numberOfLines={1}
               >
-                {bars.map((height, i) => (
-                  <View
-                    key={i}
-                    style={[
-                      s.waveBar,
-                      {
-                        height: `${height * 100}%`,
-                        backgroundColor: i / WAVE_BARS <= player.progress
-                          ? colors.primary
-                          : alpha(colors.textSecondary, 0.3),
-                      },
-                    ]}
-                  />
-                ))}
-              </View>
-              <View style={s.progressRow}>
-                <Text style={[s.progressTime, { color: colors.textSecondary }]}>
-                  {formatDuration(player.duration)}
+                {item.title}
+              </Text>
+              {item.sheikh ? (
+                <Text style={[s.sheikh, { color: colors.textPrimary }]} numberOfLines={1}>
+                  {item.sheikh}
                 </Text>
-                <View style={s.flex} />
-                <Text style={[s.progressTime, { color: colors.textSecondary }]}>
-                  {formatDuration(player.currentTime)}
-                </Text>
-              </View>
+              ) : null}
             </View>
-          ) : null}
 
-          {/* Icons alone: the shapes say it, and the words were taking a whole
-              row to repeat them. */}
-          <View style={s.actions}>
-            <PressableScale
-              onPress={() =>
-                isDownloaded ? player.removeDownload(item.slug) : player.download(item)
-              }
-              disabled={isDownloading}
-              haptic="Light"
-              scaleTo={0.9}
-            >
-              <View
-                style={[
-                  s.roundBtn,
-                  {
-                    borderColor: isDownloaded ? alpha(colors.success, 0.45) : colors.border,
-                    backgroundColor: isDownloaded ? alpha(colors.success, 0.1) : colors.surface,
-                  },
-                ]}
+            {isLive ? null : item.asset == null && isDownloading ? (
+              // Under way: the ring fills as it arrives, and tapping it stops it.
+              <View style={s.saveBtn}>
+                <View style={s.center}>
+                  <DownloadRing
+                    progress={dlProgress}
+                    size={32}
+                    color={colors.textPrimary}
+                    onCancel={() => player.cancelDownload(item.slug)}
+                  />
+                  {dlProgress >= 0 ? (
+                    <Text style={[s.dlPct, { color: colors.textSecondary }]}>
+                      {toArabicNum(Math.round(dlProgress * 100))}٪
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+            ) : item.asset == null ? (
+              <PressableScale
+                onPress={() => (isDownloaded
+                  ? confirmRemoveDownload(item.title, () => player.removeDownload(item.slug))
+                  : player.download(item))}
+                haptic="Light"
+                scaleTo={0.9}
+                accessibilityLabel={isDownloaded ? 'حذف التحميل' : 'تحميل'}
               >
-                {isDownloading ? (
-                  <ActivityIndicator size="small" color={colors.primary} />
-                ) : (
+                <View style={s.saveBtn}>
                   <Icon
-                    name={isDownloaded ? 'trash' : 'download'}
-                    size={18}
+                    name={isDownloaded ? 'check' : 'download'}
+                    size={24}
                     color={isDownloaded ? colors.success : colors.textPrimary}
                   />
-                )}
+                </View>
+              </PressableScale>
+            ) : (
+              <View style={s.saveBtn}>
+                <Icon name="check" size={24} color={colors.success} />
               </View>
-            </PressableScale>
-
-            <PressableScale
-              onPress={() => (isCurrent ? player.toggle() : player.play(item, player.queue))}
-              haptic="Medium"
-              scaleTo={0.93}
-            >
-              <View
-                style={[s.playBtn, { backgroundColor: colors.primary, ...shadows.primary }]}
-              >
-                <Icon
-                  name={isPlaying ? 'pause' : 'play'}
-                  size={28}
-                  color={colors.textOnPrimary}
-                />
-              </View>
-            </PressableScale>
+            )}
           </View>
 
-          {/* The percentage has nowhere to sit on a round button. */}
-          {isDownloading && dlProgress >= 0 ? (
-            <Text style={[s.dlProgress, { color: colors.textSecondary }]}>
-              {toArabicNum(Math.round(dlProgress * 100))}٪
+          {/* ── Where in it: a thin line, the whole row is the target ── */}
+          {/* A live stream has no length to move through. */}
+          {isLive ? null : (<>
+          <View
+            ref={seekBar.ref}
+            style={s.seekArea}
+            {...seekBar.handlers}
+            pointerEvents={isCurrent ? 'auto' : 'none'}
+          >
+            <Bar value={seekBar.shown ?? progress} active={seekBar.drag != null} />
+          </View>
+          <View style={s.timeRow}>
+            <Text style={[s.time, { color: colors.textSecondary }]}>
+              {clock(seekBar.shown != null ? seekBar.shown * duration : elapsed)}
             </Text>
-          ) : null}
-        </GlassCard>
+            <Text style={[s.time, { color: colors.textSecondary }]}>
+              {/* The mark keeps the minus on the left of the digits in an Arabic line. */}
+              {duration > 0 ? `‎-${clock(duration - elapsed)}` : item.duration && item.duration !== '--:--' ? toArabicNum(item.duration) : ''}
+            </Text>
+          </View>
+          </>)}
 
-        <View style={s.metaGrid}>
-          {meta.map(([k, v]) => (
-            <View key={k} style={s.metaCell}>
-              <SurfaceCard padding={12} flat>
-                <Text style={[s.metaKey, { color: colors.textSecondary }]}>{k}</Text>
-                <Text style={[s.metaVal, { color: colors.textPrimary }]} numberOfLines={1}>
-                  {v}
-                </Text>
-              </SurfaceCard>
+          {/* ── Back, play, forward ── */}
+          <View style={s.controls}>
+            {isLive ? null : (
+              <Control icon="rewind" label="السابق" onPress={player.prev} />
+            )}
+            <PressableScale
+              onPress={togglePlay}
+              haptic="Medium"
+              scaleTo={0.9}
+              accessibilityLabel={isPlaying ? 'إيقاف مؤقت' : 'تشغيل'}
+            >
+              <View style={s.playBtn}>
+                <Icon name={isPlaying ? 'pause' : 'play'} size={48} color={colors.textPrimary} />
+              </View>
+            </PressableScale>
+            {isLive ? null : (
+              <Control icon="forward" label="التالي" onPress={player.next} />
+            )}
+          </View>
+
+          {/* ── Volume ── */}
+          <View style={s.volumeRow}>
+            <Icon name="volumeLow" size={20} color={colors.textPrimary} />
+            <View
+              ref={volBar.ref}
+              style={s.volumeArea}
+              {...volBar.handlers}
+            >
+              <Bar value={volBar.shown ?? player.volume} active={volBar.drag != null} small />
             </View>
-          ))}
+            <Icon name="volumeHigh" size={20} color={colors.textPrimary} />
+          </View>
+          </View>
         </View>
-      </ScrollView>
+      </View>
     </Screen>
   )
+
+  /**
+   * A slider bar: a pale track, the part done filled in the accent from where
+   * an Arabic line starts (the right), and a round knob riding its end. Under
+   * a finger it thickens and the knob grows.
+   */
+  function Bar({ value, active, small = false }: { value: number; active: boolean; small?: boolean }) {
+    const pct = `${Math.max(0, Math.min(100, value * 100))}%` as const
+    const h = active ? 8 : small ? 4 : 5
+    const knob = active ? 18 : small ? 10 : 13
+    const tint = small ? colors.textPrimary : colors.primary
+    return (
+      <View style={{ height: knob, justifyContent: 'center' }}>
+        <View style={[s.track, { height: h, borderRadius: h / 2, backgroundColor: alpha('#FFFFFF', 0.2) }]}>
+          <View style={[s.fill, { width: pct, borderRadius: h / 2, backgroundColor: tint }]} />
+        </View>
+        <View
+          style={[
+            s.knob,
+            {
+              width: knob,
+              height: knob,
+              borderRadius: knob / 2,
+              start: pct,
+              marginStart: -knob / 2,
+              backgroundColor: '#FFFFFF',
+              borderColor: tint,
+              borderWidth: small ? 0 : 2,
+            },
+          ]}
+        />
+      </View>
+    )
+  }
+
+  function Control({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+    return (
+      <PressableScale
+        onPress={onPress}
+        haptic="Light"
+        scaleTo={0.88}
+        disabled={!isCurrent}
+        accessibilityLabel={label}
+      >
+        <View style={[s.skipBtn, { opacity: isCurrent ? 1 : 0.4 }]}>
+          {/* Mirrored, so "back" points the way an Arabic line runs back. */}
+          <View style={s.mirror}>
+            <Icon name={icon} size={40} color={colors.textPrimary} />
+          </View>
+        </View>
+      </PressableScale>
+    )
+  }
 }
 
 const s = StyleSheet.create({
-  content: { paddingBottom: 150 },
-  hero: { marginTop: 0, alignItems: 'center' },
+  // The card sits in the middle of the screen at its own height, as on a lock screen.
+  content: { flex: 1, paddingHorizontal: 20, paddingTop: 4, justifyContent: 'center' },
   flex: { flex: 1 },
-  coverArt: {
-    width: 132,
-    height: 132,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  title: { fontWeight: '700', textAlign: 'center' },
-  sheikh: { fontSize: 13, marginTop: 4 },
+  center: { alignItems: 'center' },
+  card: { padding: 18, gap: 4, overflow: 'hidden', borderWidth: 1 },
+  // Inside the card's padding of 18 on every side, so the frame round it is even.
+  artArea: { alignItems: 'center' },
+  below: { gap: 4 },
+  art: { overflow: 'hidden' },
+  artImg: { width: '100%', height: '100%' },
 
-  progressWrap: { alignSelf: 'stretch', marginTop: 18 },
-  // The bars are the control, so the row is as tall as a finger needs.
-  seekArea: {
-    height: 54,
+  infoRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 },
+  kicker: { fontSize: 13 },
+  title: { fontWeight: '800', marginTop: 2 },
+  sheikh: { fontSize: 17, marginTop: 2 },
+  saveBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  dlPct: { fontSize: 10, marginTop: 2 },
+
+  seekArea: { height: 26, justifyContent: 'center', marginTop: 6 },
+  track: { overflow: 'hidden' },
+  // 'start' is what lands on the right of the screen here: under the forced
+  // Arabic layout 'right' itself is swapped to the left. The finger is read
+  // from the bar's real right edge on screen, in useScrub.
+  fill: { position: 'absolute', top: 0, bottom: 0, start: 0 },
+  knob: {
+    position: 'absolute',
+    shadowColor: '#000',
+    shadowOpacity: 0.35,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 3,
+  },
+  timeRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 2 },
+  time: { fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
+
+  controls: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-around',
+    marginTop: 6,
   },
-  waveBar: { flex: 1, marginHorizontal: 1, borderRadius: 1.5, minHeight: 3 },
-  progressRow: { flexDirection: 'row', marginTop: 4 },
-  progressTime: { fontSize: 11 },
+  skipBtn: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
+  playBtn: { width: 68, height: 68, alignItems: 'center', justifyContent: 'center' },
+  mirror: { transform: [{ scaleX: -1 }] },
 
-  actions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 22,
-    marginTop: 20,
-  },
-  playBtn: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  roundBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  dlProgress: { fontSize: 11, fontWeight: '600', marginTop: 10 },
-
-  metaGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingHorizontal: 16,
-    marginTop: 14,
-    gap: 8,
-  },
-  metaCell: { width: '48%', flexGrow: 1 },
-  metaKey: { fontSize: 11, textAlign: 'right' },
-  metaVal: { fontSize: 13, fontWeight: '600', textAlign: 'right', marginTop: 2 },
+  volumeRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8 },
+  volumeArea: { flex: 1, height: 28, justifyContent: 'center' },
 })

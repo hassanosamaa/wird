@@ -4,8 +4,7 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import {
-  readOfflineJuz, readOfflineJuzTajweed, readOfflineSurah, readOfflineTafsir,
-  readOfflineTajweed,
+  readOfflineJuz, readOfflineSurah, readOfflineTafsir, searchOfflineQuran,
 } from '@/services/offlineQuran'
 
 const BASE = 'https://api.alquran.cloud/v1'
@@ -136,31 +135,6 @@ export async function getQuranSurah(surahId: number): Promise<QuranSurah> {
   return normaliseSurah(r.data)
 }
 
-/**
- * The same surah in the tajweed edition, where each verse carries the rules of
- * recitation as bracket markup — see `src/tajweed.ts` for the notation.
- *
- * Returned keyed by ayah number rather than as a surah: the reader already
- * holds the Uthmani text, and everything but the glyphs — timing, bookmarks,
- * sharing, search — goes on reading from that. This is only the ink.
- *
- * Unlike quran-uthmani this edition does not repeat the Bismillah onto the
- * opening verse, so there is nothing to trim off the front.
- */
-export async function getSurahTajweed(surahId: number): Promise<Record<number, string>> {
-  const stored = await readOfflineTajweed(surahId)
-  if (stored) return stored
-
-  const r = await get<{ data: QuranSurah }>(
-    `${BASE}/surah/${surahId}/quran-tajweed`,
-    60 * 60_000
-  )
-  const byAyah: Record<number, string> = {}
-  for (const a of r.data.ayahs) {
-    byAyah[a.numberInSurah] = a.text.replace(/^\uFEFF/u, '')
-  }
-  return byAyah
-}
 
 /** An ayah pulled from a juz, which spans surahs and so carries its own. */
 export interface QuranJuzAyah extends QuranAyah {
@@ -193,19 +167,6 @@ export async function getJuzAyahs(juz: number): Promise<QuranJuzAyah[]> {
   }))
 }
 
-/** The same juz in the tajweed edition, keyed by global ayah number. */
-export async function getJuzTajweed(juz: number): Promise<Record<number, string>> {
-  const stored = await readOfflineJuzTajweed(juz)
-  if (stored && Object.keys(stored).length) return stored
-
-  const r = await get<{ data: { ayahs: { number: number; text: string }[] } }>(
-    `${BASE}/juz/${juz}/quran-tajweed`,
-    60 * 60_000
-  )
-  const out: Record<number, string> = {}
-  for (const a of r.data?.ayahs ?? []) out[a.number] = a.text.replace(/^﻿/u, '')
-  return out
-}
 
 /** The eight quarters of a juz, as hizb-quarter numbers (1-240). */
 export function juzOfHizb(hizb: number): number {
@@ -274,6 +235,9 @@ export async function searchQuran(
   query: string,
   surahId?: number
 ): Promise<QuranSearchResult> {
+  // With the Quran downloaded the search never needs the network.
+  const local = await searchOfflineQuran(query, surahId)
+  if (local) return local
   const scope = surahId ? String(surahId) : 'all'
   const q = encodeURIComponent(query)
   const r = await get<{ data: QuranSearchResult }>(

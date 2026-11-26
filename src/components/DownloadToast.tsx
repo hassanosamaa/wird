@@ -93,5 +93,5 @@ const s = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
-  text: { flex: 1, fontSize: 13, textAlign: 'right', fontWeight: '600' },
+  text: { flex: 1, fontSize: 13, textAlign: 'start', fontWeight: '600' },
 })

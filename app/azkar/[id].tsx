@@ -1,29 +1,94 @@
-import React from 'react'
-import { FlatList, StyleSheet, Text, View } from 'react-native'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { AppState, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
-import { getAzkarDetail, type AzkarItem } from '@/api'
+import {
+  getAzkarDetail, getPrayerDay, AZKAR_MORNING_ID, AZKAR_EVENING_ID,
+  AZKAR_MORNING_TITLE, AZKAR_EVENING_TITLE, type AzkarItem,
+} from '@/api'
+import { usePrayerSettings } from '@/store/prayer'
+import { marksOf } from '@/prayers'
+import {
+  hourState, MORNING_HOURS, EVENING_HOURS, type AzkarHour,
+} from '@/azkarHours'
 import { useApi } from '@/hooks/useApi'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { Icon } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
 import {
-  Screen, ScreenHeader, HeaderAction, SurfaceCard, SkeletonList, ErrorState,
+  HeaderAction, SkeletonList, ErrorState,
   EmptyState, Stagger,
 } from '@/components/ui'
+import { CoverListPage, useGlass } from '@/components/CoverPage'
+import { playlistHeroHeight } from '@/components/Playlist'
+
+const COVER = require('../../assets/bgSounds/azkarDuasBg.jpg')
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 import type { AudioItem } from '@/data'
 import { useAzkarProgress } from '@/store/azkarProgress'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { ZikrRow } from '@/components/ZikrRow'
 
 function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
 }
 
+/**
+ * One continuous reading of the whole set, in place of the per-dhikr clips
+ * stitched together below — the thing someone actually reaches for when they
+ * want to listen to the morning or evening azkar rather than read them.
+ */
+const FULL_RECITATION: Partial<Record<number, number>> = {
+  [AZKAR_MORNING_ID]: require('../../assets/morning.m4a'),
+  [AZKAR_EVENING_ID]: require('../../assets/evening.m4a'),
+}
+
 export default function AzkarDetailScreen() {
   const { id, title } = useLocalSearchParams<{ id: string; title: string }>()
   const player = usePlayer()
-  const { colors, radius, typography } = useTokens()
+  const { colors } = useTokens()
+  const glass = useGlass()
+  const insets = useSafeAreaInsets()
   const { data: detail, loading, error } = useApi(() => getAzkarDetail(Number(id)), [id])
+
+  /*
+   * The hour this wird belongs to, and whether it is now.
+   *
+   * The two timed wirds are counted off one dhikr at a time, and that tally
+   * is what the day's list reads to decide whether the wird was kept. So the
+   * hour has to be enforced *here*, at the counter — closing only the row on
+   * the list would leave the tally free to reach the end at midnight and
+   * then report a morning well spent.
+   */
+  const hours: AzkarHour | null =
+    Number(id) === AZKAR_MORNING_ID
+      ? MORNING_HOURS
+      : Number(id) === AZKAR_EVENING_ID
+        ? EVENING_HOURS
+        : null
+
+  const { city, country, method } = usePrayerSettings()
+  const { data: prayerDay } = useApi(
+    () => (hours ? getPrayerDay(city, country, method) : Promise.resolve(null)),
+    [hours, city, country, method],
+  )
+
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    if (!hours) return
+    const timer = setInterval(() => setNow(new Date()), 30_000)
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') setNow(new Date())
+    })
+    return () => {
+      clearInterval(timer)
+      sub.remove()
+    }
+  }, [hours])
+
+  const marks = useMemo(() => marksOf(prayerDay?.timings), [prayerDay])
+  const state = hourState(hours, now, marks)
+  const closed = state !== 'open'
 
   const { remaining, count, done, reset } = useAzkarProgress()
   const totals = detail?.items.map((it) => Math.max(1, it.REPEAT)) ?? []
@@ -34,7 +99,29 @@ export default function AzkarDetailScreen() {
     .map((it, i) => ({ it, i }))
     .filter((x) => x.it.AUDIO)
 
+  const fullRecitation = FULL_RECITATION[Number(id)]
+  const isFullCurrent = player.current?.slug === `azkar-full-${id}`
+  const isFullPlaying = isFullCurrent && player.playing
+
   const listenAll = () => {
+    if (fullRecitation) {
+      player.play({
+        slug: `azkar-full-${id}`,
+        title:
+          title ?? (Number(id) === AZKAR_MORNING_ID ? AZKAR_MORNING_TITLE : AZKAR_EVENING_TITLE),
+        sheikh: 'تلاوة كاملة',
+        category: 'lectures',
+        parentId: '',
+        order: 0,
+        duration: '—',
+        size: '—',
+        description: '',
+        published: true,
+        version: 1,
+        asset: fullRecitation,
+      })
+      return
+    }
     if (!withAudio.length) return
     const queue = withAudio.map((x) => makeAudioItem(x.it, x.i))
     player.play(queue[0], queue)
@@ -57,257 +144,194 @@ export default function AzkarDetailScreen() {
     url: item.AUDIO,
   })
 
+  /*
+   * The dhikr in hand: the one most in view, lit on the rail. Kept in a ref'd
+   * callback, because a FlatList refuses a viewability handler that changes.
+   */
+  const [active, setActive] = useState(0)
+
+  /*
+   * Lit by a line partway down the screen, not by what is "visible": the
+   * one crossing a line two-fifths of the way down is the one in hand. The
+   * line is measured from the top of the phone, so the list's own place on
+   * screen (under the status bar and the back button) is taken off it.
+   */
+  const { height: winH, width: winW } = useWindowDimensions()
+  // The list starts under the cover: its height, and the list's own top padding.
+  const heroH = playlistHeroHeight(winW, insets.top)
+  const heights = useRef<number[]>([])
+  const headerH = useRef(0)
+  const pickActive = (y: number) => {
+    const line = y + winH * 0.4 - heroH - 8
+    let top = headerH.current
+    let found = 0
+    for (let i = 0; i < heights.current.length; i++) {
+      if (top <= line) found = i
+      else break
+      top += heights.current[i] ?? 0
+    }
+    setActive((was) => (was === found ? was : found))
+  }
+
   const renderItem = ({ item, index }: { item: AzkarItem; index: number }) => {
     const slug = `zikr-${id}-${index}`
     const isCurrent = player.current?.slug === slug
-    const isPlaying = isCurrent && player.playing
-
     const total = Math.max(1, item.REPEAT)
     const left = remaining(String(id), index) ?? total
-    const complete = left === 0
 
     return (
       <Stagger index={index}>
-        <SurfaceCard padding={18} style={complete ? s.cardDone : undefined}>
-          {/* Ordinal marker */}
-          <View style={s.cardHead}>
-            <View
-              style={[
-                s.ordinal,
-                {
-                  backgroundColor: alpha(colors.secondary, 0.13),
-                  borderColor: alpha(colors.secondary, 0.3),
-                  borderRadius: radius.full,
-                },
-              ]}
-            >
-              <Text style={[s.ordinalText, { color: colors.secondary }]}>
-                {toArabicNum(index + 1)}
-              </Text>
-            </View>
-
-            {complete ? (
-              <View style={s.doneRow}>
-                <Icon name="check" size={14} color={colors.success} />
-                <Text style={[s.doneTxt, { color: colors.success }]}>تمّت</Text>
-              </View>
-            ) : null}
-          </View>
-
-          {/*
-            The text is the counter.
-           *
-           * Only the text, not the whole card: the listen button sits in the
-           * footer, and inside the counter its taps would be taken by the tally
-           * instead of starting the recording.
-           */}
-          <PressableScale
-            onPress={() => { if (!complete) count(String(id), index, total) }}
-            haptic="Light"
-            scaleTo={0.99}
-            disabled={complete}
-          >
-            <Text
-              style={[
-                s.arabic,
-                {
-                  color: colors.quranText,
-                  fontSize: typography.quranDefault,
-                  lineHeight: typography.quranDefault * typography.lineHeightArabic,
-                },
-              ]}
-            >
-              {item.ARABIC_TEXT}
-            </Text>
-          </PressableScale>
-
-          {/* Repeat count + listen */}
-          <View style={[s.footer, { borderTopColor: colors.separator }]}>
-            <View style={s.repeatRow}>
-              <Icon name="repeat" size={14} color={colors.secondary} />
-              <Text
-                style={[
-                  s.repeatTxt,
-                  { color: complete ? colors.success : colors.textPrimary },
-                ]}
-              >
-                {complete
-                  ? `${toArabicNum(total)} / ${toArabicNum(total)}`
-                  : `${toArabicNum(total - left)} / ${toArabicNum(total)}`}
-              </Text>
-            </View>
-
-            {item.AUDIO ? (
-              <PressableScale
-                onPress={() =>
+        <View
+          onLayout={(e) => { heights.current[index] = e.nativeEvent.layout.height }}
+          style={[
+            s.blockRow,
+            { backgroundColor: glass.fill, borderColor: glass.border },
+            index === 0 && s.blockFirst,
+            index === (detail?.items.length ?? 0) - 1 && s.blockLast,
+          ]}
+        >
+        <ZikrRow
+          item={item}
+          index={index}
+          active={index === active}
+          total={total}
+          left={left}
+          closed={closed}
+          first={index === 0}
+          last={index === (detail?.items.length ?? 0) - 1}
+          onCount={() => count(String(id), index, total)}
+          listen={
+            item.AUDIO
+              ? {
+                  playing: isCurrent && player.playing,
                   // Resume a paused zikr rather than restarting it from zero.
-                  isCurrent ? player.toggle() : player.play(makeAudioItem(item, index))
+                  onPress: () => (isCurrent ? player.toggle() : player.play(makeAudioItem(item, index))),
                 }
-                haptic="Medium"
-                scaleTo={0.94}
-              >
-                <View
-                  style={[
-                    s.listenBtn,
-                    {
-                      borderRadius: radius.md,
-                      backgroundColor: isPlaying
-                        ? colors.primary
-                        : alpha(colors.primary, 0.13),
-                      borderColor: isPlaying
-                        ? colors.primary
-                        : alpha(colors.primary, 0.3),
-                    },
-                  ]}
-                >
-                  <Icon
-                    name={isPlaying ? 'pause' : 'play'}
-                    size={14}
-                    color={isPlaying ? colors.textOnPrimary : colors.primary}
-                  />
-                  <Text
-                    style={[
-                      s.listenTxt,
-                      { color: isPlaying ? colors.textOnPrimary : colors.primary },
-                    ]}
-                  >
-                    {isPlaying ? 'إيقاف' : 'استمع'}
-                  </Text>
-                </View>
-              </PressableScale>
-            ) : null}
-          </View>
-
-          {/* Virtue / reward */}
-          {item.FADL ? (
-            <View style={[s.fadlWrap, { borderTopColor: colors.separator }]}>
-              <Text style={[s.fadl, { color: colors.textSecondary }]}>{item.FADL}</Text>
-            </View>
-          ) : null}
-        </SurfaceCard>
+              : undefined
+          }
+        />
+        </View>
       </Stagger>
     )
   }
 
-  return (
-    <Screen>
-      <ScreenHeader
-        title={title ?? 'الأذكار'}
-        subtitle={
-          detail
-            ? `${toArabicNum(finished)} من ${toArabicNum(detail.items.length)} تمّت`
-            : undefined
-        }
-        right={
-          finished > 0 ? (
-            <HeaderAction icon="repeat" onPress={() => reset(String(id))} />
-          ) : undefined
-        }
-      />
+  const pageTitle = title ?? (Number(id) === AZKAR_MORNING_ID ? AZKAR_MORNING_TITLE : Number(id) === AZKAR_EVENING_ID ? AZKAR_EVENING_TITLE : 'الأذكار')
+  const pageMeta = detail
+    ? finished > 0
+      ? `${toArabicNum(finished)} من ${toArabicNum(detail.items.length)} تمّت`
+      : hours
+        ? `وقتها ${hours.label}`
+        : 'اضغط على نص الذكر بعد قراءته ليُحتسب'
+    : ''
 
-      {withAudio.length ? (
-        <View style={s.allRow}>
-          <PressableScale onPress={listenAll} haptic="Medium" scaleTo={0.97}>
-            <View
-              style={[
-                s.allBtn,
-                { backgroundColor: colors.primary, borderRadius: radius.md },
-              ]}
-            >
-              <Icon name="play" size={15} color={colors.textOnPrimary} />
-              <Text style={[s.allTxt, { color: colors.textOnPrimary }]}>
-                استماع للأذكار كلها
-              </Text>
-            </View>
-          </PressableScale>
-        </View>
+  const actions = detail ? (
+    <View style={s.actions}>
+      {finished > 0 ? (
+        <HeaderAction icon="repeat" onPress={() => reset(String(id))} />
       ) : null}
+      {/* The whole set read aloud: just the icon now, not a long button. */}
+      {fullRecitation || withAudio.length ? (
+        <PressableScale
+          onPress={() => (isFullCurrent ? player.toggle() : listenAll())}
+          haptic="Medium"
+          scaleTo={0.9}
+          accessibilityLabel={isFullPlaying ? 'إيقاف التلاوة' : 'استماع للأذكار كلها'}
+        >
+          <View style={[s.playAll, { backgroundColor: colors.primary }]}>
+            <Icon name={isFullPlaying ? 'pause' : 'play'} size={18} color={colors.textOnPrimary} />
+          </View>
+        </PressableScale>
+      ) : null}
+    </View>
+  ) : undefined
 
+  const status = (
+    <View style={s.status}>
       {loading ? <SkeletonList count={4} /> : null}
       {error && !loading ? <ErrorState message={error} /> : null}
-      {detail ? (
-        <FlatList
-          data={detail.items}
-          keyExtractor={(_, i) => String(i)}
-          renderItem={renderItem}
-          contentContainerStyle={s.list}
-          showsVerticalScrollIndicator={false}
-          ListEmptyComponent={<EmptyState icon="beads" title="لا توجد أذكار في هذا القسم" />}
-        />
-      ) : null}
-
       {/*
-        Nothing loaded, and nothing said why.
-       *
-       * getAzkarDetail catches its own failures and answers with null, so the
-       * error above stays empty and every other branch is false — which left
-       * the screen blank with no sign that anything had gone wrong.
-       */}
-      {!loading && !error && !detail ? (
+        Nothing loaded, and nothing said why. getAzkarDetail catches its
+        own failures and answers with null, so without this the screen
+        stayed blank with no sign anything had gone wrong.
+      */}
+      {!loading && !error ? (
         <EmptyState
           icon="beads"
           title="تعذّر فتح هذا القسم"
           hint="تأكد من الاتصال بالإنترنت ثم أعد المحاولة."
         />
       ) : null}
-    </Screen>
+    </View>
+  )
+
+  return (
+    <CoverListPage
+      cover={COVER}
+      title={pageTitle}
+      meta={pageMeta}
+      right={actions}
+      data={detail?.items ?? []}
+      keyExtractor={(_, i) => String(i)}
+      renderItem={renderItem}
+      extraData={active}
+      onScrollY={pickActive}
+      ListHeaderComponent={
+        <View style={s.top} onLayout={(e) => { headerH.current = e.nativeEvent.layout.height }}>
+          {/*
+            Why the page will not count. Said plainly and in its own
+            colour, because a counter that simply stops answering reads
+            as broken. The words stay to be read; only the tally belongs
+            to the hour.
+          */}
+          {closed ? (
+            <View
+              style={[
+                s.hourNote,
+                {
+                  borderColor: alpha(colors.secondary, 0.4),
+                  backgroundColor: alpha(colors.secondary, 0.1),
+                },
+              ]}
+            >
+              <Icon name="clock" size={15} color={colors.secondary} />
+              <View style={s.hourText}>
+                <Text style={[s.hourTitle, { color: colors.secondary }]}>
+                  {state === 'soon' ? 'لم يدخل وقتها بعد' : 'انتهى وقتها اليوم'}
+                </Text>
+                <Text style={[s.hourHint, { color: colors.textSecondary }]}>
+                  {hours ? `وقتها ${hours.label} · الأذكار معك للقراءة` : ''}
+                </Text>
+              </View>
+            </View>
+          ) : null}
+        </View>
+      }
+      ListEmptyComponent={detail ? <EmptyState icon="beads" title="لا توجد أذكار في هذا القسم" /> : status}
+    />
   )
 }
 
-const s = StyleSheet.create({
-  list: { paddingHorizontal: 16, paddingBottom: 140, gap: 12 },
-  cardHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 10,
-  },
-  cardDone: { opacity: 0.6 },
-  doneRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  doneTxt: { fontSize: 12, fontWeight: '700' },
+const border = Platform.OS === 'android' ? StyleSheet.hairlineWidth : 1
 
-  allRow: { paddingHorizontal: 16, paddingBottom: 12 },
-  allBtn: {
+const s = StyleSheet.create({
+  top: { gap: 16, paddingTop: 12, paddingBottom: 14 },
+  status: { marginTop: 26 },
+  blockRow: { borderLeftWidth: border, borderRightWidth: border, paddingHorizontal: 14, overflow: 'hidden' },
+  blockFirst: { borderTopWidth: border, borderTopLeftRadius: 18, borderTopRightRadius: 18, paddingTop: 14 },
+  blockLast: { borderBottomWidth: border, borderBottomLeftRadius: 18, borderBottomRightRadius: 18, paddingBottom: 4 },
+  hourNote: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 13,
+    gap: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
   },
-  allTxt: { fontSize: 14, fontWeight: '700' },
-  ordinal: {
-    minWidth: 28,
-    height: 28,
-    paddingHorizontal: 8,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ordinalText: { fontSize: 12, fontWeight: '700' },
-  arabic: { textAlign: 'center' },
-  footer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: 12,
-    marginTop: 14,
-  },
-  repeatRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  repeatTxt: { fontSize: 14, fontWeight: '700' },
-  listenBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-  },
-  listenTxt: { fontSize: 13, fontWeight: '600' },
-  fadlWrap: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: 12,
-    marginTop: 12,
-  },
-  fadl: { fontSize: 12, lineHeight: 21, textAlign: 'right' },
+  hourText: { flex: 1 },
+  hourTitle: { fontSize: 12, fontWeight: '800', textAlign: 'left' },
+  hourHint: { fontSize: 10, marginTop: 2, textAlign: 'left' },
+
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  playAll: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
 })

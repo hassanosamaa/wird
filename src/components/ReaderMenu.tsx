@@ -7,6 +7,7 @@ import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon, type IconName } from '@/components/Icons'
+import type { TafsirStyle } from '@/store/quran'
 
 function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
@@ -22,12 +23,11 @@ interface Props {
   onFontSize: (next: number) => void
   showTranslation: boolean
   onShowTranslation: (next: boolean) => void
+  /** Which tafsir explains the ayahs — under them, and when one is tapped. */
+  tafsirStyle: TafsirStyle
+  onTafsirStyle: (next: TafsirStyle) => void
   memorizeMode: boolean
   onMemorizeMode: (next: boolean) => void
-  tajweed: boolean
-  onTajweed: (next: boolean) => void
-  /** Opens the colour key. Only reachable while tajweed is on. */
-  onTajweedLegend: () => void
   /** Focus mode hides the header, so the sheet closes behind it. */
   autoScroll: boolean
   onAutoScroll: (next: boolean) => void
@@ -36,6 +36,8 @@ interface Props {
   onFocusMode: () => void
   /** Opens the self-test over a juz, hizb or quarter. */
   onTest: () => void
+  /** Opens the whole-surah listening, in Al-Husary's voice. */
+  onListenSurah: () => void
 }
 
 /**
@@ -49,11 +51,10 @@ interface Props {
 export function ReaderMenu({
   visible, onClose,
   fontSize, minFontSize, maxFontSize, onFontSize,
-  showTranslation, onShowTranslation,
+  showTranslation, onShowTranslation, tafsirStyle, onTafsirStyle,
   memorizeMode, onMemorizeMode,
-  tajweed, onTajweed, onTajweedLegend,
   autoScroll, onAutoScroll, autoScrollSpeed, onAutoScrollSpeed,
-  onFocusMode, onTest,
+  onFocusMode, onTest, onListenSurah,
 }: Props) {
   const { colors, radius, shadows, typography } = useTokens()
   const insets = useSafeAreaInsets()
@@ -108,6 +109,13 @@ export function ReaderMenu({
             contentContainerStyle={s.bodyContent}
             showsVerticalScrollIndicator={false}
           >
+            <LinkRow
+              icon="headphones"
+              title="اسمع السورة كلها"
+              hint="آية آية بصوت القارئ اللي تختاره — الحصري أو المنشاوي أو البنا أو عبد الباسط أو مشاري"
+              onPress={onListenSurah}
+            />
+
             {/* ── Font size ─────────────────────────────────────────────── */}
             <View
               style={[
@@ -149,23 +157,37 @@ export function ReaderMenu({
               onPress={() => onShowTranslation(!showTranslation)}
             />
 
-            <OptionRow
-              icon="palette"
-              title="التجويد"
-              hint="لوّن أحكام التجويد على الآيات لتقرأ صحيحًا"
-              active={tajweed}
-              onPress={() => onTajweed(!tajweed)}
-            />
-
-            {/* The key is only worth a row once there are colours to explain. */}
-            {tajweed ? (
-              <LinkRow
-                icon="book"
-                title="مفتاح ألوان التجويد"
-                hint="ما معنى كل لون على الصفحة"
-                onPress={onTajweedLegend}
-              />
-            ) : null}
+            {/* Which tafsir — from the plainest to the scholarly. */}
+            <View style={s.styleList}>
+              <Text style={[s.styleLabel, { color: colors.textSecondary }]}>اختار التفسير</Text>
+              {([
+                { key: 'easy', title: 'سهل جدًا', hint: 'كلام بسيط زي ما بنتكلم + لمسة: ليه الكلمة دي بالذات — جوه التطبيق من غير نت' },
+                { key: 'simple', title: 'تفسير مبسّط', hint: 'المختصر + معاني الكلمات + لطائف السعدي' },
+                { key: 'muyassar', title: 'التفسير الميسّر', hint: 'مجمع الملك فهد — يشتغل من غير نت بعد تحميل المصحف' },
+              ] as const).map((o) => {
+                const on = tafsirStyle === o.key
+                return (
+                  <PressableScale key={o.key} onPress={() => onTafsirStyle(o.key)} haptic="Light" scaleTo={0.97}>
+                    <View
+                      style={[
+                        s.styleCard,
+                        {
+                          borderRadius: radius.md,
+                          borderColor: on ? colors.primary : colors.border,
+                          backgroundColor: on ? alpha(colors.primary, 0.1) : colors.surface,
+                        },
+                      ]}
+                    >
+                      <View style={s.styleHead}>
+                        <Icon name={on ? 'check' : 'book'} size={15} color={on ? colors.primary : colors.textSecondary} />
+                        <Text style={[s.rowTitle, { color: on ? colors.primary : colors.textPrimary }]}>{o.title}</Text>
+                      </View>
+                      <Text style={[s.rowHint, { color: colors.textSecondary }]}>{o.hint}</Text>
+                    </View>
+                  </PressableScale>
+                )
+              })}
+            </View>
 
             <OptionRow
               icon="school"
@@ -398,6 +420,11 @@ function SizeButton({
 const borderWidth = Platform.OS === 'android' ? StyleSheet.hairlineWidth : 1
 
 const s = StyleSheet.create({
+  flex: { flex: 1 },
+  styleList: { gap: 8 },
+  styleLabel: { fontSize: 12, fontWeight: '700', textAlign: 'left', marginTop: 2 },
+  styleCard: { borderWidth: 1.2, paddingHorizontal: 12, paddingVertical: 10, gap: 3 },
+  styleHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   overlay: { flex: 1, justifyContent: 'flex-end' },
   /*
    * Capped, and its options scroll.

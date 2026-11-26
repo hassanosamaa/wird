@@ -25,6 +25,15 @@ interface ListRowProps {
   /** Accent for the active state. */
   accent?: string
   titleLines?: number
+  /** Stand on a photograph rather than on the page's own ground. */
+  glass?: boolean
+  /** No card at all — the row sits on the page's picture, a hairline under it. */
+  bare?: boolean
+  /**
+   * A slim bar under the text, 0–1. Only for a row that is partway through
+   * something measurable — a recitation, a download — never a guess.
+   */
+  progress?: number
   style?: StyleProp<ViewStyle>
 }
 
@@ -45,12 +54,23 @@ export function ListRow({
   active = false,
   accent,
   titleLines = 1,
+  glass,
+  bare = false,
+  progress,
   style,
 }: ListRowProps) {
   const { colors, typography } = useTokens()
 
   const body = (
-    <SurfaceCard active={active} accent={accent} style={style}>
+    <SurfaceCard
+      active={active}
+      accent={accent}
+      glass={glass}
+      bare={bare}
+      style={bare
+        ? [{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }, style]
+        : style}
+    >
       <View style={s.row}>
         {leading ?? (icon ? <IconBadge icon={icon} color={iconColor} /> : null)}
 
@@ -68,6 +88,19 @@ export function ListRow({
             >
               {subtitle}
             </Text>
+          ) : null}
+          {progress != null ? (
+            <View style={[s.track, { backgroundColor: colors.separator }]}>
+              <View
+                style={[
+                  s.fill,
+                  {
+                    width: `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%`,
+                    backgroundColor: accent ?? colors.secondary,
+                  },
+                ]}
+              />
+            </View>
           ) : null}
         </View>
 
@@ -117,8 +150,10 @@ export function NumberTile({ value, active = false }: { value: React.ReactNode; 
 const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   text: { flex: 1 },
-  title: { fontWeight: '600', textAlign: 'right' },
-  subtitle: { fontSize: 12, marginTop: 2, textAlign: 'right' },
+  title: { fontWeight: '600', textAlign: 'start' },
+  subtitle: { fontSize: 12, marginTop: 2, textAlign: 'start' },
+  track: { height: 3, borderRadius: 2, marginTop: 7, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: 2 },
   numTile: {
     width: 44,
     height: 44,

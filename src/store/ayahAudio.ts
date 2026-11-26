@@ -1,0 +1,103 @@
+import { create } from 'zustand'
+import { persist, createJSONStorage } from 'zustand/middleware'
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import {
+  countSaved, deleteAll, downloadAll, TOTAL_AYAHS, VOICES, DEFAULT_VOICE, type VoiceId,
+} from '@/services/ayahAudio'
+
+type Status = 'idle' | 'downloading' | 'done'
+
+export interface VoiceProgress {
+  status: Status
+  done: number
+  failed: number
+}
+
+const IDLE: VoiceProgress = { status: 'idle', done: 0, failed: 0 }
+
+interface AyahAudioState {
+  /** The reciter the mushaf recites in. */
+  voice: VoiceId
+  /** How much of each reciter is on the device. */
+  byVoice: Partial<Record<VoiceId, VoiceProgress>>
+  total: number
+  setVoice: (voice: VoiceId) => void
+  /** Reads how much is on the device; cheap enough to call when a screen opens. */
+  refresh: () => void
+  start: (voice: VoiceId) => void
+  pause: (voice: VoiceId) => void
+  remove: (voice: VoiceId) => void
+}
+
+// Lives here rather than in a screen so a download carries on across them —
+// one per reciter, so two can be fetched side by side.
+const controllers = new Map<VoiceId, AbortController>()
+
+export const useAyahAudio = create<AyahAudioState>()(
+  persist(
+    (set, get) => {
+      const patch = (voice: VoiceId, next: Partial<VoiceProgress>) =>
+        set((s) => ({
+          byVoice: { ...s.byVoice, [voice]: { ...IDLE, ...s.byVoice[voice], ...next } },
+        }))
+      const settled = (voice: VoiceId, failed = 0) => {
+        const done = countSaved(voice)
+        patch(voice, { done, failed, status: done >= TOTAL_AYAHS ? 'done' : 'idle' })
+      }
+
+      return {
+        voice: DEFAULT_VOICE,
+        byVoice: {},
+        total: TOTAL_AYAHS,
+
+        setVoice: (voice) => set({ voice }),
+
+        refresh: () => {
+          for (const v of VOICES) {
+            if (get().byVoice[v.id]?.status === 'downloading') continue
+            settled(v.id, get().byVoice[v.id]?.failed ?? 0)
+          }
+        },
+
+        start: (voice) => {
+          if (get().byVoice[voice]?.status === 'downloading') return
+          const controller = new AbortController()
+          controllers.set(voice, controller)
+          const signal = controller.signal
+          patch(voice, { status: 'downloading', failed: 0 })
+          downloadAll(voice, (done) => patch(voice, { done }), signal)
+            .then(({ failed }) => {
+              if (signal.aborted) return
+              controllers.delete(voice)
+              settled(voice, failed)
+            })
+            .catch(() => patch(voice, { status: 'idle' }))
+        },
+
+        pause: (voice) => {
+          controllers.get(voice)?.abort()
+          controllers.delete(voice)
+          settled(voice)
+        },
+
+        remove: (voice) => {
+          controllers.get(voice)?.abort()
+          controllers.delete(voice)
+          deleteAll(voice)
+          patch(voice, { ...IDLE })
+        },
+      }
+    },
+    {
+      name: 'islamic-ayah-voice',
+      storage: createJSONStorage(() => AsyncStorage),
+      // Only the choice is kept; what is on disk is read back from the disk.
+      partialize: (s) => ({ voice: s.voice }),
+    }
+  )
+)
+
+/** How much of one reciter is on the device. */
+export function useVoiceProgress(voice: VoiceId): VoiceProgress {
+  return useAyahAudio((s) => s.byVoice[voice]) ?? IDLE
+}

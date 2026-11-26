@@ -6,8 +6,13 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native'
+import { BlurView } from 'expo-blur'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
+import { useLowEndDevice } from '@/hooks/useLowEndDevice'
+import { LinearGradient } from 'expo-linear-gradient'
+import { glassSurface } from '@/theme/glass'
+import { useGlassScope } from './GlassScope'
 
 interface SurfaceCardProps {
   children: React.ReactNode
@@ -21,6 +26,19 @@ interface SurfaceCardProps {
   radius?: number
   /** Drop the shadow — for rows inside an already-elevated container. */
   flat?: boolean
+  /**
+   * Let what is behind show through, blurred.
+   *
+   * Only for a card standing on a picture rather than on the page's own
+   * ground — on the ground there is nothing behind to see and the blur is
+   * paid for twice. See the note in the body about why it is this opaque.
+   */
+  glass?: boolean
+  /**
+   * Drop the surface entirely — no fill, border or shadow — so the content
+   * sits straight on the page's own ground.
+   */
+  bare?: boolean
   style?: StyleProp<ViewStyle>
 }
 
@@ -37,20 +55,85 @@ export function SurfaceCard({
   padding = 14,
   radius,
   flat = false,
+  glass: glassProp,
+  bare = false,
   style,
 }: SurfaceCardProps) {
-  const { colors, radius: r, shadows } = useTokens()
+  const { colors, radius: r, shadows, isDark } = useTokens()
+  // On a cover page every card is glass unless it says otherwise.
+  const scoped = useGlassScope()
+  const glass = glassProp ?? scoped
+  const lowEnd = useLowEndDevice()
   const borderWidth = Platform.OS === 'android' ? StyleSheet.hairlineWidth : 1
   const tint = accent ?? colors.primary
   const highlighted = active || tone
 
+  if (bare) {
+    return <View style={[{ padding }, style]}>{children}</View>
+  }
+
+  const shell: ViewStyle = {
+    borderRadius: radius ?? r.lg,
+    borderWidth,
+    borderColor: highlighted ? alpha(tint, 0.38) : colors.border,
+  }
+
+  if (glass) {
+    /*
+     * Glass, and still readable. The weights — and why the light theme
+     * cannot use the dark theme's — are in `glassSurface`.
+     */
+    const g = glassSurface(colors, isDark)
+    return (
+      <View
+        style={[
+          shell,
+          {
+            borderColor: highlighted ? alpha(tint, 0.38) : g.border,
+            // Glass cards are the home page's, rounded like the audio card.
+            borderRadius: radius ?? 26,
+          },
+          st.clip,
+          // No shadow: under a see-through card Android draws it as a grey box.
+          null,
+          style,
+        ]}
+      >
+        {/* A slow phone skips the live blur but keeps the glass look. */}
+        {!lowEnd && !isDark ? (
+          <BlurView
+            intensity={g.intensity}
+            tint={colors.glassTint}
+            style={StyleSheet.absoluteFill}
+          />
+        ) : null}
+        <View
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              backgroundColor: highlighted
+                ? alpha(tint, isDark ? 0.16 : 0.2)
+                : g.background,
+            },
+          ]}
+        />
+        <LinearGradient
+          colors={[g.highlight, 'transparent']}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={[StyleSheet.absoluteFill, { height: 56 }]}
+          pointerEvents="none"
+        />
+        <View style={{ padding }}>{children}</View>
+      </View>
+    )
+  }
+
   return (
     <View
       style={[
+        shell,
         {
-          borderRadius: radius ?? r.lg,
-          borderWidth,
-          borderColor: highlighted ? alpha(tint, 0.38) : colors.border,
           backgroundColor: highlighted ? alpha(tint, 0.1) : colors.surface,
           padding,
         },
@@ -62,3 +145,7 @@ export function SurfaceCard({
     </View>
   )
 }
+
+const st = StyleSheet.create({
+  clip: { overflow: 'hidden' },
+})

@@ -25,6 +25,7 @@ interface PressableScaleProps {
   haptic?: keyof typeof Haptics.ImpactFeedbackStyle | null
   disabled?: boolean
   activeOpacity?: number
+  accessibilityLabel?: string
 }
 
 /**
@@ -57,6 +58,7 @@ export function PressableScale({
   haptic = 'Light',
   disabled = false,
   activeOpacity,
+  accessibilityLabel,
 }: PressableScaleProps) {
   const scale = useSharedValue(1)
   const reducedMotion = useReducedMotion()
@@ -94,6 +96,8 @@ export function PressableScale({
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
         disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
         style={fill}
       >
         {children}

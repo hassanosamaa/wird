@@ -13,6 +13,8 @@ export interface AudioItem {
   published: boolean
   version: number
   url?: string // real audio URL; if absent, playback is simulated
+  /** A recording bundled into the app — a `require(...)` id, played instead of `url` when set. */
+  asset?: number
 }
 
 export interface Collection {

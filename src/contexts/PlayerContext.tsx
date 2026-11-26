@@ -14,9 +14,12 @@ import {
 } from 'expo-audio'
 
 const PLAYBACK_STATUS_UPDATE = 'playbackStatusUpdate'
+import { Image } from 'react-native'
+import { artFor } from '@/soundArt'
 import type { AudioItem } from '@/data'
 import { useDownloads } from '@/store/downloads'
-import { downloadAudio, deleteAudioAt } from '@/services/offlineAudio'
+import { useLastListen } from '@/store/lastListen'
+import { downloadAudio, deleteAudio, deleteAudioAt, type DownloadHandle } from '@/services/offlineAudio'
 
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -37,7 +40,12 @@ export interface PlayerState {
   downloaded: Set<string>
   /** Slug → 0–1 progress (or -1 when the size is unknown) while downloading. */
   downloading: Map<string, number>
-  play: (item: AudioItem, queue?: AudioItem[]) => void
+  /**
+   * `resumeSeconds` seeks there once the track has loaded — how "تابع
+   * الاستماع" picks a stopped recitation back up at the position it was
+   * left at, rather than from the beginning.
+   */
+  play: (item: AudioItem, queue?: AudioItem[], resumeSeconds?: number) => void
   /**
    * Replays still owed on the track, counting down to zero.
    *
@@ -53,6 +61,9 @@ export interface PlayerState {
   toggle: () => void
   seek: (v: number) => void  // 0–1
   seekTo: (seconds: number) => void
+  /** The app's own playback volume, 0–1, under the phone's. */
+  volume: number
+  setVolume: (v: number) => void
   setRate: (r: number) => void
   next: () => void
   prev: () => void
@@ -63,6 +74,8 @@ export interface PlayerState {
   removeFromQueue: (index: number) => void
   /** Save an item's audio for offline playback. Resolves false on failure. */
   download: (item: AudioItem) => Promise<boolean>
+  /** Stop a download under way and throw away what had arrived of it. */
+  cancelDownload: (slug: string) => void
   removeDownload: (slug: string) => void
   /** Last download error, for surfacing in the UI. */
   downloadError: string | null
@@ -101,6 +114,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   type Player = ReturnType<typeof createAudioPlayer>
   const playerRef = useRef<Player | null>(null)
+  const [volume, setVolumeState] = useState(1)
+  const volumeRef = useRef(1)
   const statusSubRef = useRef<{ remove: () => void } | null>(null)
   const sleepTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   /** Bumped on every play; lets stale listeners detect they are superseded. */
@@ -192,6 +207,59 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
    * `remove()` alone can leave a still-playing native player audible for a
    * moment, so it is always paused first.
    */
+  /**
+   * Puts the track on the lock screen and in the notification shade.
+   *
+   * Not only so the controls are there, though they are what someone reaches
+   * for with the phone in a pocket. Android stops an app's audio after about
+   * three minutes in the background unless it is running as a media session,
+   * so without this a long recitation simply went quiet partway through with
+   * nothing to say why.
+   *
+   * The live radio hides the scrubber and the skip buttons: there is nothing
+   * to seek through and nowhere to skip to. A surah chosen by name hides them
+   * too, for the reason the bar inside the app does — the next thing along is
+   * a surah nobody asked for.
+   */
+  const showOnLockScreen = useCallback((player: Player, item: AudioItem) => {
+    const isLive = item.duration === 'مباشر'
+    const isRecitation = item.category === 'quran'
+    const options = {
+      isLiveStream: isLive,
+      showSeekForward: !isLive,
+      showSeekBackward: !isLive,
+      showNextTrack: !isLive,
+      showPreviousTrack: !isLive,
+      seekForwardIntervalSeconds: 15,
+      seekBackwardIntervalSeconds: 15,
+    }
+    const metadata = {
+      title: item.title,
+      artist: item.sheikh || undefined,
+      albumTitle: isLive ? 'بث مباشر' : undefined,
+    }
+    // The same picture the app shows for it, so the notification and the
+    // lock screen are tinted by it too. Only a real file or web address can
+    // be read from outside JS; a picture packed inside the APK is a resource
+    // name, which is not.
+    const uri = Image.resolveAssetSource(artFor(item.slug))?.uri
+    const artworkUrl = uri && /^(file|https?):\/\//.test(uri) ? uri : undefined
+    try {
+      player.setActiveForLockScreen(true, { ...metadata, artworkUrl }, options)
+    } catch {
+      try {
+        // Without the picture, if that is what it refused.
+        player.setActiveForLockScreen(true, metadata, options)
+      } catch {
+        // Older runtimes without the controls; playback itself is unaffected.
+      }
+    }
+  }, [])
+
+  const hideFromLockScreen = useCallback((player: Player | null) => {
+    try { player?.clearLockScreenControls() } catch { /* nothing shown */ }
+  }, [])
+
   const teardownPlayer = useCallback(() => {
     statusSubRef.current?.remove()
     statusSubRef.current = null
@@ -200,11 +268,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     playerRef.current = null
     if (!player) return
 
+    hideFromLockScreen(player)
     try { player.pause() } catch { /* already released */ }
     try { player.remove() } catch { /* already released */ }
-  }, [])
+  }, [hideFromLockScreen])
 
-  const playItem = useCallback(async (item: AudioItem, q?: AudioItem[]) => {
+  const playItem = useCallback(async (item: AudioItem, q?: AudioItem[], resumeSeconds?: number) => {
     // Every new track invalidates the one before it, so a status callback
     // that arrives late cannot restart playback or advance the queue.
     const generation = ++playGenerationRef.current
@@ -222,20 +291,31 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     setDuration(0)
     setPlaying(false)
 
-    if (!item.url) {
+    if (!item.url && item.asset == null) {
       setPlaying(true)
       return
     }
 
     try {
-      // Play the saved file when there is one, so downloads work offline.
-      const local = getDownloadedUri(item.slug)
-      const source = local ?? item.url
+      // A bundled recording needs no file lookup — it travels with the app.
+      // Otherwise play the saved file when there is one, so downloads work
+      // offline.
+      const local = item.asset == null ? getDownloadedUri(item.slug) : null
+      const source = item.asset ?? local ?? item.url
 
-      const player = createAudioPlayer({ uri: source }, { updateInterval: 500 })
+      const player = createAudioPlayer(
+        item.asset != null ? source : { uri: source as string },
+        { updateInterval: 500 },
+      )
       playerRef.current = player
+      try { player.volume = volumeRef.current } catch { /* not ready */ }
+      showOnLockScreen(player, item)
 
       let finished = false
+      // The resume seek happens once, the first time the track reports a
+      // real length to seek within.
+      let sought = resumeSeconds == null
+      let lastSavedAt = 0
 
       const sub = player.addListener(PLAYBACK_STATUS_UPDATE, (status: AudioStatus) => {
         // A superseded player may still deliver queued events — ignore them.
@@ -248,6 +328,25 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         setDuration(dur)
         if (dur > 0) setProgress(t / dur)
         setPlaying(status.playing)
+
+        if (!sought && dur > 0) {
+          sought = true
+          if (resumeSeconds! > 2 && resumeSeconds! < dur - 2) {
+            player.seekTo(resumeSeconds!).catch(() => {})
+          }
+        }
+
+        /*
+         * Where to pick this up again, saved every few seconds rather than
+         * on every status tick — the position does not need to be exact to
+         * the half-second, only close enough that "تابع الاستماع" lands
+         * back in the right place. Skipped in the last moments of a track:
+         * that position is not worth resuming into.
+         */
+        if (dur > 0 && t > 3 && t < dur - 3 && Date.now() - lastSavedAt > 8000) {
+          lastSavedAt = Date.now()
+          useLastListen.getState().save(item, t, dur)
+        }
 
         // `didJustFinish` can stay true across several status updates; without
         // this latch the queue would advance more than once and stack players.
@@ -264,6 +363,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
             player.play()
             return
           }
+
+          // Heard to its end: nothing left in it to resume into.
+          const entry = useLastListen.getState().entry
+          if (entry?.item.slug === item.slug) useLastListen.getState().clear()
 
           const currentQ = queueRef.current
           const currentItem = currentRef.current
@@ -326,6 +429,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
+  const setVolume = useCallback((v: number) => {
+    const next = Math.max(0, Math.min(1, v))
+    volumeRef.current = next
+    setVolumeState(next)
+    const player = playerRef.current
+    if (player) { try { player.volume = next } catch { /* released */ } }
+  }, [])
+
   const seekTo = useCallback((seconds: number) => {
     const player = playerRef.current
     if (player && player.isLoaded) {
@@ -376,17 +487,34 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     })
   }, [])
 
+  /** The downloads under way, so one can be stopped from anywhere. */
+  const handles = useRef(new Map<string, DownloadHandle>())
+  /** Stopped on purpose: their failure is not an error to report. */
+  const cancelled = useRef(new Set<string>())
+
+  const cancelDownload = useCallback((slug: string) => {
+    const h = handles.current.get(slug)
+    if (!h) return
+    cancelled.current.add(slug)
+    h.cancel()
+  }, [])
+
   const handleDownload = useCallback(async (item: AudioItem): Promise<boolean> => {
     if (useDownloads.getState().items.some((d) => d.id === item.slug)) return true
+    if (handles.current.has(item.slug)) return false
 
     setDownloadError(null)
     setProgressFor(item.slug, 0)
 
     try {
-      const { promise } = downloadAudio(item, (fraction) => {
-        setProgressFor(item.slug, fraction)
+      const handle = downloadAudio(item, (fraction) => {
+        // A progress tick can land after the stop; it must not bring the
+        // ring back.
+        if (!cancelled.current.has(item.slug)) setProgressFor(item.slug, fraction)
       })
-      const { uri, size } = await promise
+      handles.current.set(item.slug, handle)
+      const { uri, size } = await handle.promise
+      if (cancelled.current.has(item.slug)) throw new Error('cancelled')
 
       addDownloadItem({
         id: item.slug,
@@ -398,9 +526,15 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       })
       return true
     } catch (e) {
-      setDownloadError(e instanceof Error ? e.message : 'تعذّر التحميل')
+      // Half a file left behind would pass for a whole one next time.
+      try { deleteAudio(item) } catch { /* best effort */ }
+      if (!cancelled.current.has(item.slug)) {
+        setDownloadError(e instanceof Error ? e.message : 'تعذّر التحميل')
+      }
       return false
     } finally {
+      handles.current.delete(item.slug)
+      cancelled.current.delete(item.slug)
       setProgressFor(item.slug, null)
     }
   }, [addDownloadItem, setProgressFor])
@@ -449,6 +583,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       toggle,
       seek,
       seekTo,
+      volume,
+      setVolume,
       setRate: setRateHandler,
       next: goNext,
       prev: goPrev,
@@ -458,6 +594,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       addToQueue,
       removeFromQueue,
       download: handleDownload,
+      cancelDownload,
       removeDownload: handleRemoveDownload,
       downloadError,
       clearDownloadError,
@@ -466,9 +603,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       current, queue, playing, progress, currentTime, duration, rate,
       shuffle, repeat, sleepTimerEnd, downloaded, downloading, playItem,
       trackRepeatsLeft, setTrackRepeats,
-      stop, toggle, seek, seekTo, setRateHandler, goNext, goPrev, setShuffle,
+      stop, toggle, seek, seekTo, volume, setVolume, setRateHandler, goNext, goPrev, setShuffle,
       setRepeat, setSleepTimerHandler, addToQueue, removeFromQueue,
-      handleDownload, handleRemoveDownload, downloadError,
+      handleDownload, cancelDownload, handleRemoveDownload, downloadError,
       clearDownloadError
     ]
 

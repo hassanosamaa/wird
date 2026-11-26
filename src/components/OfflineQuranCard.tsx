@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react'
-import { Alert, StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
+import { showAlert } from '@/components/AppAlert'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 import { PressableScale } from '@/components/PressableScale'
@@ -8,6 +9,7 @@ import { SurfaceCard } from '@/components/ui'
 import { useOfflineQuran } from '@/store/offlineQuran'
 import { APPROX_TOTAL_BYTES, PARTS } from '@/services/offlineQuran'
 import { canStoreFiles, NO_STORAGE_REASON } from '@/services/storage'
+import { SIMPLE_APPROX_BYTES } from '@/services/simpleTafsir'
 
 function toArabicNum(value: string | number) {
   return String(value).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
@@ -31,10 +33,10 @@ function formatDate(at: number) {
 /**
  * Downloading the whole Quran for reading with no connection.
  *
- * One button, because there is one useful answer. Splitting it into text,
- * tajweed and tafsir would mean asking three questions whose only honest
- * answer is yes — the point of taking it offline is that nothing is missing
- * when you open it on a plane.
+ * One button, because there is one useful answer. Splitting it into the text
+ * and the tafsir would mean asking two questions whose only honest answer is
+ * yes — the point of taking it offline is that nothing is missing when you
+ * open it on a plane.
  */
 export function OfflineQuranCard() {
   const { colors, radius, typography } = useTokens()
@@ -45,9 +47,9 @@ export function OfflineQuranCard() {
   useEffect(() => { refresh() }, [refresh])
 
   const confirmRemove = () => {
-    Alert.alert(
+    showAlert(
       'حذف النسخة المحفوظة؟',
-      'سيعود المصحف يحتاج إلى اتصال بالإنترنت. يمكنك تنزيله مرة أخرى في أي وقت.',
+      'المصحف والتفسيرين هيرجعوا يحتاجوا نت. تقدر تنزّلهم تاني في أي وقت.',
       [
         { text: 'إلغاء', style: 'cancel' },
         { text: 'حذف', style: 'destructive', onPress: remove },
@@ -91,7 +93,7 @@ export function OfflineQuranCard() {
             {status === 'ready'
               ? 'جاهز — ' + formatBytes(bytes) +
                 (savedAt ? ' · نُزّل في ' + formatDate(savedAt) : '')
-              : 'النص والتجويد والتفسير · نحو ' + formatBytes(APPROX_TOTAL_BYTES)}
+              : 'النص والتفسير الميسّر والتفسير المبسّط · نحو ' + formatBytes(APPROX_TOTAL_BYTES + SIMPLE_APPROX_BYTES)}
           </Text>
         </View>
       </View>
@@ -99,11 +101,11 @@ export function OfflineQuranCard() {
       {/* What is actually included, so the size is not a mystery. */}
       {status !== 'ready' && !downloading ? (
         <View style={s.parts}>
-          {PARTS.map((part) => (
-            <View key={part.key} style={s.part}>
+          {[...PARTS.map((p) => p.label), 'التفسير المبسّط'].map((label) => (
+            <View key={label} style={s.part}>
               <View style={[s.dot, { backgroundColor: colors.secondary }]} />
               <Text style={[s.partText, { color: colors.textSecondary }]}>
-                {part.label}
+                {label}
               </Text>
             </View>
           ))}
@@ -161,10 +163,12 @@ export function OfflineQuranCard() {
 
       {status === 'ready' ? (
         <Text style={[s.note, { color: colors.textSecondary }]}>
-          القراءة والتجويد والتفسير تعمل الآن بدون اتصال. تلاوة الصوت تحتاج
-          إنترنت ما لم تنزّلها من صفحة القارئ.
+          القراءة والبحث والتفسيرين (الميسّر والمبسّط) شغّالين دلوقتي من غير نت —
+          اختار التفسير اللي يريحك من ⚙ جوه المصحف. تلاوة الصوت محتاجة نت إلا لو
+          نزّلتها من صفحة القارئ.
         </Text>
       ) : null}
+
     </SurfaceCard>
   )
 }
@@ -207,8 +211,8 @@ const s = StyleSheet.create({
   flex: { flex: 1 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 11 },
   badge: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  title: { fontWeight: '700', textAlign: 'right' },
-  desc: { fontSize: 11, marginTop: 3, textAlign: 'right' },
+  title: { fontWeight: '700', textAlign: 'left' },
+  desc: { fontSize: 11, marginTop: 3, textAlign: 'left' },
 
   parts: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 12 },
   part: { flexDirection: 'row', alignItems: 'center', gap: 5 },
@@ -221,7 +225,7 @@ const s = StyleSheet.create({
   progressRow: { flexDirection: 'row', alignItems: 'center', marginTop: 7 },
   percent: { fontSize: 12, fontWeight: '800' },
 
-  error: { fontSize: 11, marginTop: 10, textAlign: 'right' },
+  error: { fontSize: 11, marginTop: 10, textAlign: 'left' },
 
   actions: { flexDirection: 'row', gap: 8, marginTop: 14 },
   action: {
@@ -234,5 +238,5 @@ const s = StyleSheet.create({
   },
   actionText: { fontSize: 13, fontWeight: '700' },
 
-  note: { fontSize: 11, marginTop: 11, lineHeight: 17, textAlign: 'right' },
+  note: { fontSize: 11, marginTop: 11, lineHeight: 17, textAlign: 'left' },
 })

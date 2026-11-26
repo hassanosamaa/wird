@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// The whole Quran on the device — text, tajweed colouring and tafsir.
+// The whole Quran on the device — the text and the tafsir.
 //
 // The reader already keeps whatever has been read before, in AsyncStorage,
 // one entry per request. That is enough to reopen a surah on the train and no
@@ -7,7 +7,7 @@
 // connection. This puts the entire book down in one go, ahead of time.
 //
 // It arrives as three requests, not six thousand. alquran.cloud will serve a
-// whole edition at `/quran/{edition}`, so the text, the tajweed markup and the
+// whole edition at `/quran/{edition}`, so the text and the
 // tafsir are three downloads of a few megabytes each, which are then split
 // into one file per surah so that opening one does not mean parsing all of it.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -27,7 +27,7 @@ const BASE = 'https://api.alquran.cloud/v1'
  */
 const VERSION = 1
 
-export type PartKey = 'text' | 'tajweed' | 'tafsir'
+export type PartKey = 'text' | 'tafsir'
 
 export interface Part {
   key: PartKey
@@ -39,7 +39,6 @@ export interface Part {
 
 export const PARTS: Part[] = [
   { key: 'text', edition: 'quran-uthmani', label: 'نص المصحف', approxBytes: 2_109_200 },
-  { key: 'tajweed', edition: 'quran-tajweed', label: 'ألوان التجويد', approxBytes: 2_488_551 },
   { key: 'tafsir', edition: 'ar.muyassar', label: 'التفسير الميسّر', approxBytes: 3_249_863 },
 ]
 
@@ -119,6 +118,7 @@ function readManifest(): Manifest | null {
 
 function forgetManifest(): void {
   manifestMemo = null
+  searchIndex = null
 }
 
 // ── what is here ─────────────────────────────────────────────────────────────
@@ -276,15 +276,6 @@ export function downloadOfflineQuran(
           for (const ayah of surah.ayahs) {
             ;(juz[ayah.juz] ??= new Set()).add(surah.number)
           }
-        } else if (part.key === 'tajweed') {
-          // Only the markup, under both numbers it gets asked for: within the
-          // surah by the reader, and globally by the juz view.
-          const byAyah = surah.ayahs.map((a) => ({
-            n: a.numberInSurah,
-            g: a.number,
-            t: a.text.replace(/^﻿/u, ''),
-          }))
-          stored += await writeJson(target, surah.number, byAyah)
         } else {
           const byAyah: Record<number, string> = {}
           for (const ayah of surah.ayahs) {
@@ -350,19 +341,6 @@ export async function readOfflineSurah(surahId: number): Promise<QuranSurah | nu
   return readJson<QuranSurah>(surahFile('text', surahId))
 }
 
-interface StoredTajweed { n: number; g: number; t: string }
-
-/** A surah's tajweed markup keyed by verse number within the surah. */
-export async function readOfflineTajweed(
-  surahId: number
-): Promise<Record<number, string> | null> {
-  if (!isOfflineReady()) return null
-  const rows = await readJson<StoredTajweed[]>(surahFile('tajweed', surahId))
-  if (!rows) return null
-  const out: Record<number, string> = {}
-  for (const row of rows) out[row.n] = row.t
-  return out
-}
 
 /** The tafsir of one verse. */
 export async function readOfflineTafsir(
@@ -404,28 +382,103 @@ export async function readOfflineJuz(juzNum: number): Promise<QuranJuzAyah[] | n
   return out.sort((a, b) => a.number - b.number)
 }
 
-/** The same juz in tajweed markup, keyed by global ayah number. */
-export async function readOfflineJuzTajweed(
-  juzNum: number
-): Promise<Record<number, string> | null> {
-  const manifest = readManifest()
-  const ids = manifest?.juz[juzNum]
-  if (!ids?.length) return null
 
-  // Which verses belong to the juz is in the text copy, not the tajweed one,
-  // so the two are read side by side.
-  const out: Record<number, string> = {}
-  for (const id of ids) {
-    const surah = await readJson<QuranSurah>(surahFile('text', id))
-    const rows = await readJson<StoredTajweed[]>(surahFile('tajweed', id))
-    if (!surah || !rows) return null
+// ── searching it ─────────────────────────────────────────────────────────────
 
-    const inJuz = new Set(
-      surah.ayahs.filter((a) => a.juz === juzNum).map((a) => a.numberInSurah)
-    )
-    for (const row of rows) {
-      if (inJuz.has(row.n)) out[row.g] = row.t
+/**
+ * Folds Arabic down to its bare letters, so a word typed plainly on a phone
+ * keyboard finds the same word in the Uthmani script.
+ *
+ * Two readings of the dagger alif are kept, because the script uses it both
+ * where plain spelling drops the alif (ٱلرَّحْمَٰن → الرحمن) and where plain
+ * spelling writes one (ٱلصَّلَوٰة → الصلاة).
+ */
+export function foldArabic(text: string, daggerAsAlif: boolean): string {
+  let t = text
+    .replace(/[\u0671\u0672\u0673\u0622\u0623\u0625]/g, 'ا') // ٱ أ إ آ → ا
+    .replace(/\u0640/g, '') // tatweel
+  t = daggerAsAlif
+    ? t.replace(/\u0670/g, 'ا')
+    : t.replace(/[وى]\u0670/g, 'ا').replace(/\u0670/g, '')
+  return t
+    .replace(/[\u064B-\u065F\u06D6-\u06ED\u08D3-\u08FF]/g, '') // marks, small letters
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/[ؤئ]/g, 'ء')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+interface SearchRow {
+  number: number
+  numberInSurah: number
+  juz: number
+  page: number
+  text: string
+  surah: number
+  name: string
+  plain: string
+  alif: string
+}
+
+/** The whole book folded once and kept, so every later search is instant. */
+let searchIndex: Promise<SearchRow[] | null> | null = null
+
+function buildSearchIndex(): Promise<SearchRow[] | null> {
+  if (searchIndex) return searchIndex
+  searchIndex = (async () => {
+    const rows: SearchRow[] = []
+    for (let id = 1; id <= 114; id++) {
+      const surah = await readJson<QuranSurah>(surahFile('text', id))
+      if (!surah) return null
+      for (const a of surah.ayahs) {
+        rows.push({
+          number: a.number,
+          numberInSurah: a.numberInSurah,
+          juz: a.juz,
+          page: a.page,
+          text: a.text,
+          surah: id,
+          name: surah.name,
+          plain: foldArabic(a.text, false),
+          alif: foldArabic(a.text, true),
+        })
+      }
     }
-  }
-  return out
+    return rows
+  })().catch(() => null)
+  // A failed build is not kept, so the next search tries again.
+  searchIndex.then((r) => { if (!r) searchIndex = null })
+  return searchIndex
+}
+
+/**
+ * Searches the downloaded text with no connection. Null when the Quran is
+ * not on the device, so the caller can go to the network instead.
+ */
+export async function searchOfflineQuran(query: string, surahId?: number): Promise<{
+  count: number
+  matches: {
+    number: number; text: string; numberInSurah: number; juz: number; page: number
+    surah: { number: number; name: string; englishName: string }
+  }[]
+} | null> {
+  if (!isOfflineReady()) return null
+  const rows = await buildSearchIndex()
+  if (!rows) return null
+  const a = foldArabic(query, false)
+  const b = foldArabic(query, true)
+  if (!a) return { count: 0, matches: [] }
+  const matches = rows
+    .filter((r) => (!surahId || r.surah === surahId)
+      && (r.plain.includes(a) || r.alif.includes(a) || r.plain.includes(b) || r.alif.includes(b)))
+    .map((r) => ({
+      number: r.number,
+      text: r.text,
+      numberInSurah: r.numberInSurah,
+      juz: r.juz,
+      page: r.page,
+      surah: { number: r.surah, name: r.name, englishName: '' },
+    }))
+  return { count: matches.length, matches }
 }

@@ -1,18 +1,21 @@
 import React, { useState } from 'react'
-import { FlatList, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
+import { CoverScrollPage } from '@/components/CoverPage'
 import { useRouter } from 'expo-router'
 import { useFavorites, type FavReciter, type FavSurah, type FavRadio } from '@/store/favorites'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { Icon } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
 import {
-  Screen, ScreenHeader, SegmentedControl, ListRow, IconBadge,
+  SegmentedControl, ListRow, IconBadge,
   EmptyState, Stagger, type Segment,
 } from '@/components/ui'
 import { useTokens } from '@/theme/ThemeProvider'
 import type { AudioItem } from '@/data'
 
 type Tab = 'reciters' | 'surahs' | 'radios'
+
+const COVER = require('../../assets/bgSounds/1Sound.jpg')
 
 export default function FavoritesScreen() {
   const router = useRouter()
@@ -39,10 +42,14 @@ export default function FavoritesScreen() {
     </PressableScale>
   )
 
-  return (
-    <Screen>
-      <ScreenHeader title="المفضلة" subtitle="ما حفظته للرجوع إليه" />
+  const radioItem = (item: FavRadio): AudioItem => ({
+    slug: `radio-${item.id}`, title: item.name, sheikh: 'بث مباشر', category: 'lectures',
+    parentId: '', order: 0, duration: 'مباشر', size: '—',
+    description: '', published: true, version: 1, url: item.url,
+  })
 
+  return (
+    <CoverScrollPage cover={COVER} title="المفضلة" meta="ما حفظته للرجوع إليه">
       <SegmentedControl
         segments={segments}
         selected={tab}
@@ -50,14 +57,10 @@ export default function FavoritesScreen() {
         style={s.block}
       />
 
-      {tab === 'reciters' ? (
-        <FlatList
-          data={reciters}
-          keyExtractor={(x) => String(x.id)}
-          contentContainerStyle={s.list}
-          showsVerticalScrollIndicator={false}
-          renderItem={({ item, index }: { item: FavReciter; index: number }) => (
-            <Stagger index={index}>
+      <View style={s.list}>
+        {tab === 'reciters' ? (
+          reciters.length ? reciters.map((item: FavReciter, index) => (
+            <Stagger key={item.id} index={index}>
               <ListRow
                 title={item.name}
                 subtitle={item.moshafCount ? `${item.moshafCount} رواية` : undefined}
@@ -66,25 +69,18 @@ export default function FavoritesScreen() {
                 onPress={() => router.push(`/reciters/${item.id}` as any)}
               />
             </Stagger>
-          )}
-          ListEmptyComponent={
+          )) : (
             <EmptyState
               icon="heart"
               title="لا يوجد قراء في المفضلة"
               hint="اضغط على القلب في صفحة القارئ لحفظه هنا."
             />
-          }
-        />
-      ) : null}
+          )
+        ) : null}
 
-      {tab === 'surahs' ? (
-        <FlatList
-          data={surahs}
-          keyExtractor={(x) => String(x.id)}
-          contentContainerStyle={s.list}
-          showsVerticalScrollIndicator={false}
-          renderItem={({ item, index }: { item: FavSurah; index: number }) => (
-            <Stagger index={index}>
+        {tab === 'surahs' ? (
+          surahs.length ? surahs.map((item: FavSurah, index) => (
+            <Stagger key={item.id} index={index}>
               <ListRow
                 title={item.name}
                 leading={<IconBadge icon="book" />}
@@ -92,33 +88,21 @@ export default function FavoritesScreen() {
                 onPress={() => router.push(`/surahs/${item.id}` as any)}
               />
             </Stagger>
-          )}
-          ListEmptyComponent={
+          )) : (
             <EmptyState
               icon="heart"
               title="لا توجد سور في المفضلة"
               hint="احفظ سورة لتجدها هنا بسرعة."
             />
-          }
-        />
-      ) : null}
+          )
+        ) : null}
 
-      {tab === 'radios' ? (
-        <FlatList
-          data={radios}
-          keyExtractor={(x) => String(x.id)}
-          contentContainerStyle={s.list}
-          showsVerticalScrollIndicator={false}
-          renderItem={({ item, index }: { item: FavRadio; index: number }) => {
+        {tab === 'radios' ? (
+          radios.length ? radios.map((item: FavRadio, index) => {
             const slug = `radio-${item.id}`
             const isPlaying = player.current?.slug === slug && player.playing
-            const streamItem: AudioItem = {
-              slug, title: item.name, sheikh: 'بث مباشر', category: 'lectures',
-              parentId: '', order: 0, duration: 'مباشر', size: '—',
-              description: '', published: true, version: 1, url: item.url,
-            }
             return (
-              <Stagger index={index}>
+              <Stagger key={item.id} index={index}>
                 <ListRow
                   title={item.name}
                   subtitle="بث مباشر"
@@ -126,27 +110,26 @@ export default function FavoritesScreen() {
                   leading={<IconBadge icon="radio" />}
                   trailing={<RemoveButton onPress={() => removeRadio(item.id)} />}
                   onPress={() =>
-                    player.current?.slug === slug ? player.toggle() : player.play(streamItem)
+                    player.current?.slug === slug ? player.toggle() : player.play(radioItem(item))
                   }
                 />
               </Stagger>
             )
-          }}
-          ListEmptyComponent={
+          }) : (
             <EmptyState
               icon="heart"
               title="لا توجد إذاعات في المفضلة"
               hint="احفظ محطة من صفحة الإذاعات."
             />
-          }
-        />
-      ) : null}
-    </Screen>
+          )
+        ) : null}
+      </View>
+    </CoverScrollPage>
   )
 }
 
 const s = StyleSheet.create({
-  block: { marginHorizontal: 16, marginBottom: 12 },
-  list: { paddingHorizontal: 16, paddingBottom: 140, gap: 10 },
+  block: { marginBottom: 12 },
+  list: { gap: 10 },
   removeBtn: { padding: 4 },
 })

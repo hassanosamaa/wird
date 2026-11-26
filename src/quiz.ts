@@ -1,5 +1,4 @@
 import type { QuranJuzAyah } from '@/quranApi'
-import { parseTajweed, normaliseRasm, TAJWEED_STYLES, type TajweedRule } from '@/tajweed'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // What is being tested, and over what
@@ -7,7 +6,7 @@ import { parseTajweed, normaliseRasm, TAJWEED_STYLES, type TajweedRule } from '@
 
 export type QuizScope = 'juz' | 'hizb' | 'rub'
 
-export type QuizMode = 'ayah' | 'words' | 'listen' | 'tajweed' | 'tafsir'
+export type QuizMode = 'ayah' | 'words' | 'listen' | 'tafsir'
 
 export const MODE_LABEL: Record<QuizMode, { title: string; hint: string }> = {
   ayah: {
@@ -21,10 +20,6 @@ export const MODE_LABEL: Record<QuizMode, { title: string; hint: string }> = {
   listen: {
     title: 'اقرأ واسمع',
     hint: 'الآية أمامك — اقرأها، ثم اسمعها مجوَّدة بصوت الحصري وقارن',
-  },
-  tajweed: {
-    title: 'التجويد',
-    hint: 'موضع من الآية، وتقول حكمه قبل أن تكشف الإجابة',
   },
   tafsir: {
     title: 'التفسير',
@@ -147,59 +142,6 @@ function wordQuestions(ayahs: QuranJuzAyah[], seed: number): QuizQuestion[] {
   return out
 }
 
-/**
- * Asks for the rule at one marked place in a verse.
- *
- * Only the rules worth asking about are used. The three greys — a hamza of
- * connection, a sun laam, a letter written and not sounded — are spelling
- * rather than recitation, and a test made of them would be a test of the
- * printed page.
- */
-const ASKABLE: TajweedRule[] = ['f', 'a', 'u', 'i', 'c', 'w', 'n', 'p', 'o', 'm', 'g', 'q']
-
-function tajweedQuestions(
-  ayahs: QuranJuzAyah[],
-  tajweedText: Record<number, string>,
-  seed: number
-): QuizQuestion[] {
-  const pick = rng(seed)
-  const out: QuizQuestion[] = []
-
-  for (const ayah of ayahs) {
-    const raw = tajweedText[ayah.number]
-    if (!raw) continue
-
-    const segs = parseTajweed(raw)
-      .map((s) => ({ ...s, text: clipMarks(normaliseRasm(s.text, s.rule)) }))
-      .filter((s) => s.text.length > 0)
-
-    const ruled = segs
-      .map((s, i) => ({ seg: s, i }))
-      .filter((x) => x.seg.rule && ASKABLE.includes(x.seg.rule))
-    if (!ruled.length) continue
-
-    const chosen = ruled[Math.floor(pick() * ruled.length)]
-    const rule = chosen.seg.rule as TajweedRule
-    const style = TAJWEED_STYLES[rule]
-
-    // The verse with the asked-about stretch bracketed, so the reader can see
-    // which place is meant without the colour giving the answer away.
-    const prompt = segs
-      .map((s, i) => (i === chosen.i ? `﴿${s.text}﴾` : s.text))
-      .join('')
-      .trim()
-
-    out.push({
-      key: `t${ayah.number}-${chosen.i}`,
-      ayah,
-      prompt,
-      masked: null,
-      answer: style.name,
-      note: `${style.hint} — ${place(ayah)}`,
-    })
-  }
-  return out
-}
 
 /**
  * A verse to read, and to hear read.
@@ -247,7 +189,6 @@ function tafsirQuestions(ayahs: QuranJuzAyah[], seed: number): QuizQuestion[] {
 export function buildQuiz(
   mode: QuizMode,
   ayahs: QuranJuzAyah[],
-  tajweedText: Record<number, string>,
   seed: number,
   limit = 30
 ): QuizQuestion[] {
@@ -255,7 +196,6 @@ export function buildQuiz(
     mode === 'ayah' ? ayahQuestions(ayahs, seed)
       : mode === 'words' ? wordQuestions(ayahs, seed)
         : mode === 'listen' ? listenQuestions(ayahs, seed)
-        : mode === 'tajweed' ? tajweedQuestions(ayahs, tajweedText, seed)
           : tafsirQuestions(ayahs, seed)
 
   if (all.length <= limit) return all

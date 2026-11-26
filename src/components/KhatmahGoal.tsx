@@ -219,7 +219,7 @@ function TargetPicker({
               borderTopLeftRadius: radius.lg,
               borderTopRightRadius: radius.lg,
               paddingBottom: insets.bottom + 14,
-              ...shadows.lg,
+              ...shadows.sm,
             },
           ]}
           onPress={() => {}}
@@ -301,13 +301,13 @@ const s = StyleSheet.create({
   flex: { flex: 1 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 11 },
   badge: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 15, fontWeight: '700', textAlign: 'right' },
-  sub: { fontSize: 11, marginTop: 3, textAlign: 'right' },
+  title: { fontSize: 15, fontWeight: '700', textAlign: 'left' },
+  sub: { fontSize: 11, marginTop: 3, textAlign: 'left' },
   editBtn: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
 
   track: { height: 6, borderRadius: 3, overflow: 'hidden', marginTop: 14 },
   fill: { height: '100%', borderRadius: 3 },
-  reached: { fontSize: 11, marginTop: 7, textAlign: 'right' },
+  reached: { fontSize: 11, marginTop: 7, textAlign: 'left' },
 
   cta: { alignItems: 'center', justifyContent: 'center', minHeight: 46, paddingVertical: 12, marginTop: 12 },
   ctaText: { fontSize: 14, fontWeight: '700', lineHeight: 19 },
@@ -328,8 +328,8 @@ const s = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end' },
   sheet: { maxHeight: '88%', padding: 16, paddingTop: 10, borderWidth, gap: 4 },
   grip: { width: 40, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 12 },
-  sheetTitle: { fontWeight: '800', textAlign: 'right' },
-  sheetSub: { fontSize: 11, marginTop: 3, marginBottom: 10, textAlign: 'right' },
+  sheetTitle: { fontWeight: '800', textAlign: 'left' },
+  sheetSub: { fontSize: 11, marginTop: 3, marginBottom: 10, textAlign: 'left' },
 
   choices: { gap: 8 },
   choice: {

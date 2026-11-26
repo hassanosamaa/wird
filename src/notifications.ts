@@ -71,6 +71,48 @@ export async function ensureNotificationPermission(): Promise<boolean> {
 }
 
 /**
+ * Whether the system will let an alarm ring at the minute it was set for.
+ *
+ * Android 12 brought in a separate permission for alarms that are not allowed
+ * to slip, and from Android 14 it is denied to a newly installed app until it
+ * is asked for. Without it a notification still arrives, but at a time the
+ * battery saver finds convenient — which, at three in the morning, is the
+ * worst possible hour to be flexible about.
+ *
+ * Null means the question does not arise here: iOS, or a build made before
+ * the permission was declared.
+ */
+export async function exactAlarmsAllowed(): Promise<boolean | null> {
+  const Notifications = load()
+  if (!Notifications || Platform.OS !== 'android') return null
+  try {
+    const current = await Notifications.getExactAlarmPermissionsAsync()
+    // Denied with no way to ask is a build without the declaration; there is
+    // nothing the reader could do about it, so there is nothing to tell them.
+    if (!current.granted && !current.canAskAgain) return null
+    return current.granted
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Opens the system screen where that permission is given, and settles when
+ * the reader comes back. Rejects on a build that has not declared it, which
+ * is why every call is wrapped.
+ */
+export async function askForExactAlarms(): Promise<boolean> {
+  const Notifications = load()
+  if (!Notifications || Platform.OS !== 'android') return true
+  try {
+    const asked = await Notifications.requestExactAlarmPermissionsAsync()
+    return asked.granted
+  } catch {
+    return false
+  }
+}
+
+/**
  * Replaces any existing wird reminder with one that fires daily at the given
  * local time. Rescheduling rather than adding avoids stacking duplicates each
  * time the user edits the time.
@@ -78,7 +120,9 @@ export async function ensureNotificationPermission(): Promise<boolean> {
 export async function scheduleWirdReminder(
   hour: number,
   minute: number,
-  pages: number
+  pages: number,
+  /** What the wird is, said in words — "جزء", "حزب" — when it is not a page count. */
+  amount?: string
 ): Promise<boolean> {
   const Notifications = load()
   if (!Notifications) return false
@@ -102,7 +146,7 @@ export async function scheduleWirdReminder(
       identifier: WIRD_ID,
       content: {
         title: 'ورد اليوم',
-        body: 'وردك اليوم ' + pages + ' صفحات. اقرأ ما تيسّر.',
+        body: 'وردك اليوم ' + (amount ?? pages + ' صفحات') + '. اقرأ ما تيسّر.',
         // A reading reminder should not startle; the banner is enough.
         sound: false,
       },

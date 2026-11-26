@@ -46,10 +46,16 @@ export function IconBadge({
         style,
       ]}
     >
+      {/*
+        On a solid tile the icon has to be the on-tint colour or it would be
+        gold on gold. On a tinted one it is left to be gold itself, unless
+        the caller named a colour — then the whole badge is that colour and
+        the icon goes with it.
+      */}
       <Icon
         name={icon}
         size={Math.round(size * 0.45)}
-        color={solid ? colors.textOnPrimary : tint}
+        color={solid ? colors.textOnPrimary : color}
       />
     </View>
   )

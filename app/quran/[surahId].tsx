@@ -2,50 +2,53 @@ import React, {
   useCallback, useEffect, useMemo, useRef, useState,
 } from 'react'
 import {
-  ActivityIndicator, Alert, FlatList, Platform,
+  ActivityIndicator, FlatList, Platform,
   Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View,
   type GestureResponderEvent, type LayoutChangeEvent, type TextStyle,
   type ScrollViewInstance, type FlatListInstance,
 } from 'react-native'
+import { showAlert } from '@/components/AppAlert'
 import { BlurView } from 'expo-blur'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import {
-  getQuranSurah, getQuranSurahWithTranslation, getAyahTafsir, getSurahTajweed,
+  getQuranSurah, getQuranSurahWithTranslation, getAyahTafsir,
   ayahBracket, BISMILLAH, NO_BISMILLAH,
   type QuranAyah,
 } from '@/quranApi'
-import {
-  parseTajweed, normaliseRasm, TAJWEED_STYLES, type TajweedSegment,
-} from '@/tajweed'
 import { SURAH_NAMES } from '@/api'
-import { useQuranStore } from '@/store/quran'
+import { useQuranStore, pagesToday, pagesReadToday } from '@/store/quran'
+import { useDaily } from '@/store/daily'
+import { useMemorize, markedToday, todaysRange } from '@/store/memorize'
+import { scopeOf, scopeSpan } from '@/wird'
 import {
-  useAyatTiming, useSurahTimings,
-} from '@/hooks/useAyatTiming'
-import { useAyahRepeat } from '@/store/ayahRepeat'
+  cutIntoPages, pageBoxes, ayahInView, type MushafPageGroup, type Box,
+} from '@/mushaf'
+import { useAyatTiming } from '@/hooks/useAyatTiming'
 import { usePlayer } from '@/contexts/PlayerContext'
-import { useSettings } from '@/store/settings'
-import { useAyahPlayback } from '@/hooks/useAyahPlayback'
+import { useAyahVoice } from '@/hooks/useAyahVoice'
 import { Icon } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
 import { useLowEndDevice } from '@/hooks/useLowEndDevice'
 import { useGoBack } from '@/hooks/useGoBack'
 import { useKeepAwakeWhile, useNightShift, useReaderBrightness } from '@/hooks/useReadingComfort'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
-import { Screen, EmptyState } from '@/components/ui'
+import { Screen, ErrorState } from '@/components/ui'
 import { PageFrame, SurahPlate } from '@/components/MushafOrnaments'
 import { AyahShareCard, type ShareAyah } from '@/components/AyahShareCard'
 import { AyahTooltip, type AyahAction, type TooltipAnchor } from '@/components/AyahTooltip'
 import { AyahFooter, type FooterContent } from '@/components/AyahFooter'
+import { getSimpleExplanation, getSimpleSurah } from '@/services/simpleTafsir'
+import { getEasyAyah, getEasySurah } from '@/services/easyTafsir'
+import type { TafsirStyle } from '@/store/quran'
 import { ListenPicker } from '@/components/ListenPicker'
-import {
-  ListenSourceSheet, HUSARY, type ListenSource,
-} from '@/components/ListenSourceSheet'
 import { ReaderMenu } from '@/components/ReaderMenu'
-import { TajweedLegend } from '@/components/TajweedLegend'
-import { useTokens } from '@/theme/ThemeProvider'
+import { AyahListenCard } from '@/components/AyahListenCard'
+import { SurahListenSheet } from '@/components/SurahListenSheet'
+import { useFocus } from '@/store/focus'
+import { useTokens, ThemeScope } from '@/theme/ThemeProvider'
 import { alpha, type Theme } from '@/theme/tokens'
+import { StatusBar } from 'expo-status-bar'
 
 function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
@@ -90,21 +93,6 @@ function rubOf(hizbQuarter: number) {
 }
 
 /**
- * Does a quarter — and so possibly a hizb or a juz — begin at this ayah?
- *
- * Every hizb opens on a quarter and every juz opens on a hizb, so the one
- * test covers all three divisions; which of them it is, is what the bar
- * above the page says in words.
- *
- * The opening ayah of a surah is never marked: what runs into it belongs to
- * the surah before, which is not loaded, so there is nothing to compare.
- */
-function startsQuarter(ayah: QuranAyah, prev: QuranAyah | undefined): boolean {
-  return prev != null && ayah.hizbQuarter !== prev.hizbQuarter
-}
-
-
-/**
  * Amber, the colour a paper page takes under a warm lamp.
  *
  * Softer than the `#FF8B21` this started as. Laid over the page at the old
@@ -134,25 +122,16 @@ const PAGE_ALIGN: TextStyle['textAlign'] =
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** The bookmark flag that sits at the end of a flagged verse. */
-function AyahFlag({ size, color, dimmed }: { size: number; color: string; dimmed: boolean }) {
-  return (
-    <Text style={{ opacity: dimmed ? 0.45 : 1 }}>
-      <Icon name="bookmarkFilled" size={size} color={color} />
-      {' '}
-    </Text>
-  )
-}
-
 interface MushafVerseProps {
   ayah: QuranAyah
   /** The coloured runs, or null to print the verse plain. */
-  segments: TajweedSegment[] | null
   hidden: boolean
+  /** Outside the section being memorized: faded into a soft blur. */
+  dimmed: boolean
   selected: boolean
   active: boolean
   marked: boolean
   fontSize: number
-  isDark: boolean
   colors: Theme['colors']
   typography: Theme['typography']
   onPress: (ayah: QuranAyah, e?: GestureResponderEvent) => void
@@ -165,19 +144,19 @@ interface MushafVerseProps {
  * Lifted out of the page builder and memoised, because the page is built as
  * one array and the slightest thing used to rebuild all of it: tapping a
  * verse, flagging a verse, or the recitation crossing into the next one.
- * Al-Baqarah with the tajweed colours on is some five and a half thousand
- * text nodes, so in the longest surah — the one where it matters most — every
- * one of those actions had a visible pause behind it.
  *
- * The array is still rebuilt, but it is now two hundred and eighty-six cheap
- * elements rather than the text itself; React compares each against the last
- * and re-renders only the verse that actually changed. Every prop is either a
- * primitive or something held steady upstream, which is what makes the
- * comparison tell the truth.
+ * The verse is now a single text node plus its marker. It used to be a run of
+ * coloured spans per tajweed rule — some five and a half thousand nodes in
+ * Al-Baqarah — and in the longest surah, the one where it matters most, every
+ * one of those actions had a visible pause behind it. The colouring is gone,
+ * and with it the pause.
+ *
+ * Every prop is either a primitive or something held steady upstream, which is
+ * what makes React's comparison tell the truth.
  */
 const MushafVerse = React.memo(function MushafVerse({
-  ayah, segments, hidden, selected, active, marked,
-  fontSize, isDark, colors, typography, onPress, onReveal,
+  ayah, hidden, dimmed, selected, active, marked,
+  fontSize, colors, typography, onPress, onReveal,
 }: MushafVerseProps) {
   return (
     <Text
@@ -215,37 +194,41 @@ const MushafVerse = React.memo(function MushafVerse({
               }
             : active
               ? { backgroundColor: colors.ayahHighlight, color: colors.quranText }
+              // Marking no longer touches the body of the verse at all: the
+              // mark is the cartouche at its end, below.
               : undefined,
+        // Outside the section being memorized: the ink nearly gone and a
+        // wide soft shadow in its place, so the words read as a blur behind
+        // the ayat in focus. A colour and a shadow, nothing inserted, so the
+        // page keeps exactly the same line breaks.
+        dimmed && !hidden && !selected
+          ? {
+              color: alpha(colors.quranText, 0.1),
+              textShadowColor: alpha(colors.quranText, 0.4),
+              textShadowRadius: Math.max(6, fontSize * 0.3),
+              textShadowOffset: { width: 0, height: 0 },
+            }
+          : undefined,
       ]}
     >
-      {/* Colour is dropped while the verse is blanked for memorisation: an
-          ink of its own would beat the transparent parent and give the text
-          away. */}
-      {segments?.map((seg, i) =>
-        seg.rule
-          ? (
-            <Text
-              key={i}
-              style={{
-                // applyUIFont puts the UI face on every Text node, so a run
-                // that only sets a colour loses the mushaf face and is set in
-                // letters of a different size. The face is named again here,
-                // as it is on the verse above and the marker below.
-                fontFamily: typography.arabicQuran,
-                color: isDark
-                  ? TAJWEED_STYLES[seg.rule].dark
-                  : TAJWEED_STYLES[seg.rule].light,
-              }}
-            >
-              {seg.text}
-            </Text>
-          )
-          : seg.text
-      ) ?? forDisplay(ayah.text)}
+      {forDisplay(ayah.text)}
+      {/*
+        The verse number — and, where the reader has put one down, the mark.
+       *
+       * The mark sits at the end of the verse, on the number itself, the way
+       * a slip of paper sits at the line you stopped on. It used to be a wash
+       * of gold over the whole verse, which said "this verse" where the
+       * reader meant "here".
+       *
+       * It is a ground colour and nothing more. Anything *inserted* into a
+       * flowing block — an icon, a glyph that was not there a moment ago —
+       * changes the block's metrics and makes the text engine lay the whole
+       * paragraph out again; a colour changes none and only repaints.
+       */}
       <Text
         style={{
           color: marked || selected ? colors.primary : colors.quranOrnament,
-          opacity: hidden ? 0.45 : 1,
+          opacity: hidden ? 0.45 : dimmed ? 0.18 : 1,
           fontSize: fontSize * 0.68,
           // The ornate brackets live in the UI face, not the mushaf one —
           // see the note on ayahBracket.
@@ -254,18 +237,171 @@ const MushafVerse = React.memo(function MushafVerse({
       >
         {' '}{ayahBracket(ayah.numberInSurah)}{' '}
       </Text>
+      {/* The reader's own mark, the ribbon from the icon set. Inserting it
+          re-lays the page once, when a verse is marked — not on every tap. */}
       {marked ? (
-        <AyahFlag size={fontSize * 0.5} color={colors.primary} dimmed={hidden} />
+        <Text>
+          <Icon name="bookmarkFilled" size={Math.round(fontSize * 0.9)} color={colors.primary} />
+          {' '}
+        </Text>
       ) : null}
     </Text>
   )
 })
 
-export default function QuranReaderScreen() {
-  const { surahId, ayah: askedAyah } = useLocalSearchParams<{
+interface MushafPageProps {
+  group: MushafPageGroup
+  /** Each of these is the verse number *if it falls on this page*, else null. */
+  marked: number | null
+  active: number | null
+  selected: number | null
+  /** The verses uncovered for memorisation, or null when not memorising. */
+  revealed: Set<number> | null
+  /** How many of *this page's* verses are uncovered. See the comparison. */
+  revealedHere: number
+  /** The section in focus (first and last verse); 0 when there is none. */
+  focusFrom: number
+  focusTo: number
+  fontSize: number
+  lineHeight: number
+  colors: Theme['colors']
+  typography: Theme['typography']
+  onPress: (ayah: QuranAyah, e?: GestureResponderEvent) => void
+  onReveal: (ayahNum: number) => void
+  onMeasure: (page: number, y: number, height: number) => void
+}
+
+/**
+ * One page of the mushaf: its verses, flowing into one another.
+ *
+ * Everything that can change about a page is handed to it as a number that is
+ * null unless it concerns this page. A verse flagged on page fifty tells page
+ * fifty-one nothing, so page fifty-one does not render and its text is never
+ * measured again — which is the whole of the saving. See `cutIntoPages`.
+ */
+const MushafPage = React.memo(
+  function MushafPage({
+    group, marked, active, selected, revealed, revealedHere, focusFrom, focusTo,
+    fontSize, lineHeight, colors, typography, onPress, onReveal, onMeasure,
+  }: MushafPageProps) {
+    void revealedHere // read by the comparison below, not by the markup
+    return (
+      <View
+        onLayout={(e: LayoutChangeEvent) => {
+          const { y, height } = e.nativeEvent.layout
+          onMeasure(group.page, y, height)
+        }}
+      >
+        <Text
+          style={[
+            s.pageText,
+            {
+              color: colors.quranText,
+              fontSize,
+              lineHeight,
+              fontFamily: typography.arabicQuran,
+            },
+          ]}
+        >
+          {group.ayahs.map((ayah, i) => {
+            const verse = (
+              <MushafVerse
+                key={ayah.numberInSurah}
+                ayah={ayah}
+                hidden={revealed != null && !revealed.has(ayah.numberInSurah)}
+                dimmed={
+                  focusFrom > 0
+                  && (ayah.numberInSurah < focusFrom || ayah.numberInSurah > focusTo)
+                }
+                selected={selected === ayah.numberInSurah}
+                active={active === ayah.numberInSurah}
+                marked={marked === ayah.numberInSurah}
+                fontSize={fontSize}
+                colors={colors}
+                typography={typography}
+                onPress={onPress}
+                onReveal={onReveal}
+              />
+            )
+
+            if (!group.quarter[i]) return verse
+
+            /*
+             * The rosette is in the stored text already, but the page strips
+             * it with the other round marks: the mushaf face leaves it at a
+             * full letter width, where it lands as a dark blob beside the
+             * words rather than an ornament between them. Set in the UI face
+             * at a fraction of the body size it reads the way a printed
+             * mushaf does.
+             */
+            return (
+              <React.Fragment key={ayah.numberInSurah}>
+                <Text
+                  style={{
+                    fontFamily: typography.arabicUI,
+                    fontSize: fontSize * 0.6,
+                    color: colors.quranOrnament,
+                  }}
+                >
+                  {' ۞ '}
+                </Text>
+                {verse}
+              </React.Fragment>
+            )
+          })}
+        </Text>
+      </View>
+    )
+  },
+  /*
+   * The default comparison would be right about every prop but one: the set
+   * of uncovered verses is rebuilt on each reveal, so two identical sets are
+   * never the same object — and its size counts the whole surah, so a verse
+   * uncovered on page one would re-render page forty. Uncovering only ever
+   * adds, so how many of *this page's* verses are uncovered is the whole of
+   * what this page needs compared.
+   */
+  (a, b) =>
+    a.group === b.group
+    && a.marked === b.marked
+    && a.active === b.active
+    && a.selected === b.selected
+    && a.fontSize === b.fontSize
+    && a.lineHeight === b.lineHeight
+    && a.colors === b.colors
+    && a.typography === b.typography
+    && a.onPress === b.onPress
+    && a.onReveal === b.onReveal
+    && a.onMeasure === b.onMeasure
+    && (a.revealed == null) === (b.revealed == null)
+    && a.revealedHere === b.revealedHere
+    && a.focusFrom === b.focusFrom
+    && a.focusTo === b.focusTo
+)
+
+/**
+ * The screen itself.
+ *
+ * Kept separate from the default export below for a reason that is not
+ * cosmetic: `useTokens()` here reads whatever theme is active *above* this
+ * component in the tree, never the scope this component might go on to
+ * render as its own child. The reader passes `theme`/`colors` down to
+ * `MushafPage`, `MushafBar` and the rest as props rather than having each
+ * read the context itself, so the one read that matters is this one — and
+ * it has to happen inside the `<ThemeScope mode="light">` the export below
+ * wraps it in, not above it.
+ */
+function QuranReaderContent() {
+  const { surahId, ayah: askedAyah, memo, focusFrom: askedFrom, focusTo: askedTo } = useLocalSearchParams<{
     surahId: string
     /** A verse to open on, from a bookmark or from where reading stopped. */
     ayah?: string
+    /** Opened for today's memorization share. */
+    memo?: string
+    /** A section opened from the memorization map: these verses stay clear
+     *  and every other verse is blurred, until the reader lets it go. */
+    focusFrom?: string
+    focusTo?: string
   }>()
   const insets = useSafeAreaInsets()
   const { height: screenH } = useWindowDimensions()
@@ -274,7 +410,7 @@ export default function QuranReaderScreen() {
   // list of surahs is where the reader would have come from.
   const goBack = useGoBack('/(tabs)/surahs')
   const theme = useTokens()
-  const { colors, radius, shadows, typography, isDark } = theme
+  const { colors, radius, shadows, typography } = theme
   const lowEnd = useLowEndDevice()
 
   // RN 0.88 separates a component from what a ref to it holds: ScrollView
@@ -309,17 +445,59 @@ export default function QuranReaderScreen() {
   const scrollY = useRef(0)
   const pageY = useRef(0)
   const innerY = useRef(0)
+  /** The written area's offset inside the frame — the frame has padding. */
+  const bodyPadY = useRef(0)
   const bodyY = useRef(0)
   const bodyH = useRef(0)
 
+  /**
+   * How far down the scroll the pages begin.
+   *
+   * Four nested boxes between the top of the scroll and the first line of
+   * text, each measured against its own parent, so the sum is the only way
+   * to the absolute figure. The frame's padding used to be left out of it,
+   * which put every reading position one frame's padding too far down.
+   */
+  const bodyTop = useCallback(
+    () => pageY.current + innerY.current + bodyPadY.current + bodyY.current,
+    []
+  )
+
   const {
     fontSize, setFontSize, showTranslation, setShowTranslation,
-    bookmarks, isBookmarked, addBookmark, removeBookmark, setLastRead,
+    bookmarks, isBookmarked, markHere, removeBookmark, setLastRead,
     keepAwake, memorizeMode, setMemorizeMode, markPageRead, readerBrightness,
-    repeatAyahCount, setRepeatAyahCount,
-    tajweed, setTajweed,
+    repeatAyahCount, setRepeatAyahCount, repeatSurahCount, setRepeatSurahCount,
     autoScroll, setAutoScroll, autoScrollSpeed, setAutoScrollSpeed,
+    khatmah, tafsirStyle, setTafsirStyle,
   } = useQuranStore()
+  const wirdMarked = useDaily((s) => (s.todayProgress()['wird'] ?? 0) > 0)
+  const toggleWird = useDaily((s) => s.toggle)
+  const noteWirdMark = useQuranStore((s) => s.noteWirdMark)
+
+  // Today's memorization share, when the wird row opened the mushaf for it.
+  const mem = useMemorize()
+  const [memoOpen, setMemoOpen] = useState(memo === '1')
+  const [focus, setFocus] = useState<{ from: number; to: number } | null>(() => {
+    const a = Number(askedFrom)
+    const b = Number(askedTo)
+    return a > 0 && b >= a ? { from: a, to: b } : null
+  })
+  /** The focus card can be put away while the blur itself stays. */
+  const [focusCard, setFocusCard] = useState(true)
+  // Moving to another surah from inside the reader re-renders this screen
+  // with new params: the focus follows them, so it never carries over.
+  useEffect(() => {
+    const a = Number(askedFrom)
+    const b = Number(askedTo)
+    setFocus(a > 0 && b >= a ? { from: a, to: b } : null)
+    setFocusCard(true)
+  }, [surahId, askedFrom, askedTo])
+  const memoTotal = mem.plan ? (mem.total ?? scopeOf(mem.plan.scope, mem.plan.id).total) : 0
+  const memoSpan = mem.plan && memoTotal > 0
+    ? scopeSpan(mem.plan.scope, mem.plan.id, ...todaysRange(mem, memoTotal))
+    : null
+  const memoDone = markedToday(mem)
 
   const id = Number(surahId)
   const surahName = SURAH_NAMES[id] ?? `سورة ${id}`
@@ -338,17 +516,23 @@ export default function QuranReaderScreen() {
   /** Index of the ayah nearest the top of the viewport, which is what the
    *  mushaf bar reports. Audio playback overrides it when it is running. */
   const [visibleIdx, setVisibleIdx] = useState(0)
-  /** Focus mode strips the chrome so only the page is left. */
+  /*
+   * Focus mode strips the chrome so only the page is left.
+   *
+   * Held here, where it is turned on, and mirrored into the store so the
+   * player bar — which floats from its own place in the tree — goes with it.
+   * A page with no header and a player still on it is not stripped.
+   */
   const [focusMode, setFocusMode] = useState(false)
+  const setGlobalFocus = useFocus((st) => st.set)
+  useEffect(() => {
+    setGlobalFocus(focusMode)
+    // Left behind on the way out, so no other screen inherits it.
+    return () => setGlobalFocus(false)
+  }, [focusMode, setGlobalFocus])
   const [menuOpen, setMenuOpen] = useState(false)
   /** True only while two fingers are on the page. */
   const [zooming, setZooming] = useState(false)
-  const [legendOpen, setLegendOpen] = useState(false)
-  /** The sheet asking which recitation to play the surah in. */
-  const [listenSourceOpen, setListenSourceOpen] = useState(false)
-  /** The marked-up verses of this surah, by ayah number. Empty until asked
-   *  for, which is only when tajweed colouring is switched on. */
-  const [tajweedText, setTajweedText] = useState<Record<number, string>>({})
   /** The ayah queued for the share card, if the sheet asked for one. */
   const [shareAyah, setShareAyah] = useState<ShareAyah | null>(null)
   /** Ayat uncovered in memorisation mode, by number in surah. */
@@ -359,10 +543,14 @@ export default function QuranReaderScreen() {
    * player at the root is what carries the repeat out and it keeps running
    * after this screen is closed.
    */
-  const { loop: ayahLoop, setLoop: setAyahLoop } = useAyahRepeat()
-  const { defaultReciterId, defaultMoshafId } = useSettings()
-  const { playFromAyah, playWith, playState } =
-    useAyahPlayback(id, defaultReciterId, defaultMoshafId)
+  // The chosen reciter, ayah by ayah — the mushaf's own voice, saved as it is heard.
+  const voice = useAyahVoice(() =>
+    showAlert(
+      'تعذّر تشغيل الآية',
+      'تأكد من الاتصال بالإنترنت، أو حمّل صوت القارئ للمصحف كله من الإعدادات.',
+    )
+  )
+  const [surahListenOpen, setSurahListenOpen] = useState(false)
 
   useKeepAwakeWhile(keepAwake)
   useReaderBrightness(readerBrightness)
@@ -386,37 +574,35 @@ export default function QuranReaderScreen() {
    * one before. The eye should be where the voice left it.
    */
   const activeAyahNum =
-    ayahLoop?.scope === 'teach' && !playing
-      ? ayahLoop.ayahNum
+    voice.playing?.surah === id
+      ? voice.playing.ayah
       : (recitedAyah ?? jumpedAyah)
 
   // The loop itself runs in GlobalPlayer, where it outlives this screen.
 
-  /**
-   * Playing one ayah rests on the reciter publishing where each ayah falls in
-   * the file. Not all of them do, and without that the track just runs on into
-   * the next verse — which is the one thing the listen sheet promises it will
-   * not do. Rather than let it run quietly, the wait is given a limit and the
-   * reader is told whose voice cannot do it.
-   */
-  const { timings: surahTimings } = useSurahTimings(id)
-  useEffect(() => {
-    if (!ayahLoop || surahTimings.length > 0) return
-    const timer = setTimeout(() => {
-      setAyahLoop(null)
-      Alert.alert(
-        'هذا القارئ لا يوفّر توقيت الآيات',
-        'لا يمكن الاقتصار على آية واحدة بصوته، والتلاوة ستكمل السورة. '
-          + 'اختر قارئًا آخر من الإعدادات إن أردت تكرار آية بعينها.',
-      )
-    }, 8000)
-    return () => clearTimeout(timer)
-  }, [ayahLoop, surahTimings.length])
 
   const load = useCallback(() => {
     setLoading(true)
     setError(null)
-    const request = showTranslation
+    const request = showTranslation && tafsirStyle !== 'muyassar'
+      // The easy or simple tafsir under each ayah — falling back to the
+      // simple one, then the Muyassar, wherever the chosen one cannot be had.
+      ? getQuranSurah(id).then(async (surah) => {
+          setAyahs(surah.ayahs)
+          const easy = tafsirStyle === 'easy' ? await getEasySurah(id).catch(() => null) : null
+          if (easy) {
+            setTranslations(surah.ayahs.map((a) => ({ ...a, text: easy.get(a.numberInSurah)?.t ?? '' })))
+            return
+          }
+          const plain = await getSimpleSurah('meaning', id).catch(() => null)
+          if (plain) {
+            setTranslations(surah.ayahs.map((a) => ({ ...a, text: plain[a.numberInSurah] ?? '' })))
+          } else {
+            const { translation } = await getQuranSurahWithTranslation(id)
+            setTranslations(translation.ayahs)
+          }
+        })
+      : showTranslation
       ? getQuranSurahWithTranslation(id).then(({ original, translation }) => {
           setAyahs(original.ayahs)
           setTranslations(translation.ayahs)
@@ -427,67 +613,60 @@ export default function QuranReaderScreen() {
         })
 
     request
-      .catch(() => setError('تعذّر تحميل السورة. تأكد من الاتصال بالإنترنت.'))
+      .catch(() => setError('السورة دي لسه مش متحمّلة. حمّل المصحف من الإعدادات ← القراءة بدون إنترنت عشان يفتح من غير نت.'))
       .finally(() => setLoading(false))
-  }, [id, showTranslation])
+  }, [id, showTranslation, tafsirStyle])
 
   useEffect(load, [load])
 
-  /**
-   * The tajweed text is a second edition of the same surah, fetched only once
-   * the reader asks for colour and kept on its own so a failure here costs the
-   * colouring and not the surah. The page falls back to plain Uthmani.
-   */
-  useEffect(() => {
-    if (!tajweed) return
-    let live = true
-    getSurahTajweed(id)
-      .then((byAyah) => { if (live) setTajweedText(byAyah) })
-      .catch(() => { if (live) setTajweedText({}) })
-    return () => { live = false }
-  }, [id, tajweed])
 
-  // Verses of the surah just left would otherwise colour the next one.
-  useEffect(() => { setTajweedText({}) }, [id])
-
-  /**
-   * Parsed once per surah rather than once per render: following the reciter
-   * re-renders the whole page every few seconds, and Al-Baqarah alone is some
-   * five thousand coloured runs.
-   */
-  const tajweedSegments = useMemo(() => {
-    if (!tajweed) return null
-    const out: Record<number, TajweedSegment[]> = {}
-    for (const key of Object.keys(tajweedText)) {
-      const num = Number(key)
-      out[num] = parseTajweed(tajweedText[num])
-        // The spelling is settled first, then the round marks come off it,
-        // so colouring a verse leaves it looking exactly as it did plain.
-        .map((seg) => ({ ...seg, text: forDisplay(normaliseRasm(seg.text, seg.rule)) }))
-        .filter((seg) => seg.text.length > 0)
-    }
-    return out
-  }, [tajweed, tajweedText])
 
 
   useEffect(() => { setRevealed(new Set()) }, [id, memorizeMode])
 
+  /** The surah as the printed book sets it: one group per mushaf page. */
+  const pages = useMemo(() => cutIntoPages(ayahs), [ayahs])
+
   /**
-   * Where each ayah starts within the flowing text, as a 0–1 fraction.
-   * Text wraps roughly in proportion to its length, so cumulative character
-   * counts track an ayah's vertical position closely enough to tell which
-   * one the reader is looking at.
+   * Where each page ended up on screen, once it has been laid out.
+   *
+   * Measured rather than guessed. The page used to work out a verse's place
+   * from how much text came before it in the whole surah, which drifts badly
+   * over six hundred lines; a page knows its own top and height exactly, and
+   * only the fifteen lines inside it are still estimated.
    */
-  const ayahFractions = useMemo(() => {
-    const lengths = ayahs.map((a) => a.text.length + 5) // + the ayah marker
-    const total = lengths.reduce((sum, n) => sum + n, 0) || 1
-    let acc = 0
-    return lengths.map((len) => {
-      const start = acc / total
-      acc += len
-      return start
-    })
-  }, [ayahs])
+  const pageBox = useRef<Record<number, Box | undefined>>({})
+  const onPageMeasured = useCallback((page: number, y: number, h: number) => {
+    pageBox.current[page] = { y, h }
+    // Enough to send the one effect that waits on a measurement round again.
+    setBodyMeasured((n) => (n === 0 ? 1 : n))
+  }, [])
+
+  /**
+   * The pages' places, measured or reckoned — never a mix. See `pageBoxes`.
+   *
+   * Read fresh on every scroll rather than held: the measurements land in a
+   * ref, which by design does not announce itself, and a list built once at
+   * mount would still be the empty one long after the pages had reported in.
+   */
+  const boxesNow = useCallback(
+    () => pageBoxes(pages, pageBox.current, bodyH.current),
+    [pages]
+  )
+
+  /** Which page group a verse falls in, and where it sits inside it. */
+  const placeOf = useCallback(
+    (index: number) => {
+      for (let gi = 0; gi < pages.length; gi++) {
+        const group = pages[gi]
+        if (index >= group.start && index < group.start + group.ayahs.length) {
+          return { gi, group, within: group.fracs[index - group.start] }
+        }
+      }
+      return null
+    },
+    [pages]
+  )
 
   /**
    * Opens the page on the verse the caller asked for.
@@ -519,17 +698,18 @@ export default function QuranReaderScreen() {
     const index = ayahs.findIndex((a) => a.numberInSurah === wanted)
     if (index < 0) return
 
-    if (mushafMode && bodyH.current <= 0) return // not measured yet
+    const place = mushafMode ? placeOf(index) : null
+    if (mushafMode && (!place || bodyH.current <= 0)) return // not laid out yet
 
     jumpDone.current = true
     setJumpedAyah(wanted)
 
-    if (mushafMode) {
-      const top = pageY.current + innerY.current + bodyY.current
-      const y = Math.max(0, top + ayahFractions[index] * bodyH.current - 80)
+    if (mushafMode && place) {
+      const box = boxesNow()[place.gi]
+      const y = Math.max(0, bodyTop() + box.y + place.within * box.h - 80)
       scrollY.current = y
       scrollRef.current?.scrollTo({ y, animated: true })
-    } else {
+    } else if (!mushafMode) {
       try {
         listRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0.2 })
       } catch {
@@ -540,7 +720,38 @@ export default function QuranReaderScreen() {
     // Long enough to find the verse, short enough not to look like playback.
     const id = setTimeout(() => setJumpedAyah(null), 4000)
     return () => clearTimeout(id)
-  }, [askedAyah, bookmarks, id, ayahs, ayahFractions, mushafMode, loading, error, bodyMeasured])
+  }, [
+    askedAyah, bookmarks, id, ayahs, placeOf, boxesNow, bodyTop,
+    mushafMode, loading, error, bodyMeasured,
+  ])
+
+  /**
+   * Keeps the heard ayah in view while the whole surah is being recited.
+   *
+   * Only for the surah: a single ayah was chosen from where it already is.
+   */
+  const followAyah = voice.session?.mode === 'surah' && voice.session.surah === id
+    ? voice.session.ayah
+    : null
+  useEffect(() => {
+    if (followAyah == null || loading || error) return
+    const index = ayahs.findIndex((a) => a.numberInSurah === followAyah)
+    if (index < 0) return
+    if (mushafMode) {
+      const place = placeOf(index)
+      if (!place || bodyH.current <= 0) return
+      const box = boxesNow()[place.gi]
+      const y = Math.max(0, bodyTop() + box.y + place.within * box.h - 120)
+      scrollY.current = y
+      scrollRef.current?.scrollTo({ y, animated: true })
+    } else {
+      try {
+        listRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0.2 })
+      } catch {
+        // Not measured yet; the next ayah will try again.
+      }
+    }
+  }, [followAyah, ayahs, mushafMode, placeOf, boxesNow, bodyTop, loading, error])
 
   /**
    * Creeps the page while reading.
@@ -591,31 +802,34 @@ export default function QuranReaderScreen() {
 
   const handleBookmark = () => {
     if (!selectedAyah) return
-    if (isBookmarked(id, selectedAyah.numberInSurah)) {
-      removeBookmark(id, selectedAyah.numberInSurah)
-    } else {
-      addBookmark({
-        surahId: id,
-        ayahNum: selectedAyah.numberInSurah,
-        surahName,
-        ayahText: selectedAyah.text.slice(0, 60),
-        // The page travels with the flag, so the khatmah can tell from it
-        // how far through the mushaf the reader has reached.
-        page: selectedAyah.page,
-        savedAt: Date.now(),
-      })
 
-      // Marking a verse is the reader saying "this is where I stopped", so
-      // it settles the position outright rather than leaving it to whatever
-      // the page happens to be scrolled to.
-      setLastRead({
-        surahId: id,
-        ayahNum: selectedAyah.numberInSurah,
-        surahName,
-        savedAt: Date.now(),
-      })
-    }
+    // The bar closes first. The tap is answered on the next frame either way,
+    // and closing after the store write made the delay look like the flag's.
     closeTooltip()
+
+    if (markedAyah === selectedAyah.numberInSurah) {
+      removeBookmark(id, selectedAyah.numberInSurah)
+      return
+    }
+
+    // One write for both the flag and the position — see `markHere`.
+    markHere({
+      surahId: id,
+      ayahNum: selectedAyah.numberInSurah,
+      surahName,
+      ayahText: selectedAyah.text.slice(0, 60),
+      // The page travels with the flag, so the khatmah can tell from it
+      // how far through the mushaf the reader has reached.
+      page: selectedAyah.page,
+      savedAt: Date.now(),
+    })
+
+    // The mark is also the wird's answer: on or past today's last ayah, done.
+    const outcome = noteWirdMark([id, selectedAyah.numberInSurah])
+    if (outcome === 'done') {
+      if (!wirdMarked) toggleWird('wird')
+      setWirdJustDone(true)
+    }
   }
 
   /**
@@ -629,47 +843,9 @@ export default function QuranReaderScreen() {
     if (!selectedAyah) return
     const ayah = selectedAyah
     closeTooltip()
-    void playAyah(ayah, 1)
+    void playAyah(ayah, Math.max(1, repeatAyahCount))
   }
 
-  /**
-   * Plays the whole surah in the chosen voice, either straight through or
-   * stopping at the end of every verse.
-   *
-   * Both are the same recitation; what separates them is whether anything
-   * is waiting at the end of each verse. The teaching one is set before
-   * playback starts so the very first verse is already covered.
-   */
-  const handleListenSource = async (source: ListenSource) => {
-    setListenSourceOpen(false)
-
-    const teaching = source === 'muallim'
-    setAyahLoop(
-      teaching
-        ? { scope: 'teach', times: 1, ayahNum: 1, remaining: 0 }
-        : null
-    )
-
-    // The teaching mode is read by Al-Husary whatever is set in settings;
-    // the measured recitation is the point of it.
-    const outcome = teaching
-      ? await playWith(1, HUSARY.reciterId, HUSARY.moshafId)
-      : await playFromAyah(1)
-
-    if (outcome === 'no-reciter') {
-      Alert.alert(
-        'لم تختر قارئًا بعد',
-        'افتح قائمة الاستماع واضغط «تغيير القارئ» لاختيار الصوت الذي تريده.',
-      )
-    } else if (outcome === 'failed') {
-      Alert.alert(
-        'تعذّر التشغيل',
-        'تأكد من الاتصال بالإنترنت ثم أعد المحاولة.',
-      )
-    }
-
-    if (outcome !== 'ok') setAyahLoop(null)
-  }
 
   /** The long press: how many times over, before it plays. */
   const handleListenRepeat = () => {
@@ -687,53 +863,68 @@ export default function QuranReaderScreen() {
    */
   const playAyah = async (ayah: QuranAyah, times: number) => {
     setListenFor(null)
-    const outcome = await playFromAyah(ayah.numberInSurah)
-    if (outcome === 'ok') {
-      setAyahLoop({
-        scope: 'one',
-        times,
-        ayahNum: ayah.numberInSurah,
-        remaining: Math.max(0, times - 1),
-      })
+    await voice.play(id, ayah.numberInSurah, times)
+  }
+
+  /** The ayah the tafsir panel is open on, so switching style can reload it. */
+  const [tafsirAyah, setTafsirAyah] = useState<number | null>(null)
+
+  /** Loads the tafsir for this ayah, in the chosen style, into the panel. */
+  const showTafsir = async (ayahNum: number, style: TafsirStyle) => {
+    setTafsirAyah(ayahNum)
+    const simple = style === 'simple'
+    setFooter({
+      title: 'تفسير الآية ' + toArabicNum(ayahNum),
+      subtitle: surahName + (style === 'easy' ? ' · سهل جدًا' : simple ? ' · شرح مبسّط' : ' · الميسّر'),
+      body: '',
+      loading: true,
+    })
+    const settle = (patch: Partial<FooterContent>) =>
+      setFooter((f) => (f ? { ...f, loading: false, ...patch } : f))
+
+    if (style === 'easy') {
+      // Shipped inside the app: no connection needed, ever.
+      const easy = await getEasyAyah(id, ayahNum).catch(() => null)
+      settle(easy
+        ? { easy, body: '' }
+        : { body: 'الشرح «السهل جدًا» للسورة دي لسه بيتكتب. جرّب «مبسّط» أو «الميسّر» من فوق.' })
       return
     }
-    setAyahLoop(null)
-    if (outcome === 'no-reciter') {
-      Alert.alert(
-        'لم تختر قارئًا بعد',
-        'افتح الإعدادات واختر القارئ الذي تريد الاستماع بصوته، ثم عد إلى هنا.',
-      )
-    } else if (outcome === 'no-timing') {
-      Alert.alert(
-        'بدأ التشغيل من أول السورة',
-        'هذا القارئ لا يوفّر توقيت الآيات، فلا يمكن القفز إلى آية بعينها.',
-      )
-    } else if (outcome === 'failed') {
-      Alert.alert('تعذّر التشغيل', 'تأكد من الاتصال بالإنترنت ثم أعد المحاولة.')
+
+    if (simple) {
+      try {
+        const explanation = await getSimpleExplanation(id, ayahNum)
+        settle({ explanation, body: '' })
+      } catch {
+        settle({
+          body: 'الشرح المبسّط للسورة دي لسه مش متحمّل على جهازك. افتحه مرة وانت متصل بالنت، أو حمّله كله من الإعدادات ← القراءة بدون إنترنت.'
+            + '\n\nاضغط «الميسّر» فوق لو المصحف متحمّل.',
+        })
+      }
+      return
+    }
+    try {
+      const text = await getAyahTafsir(id, ayahNum)
+      settle({ explanation: undefined, body: text || 'لا يتوفّر تفسير لهذه الآية.' })
+    } catch {
+      settle({
+        explanation: undefined,
+        body: 'التفسير محتاج نت، أو حمّل المصحف من الإعدادات ← القراءة بدون إنترنت عشان يشتغل من غير نت.',
+      })
     }
   }
 
-  /** Loads the tafsir for this ayah and keeps the sheet open to show it. */
   const handleShowTafsir = async () => {
     if (!selectedAyah) return
     const ayahNum = selectedAyah.numberInSurah
     closeTooltip()
-    setFooter({
-      title: 'تفسير الآية ' + toArabicNum(ayahNum),
-      subtitle: surahName + ' · الميسّر',
-      body: '',
-      loading: true,
-    })
-    try {
-      const text = await getAyahTafsir(id, ayahNum)
-      setFooter((f) =>
-        f ? { ...f, loading: false, body: text || 'لا يتوفّر تفسير لهذه الآية.' } : f
-      )
-    } catch {
-      setFooter((f) =>
-        f ? { ...f, loading: false, body: 'تعذّر تحميل التفسير. تأكد من الاتصال بالإنترنت.' } : f
-      )
-    }
+    await showTafsir(ayahNum, tafsirStyle)
+  }
+
+  /** Switched from inside the panel: remembered, and the panel reloads. */
+  const switchTafsirStyle = (next: TafsirStyle) => {
+    setTafsirStyle(next)
+    if (tafsirAyah != null) void showTafsir(tafsirAyah, next)
   }
 
   const handleAyahAction = (action: AyahAction) => {
@@ -879,29 +1070,20 @@ export default function QuranReaderScreen() {
   const NextSurah = () =>
     id < 114 ? <SurahStep to={id + 1} label="السورة التالية" /> : null
 
-  /**
-   * The coloured runs of one verse, or null when the page should print it
-   * plain — tajweed off, text not arrived yet, or the verse blanked for
-   * memorisation.
-   */
   /** Uncovers a verse hidden for memorisation. Stable, so the page holds. */
   const revealAyah = useCallback((ayahNum: number) => {
     setRevealed((prev) => new Set(prev).add(ayahNum))
   }, [])
 
-  const segmentsFor = (ayahNum: number, hidden: boolean) =>
-    hidden ? null : tajweedSegments?.[ayahNum] ?? null
 
   /**
    * The page itself, built once per change rather than once per render.
    *
    * While a recitation plays, the player reports its position several times
-   * a second and every screen watching it re-renders. Al-Baqarah with the
-   * tajweed colours on is some five and a half thousand text nodes, and
-   * rebuilding that at the tick rate is what made the page feel heavy on a
-   * phone. None of those nodes depend on the clock — only on which ayah is
-   * current, which changes once a verse — so the tick now finds the same
-   * elements already built and does nothing with them.
+   * a second and every screen watching it re-renders. None of these elements
+   * depend on the clock — only on which ayah is current, which changes once a
+   * verse — so the tick finds the same elements already built and does nothing
+   * with them.
    */
   /**
    * The verse flagged in this surah, if any.
@@ -917,72 +1099,79 @@ export default function QuranReaderScreen() {
     [bookmarks, id]
   )
 
-  const pageAyahs = useMemo(
-    () =>
-      ayahs.map((ayah, index) => {
-        const quarter = startsQuarter(ayah, ayahs[index - 1])
-        const active = activeAyahNum === ayah.numberInSurah
-        const marked = markedAyah === ayah.numberInSurah
-        const hidden = memorizeMode && !revealed.has(ayah.numberInSurah)
-        /*
-         * Which verse the reader is attending to.
-         *
-         * Not tied to the little action bar being open: choosing "تفسير" or
-         * "استمع" from it closes the bar, and the verse the explanation is
-         * about used to go unmarked the moment it became the one thing on
-         * screen worth marking. It stays lit now until the explanation is
-         * dismissed, or another verse is tapped.
-         */
-        const selected = selectedAyah?.numberInSurah === ayah.numberInSurah
-        const verse = (
-          <MushafVerse
-            key={ayah.numberInSurah}
-            ayah={ayah}
-            segments={segmentsFor(ayah.numberInSurah, hidden)}
-            hidden={hidden}
-            selected={selected}
-            active={active}
-            marked={marked}
-            fontSize={fontSize}
-            isDark={isDark}
-            colors={colors}
-            typography={typography}
-            onPress={openAyahMenu}
-            onReveal={revealAyah}
-          />
-        )
+  /**
+   * Which verse the reader is attending to.
+   *
+   * Not tied to the little action bar being open: choosing "تفسير" or
+   * "استمع" from it closes the bar, and the verse the explanation is about
+   * used to go unmarked the moment it became the one thing on screen worth
+   * marking. It stays lit now until the explanation is dismissed, or another
+   * verse is tapped.
+   */
+  const selectedNum = selectedAyah?.numberInSurah ?? null
 
-        if (!quarter) return verse
+  /** A verse number, but only where it falls on the page being drawn. */
+  const onPage = (group: MushafPageGroup, num: number | null) =>
+    num != null && num >= group.first && num <= group.last ? num : null
 
-        /*
-         * The rosette is in the stored text already, but the page strips it
-         * with the other round marks: the mushaf face leaves it at a full
-         * letter width, where it lands as a dark blob beside the words
-         * rather than an ornament between them. Set in the UI face at a
-         * fraction of the body size it reads the way a printed mushaf does.
-         */
-        return (
-          <React.Fragment key={ayah.numberInSurah}>
-            <Text
-              style={{
-                fontFamily: typography.arabicUI,
-                fontSize: fontSize * 0.6,
-                color: colors.quranOrnament,
-              }}
-            >
-              {' ۞ '}
-            </Text>
-            {verse}
-          </React.Fragment>
-        )
+  // ── Today's wird, as the page shows it ────────────────────────────────────
+
+  /** The day's share of the khatmah, and how much of it is behind the eye. */
+  const wirdTarget = Math.max(1, khatmah.dailyPages)
+  const wirdDone = pagesToday(khatmah)
+  const wirdPages = pagesReadToday(khatmah)
+
+  /**
+   * The page the day's share ended on, if it is known.
+   *
+   * Known from the day's own list, which is kept in the order the pages were
+   * read. A khatmah carried over from before that list existed has only the
+   * count, so there is no page to point at and the band is simply not drawn —
+   * better than drawing it against a page that was never today's.
+   */
+  const wirdEndsOn =
+    wirdPages.length >= wirdTarget ? wirdPages[wirdTarget - 1] : null
+
+  /** Which of today's pages this one is, counting from one. 0 if it is not. */
+  const wirdPlaceOf = (page: number) => wirdPages.indexOf(page) + 1
+
+  /**
+   * Says so, in the moment it happens.
+   *
+   * The band in the text is the record; this is the word while reading. It
+   * fires only on the crossing — the reader who opens the mushaf with the
+   * day already finished is not congratulated for opening it — and it goes
+   * away on its own, because a reader who wants to carry on reading should
+   * not have to put anything down first.
+   */
+  const [wirdJustDone, setWirdJustDone] = useState(false)
+  const wirdWas = useRef<number | null>(null)
+  // The wird is finished by a mark on its last ayah now — see handleBookmark —
+  // not by a count of pages scrolled past.
+  void wirdWas
+
+  // Once marked, the word stays a moment longer and then gets out of the way.
+  useEffect(() => {
+    if (!wirdJustDone || !wirdMarked) return
+    const timer = setTimeout(() => setWirdJustDone(false), 3000)
+    return () => clearTimeout(timer)
+  }, [wirdJustDone, wirdMarked])
+
+  /** Puts the khatmah flag where the reading stopped and marks the day's wird. */
+  const finishWirdHere = () => {
+    if (markerAyah) {
+      markHere({
+        surahId: id,
+        ayahNum: markerAyah.numberInSurah,
+        surahName,
+        ayahText: markerAyah.text.slice(0, 60),
+        page: markerAyah.page,
+        kind: 'khatmah',
+        savedAt: Date.now(),
       })
-    ,
-    [
-      ayahs, activeAyahNum, memorizeMode, revealed, selectedAyah,
-      tajweedSegments, isDark, fontSize, markedAyah, id, colors, typography,
-      openAyahMenu,
-    ]
-  )
+    }
+    if (!wirdMarked) toggleWird('wird')
+  }
 
   const HeaderBtn = ({
     children, onPress, active = false, wide = false,
@@ -1044,14 +1233,11 @@ export default function QuranReaderScreen() {
             <Icon name="arrow" size={19} color={colors.textPrimary} />
           </HeaderBtn>
 
-          {/* Listening to the whole surah belongs to the surah, so it sits
-              with its name rather than inside the options sheet. */}
-          <HeaderBtn onPress={() => setListenSourceOpen(true)}>
-            <Icon
-              name={playState === 'loading' ? 'clock' : 'headphones'}
-              size={18}
-              color={colors.textPrimary}
-            />
+          {/* One tap in. It used to live inside the options sheet, three taps
+              down, which is three too many for the control a reader reaches
+              for every time they settle in to read. */}
+          <HeaderBtn onPress={() => setFocusMode(true)}>
+            <Icon name="expand" size={17} color={colors.textPrimary} />
           </HeaderBtn>
 
           <View style={s.surahInfo}>
@@ -1095,7 +1281,13 @@ export default function QuranReaderScreen() {
       {/* Pinned under the header: in a printed mushaf this strip is part of the
           page furniture, so it has to stay put while the text moves. */}
       {!loading && !error && mushafMode && !focusMode ? (
-        <MushafBar surahName={surahName} ayah={markerAyah} theme={theme} />
+        <MushafBar
+          surahName={surahName}
+          ayah={markerAyah}
+          theme={theme}
+          wirdDone={wirdDone}
+          wirdTarget={wirdTarget}
+        />
       ) : null}
 
       {/* ── Body ─────────────────────────────────────────────────────────── */}
@@ -1109,14 +1301,7 @@ export default function QuranReaderScreen() {
       ) : null}
 
       {error && !loading ? (
-        <EmptyState
-          icon="wifi"
-          tone="error"
-          title="تعذّر تحميل السورة"
-          hint={error}
-          actionLabel="إعادة المحاولة"
-          onAction={load}
-        />
+        <ErrorState message={error} onRetry={load} />
       ) : null}
 
       {/* Mushaf page — every ayah flows into the next, right to left. */}
@@ -1124,23 +1309,22 @@ export default function QuranReaderScreen() {
         <GestureDetector gesture={pinch}>
         <ScrollView
           ref={scrollRef}
-          contentContainerStyle={[s.pageScroll, { paddingBottom: insets.bottom + 150 }]}
+          contentContainerStyle={[s.pageScroll, { paddingBottom: insets.bottom + (voice.session ? 270 : 150) }]}
           showsVerticalScrollIndicator={false}
           scrollEventThrottle={120}
           onScroll={(e) => {
-            // ayahFractions maps an ayah to where it starts in the text block,
-            // so reading the scroll offset against it inverts that mapping.
+            /*
+             * Which verse is under the eye, read back out of the page the
+             * reader is on. The pages measured themselves on layout, so the
+             * page is exact and only the line inside it is estimated — a
+             * verse rather than a surah's worth of drift.
+             */
             const y = e.nativeEvent.contentOffset.y
             scrollY.current = y
-            if (bodyH.current <= 0) return
-            const top = pageY.current + innerY.current + bodyY.current
-            const frac = (y - top) / bodyH.current
-            if (frac < 0) { setVisibleIdx(0); return }
-            let lo = 0
-            for (let i = 0; i < ayahFractions.length; i++) {
-              if (ayahFractions[i] <= frac) lo = i
-              else break
-            }
+            if (bodyH.current <= 0 || pages.length === 0) return
+            // A little into the screen rather than its very top edge: the
+            // verse being read is the one under the eye, not under the bar.
+            const lo = ayahInView(pages, boxesNow(), y - bodyTop() + 72)
             setVisibleIdx((prev) => (prev === lo ? prev : lo))
           }}
         >
@@ -1165,7 +1349,12 @@ export default function QuranReaderScreen() {
             >
               <PageFrame inset={4} />
 
-              <View style={s.pageBody}>
+              <View
+                onLayout={(e: LayoutChangeEvent) => {
+                  bodyPadY.current = e.nativeEvent.layout.y
+                }}
+                style={s.pageBody}
+              >
                 <SurahPlate name={surahName} count={ayahs.length} />
 
                 {showBismillah ? (
@@ -1192,19 +1381,48 @@ export default function QuranReaderScreen() {
                     setBodyMeasured(e.nativeEvent.layout.height)
                   }}
                 >
-                  <Text
-                    style={[
-                      s.pageText,
-                      {
-                        color: colors.quranText,
-                        fontSize,
-                        lineHeight,
-                        fontFamily: typography.arabicQuran,
-                      },
-                    ]}
-                  >
-                    {pageAyahs}
-                  </Text>
+                  {pages.map((group, i) => (
+                    <React.Fragment key={group.page}>
+                      {i > 0 ? (
+                        <PageRule
+                          page={group.page}
+                          place={wirdPlaceOf(group.page)}
+                          target={wirdTarget}
+                          theme={theme}
+                        />
+                      ) : null}
+
+                      <MushafPage
+                        group={group}
+                        marked={onPage(group, markedAyah)}
+                        active={onPage(group, activeAyahNum)}
+                        selected={onPage(group, selectedNum)}
+                        revealed={memorizeMode ? revealed : null}
+                        focusFrom={focus?.from ?? 0}
+                        focusTo={focus?.to ?? 0}
+                        revealedHere={
+                          memorizeMode
+                            ? group.ayahs.reduce(
+                              (n, a) => n + (revealed.has(a.numberInSurah) ? 1 : 0),
+                              0
+                            )
+                            : 0
+                        }
+                        fontSize={fontSize}
+                        lineHeight={lineHeight}
+                        colors={colors}
+                        typography={typography}
+                        onPress={openAyahMenu}
+                        onReveal={revealAyah}
+                        onMeasure={onPageMeasured}
+                      />
+
+                      {/* The end of the day's share, marked where it fell. */}
+                      {wirdEndsOn === group.page ? (
+                        <WirdBand target={wirdTarget} theme={theme} />
+                      ) : null}
+                    </React.Fragment>
+                  ))}
                 </View>
               </View>
             </View>
@@ -1252,6 +1470,141 @@ export default function QuranReaderScreen() {
         </View>
       ) : null}
 
+      {/* The section in focus from the memorization map, and letting it go. */}
+      {focus && focusCard && !loading && !error ? (
+        <View style={[s.wirdToastWrap, { bottom: insets.bottom + (voice.session ? 290 : 110) }]}>
+          <View
+            style={[
+              s.wirdToast,
+              {
+                backgroundColor: colors.surfaceSolid,
+                borderColor: alpha(colors.primary, 0.45),
+                borderRadius: radius.lg,
+                ...shadows.lg,
+              },
+            ]}
+          >
+            <Icon name="memorize" size={18} color={colors.primary} />
+            <View style={s.flexShrink}>
+              <Text style={[s.wirdToastTitle, { color: colors.textPrimary }]}>
+                تركيز على مقطع الحفظ
+              </Text>
+              <Text style={[s.wirdToastSub, { color: colors.textSecondary }]}>
+                {surahName}: الآيات {toArabicNum(focus.from)}–{toArabicNum(focus.to)} · الباقي مظلّل
+              </Text>
+            </View>
+            <PressableScale onPress={() => setFocus(null)} haptic="Light" scaleTo={0.9}>
+              <View style={[s.wirdToastMark, { backgroundColor: alpha(colors.primary, 0.14), borderRadius: radius.md }]}>
+                <Text style={[s.wirdToastMarkTxt, { color: colors.primary }]}>إظهار الكل</Text>
+              </View>
+            </PressableScale>
+            <PressableScale
+              onPress={() => setFocusCard(false)}
+              haptic="Light"
+              scaleTo={0.9}
+              accessibilityLabel="إغلاق"
+            >
+              <View style={s.wirdToastClose}>
+                <Icon name="x" size={16} color={colors.textSecondary} />
+              </View>
+            </PressableScale>
+          </View>
+        </View>
+      ) : null}
+
+      {/* Today's memorization share: which ayat, and the mark for having them. */}
+      {memoOpen && memoSpan && !loading && !error ? (
+        <View style={[s.wirdToastWrap, { bottom: insets.bottom + (voice.session ? 290 : 110) }]}>
+          <View
+            style={[
+              s.wirdToast,
+              {
+                backgroundColor: colors.surfaceSolid,
+                borderColor: colors.borderControl,
+                borderRadius: radius.lg,
+                ...shadows.lg,
+              },
+            ]}
+          >
+            <Icon name={memoDone ? 'check' : 'school'} size={16} color={colors.secondary} />
+            <View style={s.flexShrink}>
+              <Text style={[s.wirdToastTitle, { color: colors.textPrimary }]}>
+                {memoDone ? 'حفظت حصة النهارده' : 'حصة الحفظ النهارده'}
+              </Text>
+              <Text style={[s.wirdToastSub, { color: colors.textSecondary }]}>
+                {memoSpan.from[0] === memoSpan.to[0]
+                  ? `${SURAH_NAMES[memoSpan.from[0]]}: آية ${toArabicNum(memoSpan.from[1])}–${toArabicNum(memoSpan.to[1])}`
+                  : `من ${SURAH_NAMES[memoSpan.from[0]]} ${toArabicNum(memoSpan.from[1])} لـ${SURAH_NAMES[memoSpan.to[0]]} ${toArabicNum(memoSpan.to[1])}`}
+              </Text>
+            </View>
+            {!memoDone ? (
+              <PressableScale
+                onPress={() => { mem.toggleToday(memoTotal); toggleWird('memorize') }}
+                haptic="Medium"
+                scaleTo={0.9}
+              >
+                <View style={[s.wirdToastMark, { backgroundColor: colors.primary, borderRadius: radius.md }]}>
+                  <Text style={[s.wirdToastMarkTxt, { color: colors.textOnPrimary }]}>حفظتها</Text>
+                </View>
+              </PressableScale>
+            ) : null}
+            <PressableScale onPress={() => setMemoOpen(false)} haptic="Light" scaleTo={0.9}>
+              <View style={s.wirdToastClose}>
+                <Icon name="x" size={14} color={colors.textSecondary} />
+              </View>
+            </PressableScale>
+          </View>
+        </View>
+      ) : null}
+
+      {/* The day's share, finished just now, said while the page is open. */}
+      {wirdJustDone && !loading && !error ? (
+        <View style={[s.wirdToastWrap, { bottom: insets.bottom + 110 }]}>
+          <View
+            style={[
+              s.wirdToast,
+              {
+                backgroundColor: colors.surfaceSolid,
+                borderColor: alpha(colors.secondary, 0.55),
+                borderRadius: radius.lg,
+                ...shadows.lg,
+              },
+            ]}
+          >
+            <Icon name={wirdMarked ? 'check' : 'quranWird'} size={16} color={colors.secondary} />
+            <View style={s.flexShrink}>
+              <Text style={[s.wirdToastTitle, { color: colors.textPrimary }]}>
+                كده خلّصت وردك النهارده
+              </Text>
+              <Text style={[s.wirdToastSub, { color: colors.textSecondary }]}>
+                علّمنا مكانك — بكرة تبدأ من الآية اللي بعدها
+              </Text>
+            </View>
+            {/* Reaching the count only opens the mark to being given — this
+                is the tap that gives it, and leaves the flag where reading stopped. */}
+            {!wirdMarked ? (
+              <>
+                <PressableScale onPress={finishWirdHere} haptic="Medium" scaleTo={0.9}>
+                  <View
+                    style={[
+                      s.wirdToastMark,
+                      { backgroundColor: colors.primary, borderRadius: radius.md },
+                    ]}
+                  >
+                    <Text style={[s.wirdToastMarkTxt, { color: colors.textOnPrimary }]}>علّم هنا</Text>
+                  </View>
+                </PressableScale>
+                <PressableScale onPress={() => setWirdJustDone(false)} haptic="Light" scaleTo={0.9}>
+                  <View style={s.wirdToastClose}>
+                    <Icon name="x" size={14} color={colors.textSecondary} />
+                  </View>
+                </PressableScale>
+              </>
+            ) : null}
+          </View>
+        </View>
+      ) : null}
+
       {/* A warm wash for night reading. It sits above the page but takes no
           touches, so reading and tapping carry on underneath it. */}
       {warmth > 0 ? (
@@ -1286,6 +1639,9 @@ export default function QuranReaderScreen() {
               ]}
             >
               <Icon name="x" size={16} color={colors.textPrimary} />
+              <Text style={[s.focusExitText, { color: colors.textPrimary }]}>
+                إنهاء التركيز
+              </Text>
             </View>
           </PressableScale>
         </View>
@@ -1297,7 +1653,7 @@ export default function QuranReaderScreen() {
           ref={listRef}
           data={ayahs}
           keyExtractor={(item) => String(item.numberInSurah)}
-          contentContainerStyle={[s.listContent, { paddingBottom: insets.bottom + 150 }]}
+          contentContainerStyle={[s.listContent, { paddingBottom: insets.bottom + (voice.session ? 270 : 150) }]}
           showsVerticalScrollIndicator={false}
           onScrollToIndexFailed={() => {}}
           renderItem={({ item, index }) => (
@@ -1308,6 +1664,7 @@ export default function QuranReaderScreen() {
               isBookmarked={isBookmarked(id, item.numberInSurah)}
               isActive={activeAyahNum === item.numberInSurah}
               isSelected={anchor != null && selectedAyah?.numberInSurah === item.numberInSurah}
+              dimmed={!!focus && (item.numberInSurah < focus.from || item.numberInSurah > focus.to)}
               theme={theme}
               onPress={openAyahMenu}
             />
@@ -1349,7 +1706,7 @@ export default function QuranReaderScreen() {
           <AyahTooltip
             anchor={anchor}
             bookmarked={isBookmarked(id, selectedAyah.numberInSurah)}
-            listening={playState === 'loading'}
+            listening={voice.loading}
             onAction={handleAyahAction}
           />
         </>
@@ -1364,32 +1721,25 @@ export default function QuranReaderScreen() {
         onFontSize={setFontSize}
         showTranslation={showTranslation}
         onShowTranslation={setShowTranslation}
+        tafsirStyle={tafsirStyle}
+        onTafsirStyle={switchTafsirStyle}
         memorizeMode={memorizeMode}
         onMemorizeMode={setMemorizeMode}
-        tajweed={tajweed}
-        onTajweed={setTajweed}
-        onTajweedLegend={() => { setMenuOpen(false); setLegendOpen(true) }}
         onFocusMode={() => setFocusMode(true)}
         autoScroll={autoScroll}
         onAutoScroll={setAutoScroll}
         autoScrollSpeed={autoScrollSpeed}
         onAutoScrollSpeed={setAutoScrollSpeed}
+        onListenSurah={() => {
+          setMenuOpen(false)
+          setSurahListenOpen(true)
+        }}
         onTest={() => {
           setMenuOpen(false)
           // The surah travels with it, so the test only offers the
           // divisions this surah actually falls in.
           router.push(`/quran/test?surah=${id}` as never)
         }}
-      />
-
-      <TajweedLegend visible={legendOpen} onClose={() => setLegendOpen(false)} />
-
-      <ListenSourceSheet
-        visible={listenSourceOpen}
-        surahId={id}
-        surahName={surahName}
-        onPick={(source) => void handleListenSource(source)}
-        onClose={() => setListenSourceOpen(false)}
       />
 
       <ListenPicker
@@ -1403,14 +1753,60 @@ export default function QuranReaderScreen() {
         onClose={() => setListenFor(null)}
       />
 
+      <SurahListenSheet
+        visible={surahListenOpen}
+        surahName={surahName}
+        hereAyah={ayahs[Math.min(visibleIdx, Math.max(0, ayahs.length - 1))]?.numberInSurah ?? 1}
+        ayahCount={ayahs.length}
+        ayahTimes={Math.max(1, repeatAyahCount)}
+        surahTimes={repeatSurahCount}
+        onStart={({ from, to, ayahTimes, surahTimes }) => {
+          setSurahListenOpen(false)
+          setRepeatAyahCount(ayahTimes)
+          setRepeatSurahCount(surahTimes)
+          void voice.playSurah(id, { from, to, ayahTimes, surahTimes })
+        }}
+        onClose={() => setSurahListenOpen(false)}
+      />
+
+      {/* The listening card, for as long as Al-Husary is reciting. */}
+      {voice.session && voice.session.surah === id && !footer ? (
+        <AyahListenCard
+          session={voice.session}
+          surahName={surahName}
+          ayahCount={ayahs.length || voice.session.to}
+          onToggle={() => (voice.session?.paused ? voice.resume() : voice.pause())}
+          onSkip={voice.skip}
+          onAyahTimes={(n) => { voice.setAyahTimes(n); setRepeatAyahCount(n) }}
+          onRangeTimes={(n) => { voice.setRangeTimes(n); setRepeatSurahCount(n) }}
+          onClose={voice.stop}
+        />
+      ) : null}
+
       {/* Whatever an action produced, docked below the page. */}
       {footer ? (
         <AyahFooter
           content={footer}
-          onClose={() => { setFooter(null); setSelectedAyah(null) }}
+          onClose={() => { setFooter(null); setSelectedAyah(null); setTafsirAyah(null) }}
+          tafsirStyle={tafsirStyle}
         />
       ) : null}
     </Screen>
+  )
+}
+
+/**
+ * The one screen that reads against paper rather than against the app's own
+ * dark ground — a lit mushaf, not a glowing one — so it keeps its own light
+ * scope regardless of what the rest of the app is set to. See the note on
+ * `QuranReaderContent` for why the scope lives out here and not inside it.
+ */
+export default function QuranReaderScreen() {
+  return (
+    <ThemeScope mode="light">
+      <StatusBar style="dark" />
+      <QuranReaderContent />
+    </ThemeScope>
   )
 }
 
@@ -1423,13 +1819,17 @@ export default function QuranReaderScreen() {
  * you are in, the page number, and the juz / hizb it falls in.
  */
 function MushafBar({
-  surahName, ayah, theme,
+  surahName, ayah, theme, wirdDone, wirdTarget,
 }: {
   surahName: string
   ayah?: QuranAyah
   theme: Theme
+  /** Pages of the khatmah read today, and how many the day asks for. */
+  wirdDone: number
+  wirdTarget: number
 }) {
   const { colors, radius } = theme
+  const wirdOver = wirdDone >= wirdTarget
   return (
     <View
       style={[
@@ -1458,6 +1858,26 @@ function MushafBar({
             : ''}
         </Text>
 
+        {/* Today's share of the khatmah, where the reader is already looking
+            for the page number — the two are the same question. */}
+        <View
+          style={[
+            s.wirdBadge,
+            {
+              borderColor: alpha(colors.secondary, wirdOver ? 0.55 : 0.35),
+              backgroundColor: wirdOver ? alpha(colors.secondary, 0.14) : 'transparent',
+              borderRadius: radius.sm,
+            },
+          ]}
+        >
+          {wirdOver ? <Icon name="check" size={10} color={colors.secondary} /> : null}
+          <Text style={[s.wirdBadgeText, { color: colors.secondary }]}>
+            {wirdOver
+              ? 'وردك'
+              : toArabicNum(wirdDone) + '/' + toArabicNum(wirdTarget)}
+          </Text>
+        </View>
+
         <View
           style={[
             s.pageBadge,
@@ -1472,6 +1892,87 @@ function MushafBar({
           </Text>
         </View>
       </View>
+    </View>
+  )
+}
+
+/**
+ * Where one mushaf page ends and the next begins.
+ *
+ * The book has this line whether or not anything is drawn for it, and the
+ * reader now needs to see it: the khatmah is counted in pages, so "how much
+ * of today is done" is only answerable if the pages are visible. It carries
+ * its number, and — while today's share is unfinished — which of that share
+ * this page is.
+ */
+function PageRule({
+  page, place, target, theme,
+}: {
+  page: number
+  /** Which of today's pages this one is, from one. 0 if it is not one. */
+  place: number
+  target: number
+  theme: Theme
+}) {
+  const { colors, radius } = theme
+  const counts = place > 0 && place <= target
+
+  return (
+    <View style={s.rule}>
+      <View style={[s.ruleLine, { backgroundColor: alpha(colors.quranOrnament, 0.3) }]} />
+      <View
+        style={[
+          s.ruleBadge,
+          {
+            borderColor: alpha(colors.quranOrnament, 0.4),
+            borderRadius: radius.sm,
+          },
+        ]}
+      >
+        <Text style={[s.ruleText, { color: colors.quranOrnament }]}>
+          {'صفحة '}{toArabicNum(page)}
+        </Text>
+        {counts ? (
+          <Text style={[s.ruleWird, { color: colors.secondary }]}>
+            {'· وردك '}{toArabicNum(place)}{' من '}{toArabicNum(target)}
+          </Text>
+        ) : null}
+      </View>
+      <View style={[s.ruleLine, { backgroundColor: alpha(colors.quranOrnament, 0.3) }]} />
+    </View>
+  )
+}
+
+/**
+ * The end of today's share, on the page where it fell.
+ *
+ * The reader asked to be told while reading rather than afterwards on a card
+ * somewhere else, and this is the honest place to say it: after the last
+ * verse of the page that finished the wird. It is a note, not a wall — the
+ * text carries straight on underneath for anyone who wants to keep going.
+ */
+function WirdBand({ target, theme }: { target: number; theme: Theme }) {
+  const { colors, radius } = theme
+  return (
+    <View style={s.wirdBand}>
+      <View style={[s.wirdLine, { backgroundColor: alpha(colors.secondary, 0.45) }]} />
+      <View
+        style={[
+          s.wirdPill,
+          {
+            backgroundColor: alpha(colors.secondary, 0.14),
+            borderColor: alpha(colors.secondary, 0.5),
+            borderRadius: radius.md,
+          },
+        ]}
+      >
+        <Icon name="check" size={13} color={colors.secondary} />
+        <Text style={[s.wirdText, { color: colors.secondary }]}>
+          {'تمّ وردك اليوم · '}{toArabicNum(target)}
+          {target === 1 ? ' صفحة' : target === 2 ? ' صفحتان' : ' صفحات'}
+        </Text>
+      </View>
+      <View style={[s.wirdLine, { backgroundColor: alpha(colors.secondary, 0.45) }]} />
     </View>
   )
 }
@@ -1504,13 +2005,15 @@ interface AyahRowProps {
   isActive: boolean
   /** The row the open sheet is about. */
   isSelected: boolean
+  /** Outside the section in focus from the memorization map. */
+  dimmed?: boolean
   theme: Theme
   onPress: (ayah: QuranAyah, e?: GestureResponderEvent) => void
 }
 
 /** One ayah with its tafsir underneath — used only in tafsir view. */
 const AyahRow = React.memo(function AyahRow({
-  ayah, translation, fontSize, isBookmarked, isActive, isSelected, theme, onPress,
+  ayah, translation, fontSize, isBookmarked, isActive, isSelected, dimmed = false, theme, onPress,
 }: AyahRowProps) {
   const { colors, radius, typography } = theme
 
@@ -1524,6 +2027,8 @@ const AyahRow = React.memo(function AyahRow({
       <View
         style={[
           s.ayahWrap,
+          // Outside the section in focus: faded right back.
+          dimmed && !isSelected && { opacity: 0.22 },
           isActive && {
             backgroundColor: colors.ayahHighlight,
             borderRadius: radius.md,
@@ -1568,7 +2073,7 @@ const AyahRow = React.memo(function AyahRow({
           {isBookmarked ? (
             <Text>
               {' '}
-              <Icon name="bookmarkFilled" size={fontSize * 0.5} color={colors.primary} />
+              <Icon name="bookmarkFilled" size={Math.round(fontSize * 0.9)} color={colors.primary} />
             </Text>
           ) : null}
         </Text>
@@ -1643,8 +2148,10 @@ const s = StyleSheet.create({
 
   // Juz, hizb and page read as one cluster, so they share a row and sit
   // together at the end of the bar rather than straddling it.
-  mushafBarLeft: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  mushafBarPlace: { fontSize: 11, fontWeight: '600', opacity: 0.85 },
+  // The wird badge joined this cluster, so on a narrow phone the division
+  // markers give way first: they are the one part the page itself repeats.
+  mushafBarLeft: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
+  mushafBarPlace: { fontSize: 11, fontWeight: '600', opacity: 0.85, flexShrink: 1 },
   pageBadge: {
     minWidth: 23,
     paddingHorizontal: 5,
@@ -1654,10 +2161,74 @@ const s = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   pageBadgeNum: { fontSize: 12, fontWeight: '700' },
+  wirdBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  wirdBadgeText: { fontSize: 11, fontWeight: '800' },
+
   pageText: {
     textAlign: PAGE_ALIGN,
     writingDirection: 'rtl',
   },
+
+  // The seam between two mushaf pages, and the end of the day's share.
+  rule: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginVertical: 14,
+  },
+  ruleLine: { flex: 1, height: StyleSheet.hairlineWidth },
+  ruleBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  ruleText: { fontSize: 11, fontWeight: '700' },
+  ruleWird: { fontSize: 11, fontWeight: '800' },
+
+  wirdBand: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 16,
+    marginBottom: 4,
+  },
+  wirdLine: { flex: 1, height: StyleSheet.hairlineWidth },
+  wirdPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderWidth: 1,
+  },
+  wirdText: { fontSize: 12, fontWeight: '800' },
+
+  wirdToastWrap: { position: 'absolute', start: 16, end: 16, alignItems: 'center' },
+  wirdToast: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderWidth: 1,
+    maxWidth: 420,
+  },
+  wirdToastTitle: { fontSize: 14, fontWeight: '800', textAlign: 'left' },
+  wirdToastSub: { fontSize: 11, marginTop: 2, textAlign: 'left' },
+  wirdToastMark: { paddingHorizontal: 14, paddingVertical: 8 },
+  wirdToastMarkTxt: { fontSize: 13, fontWeight: '800' },
+  wirdToastClose: { padding: 6 },
+  flexShrink: { flexShrink: 1 },
   pageHint: {
     fontSize: 11,
     textAlign: 'center',
@@ -1667,13 +2238,19 @@ const s = StyleSheet.create({
   },
 
   // ── Focus mode ────────────────────────────────────────────────────────────
-  focusExitWrap: { position: 'absolute', left: 14 },
+  // `start`, not `left`: the app forces RTL, where every `left` is swapped
+  // behind your back. This one happened to land correctly by being mirrored
+  // twice; saying what is meant costs nothing and survives the next edit.
+  focusExitWrap: { position: 'absolute', start: 14 },
   focusExit: {
-    width: 34,
-    height: 34,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 6,
+    minHeight: 34,
+    paddingHorizontal: 11,
   },
+  focusExitText: { fontSize: 12, fontWeight: '700', lineHeight: 17 },
 
   // ── Surah title ───────────────────────────────────────────────────────────
   band: { alignItems: 'center', gap: 6, marginBottom: 22 },
@@ -1720,8 +2297,8 @@ const s = StyleSheet.create({
   listHeader: { paddingTop: 24 },
   ayahWrap: { paddingVertical: 18, paddingHorizontal: 8 },
   activeRail: { position: 'absolute', top: 18, bottom: 18, right: 0, width: 3 },
-  ayahText: { textAlign: 'right', writingDirection: 'rtl' },
-  translationText: { textAlign: 'right', marginTop: 14 },
+  ayahText: { textAlign: 'left', writingDirection: 'rtl' },
+  translationText: { textAlign: 'left', marginTop: 14 },
 
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
   loadingText: { fontSize: 13 },

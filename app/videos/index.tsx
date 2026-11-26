@@ -166,7 +166,7 @@ export default function VideosScreen() {
 }
 
 const s = StyleSheet.create({
-  list: { paddingHorizontal: 16, paddingBottom: 140, gap: 12 },
+  list: { paddingHorizontal: 16, paddingBottom: 200, gap: 12 },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -191,6 +191,6 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   cardBody: { padding: 14 },
-  videoTitle: { fontSize: 14, fontWeight: '600', textAlign: 'right' },
-  videoMeta: { fontSize: 11, marginTop: 4, textAlign: 'right' },
+  videoTitle: { fontSize: 14, fontWeight: '600', textAlign: 'start' },
+  videoMeta: { fontSize: 11, marginTop: 4, textAlign: 'start' },
 })

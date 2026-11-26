@@ -270,8 +270,8 @@ const s = StyleSheet.create({
   },
   check: { width: 18, alignItems: 'center' },
   flex: { flex: 1, alignItems: 'flex-end' },
-  label: { fontSize: 14, fontWeight: '700', textAlign: 'right' },
-  place: { fontSize: 11, marginTop: 2, textAlign: 'right' },
+  label: { fontSize: 14, fontWeight: '700', textAlign: 'left' },
+  place: { fontSize: 11, marginTop: 2, textAlign: 'left' },
   tryBtn: {
     width: 32,
     height: 32,

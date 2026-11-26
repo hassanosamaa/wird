@@ -16,6 +16,13 @@ interface ScreenProps {
   safeTop?: boolean
   /** Extra padding added on top of the safe-area inset. */
   topOffset?: number
+  /**
+   * Something to lay over the ground and under everything else — a
+   * photograph of the hour, on the home screen. It fills the whole shell,
+   * safe areas included, because a picture that stops at the status bar
+   * reads as a mistake.
+   */
+  backdrop?: React.ReactNode
   style?: StyleProp<ViewStyle>
 }
 
@@ -31,6 +38,7 @@ export function Screen({
   pattern = 'star8',
   safeTop = true,
   topOffset = 0,
+  backdrop,
   style,
 }: ScreenProps) {
   const { colors, isDark } = useTokens()
@@ -48,6 +56,7 @@ export function Screen({
       locations={[0, 0.45, 1]}
       style={s.fill}
     >
+      {backdrop}
       {pattern ? (
         <GeometricBackground color={patternColor} variant={pattern} tileSize={76} />
       ) : null}

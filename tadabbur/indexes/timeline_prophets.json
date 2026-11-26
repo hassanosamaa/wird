@@ -1,0 +1,2996 @@
+{
+ "description": "ترتيب قصص الأنبياء زمنيًا على الترتيب المشهور في كتب قصص الأنبياء، مع المقاطع التي تحكي قصة كل نبي (من موضوعات related_map) والمقاطع التي تذكره أو تذكر قومه (من حقل entities). ما اختُلف في موضعه منبَّه عليه في note.",
+ "timeline": [
+  {
+   "order": 1,
+   "prophet": "آدم",
+   "note": null,
+   "story_themes": [
+    "قصة آدم وإبليس"
+   ],
+   "story": [
+    {
+     "section": "2.5",
+     "surah": 2,
+     "surah_name": "البقرة",
+     "from": 30,
+     "to": 39,
+     "title": "قصة آدم وخلافته في الأرض"
+    },
+    {
+     "section": "7.2",
+     "surah": 7,
+     "surah_name": "الأعراف",
+     "from": 10,
+     "to": 25,
+     "title": "قصة آدم وإبليس"
+    },
+    {
+     "section": "15.3",
+     "surah": 15,
+     "surah_name": "الحجر",
+     "from": 26,
+     "to": 50,
+     "title": "خلق الإنسان وقصة آدم وإبليس"
+    },
+    {
+     "section": "17.7",
+     "surah": 17,
+     "surah_name": "الإسراء",
+     "from": 61,
+     "to": 65,
+     "title": "قصة آدم وإبليس"
+    },
+    {
+     "section": "18.6",
+     "surah": 18,
+     "surah_name": "الكهف",
+     "from": 50,
+     "to": 53,
+     "title": "إبليس وآدم"
+    },
+    {
+     "section": "20.10",
+     "surah": 20,
+     "surah_name": "طه",
+     "from": 115,
+     "to": 123,
+     "title": "قصة آدم"
+    },
+    {
+     "section": "38.8",
+     "surah": 38,
+     "surah_name": "ص",
+     "from": 71,
+     "to": 88,
+     "title": "قصة آدم وإبليس"
+    }
+   ],
+   "mentions": [
+    {
+     "section": "3.4",
+     "surah": 3,
+     "surah_name": "آل عمران",
+     "from": 33,
+     "to": 37,
+     "title": "اصطفاء آل عمران، ومريم"
+    },
+    {
+     "section": "3.7",
+     "surah": 3,
+     "surah_name": "آل عمران",
+     "from": 59,
+     "to": 63,
+     "title": "مثل عيسى كآدم، والمباهلة"
+    },
+    {
+     "section": "19.5",
+     "surah": 19,
+     "surah_name": "مريم",
+     "from": 58,
+     "to": 65,
+     "title": "الأنبياء وخلفهم الذين أضاعوا الصلاة"
+    }
+   ]
+  },
+  {
+   "order": 2,
+   "prophet": "إدريس",
+   "note": "الأكثر أنه قبل نوح؛ موضعه في الترتيب مختلف فيه بين أهل العلم",
+   "story_themes": [],
+   "story": [],
+   "mentions": [
+    {
+     "section": "19.4",
+     "surah": 19,
+     "surah_name": "مريم",
+     "from": 51,
+     "to": 57,
+     "title": "موسى وإسماعيل وإدريس"
+    },
+    {
+     "section": "21.8",
+     "surah": 21,
+     "surah_name": "الأنبياء",
+     "from": 85,
+     "to": 88,
+     "title": "إسماعيل وإدريس وذو الكفل وذو النون"
+    }
+   ]
+  },
+  {
+   "order": 3,
+   "prophet": "نوح",
+   "note": null,
+   "story_themes": [
+    "قصة نوح"
+   ],
+   "story": [
+    {
+     "section": "7.6",
+     "surah": 7,
+     "surah_name": "الأعراف",
+     "from": 59,
+     "to": 64,
+     "title": "قصة نوح"
+    },
+    {
+     "section": "10.5",
+     "surah": 10,
+     "surah_name": "يونس",
+     "from": 71,
+     "to": 74,
+     "title": "قصة نوح"
+    },
+    {
+     "section": "11.3",
+     "surah": 11,
+     "surah_name": "هود",
+     "from": 25,
+     "to": 49,
+     "title": "قصة نوح"
+    },
+    {
+     "section": "21.5",
+     "surah": 21,
+     "surah_name": "الأنبياء",
+     "from": 71,
+     "to": 77,
+     "title": "لوط وإسحاق ويعقوب ونوح"
+    },
+    {
+     "section": "23.4",
+     "surah": 23,
+     "surah_name": "المؤمنون",
+     "from": 23,
+     "to": 30,
+     "title": "قصة نوح"
+    },
+    {
+     "section": "25.5",
+     "surah": 25,
+     "surah_name": "الفرقان",
+     "from": 35,
+     "to": 40,
+     "title": "موسى، ونوح، وعاد، وثمود"
+    },
+    {
+     "section": "26.4",
+     "surah": 26,
+     "surah_name": "الشعراء",
+     "from": 105,
+     "to": 122,
+     "title": "قصة نوح"
+    },
+    {
+     "section": "29.2",
+     "surah": 29,
+     "surah_name": "العنكبوت",
+     "from": 14,
+     "to": 15,
+     "title": "قصة نوح"
+    },
+    {
+     "section": "37.4",
+     "surah": 37,
+     "surah_name": "الصافات",
+     "from": 75,
+     "to": 82,
+     "title": "قصة نوح"
+    },
+    {
+     "section": "54.2",
+     "surah": 54,
+     "surah_name": "القمر",
+     "from": 9,
+     "to": 17,
+     "title": "قصة نوح"
+    },
+    {
+     "section": "71.1",
+     "surah": 71,
+     "surah_name": "نوح",
+     "from": 1,
+     "to": 20,
+     "title": "دعوة نوح لقومه"
+    },
+    {
+     "section": "71.2",
+     "surah": 71,
+     "surah_name": "نوح",
+     "from": 21,
+     "to": 28,
+     "title": "دعاء نوح عليهم"
+    }
+   ],
+   "mentions": [
+    {
+     "section": "3.4",
+     "surah": 3,
+     "surah_name": "آل عمران",
+     "from": 33,
+     "to": 37,
+     "title": "اصطفاء آل عمران، ومريم"
+    },
+    {
+     "section": "4.22",
+     "surah": 4,
+     "surah_name": "النساء",
+     "from": 163,
+     "to": 170,
+     "title": "الوحي إلى الرسل وإقامة الحجة"
+    },
+    {
+     "section": "6.5",
+     "surah": 6,
+     "surah_name": "الأنعام",
+     "from": 74,
+     "to": 90,
+     "title": "قصة إبراهيم ومحاجته لقومه"
+    },
+    {
+     "section": "7.7",
+     "surah": 7,
+     "surah_name": "الأعراف",
+     "from": 65,
+     "to": 72,
+     "title": "قصة هود وعاد"
+    },
+    {
+     "section": "9.6",
+     "surah": 9,
+     "surah_name": "التوبة",
+     "from": 60,
+     "to": 72,
+     "title": "مصارف الزكاة"
+    },
+    {
+     "section": "11.7",
+     "surah": 11,
+     "surah_name": "هود",
+     "from": 84,
+     "to": 95,
+     "title": "قصة شعيب"
+    },
+    {
+     "section": "14.2",
+     "surah": 14,
+     "surah_name": "إبراهيم",
+     "from": 9,
+     "to": 18,
+     "title": "حجج الرسل ومواقف أقوامهم"
+    },
+    {
+     "section": "17.2",
+     "surah": 17,
+     "surah_name": "الإسراء",
+     "from": 2,
+     "to": 8,
+     "title": "بنو إسرائيل والإفسادان"
+    },
+    {
+     "section": "17.3",
+     "surah": 17,
+     "surah_name": "الإسراء",
+     "from": 9,
+     "to": 22,
+     "title": "هداية القرآن"
+    },
+    {
+     "section": "19.5",
+     "surah": 19,
+     "surah_name": "مريم",
+     "from": 58,
+     "to": 65,
+     "title": "الأنبياء وخلفهم الذين أضاعوا الصلاة"
+    },
+    {
+     "section": "22.8",
+     "surah": 22,
+     "surah_name": "الحج",
+     "from": 39,
+     "to": 46,
+     "title": "الإذن بالقتال والدفاع"
+    },
+    {
+     "section": "33.1",
+     "surah": 33,
+     "surah_name": "الأحزاب",
+     "from": 1,
+     "to": 8,
+     "title": "الأمر بالتقوى ومنع التبني"
+    },
+    {
+     "section": "38.1",
+     "surah": 38,
+     "surah_name": "ص",
+     "from": 1,
+     "to": 16,
+     "title": "تسلية النبي وتكذيب القوم"
+    },
+    {
+     "section": "40.1",
+     "surah": 40,
+     "surah_name": "غافر",
+     "from": 1,
+     "to": 9,
+     "title": "مقدمة السورة"
+    },
+    {
+     "section": "40.4",
+     "surah": 40,
+     "surah_name": "غافر",
+     "from": 28,
+     "to": 44,
+     "title": "مؤمن آل فرعون"
+    },
+    {
+     "section": "42.2",
+     "surah": 42,
+     "surah_name": "الشورى",
+     "from": 13,
+     "to": 19,
+     "title": "الدين الواحد والاختلاف"
+    },
+    {
+     "section": "50.1",
+     "surah": 50,
+     "surah_name": "ق",
+     "from": 1,
+     "to": 15,
+     "title": "إنكار البعث"
+    },
+    {
+     "section": "51.5",
+     "surah": 51,
+     "surah_name": "الذاريات",
+     "from": 38,
+     "to": 46,
+     "title": "موسى وعاد وثمود ونوح"
+    },
+    {
+     "section": "53.5",
+     "surah": 53,
+     "surah_name": "النجم",
+     "from": 50,
+     "to": 62,
+     "title": "هلاك الأمم السابقة"
+    },
+    {
+     "section": "57.6",
+     "surah": 57,
+     "surah_name": "الحديد",
+     "from": 25,
+     "to": 29,
+     "title": "إنزال الحديد والرسل"
+    },
+    {
+     "section": "66.3",
+     "surah": 66,
+     "surah_name": "التحريم",
+     "from": 10,
+     "to": 12,
+     "title": "مثل امرأة نوح ولوط وفرعون ومريم"
+    }
+   ]
+  },
+  {
+   "order": 4,
+   "prophet": "هود",
+   "note": null,
+   "story_themes": [
+    "قصة هود وعاد"
+   ],
+   "story": [
+    {
+     "section": "7.7",
+     "surah": 7,
+     "surah_name": "الأعراف",
+     "from": 65,
+     "to": 72,
+     "title": "قصة هود وعاد"
+    },
+    {
+     "section": "11.4",
+     "surah": 11,
+     "surah_name": "هود",
+     "from": 50,
+     "to": 60,
+     "title": "قصة هود"
+    },
+    {
+     "section": "23.5",
+     "surah": 23,
+     "surah_name": "المؤمنون",
+     "from": 31,
+     "to": 43,
+     "title": "قصة هود وصالح"
+    },
+    {
+     "section": "26.5",
+     "surah": 26,
+     "surah_name": "الشعراء",
+     "from": 123,
+     "to": 140,
+     "title": "قصة هود"
+    },
+    {
+     "section": "41.3",
+     "surah": 41,
+     "surah_name": "فصلت",
+     "from": 13,
+     "to": 18,
+     "title": "عاد وثمود"
+    },
+    {
+     "section": "46.3",
+     "surah": 46,
+     "surah_name": "الأحقاف",
+     "from": 21,
+     "to": 28,
+     "title": "قصة هود وعاد"
+    },
+    {
+     "section": "51.5",
+     "surah": 51,
+     "surah_name": "الذاريات",
+     "from": 38,
+     "to": 46,
+     "title": "موسى وعاد وثمود ونوح"
+    },
+    {
+     "section": "54.3",
+     "surah": 54,
+     "surah_name": "القمر",
+     "from": 18,
+     "to": 22,
+     "title": "قصة عاد"
+    },
+    {
+     "section": "69.2",
+     "surah": 69,
+     "surah_name": "الحاقة",
+     "from": 4,
+     "to": 12,
+     "title": "هلاك الأمم"
+    }
+   ],
+   "mentions": [
+    {
+     "section": "7.8",
+     "surah": 7,
+     "surah_name": "الأعراف",
+     "from": 73,
+     "to": 79,
+     "title": "قصة صالح وثمود"
+    },
+    {
+     "section": "9.6",
+     "surah": 9,
+     "surah_name": "التوبة",
+     "from": 60,
+     "to": 72,
+     "title": "مصارف الزكاة"
+    },
+    {
+     "section": "11.7",
+     "surah": 11,
+     "surah_name": "هود",
+     "from": 84,
+     "to": 95,
+     "title": "قصة شعيب"
+    },
+    {
+     "section": "14.2",
+     "surah": 14,
+     "surah_name": "إبراهيم",
+     "from": 9,
+     "to": 18,
+     "title": "حجج الرسل ومواقف أقوامهم"
+    },
+    {
+     "section": "22.8",
+     "surah": 22,
+     "surah_name": "الحج",
+     "from": 39,
+     "to": 46,
+     "title": "الإذن بالقتال والدفاع"
+    },
+    {
+     "section": "25.5",
+     "surah": 25,
+     "surah_name": "الفرقان",
+     "from": 35,
+     "to": 40,
+     "title": "موسى، ونوح، وعاد، وثمود"
+    },
+    {
+     "section": "29.5",
+     "surah": 29,
+     "surah_name": "العنكبوت",
+     "from": 36,
+     "to": 40,
+     "title": "شعيب وعاد وثمود وقارون وفرعون"
+    },
+    {
+     "section": "38.1",
+     "surah": 38,
+     "surah_name": "ص",
+     "from": 1,
+     "to": 16,
+     "title": "تسلية النبي وتكذيب القوم"
+    },
+    {
+     "section": "40.4",
+     "surah": 40,
+     "surah_name": "غافر",
+     "from": 28,
+     "to": 44,
+     "title": "مؤمن آل فرعون"
+    },
+    {
+     "section": "50.1",
+     "surah": 50,
+     "surah_name": "ق",
+     "from": 1,
+     "to": 15,
+     "title": "إنكار البعث"
+    },
+    {
+     "section": "53.5",
+     "surah": 53,
+     "surah_name": "النجم",
+     "from": 50,
+     "to": 62,
+     "title": "هلاك الأمم السابقة"
+    },
+    {
+     "section": "89.1",
+     "surah": 89,
+     "surah_name": "الفجر",
+     "from": 1,
+     "to": 14,
+     "title": "إهلاك الأمم المكذبة"
+    }
+   ]
+  },
+  {
+   "order": 5,
+   "prophet": "صالح",
+   "note": null,
+   "story_themes": [
+    "قصة صالح وثمود"
+   ],
+   "story": [
+    {
+     "section": "7.8",
+     "surah": 7,
+     "surah_name": "الأعراف",
+     "from": 73,
+     "to": 79,
+     "title": "قصة صالح وثمود"
+    },
+    {
+     "section": "11.5",
+     "surah": 11,
+     "surah_name": "هود",
+     "from": 61,
+     "to": 68,
+     "title": "قصة صالح"
+    },
+    {
+     "section": "15.5",
+     "surah": 15,
+     "surah_name": "الحجر",
+     "from": 78,
+     "to": 84,
+     "title": "أصحاب الأيكة وأصحاب الحجر"
+    },
+    {
+     "section": "23.5",
+     "surah": 23,
+     "surah_name": "المؤمنون",
+     "from": 31,
+     "to": 43,
+     "title": "قصة هود وصالح"
+    },
+    {
+     "section": "26.6",
+     "surah": 26,
+     "surah_name": "الشعراء",
+     "from": 141,
+     "to": 159,
+     "title": "قصة صالح"
+    },
+    {
+     "section": "27.6",
+     "surah": 27,
+     "surah_name": "النمل",
+     "from": 45,
+     "to": 53,
+     "title": "قصة صالح وثمود"
+    },
+    {
+     "section": "41.3",
+     "surah": 41,
+     "surah_name": "فصلت",
+     "from": 13,
+     "to": 18,
+     "title": "عاد وثمود"
+    },
+    {
+     "section": "54.4",
+     "surah": 54,
+     "surah_name": "القمر",
+     "from": 23,
+     "to": 32,
+     "title": "قصة ثمود"
+    },
+    {
+     "section": "69.2",
+     "surah": 69,
+     "surah_name": "الحاقة",
+     "from": 4,
+     "to": 12,
+     "title": "هلاك الأمم"
+    },
+    {
+     "section": "91.2",
+     "surah": 91,
+     "surah_name": "الشمس",
+     "from": 11,
+     "to": 15,
+     "title": "ثمود"
+    }
+   ],
+   "mentions": [
+    {
+     "section": "9.6",
+     "surah": 9,
+     "surah_name": "التوبة",
+     "from": 60,
+     "to": 72,
+     "title": "مصارف الزكاة"
+    },
+    {
+     "section": "11.7",
+     "surah": 11,
+     "surah_name": "هود",
+     "from": 84,
+     "to": 95,
+     "title": "قصة شعيب"
+    },
+    {
+     "section": "14.2",
+     "surah": 14,
+     "surah_name": "إبراهيم",
+     "from": 9,
+     "to": 18,
+     "title": "حجج الرسل ومواقف أقوامهم"
+    },
+    {
+     "section": "17.6",
+     "surah": 17,
+     "surah_name": "الإسراء",
+     "from": 53,
+     "to": 60,
+     "title": "الرسالة وحجج المكذبين"
+    },
+    {
+     "section": "22.8",
+     "surah": 22,
+     "surah_name": "الحج",
+     "from": 39,
+     "to": 46,
+     "title": "الإذن بالقتال والدفاع"
+    },
+    {
+     "section": "25.5",
+     "surah": 25,
+     "surah_name": "الفرقان",
+     "from": 35,
+     "to": 40,
+     "title": "موسى، ونوح، وعاد، وثمود"
+    },
+    {
+     "section": "29.5",
+     "surah": 29,
+     "surah_name": "العنكبوت",
+     "from": 36,
+     "to": 40,
+     "title": "شعيب وعاد وثمود وقارون وفرعون"
+    },
+    {
+     "section": "38.1",
+     "surah": 38,
+     "surah_name": "ص",
+     "from": 1,
+     "to": 16,
+     "title": "تسلية النبي وتكذيب القوم"
+    },
+    {
+     "section": "40.4",
+     "surah": 40,
+     "surah_name": "غافر",
+     "from": 28,
+     "to": 44,
+     "title": "مؤمن آل فرعون"
+    },
+    {
+     "section": "50.1",
+     "surah": 50,
+     "surah_name": "ق",
+     "from": 1,
+     "to": 15,
+     "title": "إنكار البعث"
+    },
+    {
+     "section": "51.5",
+     "surah": 51,
+     "surah_name": "الذاريات",
+     "from": 38,
+     "to": 46,
+     "title": "موسى وعاد وثمود ونوح"
+    },
+    {
+     "section": "53.5",
+     "surah": 53,
+     "surah_name": "النجم",
+     "from": 50,
+     "to": 62,
+     "title": "هلاك الأمم السابقة"
+    },
+    {
+     "section": "85.2",
+     "surah": 85,
+     "surah_name": "البروج",
+     "from": 12,
+     "to": 22,
+     "title": "بطش الله"
+    },
+    {
+     "section": "89.1",
+     "surah": 89,
+     "surah_name": "الفجر",
+     "from": 1,
+     "to": 14,
+     "title": "إهلاك الأمم المكذبة"
+    }
+   ]
+  },
+  {
+   "order": 6,
+   "prophet": "إبراهيم",
+   "note": null,
+   "story_themes": [
+    "قصة إبراهيم",
+    "ضيوف إبراهيم من الملائكة"
+   ],
+   "story": [
+    {
+     "section": "2.17",
+     "surah": 2,
+     "surah_name": "البقرة",
+     "from": 124,
+     "to": 141,
+     "title": "قصة إبراهيم وبناء الكعبة"
+    },
+    {
+     "section": "2.39",
+     "surah": 2,
+     "surah_name": "البقرة",
+     "from": 258,
+     "to": 260,
+     "title": "إبراهيم والنمرود، ومن مر على قرية، وإحياء الطير"
+    },
+    {
+     "section": "6.5",
+     "surah": 6,
+     "surah_name": "الأنعام",
+     "from": 74,
+     "to": 90,
+     "title": "قصة إبراهيم ومحاجته لقومه"
+    },
+    {
+     "section": "11.6",
+     "surah": 11,
+     "surah_name": "هود",
+     "from": 69,
+     "to": 83,
+     "title": "قصة إبراهيم والملائكة، ولوط"
+    },
+    {
+     "section": "14.6",
+     "surah": 14,
+     "surah_name": "إبراهيم",
+     "from": 35,
+     "to": 41,
+     "title": "دعاء إبراهيم"
+    },
+    {
+     "section": "15.4",
+     "surah": 15,
+     "surah_name": "الحجر",
+     "from": 51,
+     "to": 77,
+     "title": "ضيف إبراهيم وقوم لوط"
+    },
+    {
+     "section": "19.3",
+     "surah": 19,
+     "surah_name": "مريم",
+     "from": 41,
+     "to": 50,
+     "title": "قصة إبراهيم"
+    },
+    {
+     "section": "21.4",
+     "surah": 21,
+     "surah_name": "الأنبياء",
+     "from": 48,
+     "to": 70,
+     "title": "موسى وهارون وإبراهيم"
+    },
+    {
+     "section": "26.3",
+     "surah": 26,
+     "surah_name": "الشعراء",
+     "from": 69,
+     "to": 104,
+     "title": "قصة إبراهيم"
+    },
+    {
+     "section": "29.3",
+     "surah": 29,
+     "surah_name": "العنكبوت",
+     "from": 16,
+     "to": 27,
+     "title": "قصة إبراهيم"
+    },
+    {
+     "section": "37.5",
+     "surah": 37,
+     "surah_name": "الصافات",
+     "from": 83,
+     "to": 113,
+     "title": "قصة إبراهيم وذبح إسماعيل"
+    },
+    {
+     "section": "43.4",
+     "surah": 43,
+     "surah_name": "الزخرف",
+     "from": 26,
+     "to": 30,
+     "title": "قصة إبراهيم وتبرؤه من الشرك"
+    },
+    {
+     "section": "51.3",
+     "surah": 51,
+     "surah_name": "الذاريات",
+     "from": 24,
+     "to": 30,
+     "title": "ضيف إبراهيم"
+    }
+   ],
+   "mentions": [
+    {
+     "section": "3.8",
+     "surah": 3,
+     "surah_name": "آل عمران",
+     "from": 64,
+     "to": 68,
+     "title": "دعوة أهل الكتاب إلى كلمة سواء"
+    },
+    {
+     "section": "3.10",
+     "surah": 3,
+     "surah_name": "آل عمران",
+     "from": 81,
+     "to": 91,
+     "title": "ميثاق الأنبياء"
+    },
+    {
+     "section": "3.11",
+     "surah": 3,
+     "surah_name": "آل عمران",
+     "from": 92,
+     "to": 99,
+     "title": "الإنفاق، وبيت الله الحرام"
+    },
+    {
+     "section": "4.17",
+     "surah": 4,
+     "surah_name": "النساء",
+     "from": 116,
+     "to": 126,
+     "title": "الشرك والوعد بالجنة"
+    },
+    {
+     "section": "4.22",
+     "surah": 4,
+     "surah_name": "النساء",
+     "from": 163,
+     "to": 170,
+     "title": "الوحي إلى الرسل وإقامة الحجة"
+    },
+    {
+     "section": "6.11",
+     "surah": 6,
+     "surah_name": "الأنعام",
+     "from": 154,
+     "to": 165,
+     "title": "القرآن ودين إبراهيم، وختام السورة"
+    },
+    {
+     "section": "9.12",
+     "surah": 9,
+     "surah_name": "التوبة",
+     "from": 111,
+     "to": 121,
+     "title": "بيعة المؤمنين مع الله وصفاتهم"
+    },
+    {
+     "section": "12.1",
+     "surah": 12,
+     "surah_name": "يوسف",
+     "from": 1,
+     "to": 6,
+     "title": "رؤيا يوسف"
+    },
+    {
+     "section": "12.4",
+     "surah": 12,
+     "surah_name": "يوسف",
+     "from": 35,
+     "to": 49,
+     "title": "يوسف في السجن وتأويل الرؤى"
+    },
+    {
+     "section": "16.10",
+     "surah": 16,
+     "surah_name": "النحل",
+     "from": 114,
+     "to": 124,
+     "title": "الحلال والحرام وملة إبراهيم"
+    },
+    {
+     "section": "19.5",
+     "surah": 19,
+     "surah_name": "مريم",
+     "from": 58,
+     "to": 65,
+     "title": "الأنبياء وخلفهم الذين أضاعوا الصلاة"
+    },
+    {
+     "section": "22.6",
+     "surah": 22,
+     "surah_name": "الحج",
+     "from": 25,
+     "to": 33,
+     "title": "الحج وبناء البيت"
+    },
+    {
+     "section": "22.14",
+     "surah": 22,
+     "surah_name": "الحج",
+     "from": 77,
+     "to": 78,
+     "title": "الأمر بالجهاد والعبادة"
+    },
+    {
+     "section": "29.4",
+     "surah": 29,
+     "surah_name": "العنكبوت",
+     "from": 28,
+     "to": 35,
+     "title": "قصة لوط"
+    },
+    {
+     "section": "33.1",
+     "surah": 33,
+     "surah_name": "الأحزاب",
+     "from": 1,
+     "to": 8,
+     "title": "الأمر بالتقوى ومنع التبني"
+    },
+    {
+     "section": "38.5",
+     "surah": 38,
+     "surah_name": "ص",
+     "from": 45,
+     "to": 54,
+     "title": "إبراهيم وإسحاق ويعقوب وغيرهم"
+    },
+    {
+     "section": "42.2",
+     "surah": 42,
+     "surah_name": "الشورى",
+     "from": 13,
+     "to": 19,
+     "title": "الدين الواحد والاختلاف"
+    },
+    {
+     "section": "53.3",
+     "surah": 53,
+     "surah_name": "النجم",
+     "from": 33,
+     "to": 42,
+     "title": "الإحسان والجزاء"
+    },
+    {
+     "section": "57.6",
+     "surah": 57,
+     "surah_name": "الحديد",
+     "from": 25,
+     "to": 29,
+     "title": "إنزال الحديد والرسل"
+    },
+    {
+     "section": "60.1",
+     "surah": 60,
+     "surah_name": "الممتحنة",
+     "from": 1,
+     "to": 6,
+     "title": "النهي عن موالاة الكفار"
+    },
+    {
+     "section": "87.2",
+     "surah": 87,
+     "surah_name": "الأعلى",
+     "from": 6,
+     "to": 19,
+     "title": "تيسير الوحي"
+    }
+   ]
+  },
+  {
+   "order": 7,
+   "prophet": "لوط",
+   "note": "معاصر لإبراهيم",
+   "story_themes": [
+    "قصة لوط وقومه"
+   ],
+   "story": [
+    {
+     "section": "7.9",
+     "surah": 7,
+     "surah_name": "الأعراف",
+     "from": 80,
+     "to": 84,
+     "title": "قصة لوط"
+    },
+    {
+     "section": "11.6",
+     "surah": 11,
+     "surah_name": "هود",
+     "from": 69,
+     "to": 83,
+     "title": "قصة إبراهيم والملائكة، ولوط"
+    },
+    {
+     "section": "15.4",
+     "surah": 15,
+     "surah_name": "الحجر",
+     "from": 51,
+     "to": 77,
+     "title": "ضيف إبراهيم وقوم لوط"
+    },
+    {
+     "section": "21.5",
+     "surah": 21,
+     "surah_name": "الأنبياء",
+     "from": 71,
+     "to": 77,
+     "title": "لوط وإسحاق ويعقوب ونوح"
+    },
+    {
+     "section": "26.7",
+     "surah": 26,
+     "surah_name": "الشعراء",
+     "from": 160,
+     "to": 175,
+     "title": "قصة لوط"
+    },
+    {
+     "section": "27.7",
+     "surah": 27,
+     "surah_name": "النمل",
+     "from": 54,
+     "to": 58,
+     "title": "قصة لوط"
+    },
+    {
+     "section": "29.4",
+     "surah": 29,
+     "surah_name": "العنكبوت",
+     "from": 28,
+     "to": 35,
+     "title": "قصة لوط"
+    },
+    {
+     "section": "37.8",
+     "surah": 37,
+     "surah_name": "الصافات",
+     "from": 133,
+     "to": 138,
+     "title": "قصة لوط"
+    },
+    {
+     "section": "51.4",
+     "surah": 51,
+     "surah_name": "الذاريات",
+     "from": 31,
+     "to": 37,
+     "title": "إهلاك قوم لوط"
+    },
+    {
+     "section": "54.5",
+     "surah": 54,
+     "surah_name": "القمر",
+     "from": 33,
+     "to": 42,
+     "title": "قصة لوط وآل فرعون"
+    }
+   ],
+   "mentions": [
+    {
+     "section": "6.5",
+     "surah": 6,
+     "surah_name": "الأنعام",
+     "from": 74,
+     "to": 90,
+     "title": "قصة إبراهيم ومحاجته لقومه"
+    },
+    {
+     "section": "11.7",
+     "surah": 11,
+     "surah_name": "هود",
+     "from": 84,
+     "to": 95,
+     "title": "قصة شعيب"
+    },
+    {
+     "section": "22.8",
+     "surah": 22,
+     "surah_name": "الحج",
+     "from": 39,
+     "to": 46,
+     "title": "الإذن بالقتال والدفاع"
+    },
+    {
+     "section": "29.3",
+     "surah": 29,
+     "surah_name": "العنكبوت",
+     "from": 16,
+     "to": 27,
+     "title": "قصة إبراهيم"
+    },
+    {
+     "section": "38.1",
+     "surah": 38,
+     "surah_name": "ص",
+     "from": 1,
+     "to": 16,
+     "title": "تسلية النبي وتكذيب القوم"
+    },
+    {
+     "section": "66.3",
+     "surah": 66,
+     "surah_name": "التحريم",
+     "from": 10,
+     "to": 12,
+     "title": "مثل امرأة نوح ولوط وفرعون ومريم"
+    }
+   ]
+  },
+  {
+   "order": 8,
+   "prophet": "إسماعيل",
+   "note": "ابن إبراهيم",
+   "story_themes": [],
+   "story": [],
+   "mentions": [
+    {
+     "section": "2.17",
+     "surah": 2,
+     "surah_name": "البقرة",
+     "from": 124,
+     "to": 141,
+     "title": "قصة إبراهيم وبناء الكعبة"
+    },
+    {
+     "section": "3.10",
+     "surah": 3,
+     "surah_name": "آل عمران",
+     "from": 81,
+     "to": 91,
+     "title": "ميثاق الأنبياء"
+    },
+    {
+     "section": "4.22",
+     "surah": 4,
+     "surah_name": "النساء",
+     "from": 163,
+     "to": 170,
+     "title": "الوحي إلى الرسل وإقامة الحجة"
+    },
+    {
+     "section": "6.5",
+     "surah": 6,
+     "surah_name": "الأنعام",
+     "from": 74,
+     "to": 90,
+     "title": "قصة إبراهيم ومحاجته لقومه"
+    },
+    {
+     "section": "14.6",
+     "surah": 14,
+     "surah_name": "إبراهيم",
+     "from": 35,
+     "to": 41,
+     "title": "دعاء إبراهيم"
+    },
+    {
+     "section": "19.4",
+     "surah": 19,
+     "surah_name": "مريم",
+     "from": 51,
+     "to": 57,
+     "title": "موسى وإسماعيل وإدريس"
+    },
+    {
+     "section": "21.8",
+     "surah": 21,
+     "surah_name": "الأنبياء",
+     "from": 85,
+     "to": 88,
+     "title": "إسماعيل وإدريس وذو الكفل وذو النون"
+    },
+    {
+     "section": "38.5",
+     "surah": 38,
+     "surah_name": "ص",
+     "from": 45,
+     "to": 54,
+     "title": "إبراهيم وإسحاق ويعقوب وغيرهم"
+    }
+   ]
+  },
+  {
+   "order": 9,
+   "prophet": "إسحاق",
+   "note": "ابن إبراهيم",
+   "story_themes": [],
+   "story": [],
+   "mentions": [
+    {
+     "section": "2.17",
+     "surah": 2,
+     "surah_name": "البقرة",
+     "from": 124,
+     "to": 141,
+     "title": "قصة إبراهيم وبناء الكعبة"
+    },
+    {
+     "section": "3.10",
+     "surah": 3,
+     "surah_name": "آل عمران",
+     "from": 81,
+     "to": 91,
+     "title": "ميثاق الأنبياء"
+    },
+    {
+     "section": "4.22",
+     "surah": 4,
+     "surah_name": "النساء",
+     "from": 163,
+     "to": 170,
+     "title": "الوحي إلى الرسل وإقامة الحجة"
+    },
+    {
+     "section": "6.5",
+     "surah": 6,
+     "surah_name": "الأنعام",
+     "from": 74,
+     "to": 90,
+     "title": "قصة إبراهيم ومحاجته لقومه"
+    },
+    {
+     "section": "11.6",
+     "surah": 11,
+     "surah_name": "هود",
+     "from": 69,
+     "to": 83,
+     "title": "قصة إبراهيم والملائكة، ولوط"
+    },
+    {
+     "section": "12.1",
+     "surah": 12,
+     "surah_name": "يوسف",
+     "from": 1,
+     "to": 6,
+     "title": "رؤيا يوسف"
+    },
+    {
+     "section": "12.4",
+     "surah": 12,
+     "surah_name": "يوسف",
+     "from": 35,
+     "to": 49,
+     "title": "يوسف في السجن وتأويل الرؤى"
+    },
+    {
+     "section": "14.6",
+     "surah": 14,
+     "surah_name": "إبراهيم",
+     "from": 35,
+     "to": 41,
+     "title": "دعاء إبراهيم"
+    },
+    {
+     "section": "19.3",
+     "surah": 19,
+     "surah_name": "مريم",
+     "from": 41,
+     "to": 50,
+     "title": "قصة إبراهيم"
+    },
+    {
+     "section": "21.5",
+     "surah": 21,
+     "surah_name": "الأنبياء",
+     "from": 71,
+     "to": 77,
+     "title": "لوط وإسحاق ويعقوب ونوح"
+    },
+    {
+     "section": "29.3",
+     "surah": 29,
+     "surah_name": "العنكبوت",
+     "from": 16,
+     "to": 27,
+     "title": "قصة إبراهيم"
+    },
+    {
+     "section": "37.5",
+     "surah": 37,
+     "surah_name": "الصافات",
+     "from": 83,
+     "to": 113,
+     "title": "قصة إبراهيم وذبح إسماعيل"
+    },
+    {
+     "section": "38.5",
+     "surah": 38,
+     "surah_name": "ص",
+     "from": 45,
+     "to": 54,
+     "title": "إبراهيم وإسحاق ويعقوب وغيرهم"
+    }
+   ]
+  },
+  {
+   "order": 10,
+   "prophet": "يعقوب",
+   "note": "ابن إسحاق",
+   "story_themes": [],
+   "story": [],
+   "mentions": [
+    {
+     "section": "2.17",
+     "surah": 2,
+     "surah_name": "البقرة",
+     "from": 124,
+     "to": 141,
+     "title": "قصة إبراهيم وبناء الكعبة"
+    },
+    {
+     "section": "3.10",
+     "surah": 3,
+     "surah_name": "آل عمران",
+     "from": 81,
+     "to": 91,
+     "title": "ميثاق الأنبياء"
+    },
+    {
+     "section": "4.22",
+     "surah": 4,
+     "surah_name": "النساء",
+     "from": 163,
+     "to": 170,
+     "title": "الوحي إلى الرسل وإقامة الحجة"
+    },
+    {
+     "section": "6.5",
+     "surah": 6,
+     "surah_name": "الأنعام",
+     "from": 74,
+     "to": 90,
+     "title": "قصة إبراهيم ومحاجته لقومه"
+    },
+    {
+     "section": "11.6",
+     "surah": 11,
+     "surah_name": "هود",
+     "from": 69,
+     "to": 83,
+     "title": "قصة إبراهيم والملائكة، ولوط"
+    },
+    {
+     "section": "12.1",
+     "surah": 12,
+     "surah_name": "يوسف",
+     "from": 1,
+     "to": 6,
+     "title": "رؤيا يوسف"
+    },
+    {
+     "section": "12.4",
+     "surah": 12,
+     "surah_name": "يوسف",
+     "from": 35,
+     "to": 49,
+     "title": "يوسف في السجن وتأويل الرؤى"
+    },
+    {
+     "section": "12.6",
+     "surah": 12,
+     "surah_name": "يوسف",
+     "from": 58,
+     "to": 68,
+     "title": "مجيء إخوة يوسف إلى مصر"
+    },
+    {
+     "section": "19.1",
+     "surah": 19,
+     "surah_name": "مريم",
+     "from": 1,
+     "to": 15,
+     "title": "قصة زكريا ويحيى"
+    },
+    {
+     "section": "19.3",
+     "surah": 19,
+     "surah_name": "مريم",
+     "from": 41,
+     "to": 50,
+     "title": "قصة إبراهيم"
+    },
+    {
+     "section": "21.5",
+     "surah": 21,
+     "surah_name": "الأنبياء",
+     "from": 71,
+     "to": 77,
+     "title": "لوط وإسحاق ويعقوب ونوح"
+    },
+    {
+     "section": "29.3",
+     "surah": 29,
+     "surah_name": "العنكبوت",
+     "from": 16,
+     "to": 27,
+     "title": "قصة إبراهيم"
+    },
+    {
+     "section": "38.5",
+     "surah": 38,
+     "surah_name": "ص",
+     "from": 45,
+     "to": 54,
+     "title": "إبراهيم وإسحاق ويعقوب وغيرهم"
+    }
+   ]
+  },
+  {
+   "order": 11,
+   "prophet": "يوسف",
+   "note": "ابن يعقوب",
+   "story_themes": [],
+   "story": [
+    {
+     "section": "12.1",
+     "surah": 12,
+     "surah_name": "يوسف",
+     "from": 1,
+     "to": 6,
+     "title": "رؤيا يوسف"
+    },
+    {
+     "section": "12.2",
+     "surah": 12,
+     "surah_name": "يوسف",
+     "from": 7,
+     "to": 18,
+     "title": "مكيدة إخوة يوسف وإلقاؤه في الجب"
+    },
+    {
+     "section": "12.3",
+     "surah": 12,
+     "surah_name": "يوسف",
+     "from": 19,
+     "to": 34,
+     "title": "يوسف في بيت العزيز وفتنة امرأته"
+    },
+    {
+     "section": "12.4",
+     "surah": 12,
+     "surah_name": "يوسف",
+     "from": 35,
+     "to": 49,
+     "title": "يوسف في السجن وتأويل الرؤى"
+    },
+    {
+     "section": "12.5",
+     "surah": 12,
+     "surah_name": "يوسف",
+     "from": 50,
+     "to": 57,
+     "title": "براءة يوسف وتمكينه في الأرض"
+    },
+    {
+     "section": "12.6",
+     "surah": 12,
+     "surah_name": "يوسف",
+     "from": 58,
+     "to": 68,
+     "title": "مجيء إخوة يوسف إلى مصر"
+    },
+    {
+     "section": "12.7",
+     "surah": 12,
+     "surah_name": "يوسف",
+     "from": 69,
+     "to": 79,
+     "title": "لقاء يوسف بأخيه"
+    },
+    {
+     "section": "12.8",
+     "surah": 12,
+     "surah_name": "يوسف",
+     "from": 80,
+     "to": 93,
+     "title": "حزن يعقوب"
+    },
+    {
+     "section": "12.9",
+     "surah": 12,
+     "surah_name": "يوسف",
+     "from": 94,
+     "to": 101,
+     "title": "اللقاء وتأويل الرؤيا"
+    },
+    {
+     "section": "12.10",
+     "surah": 12,
+     "surah_name": "يوسف",
+     "from": 102,
+     "to": 111,
+     "title": "العبرة من القصة"
+    }
+   ],
+   "mentions": [
+    {
+     "section": "6.5",
+     "surah": 6,
+     "surah_name": "الأنعام",
+     "from": 74,
+     "to": 90,
+     "title": "قصة إبراهيم ومحاجته لقومه"
+    },
+    {
+     "section": "40.4",
+     "surah": 40,
+     "surah_name": "غافر",
+     "from": 28,
+     "to": 44,
+     "title": "مؤمن آل فرعون"
+    }
+   ]
+  },
+  {
+   "order": 12,
+   "prophet": "شعيب",
+   "note": "موضعه في الترتيب مختلف فيه بين أهل العلم",
+   "story_themes": [
+    "قصة شعيب وأصحاب مدين والأيكة"
+   ],
+   "story": [
+    {
+     "section": "7.10",
+     "surah": 7,
+     "surah_name": "الأعراف",
+     "from": 85,
+     "to": 93,
+     "title": "قصة شعيب ومدين"
+    },
+    {
+     "section": "11.7",
+     "surah": 11,
+     "surah_name": "هود",
+     "from": 84,
+     "to": 95,
+     "title": "قصة شعيب"
+    },
+    {
+     "section": "15.5",
+     "surah": 15,
+     "surah_name": "الحجر",
+     "from": 78,
+     "to": 84,
+     "title": "أصحاب الأيكة وأصحاب الحجر"
+    },
+    {
+     "section": "26.8",
+     "surah": 26,
+     "surah_name": "الشعراء",
+     "from": 176,
+     "to": 191,
+     "title": "قصة شعيب"
+    },
+    {
+     "section": "29.5",
+     "surah": 29,
+     "surah_name": "العنكبوت",
+     "from": 36,
+     "to": 40,
+     "title": "شعيب وعاد وثمود وقارون وفرعون"
+    }
+   ],
+   "mentions": [
+    {
+     "section": "9.6",
+     "surah": 9,
+     "surah_name": "التوبة",
+     "from": 60,
+     "to": 72,
+     "title": "مصارف الزكاة"
+    },
+    {
+     "section": "22.8",
+     "surah": 22,
+     "surah_name": "الحج",
+     "from": 39,
+     "to": 46,
+     "title": "الإذن بالقتال والدفاع"
+    },
+    {
+     "section": "38.1",
+     "surah": 38,
+     "surah_name": "ص",
+     "from": 1,
+     "to": 16,
+     "title": "تسلية النبي وتكذيب القوم"
+    },
+    {
+     "section": "50.1",
+     "surah": 50,
+     "surah_name": "ق",
+     "from": 1,
+     "to": 15,
+     "title": "إنكار البعث"
+    }
+   ]
+  },
+  {
+   "order": 13,
+   "prophet": "أيوب",
+   "note": "موضعه في الترتيب مختلف فيه بين أهل العلم",
+   "story_themes": [
+    "أيوب"
+   ],
+   "story": [
+    {
+     "section": "21.7",
+     "surah": 21,
+     "surah_name": "الأنبياء",
+     "from": 83,
+     "to": 84,
+     "title": "أيوب"
+    },
+    {
+     "section": "38.4",
+     "surah": 38,
+     "surah_name": "ص",
+     "from": 41,
+     "to": 44,
+     "title": "قصة أيوب"
+    }
+   ],
+   "mentions": [
+    {
+     "section": "4.22",
+     "surah": 4,
+     "surah_name": "النساء",
+     "from": 163,
+     "to": 170,
+     "title": "الوحي إلى الرسل وإقامة الحجة"
+    },
+    {
+     "section": "6.5",
+     "surah": 6,
+     "surah_name": "الأنعام",
+     "from": 74,
+     "to": 90,
+     "title": "قصة إبراهيم ومحاجته لقومه"
+    }
+   ]
+  },
+  {
+   "order": 14,
+   "prophet": "ذو الكفل",
+   "note": "في نبوته وموضعه خلاف",
+   "story_themes": [],
+   "story": [],
+   "mentions": [
+    {
+     "section": "21.8",
+     "surah": 21,
+     "surah_name": "الأنبياء",
+     "from": 85,
+     "to": 88,
+     "title": "إسماعيل وإدريس وذو الكفل وذو النون"
+    },
+    {
+     "section": "38.5",
+     "surah": 38,
+     "surah_name": "ص",
+     "from": 45,
+     "to": 54,
+     "title": "إبراهيم وإسحاق ويعقوب وغيرهم"
+    }
+   ]
+  },
+  {
+   "order": 15,
+   "prophet": "موسى",
+   "note": null,
+   "story_themes": [
+    "قصة موسى وفرعون"
+   ],
+   "story": [
+    {
+     "section": "2.7",
+     "surah": 2,
+     "surah_name": "البقرة",
+     "from": 49,
+     "to": 57,
+     "title": "نعم الله على بني إسرائيل (النجاة من فرعون)"
+    },
+    {
+     "section": "7.12",
+     "surah": 7,
+     "surah_name": "الأعراف",
+     "from": 103,
+     "to": 137,
+     "title": "قصة موسى مع فرعون والسحرة"
+    },
+    {
+     "section": "10.6",
+     "surah": 10,
+     "surah_name": "يونس",
+     "from": 75,
+     "to": 97,
+     "title": "قصة موسى وفرعون"
+    },
+    {
+     "section": "11.8",
+     "surah": 11,
+     "surah_name": "هود",
+     "from": 96,
+     "to": 113,
+     "title": "قصة موسى وعاقبة الظالمين"
+    },
+    {
+     "section": "17.11",
+     "surah": 17,
+     "surah_name": "الإسراء",
+     "from": 101,
+     "to": 109,
+     "title": "موسى وفرعون، ونزول القرآن"
+    },
+    {
+     "section": "20.2",
+     "surah": 20,
+     "surah_name": "طه",
+     "from": 9,
+     "to": 24,
+     "title": "قصة موسى: النداء والتكليف"
+    },
+    {
+     "section": "20.3",
+     "surah": 20,
+     "surah_name": "طه",
+     "from": 25,
+     "to": 35,
+     "title": "دعاء موسى وطلب الشرح"
+    },
+    {
+     "section": "20.4",
+     "surah": 20,
+     "surah_name": "طه",
+     "from": 36,
+     "to": 41,
+     "title": "منة الله على موسى"
+    },
+    {
+     "section": "20.5",
+     "surah": 20,
+     "surah_name": "طه",
+     "from": 42,
+     "to": 55,
+     "title": "موسى وهارون أمام فرعون"
+    },
+    {
+     "section": "20.6",
+     "surah": 20,
+     "surah_name": "طه",
+     "from": 56,
+     "to": 76,
+     "title": "مواجهة فرعون والسحرة"
+    },
+    {
+     "section": "20.7",
+     "surah": 20,
+     "surah_name": "طه",
+     "from": 77,
+     "to": 82,
+     "title": "نجاة بني إسرائيل وغرق فرعون"
+    },
+    {
+     "section": "21.4",
+     "surah": 21,
+     "surah_name": "الأنبياء",
+     "from": 48,
+     "to": 70,
+     "title": "موسى وهارون وإبراهيم"
+    },
+    {
+     "section": "23.6",
+     "surah": 23,
+     "surah_name": "المؤمنون",
+     "from": 44,
+     "to": 49,
+     "title": "الأمم المتتابعة وموسى وهارون"
+    },
+    {
+     "section": "25.5",
+     "surah": 25,
+     "surah_name": "الفرقان",
+     "from": 35,
+     "to": 40,
+     "title": "موسى، ونوح، وعاد، وثمود"
+    },
+    {
+     "section": "26.2",
+     "surah": 26,
+     "surah_name": "الشعراء",
+     "from": 10,
+     "to": 68,
+     "title": "قصة موسى وفرعون"
+    },
+    {
+     "section": "27.2",
+     "surah": 27,
+     "surah_name": "النمل",
+     "from": 7,
+     "to": 14,
+     "title": "موسى والنار"
+    },
+    {
+     "section": "28.1",
+     "surah": 28,
+     "surah_name": "القصص",
+     "from": 1,
+     "to": 13,
+     "title": "مقدمة وقصة ولادة موسى"
+    },
+    {
+     "section": "28.2",
+     "surah": 28,
+     "surah_name": "القصص",
+     "from": 14,
+     "to": 21,
+     "title": "موسى وقتل القبطي"
+    },
+    {
+     "section": "28.3",
+     "surah": 28,
+     "surah_name": "القصص",
+     "from": 22,
+     "to": 28,
+     "title": "موسى في مدين"
+    },
+    {
+     "section": "28.4",
+     "surah": 28,
+     "surah_name": "القصص",
+     "from": 29,
+     "to": 35,
+     "title": "الرسالة من الطور"
+    },
+    {
+     "section": "28.5",
+     "surah": 28,
+     "surah_name": "القصص",
+     "from": 36,
+     "to": 42,
+     "title": "مواجهة موسى لفرعون"
+    },
+    {
+     "section": "28.6",
+     "surah": 28,
+     "surah_name": "القصص",
+     "from": 43,
+     "to": 50,
+     "title": "إتيان موسى التوراة"
+    },
+    {
+     "section": "37.6",
+     "surah": 37,
+     "surah_name": "الصافات",
+     "from": 114,
+     "to": 122,
+     "title": "قصة موسى وهارون"
+    },
+    {
+     "section": "40.3",
+     "surah": 40,
+     "surah_name": "غافر",
+     "from": 21,
+     "to": 27,
+     "title": "مصير الأمم السابقة وقصة موسى"
+    },
+    {
+     "section": "40.5",
+     "surah": 40,
+     "surah_name": "غافر",
+     "from": 45,
+     "to": 50,
+     "title": "عذاب آل فرعون"
+    },
+    {
+     "section": "43.7",
+     "surah": 43,
+     "surah_name": "الزخرف",
+     "from": 46,
+     "to": 56,
+     "title": "قصة موسى وفرعون"
+    },
+    {
+     "section": "44.3",
+     "surah": 44,
+     "surah_name": "الدخان",
+     "from": 17,
+     "to": 33,
+     "title": "موسى وفرعون"
+    },
+    {
+     "section": "51.5",
+     "surah": 51,
+     "surah_name": "الذاريات",
+     "from": 38,
+     "to": 46,
+     "title": "موسى وعاد وثمود ونوح"
+    },
+    {
+     "section": "79.2",
+     "surah": 79,
+     "surah_name": "النازعات",
+     "from": 15,
+     "to": 26,
+     "title": "قصة موسى وفرعون"
+    }
+   ],
+   "mentions": [
+    {
+     "section": "2.8",
+     "surah": 2,
+     "surah_name": "البقرة",
+     "from": 58,
+     "to": 61,
+     "title": "دخول القرية، وعصيان بني إسرائيل"
+    },
+    {
+     "section": "2.10",
+     "surah": 2,
+     "surah_name": "البقرة",
+     "from": 67,
+     "to": 74,
+     "title": "قصة البقرة"
+    },
+    {
+     "section": "2.13",
+     "surah": 2,
+     "surah_name": "البقرة",
+     "from": 87,
+     "to": 96,
+     "title": "عناد بني إسرائيل وكفرهم بالرسل"
+    },
+    {
+     "section": "2.15",
+     "surah": 2,
+     "surah_name": "البقرة",
+     "from": 104,
+     "to": 113,
+     "title": "النهي عن (راعنا)، والنسخ، وأقوال اليهود والنصارى"
+    },
+    {
+     "section": "2.17",
+     "surah": 2,
+     "surah_name": "البقرة",
+     "from": 124,
+     "to": 141,
+     "title": "قصة إبراهيم وبناء الكعبة"
+    },
+    {
+     "section": "2.36",
+     "surah": 2,
+     "surah_name": "البقرة",
+     "from": 243,
+     "to": 252,
+     "title": "الذين خرجوا من ديارهم، وقصة طالوت وجالوت"
+    },
+    {
+     "section": "3.10",
+     "surah": 3,
+     "surah_name": "آل عمران",
+     "from": 81,
+     "to": 91,
+     "title": "ميثاق الأنبياء"
+    },
+    {
+     "section": "4.21",
+     "surah": 4,
+     "surah_name": "النساء",
+     "from": 153,
+     "to": 162,
+     "title": "سؤال أهل الكتاب، وبيان كفرهم"
+    },
+    {
+     "section": "4.22",
+     "surah": 4,
+     "surah_name": "النساء",
+     "from": 163,
+     "to": 170,
+     "title": "الوحي إلى الرسل وإقامة الحجة"
+    },
+    {
+     "section": "5.4",
+     "surah": 5,
+     "surah_name": "المائدة",
+     "from": 20,
+     "to": 26,
+     "title": "قصة موسى وبني إسرائيل ودخول الأرض المقدسة"
+    },
+    {
+     "section": "6.5",
+     "surah": 6,
+     "surah_name": "الأنعام",
+     "from": 74,
+     "to": 90,
+     "title": "قصة إبراهيم ومحاجته لقومه"
+    },
+    {
+     "section": "6.6",
+     "surah": 6,
+     "surah_name": "الأنعام",
+     "from": 91,
+     "to": 110,
+     "title": "إنزال الكتب، والله فالق الحب والنوى"
+    },
+    {
+     "section": "6.11",
+     "surah": 6,
+     "surah_name": "الأنعام",
+     "from": 154,
+     "to": 165,
+     "title": "القرآن ودين إبراهيم، وختام السورة"
+    },
+    {
+     "section": "7.13",
+     "surah": 7,
+     "surah_name": "الأعراف",
+     "from": 138,
+     "to": 159,
+     "title": "بنو إسرائيل واتخاذهم العجل"
+    },
+    {
+     "section": "7.14",
+     "surah": 7,
+     "surah_name": "الأعراف",
+     "from": 160,
+     "to": 171,
+     "title": "بنو إسرائيل في التيه"
+    },
+    {
+     "section": "11.2",
+     "surah": 11,
+     "surah_name": "هود",
+     "from": 9,
+     "to": 24,
+     "title": "طبع الإنسان في الشدة والرخاء"
+    },
+    {
+     "section": "14.1",
+     "surah": 14,
+     "surah_name": "إبراهيم",
+     "from": 1,
+     "to": 8,
+     "title": "إخراج الناس من الظلمات إلى النور"
+    },
+    {
+     "section": "17.2",
+     "surah": 17,
+     "surah_name": "الإسراء",
+     "from": 2,
+     "to": 8,
+     "title": "بنو إسرائيل والإفسادان"
+    },
+    {
+     "section": "18.8",
+     "surah": 18,
+     "surah_name": "الكهف",
+     "from": 60,
+     "to": 82,
+     "title": "قصة موسى والخضر"
+    },
+    {
+     "section": "19.4",
+     "surah": 19,
+     "surah_name": "مريم",
+     "from": 51,
+     "to": 57,
+     "title": "موسى وإسماعيل وإدريس"
+    },
+    {
+     "section": "20.8",
+     "surah": 20,
+     "surah_name": "طه",
+     "from": 83,
+     "to": 98,
+     "title": "موسى والسامري والعجل"
+    },
+    {
+     "section": "22.8",
+     "surah": 22,
+     "surah_name": "الحج",
+     "from": 39,
+     "to": 46,
+     "title": "الإذن بالقتال والدفاع"
+    },
+    {
+     "section": "28.9",
+     "surah": 28,
+     "surah_name": "القصص",
+     "from": 76,
+     "to": 84,
+     "title": "قصة قارون"
+    },
+    {
+     "section": "29.5",
+     "surah": 29,
+     "surah_name": "العنكبوت",
+     "from": 36,
+     "to": 40,
+     "title": "شعيب وعاد وثمود وقارون وفرعون"
+    },
+    {
+     "section": "32.4",
+     "surah": 32,
+     "surah_name": "السجدة",
+     "from": 23,
+     "to": 26,
+     "title": "الكتاب وموسى والأمم"
+    },
+    {
+     "section": "33.1",
+     "surah": 33,
+     "surah_name": "الأحزاب",
+     "from": 1,
+     "to": 8,
+     "title": "الأمر بالتقوى ومنع التبني"
+    },
+    {
+     "section": "33.12",
+     "surah": 33,
+     "surah_name": "الأحزاب",
+     "from": 69,
+     "to": 69,
+     "title": "نهي المؤمنين عن أذى موسى"
+    },
+    {
+     "section": "40.4",
+     "surah": 40,
+     "surah_name": "غافر",
+     "from": 28,
+     "to": 44,
+     "title": "مؤمن آل فرعون"
+    },
+    {
+     "section": "40.6",
+     "surah": 40,
+     "surah_name": "غافر",
+     "from": 51,
+     "to": 60,
+     "title": "نصرة الرسل وأمر النبي بالصبر"
+    },
+    {
+     "section": "41.6",
+     "surah": 41,
+     "surah_name": "فصلت",
+     "from": 37,
+     "to": 45,
+     "title": "آيات الله والقرآن"
+    },
+    {
+     "section": "42.2",
+     "surah": 42,
+     "surah_name": "الشورى",
+     "from": 13,
+     "to": 19,
+     "title": "الدين الواحد والاختلاف"
+    },
+    {
+     "section": "46.1",
+     "surah": 46,
+     "surah_name": "الأحقاف",
+     "from": 1,
+     "to": 14,
+     "title": "الحق والباطل"
+    },
+    {
+     "section": "46.4",
+     "surah": 46,
+     "surah_name": "الأحقاف",
+     "from": 29,
+     "to": 35,
+     "title": "إيمان الجن بالقرآن"
+    },
+    {
+     "section": "53.3",
+     "surah": 53,
+     "surah_name": "النجم",
+     "from": 33,
+     "to": 42,
+     "title": "الإحسان والجزاء"
+    },
+    {
+     "section": "61.1",
+     "surah": 61,
+     "surah_name": "الصف",
+     "from": 1,
+     "to": 9,
+     "title": "الحث على الوفاء بالقول"
+    },
+    {
+     "section": "87.2",
+     "surah": 87,
+     "surah_name": "الأعلى",
+     "from": 6,
+     "to": 19,
+     "title": "تيسير الوحي"
+    }
+   ]
+  },
+  {
+   "order": 16,
+   "prophet": "هارون",
+   "note": "أخو موسى",
+   "story_themes": [],
+   "story": [],
+   "mentions": [
+    {
+     "section": "2.36",
+     "surah": 2,
+     "surah_name": "البقرة",
+     "from": 243,
+     "to": 252,
+     "title": "الذين خرجوا من ديارهم، وقصة طالوت وجالوت"
+    },
+    {
+     "section": "4.22",
+     "surah": 4,
+     "surah_name": "النساء",
+     "from": 163,
+     "to": 170,
+     "title": "الوحي إلى الرسل وإقامة الحجة"
+    },
+    {
+     "section": "6.5",
+     "surah": 6,
+     "surah_name": "الأنعام",
+     "from": 74,
+     "to": 90,
+     "title": "قصة إبراهيم ومحاجته لقومه"
+    },
+    {
+     "section": "7.12",
+     "surah": 7,
+     "surah_name": "الأعراف",
+     "from": 103,
+     "to": 137,
+     "title": "قصة موسى مع فرعون والسحرة"
+    },
+    {
+     "section": "7.13",
+     "surah": 7,
+     "surah_name": "الأعراف",
+     "from": 138,
+     "to": 159,
+     "title": "بنو إسرائيل واتخاذهم العجل"
+    },
+    {
+     "section": "10.6",
+     "surah": 10,
+     "surah_name": "يونس",
+     "from": 75,
+     "to": 97,
+     "title": "قصة موسى وفرعون"
+    },
+    {
+     "section": "19.2",
+     "surah": 19,
+     "surah_name": "مريم",
+     "from": 16,
+     "to": 40,
+     "title": "قصة مريم وولادة عيسى"
+    },
+    {
+     "section": "19.4",
+     "surah": 19,
+     "surah_name": "مريم",
+     "from": 51,
+     "to": 57,
+     "title": "موسى وإسماعيل وإدريس"
+    },
+    {
+     "section": "20.3",
+     "surah": 20,
+     "surah_name": "طه",
+     "from": 25,
+     "to": 35,
+     "title": "دعاء موسى وطلب الشرح"
+    },
+    {
+     "section": "20.6",
+     "surah": 20,
+     "surah_name": "طه",
+     "from": 56,
+     "to": 76,
+     "title": "مواجهة فرعون والسحرة"
+    },
+    {
+     "section": "20.8",
+     "surah": 20,
+     "surah_name": "طه",
+     "from": 83,
+     "to": 98,
+     "title": "موسى والسامري والعجل"
+    },
+    {
+     "section": "21.4",
+     "surah": 21,
+     "surah_name": "الأنبياء",
+     "from": 48,
+     "to": 70,
+     "title": "موسى وهارون وإبراهيم"
+    },
+    {
+     "section": "23.6",
+     "surah": 23,
+     "surah_name": "المؤمنون",
+     "from": 44,
+     "to": 49,
+     "title": "الأمم المتتابعة وموسى وهارون"
+    },
+    {
+     "section": "25.5",
+     "surah": 25,
+     "surah_name": "الفرقان",
+     "from": 35,
+     "to": 40,
+     "title": "موسى، ونوح، وعاد، وثمود"
+    },
+    {
+     "section": "26.2",
+     "surah": 26,
+     "surah_name": "الشعراء",
+     "from": 10,
+     "to": 68,
+     "title": "قصة موسى وفرعون"
+    },
+    {
+     "section": "28.4",
+     "surah": 28,
+     "surah_name": "القصص",
+     "from": 29,
+     "to": 35,
+     "title": "الرسالة من الطور"
+    },
+    {
+     "section": "37.6",
+     "surah": 37,
+     "surah_name": "الصافات",
+     "from": 114,
+     "to": 122,
+     "title": "قصة موسى وهارون"
+    }
+   ]
+  },
+  {
+   "order": 17,
+   "prophet": "داود",
+   "note": null,
+   "story_themes": [
+    "داود وسليمان"
+   ],
+   "story": [
+    {
+     "section": "21.6",
+     "surah": 21,
+     "surah_name": "الأنبياء",
+     "from": 78,
+     "to": 82,
+     "title": "داود وسليمان"
+    },
+    {
+     "section": "27.3",
+     "surah": 27,
+     "surah_name": "النمل",
+     "from": 15,
+     "to": 19,
+     "title": "داود وسليمان"
+    },
+    {
+     "section": "27.4",
+     "surah": 27,
+     "surah_name": "النمل",
+     "from": 20,
+     "to": 37,
+     "title": "سليمان والهدهد وبلقيس"
+    },
+    {
+     "section": "27.5",
+     "surah": 27,
+     "surah_name": "النمل",
+     "from": 38,
+     "to": 44,
+     "title": "إحضار عرش بلقيس"
+    },
+    {
+     "section": "34.2",
+     "surah": 34,
+     "surah_name": "سبأ",
+     "from": 10,
+     "to": 14,
+     "title": "داود وسليمان"
+    },
+    {
+     "section": "38.2",
+     "surah": 38,
+     "surah_name": "ص",
+     "from": 17,
+     "to": 29,
+     "title": "قصة داود"
+    },
+    {
+     "section": "38.3",
+     "surah": 38,
+     "surah_name": "ص",
+     "from": 30,
+     "to": 40,
+     "title": "قصة سليمان"
+    }
+   ],
+   "mentions": [
+    {
+     "section": "2.36",
+     "surah": 2,
+     "surah_name": "البقرة",
+     "from": 243,
+     "to": 252,
+     "title": "الذين خرجوا من ديارهم، وقصة طالوت وجالوت"
+    },
+    {
+     "section": "4.22",
+     "surah": 4,
+     "surah_name": "النساء",
+     "from": 163,
+     "to": 170,
+     "title": "الوحي إلى الرسل وإقامة الحجة"
+    },
+    {
+     "section": "5.9",
+     "surah": 5,
+     "surah_name": "المائدة",
+     "from": 67,
+     "to": 86,
+     "title": "تبليغ الرسالة، وأهل الكتاب"
+    },
+    {
+     "section": "6.5",
+     "surah": 6,
+     "surah_name": "الأنعام",
+     "from": 74,
+     "to": 90,
+     "title": "قصة إبراهيم ومحاجته لقومه"
+    },
+    {
+     "section": "17.6",
+     "surah": 17,
+     "surah_name": "الإسراء",
+     "from": 53,
+     "to": 60,
+     "title": "الرسالة وحجج المكذبين"
+    }
+   ]
+  },
+  {
+   "order": 18,
+   "prophet": "سليمان",
+   "note": "ابن داود",
+   "story_themes": [
+    "داود وسليمان"
+   ],
+   "story": [
+    {
+     "section": "21.6",
+     "surah": 21,
+     "surah_name": "الأنبياء",
+     "from": 78,
+     "to": 82,
+     "title": "داود وسليمان"
+    },
+    {
+     "section": "27.3",
+     "surah": 27,
+     "surah_name": "النمل",
+     "from": 15,
+     "to": 19,
+     "title": "داود وسليمان"
+    },
+    {
+     "section": "27.4",
+     "surah": 27,
+     "surah_name": "النمل",
+     "from": 20,
+     "to": 37,
+     "title": "سليمان والهدهد وبلقيس"
+    },
+    {
+     "section": "27.5",
+     "surah": 27,
+     "surah_name": "النمل",
+     "from": 38,
+     "to": 44,
+     "title": "إحضار عرش بلقيس"
+    },
+    {
+     "section": "34.2",
+     "surah": 34,
+     "surah_name": "سبأ",
+     "from": 10,
+     "to": 14,
+     "title": "داود وسليمان"
+    },
+    {
+     "section": "38.2",
+     "surah": 38,
+     "surah_name": "ص",
+     "from": 17,
+     "to": 29,
+     "title": "قصة داود"
+    },
+    {
+     "section": "38.3",
+     "surah": 38,
+     "surah_name": "ص",
+     "from": 30,
+     "to": 40,
+     "title": "قصة سليمان"
+    }
+   ],
+   "mentions": [
+    {
+     "section": "2.14",
+     "surah": 2,
+     "surah_name": "البقرة",
+     "from": 97,
+     "to": 103,
+     "title": "عداوة جبريل، والسحر وهاروت وماروت"
+    },
+    {
+     "section": "4.22",
+     "surah": 4,
+     "surah_name": "النساء",
+     "from": 163,
+     "to": 170,
+     "title": "الوحي إلى الرسل وإقامة الحجة"
+    },
+    {
+     "section": "6.5",
+     "surah": 6,
+     "surah_name": "الأنعام",
+     "from": 74,
+     "to": 90,
+     "title": "قصة إبراهيم ومحاجته لقومه"
+    }
+   ]
+  },
+  {
+   "order": 19,
+   "prophet": "إلياس",
+   "note": "موضعه في الترتيب مختلف فيه بين أهل العلم",
+   "story_themes": [],
+   "story": [],
+   "mentions": [
+    {
+     "section": "6.5",
+     "surah": 6,
+     "surah_name": "الأنعام",
+     "from": 74,
+     "to": 90,
+     "title": "قصة إبراهيم ومحاجته لقومه"
+    },
+    {
+     "section": "37.7",
+     "surah": 37,
+     "surah_name": "الصافات",
+     "from": 123,
+     "to": 132,
+     "title": "قصة إلياس"
+    }
+   ]
+  },
+  {
+   "order": 20,
+   "prophet": "اليسع",
+   "note": "موضعه في الترتيب مختلف فيه بين أهل العلم",
+   "story_themes": [],
+   "story": [],
+   "mentions": [
+    {
+     "section": "6.5",
+     "surah": 6,
+     "surah_name": "الأنعام",
+     "from": 74,
+     "to": 90,
+     "title": "قصة إبراهيم ومحاجته لقومه"
+    },
+    {
+     "section": "38.5",
+     "surah": 38,
+     "surah_name": "ص",
+     "from": 45,
+     "to": 54,
+     "title": "إبراهيم وإسحاق ويعقوب وغيرهم"
+    }
+   ]
+  },
+  {
+   "order": 21,
+   "prophet": "يونس",
+   "note": "موضعه في الترتيب مختلف فيه بين أهل العلم",
+   "story_themes": [
+    "يونس وذو النون"
+   ],
+   "story": [
+    {
+     "section": "10.7",
+     "surah": 10,
+     "surah_name": "يونس",
+     "from": 98,
+     "to": 103,
+     "title": "قصة يونس وقومه"
+    },
+    {
+     "section": "21.8",
+     "surah": 21,
+     "surah_name": "الأنبياء",
+     "from": 85,
+     "to": 88,
+     "title": "إسماعيل وإدريس وذو الكفل وذو النون"
+    },
+    {
+     "section": "37.9",
+     "surah": 37,
+     "surah_name": "الصافات",
+     "from": 139,
+     "to": 148,
+     "title": "قصة يونس"
+    },
+    {
+     "section": "68.4",
+     "surah": 68,
+     "surah_name": "القلم",
+     "from": 44,
+     "to": 52,
+     "title": "الصبر وقصة صاحب الحوت"
+    }
+   ],
+   "mentions": [
+    {
+     "section": "4.22",
+     "surah": 4,
+     "surah_name": "النساء",
+     "from": 163,
+     "to": 170,
+     "title": "الوحي إلى الرسل وإقامة الحجة"
+    },
+    {
+     "section": "6.5",
+     "surah": 6,
+     "surah_name": "الأنعام",
+     "from": 74,
+     "to": 90,
+     "title": "قصة إبراهيم ومحاجته لقومه"
+    }
+   ]
+  },
+  {
+   "order": 22,
+   "prophet": "زكريا",
+   "note": null,
+   "story_themes": [
+    "قصة زكريا ويحيى"
+   ],
+   "story": [
+    {
+     "section": "3.5",
+     "surah": 3,
+     "surah_name": "آل عمران",
+     "from": 38,
+     "to": 41,
+     "title": "قصة زكريا ويحيى"
+    },
+    {
+     "section": "19.1",
+     "surah": 19,
+     "surah_name": "مريم",
+     "from": 1,
+     "to": 15,
+     "title": "قصة زكريا ويحيى"
+    },
+    {
+     "section": "21.9",
+     "surah": 21,
+     "surah_name": "الأنبياء",
+     "from": 89,
+     "to": 91,
+     "title": "زكريا ويحيى ومريم"
+    }
+   ],
+   "mentions": [
+    {
+     "section": "3.4",
+     "surah": 3,
+     "surah_name": "آل عمران",
+     "from": 33,
+     "to": 37,
+     "title": "اصطفاء آل عمران، ومريم"
+    },
+    {
+     "section": "6.5",
+     "surah": 6,
+     "surah_name": "الأنعام",
+     "from": 74,
+     "to": 90,
+     "title": "قصة إبراهيم ومحاجته لقومه"
+    }
+   ]
+  },
+  {
+   "order": 23,
+   "prophet": "يحيى",
+   "note": "ابن زكريا",
+   "story_themes": [
+    "قصة زكريا ويحيى"
+   ],
+   "story": [
+    {
+     "section": "3.5",
+     "surah": 3,
+     "surah_name": "آل عمران",
+     "from": 38,
+     "to": 41,
+     "title": "قصة زكريا ويحيى"
+    },
+    {
+     "section": "19.1",
+     "surah": 19,
+     "surah_name": "مريم",
+     "from": 1,
+     "to": 15,
+     "title": "قصة زكريا ويحيى"
+    },
+    {
+     "section": "21.9",
+     "surah": 21,
+     "surah_name": "الأنبياء",
+     "from": 89,
+     "to": 91,
+     "title": "زكريا ويحيى ومريم"
+    }
+   ],
+   "mentions": [
+    {
+     "section": "6.5",
+     "surah": 6,
+     "surah_name": "الأنعام",
+     "from": 74,
+     "to": 90,
+     "title": "قصة إبراهيم ومحاجته لقومه"
+    }
+   ]
+  },
+  {
+   "order": 24,
+   "prophet": "عيسى",
+   "note": "خاتم أنبياء بني إسرائيل، وبعده محمد ﷺ",
+   "story_themes": [
+    "مريم وعيسى"
+   ],
+   "story": [
+    {
+     "section": "3.4",
+     "surah": 3,
+     "surah_name": "آل عمران",
+     "from": 33,
+     "to": 37,
+     "title": "اصطفاء آل عمران، ومريم"
+    },
+    {
+     "section": "3.6",
+     "surah": 3,
+     "surah_name": "آل عمران",
+     "from": 42,
+     "to": 58,
+     "title": "قصة مريم وميلاد عيسى"
+    },
+    {
+     "section": "3.7",
+     "surah": 3,
+     "surah_name": "آل عمران",
+     "from": 59,
+     "to": 63,
+     "title": "مثل عيسى كآدم، والمباهلة"
+    },
+    {
+     "section": "4.23",
+     "surah": 4,
+     "surah_name": "النساء",
+     "from": 171,
+     "to": 175,
+     "title": "نهي أهل الكتاب عن الغلو في عيسى"
+    },
+    {
+     "section": "5.14",
+     "surah": 5,
+     "surah_name": "المائدة",
+     "from": 109,
+     "to": 120,
+     "title": "يوم القيامة، ونعم الله على عيسى، والمائدة"
+    },
+    {
+     "section": "19.2",
+     "surah": 19,
+     "surah_name": "مريم",
+     "from": 16,
+     "to": 40,
+     "title": "قصة مريم وولادة عيسى"
+    },
+    {
+     "section": "21.9",
+     "surah": 21,
+     "surah_name": "الأنبياء",
+     "from": 89,
+     "to": 91,
+     "title": "زكريا ويحيى ومريم"
+    },
+    {
+     "section": "23.7",
+     "surah": 23,
+     "surah_name": "المؤمنون",
+     "from": 50,
+     "to": 53,
+     "title": "عيسى ومريم ووحدة الأنبياء"
+    },
+    {
+     "section": "43.8",
+     "surah": 43,
+     "surah_name": "الزخرف",
+     "from": 57,
+     "to": 62,
+     "title": "ضرب المثل بعيسى"
+    },
+    {
+     "section": "43.9",
+     "surah": 43,
+     "surah_name": "الزخرف",
+     "from": 63,
+     "to": 67,
+     "title": "دعوة عيسى للتوحيد"
+    },
+    {
+     "section": "66.3",
+     "surah": 66,
+     "surah_name": "التحريم",
+     "from": 10,
+     "to": 12,
+     "title": "مثل امرأة نوح ولوط وفرعون ومريم"
+    }
+   ],
+   "mentions": [
+    {
+     "section": "2.17",
+     "surah": 2,
+     "surah_name": "البقرة",
+     "from": 124,
+     "to": 141,
+     "title": "قصة إبراهيم وبناء الكعبة"
+    },
+    {
+     "section": "3.10",
+     "surah": 3,
+     "surah_name": "آل عمران",
+     "from": 81,
+     "to": 91,
+     "title": "ميثاق الأنبياء"
+    },
+    {
+     "section": "4.21",
+     "surah": 4,
+     "surah_name": "النساء",
+     "from": 153,
+     "to": 162,
+     "title": "سؤال أهل الكتاب، وبيان كفرهم"
+    },
+    {
+     "section": "4.22",
+     "surah": 4,
+     "surah_name": "النساء",
+     "from": 163,
+     "to": 170,
+     "title": "الوحي إلى الرسل وإقامة الحجة"
+    },
+    {
+     "section": "6.5",
+     "surah": 6,
+     "surah_name": "الأنعام",
+     "from": 74,
+     "to": 90,
+     "title": "قصة إبراهيم ومحاجته لقومه"
+    },
+    {
+     "section": "42.2",
+     "surah": 42,
+     "surah_name": "الشورى",
+     "from": 13,
+     "to": 19,
+     "title": "الدين الواحد والاختلاف"
+    }
+   ]
+  }
+ ]
+}

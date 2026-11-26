@@ -225,5 +225,5 @@ function makeItem(entry: ApiTafsirEntry, editionName: string): AudioItem {
 
 const s = StyleSheet.create({
   searchBlock: { marginHorizontal: 16, marginBottom: 12 },
-  list: { paddingHorizontal: 16, paddingBottom: 140, gap: 10 },
+  list: { paddingHorizontal: 16, paddingBottom: 200, gap: 10 },
 })

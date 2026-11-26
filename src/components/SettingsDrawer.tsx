@@ -1,7 +1,9 @@
-import React, { useCallback } from 'react'
+import React, { useCallback, useEffect } from 'react'
 import {
-  Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View,
+  Animated as RNAnimated, Image, Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View,
 } from 'react-native'
+import { create } from 'zustand'
+import { LinearGradient } from 'expo-linear-gradient'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Animated, {
@@ -10,28 +12,34 @@ import Animated, {
 import { useRouter } from 'expo-router'
 import { Icon, type IconName } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
-import { SegmentedControl, type Segment } from '@/components/ui'
-import { useTheme, useTokens } from '@/theme/ThemeProvider'
-import { alpha, type ThemeMode } from '@/theme/tokens'
+import { useTokens } from '@/theme/ThemeProvider'
+import { alpha } from '@/theme/tokens'
+
+/** Asked for from a button somewhere, rather than dragged in from the edge. */
+const useDrawerRequest = create<{ n: number }>(() => ({ n: 0 }))
+
+/** Opens the settings panel, as pulling it in from the edge does. */
+export function openSettingsDrawer() {
+  useDrawerRequest.setState((st) => ({ n: st.n + 1 }))
+}
+
+/** How far the panel's gradient runs out over the page. */
+const FADE = 70
 
 /** How far in from the edge a drag counts as reaching for the panel. */
 const EDGE = 24
 /** Past this much of the panel's width, letting go opens it. */
 const OPEN_AT = 0.4
 
-const THEMES: Segment<ThemeMode>[] = [
-  { value: 'light', label: 'فاتح', icon: 'sun' },
-  { value: 'sepia', label: 'ورقي', icon: 'book' },
-  { value: 'dark', label: 'داكن', icon: 'moon' },
-  { value: 'system', label: 'النظام', icon: 'settings' },
-]
-
 const LINKS: { label: string; hint: string; icon: IconName; route: string }[] = [
-  { label: 'كل الإعدادات', hint: 'القارئ، التذكيرات، القراءة', icon: 'settings', route: '/settings' },
+  { label: 'كل الإعدادات', hint: 'صوت المصحف، القراءة، الحفظ', icon: 'settings', route: '/settings' },
+  { label: 'تأمّل', hint: 'آيةٌ لحالك', icon: 'heart', route: '/reflect' },
+  { label: 'أدعية من السنة', hint: 'خمسون دعاءً وأوقات الإجابة', icon: 'scroll', route: '/sunnah-duas' },
+  { label: 'الأذكار', hint: 'كل الأذكار المكتوبة', icon: 'beads', route: '/azkar' },
   { label: 'مواقيت الصلاة', hint: 'الصلاة القادمة ومواقيت يومك', icon: 'mosque', route: '/prayer' },
   { label: 'ختمتي', hint: 'وردك اليومي وتقدّمك', icon: 'book', route: '/quran/khatmah' },
-  { label: 'التحميلات', hint: 'ما هو محفوظ على الجهاز', icon: 'download', route: '/downloads' },
-  { label: 'المفضلة', hint: 'القراء والإذاعات', icon: 'heart', route: '/favorites' },
+  { label: 'إحصاءاتك', hint: 'كل يوم: عملت إيه وكام في المية', icon: 'school', route: '/stats' },
+  { label: 'الإشعارات', hint: 'الأذان والأذكار والقيام', icon: 'bell', route: '/notifications' },
 ]
 
 /**
@@ -48,7 +56,6 @@ const LINKS: { label: string; hint: string; icon: IconName; route: string }[] = 
 export function SettingsDrawer() {
   const router = useRouter()
   const { colors, radius, shadows, typography } = useTokens()
-  const { mode, setMode } = useTheme()
   const insets = useSafeAreaInsets()
   const { width } = useWindowDimensions()
 
@@ -67,6 +74,15 @@ export function SettingsDrawer() {
     progress.value = withTiming(0, { duration: 220 })
     setOpen(false)
   }, [progress])
+
+  // A button asked for the panel.
+  const requested = useDrawerRequest((st) => st.n)
+  useEffect(() => {
+    if (requested === 0) return
+    progress.value = withTiming(1, { duration: 240 })
+    setOpen(true)
+  }, [requested, progress])
+
 
 
   /** Pulling in from the right edge while the panel is shut. */
@@ -101,7 +117,7 @@ export function SettingsDrawer() {
     })
 
   const panelStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: (1 - progress.value) * panelWidth }],
+    transform: [{ translateX: (1 - progress.value) * (panelWidth + FADE) }],
   }))
 
   const backdropStyle = useAnimatedStyle(() => ({
@@ -155,25 +171,41 @@ export function SettingsDrawer() {
               width: panelWidth,
               paddingTop: insets.top + 16,
               paddingBottom: insets.bottom + 16,
-              backgroundColor: colors.surfaceSolid,
-              borderEndColor: colors.border,
-              ...shadows.lg,
             },
             panelStyle,
           ]}
         >
+          {/* No edge between the panel and the page: the panel is a dark
+              ground that thins out past its open side into a gradient, so
+              the two run into each other instead of meeting at a line. */}
+          <LinearGradient
+            pointerEvents="none"
+            colors={[alpha(colors.bgFrom, 0.86), alpha(colors.bgFrom, 0.97)]}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <LinearGradient
+            pointerEvents="none"
+            colors={[alpha(colors.bgFrom, 0), alpha(colors.bgFrom, 0.5), alpha(colors.bgFrom, 0.86)]}
+            locations={[0, 0.55, 1]}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={[s.fadeOut, { width: FADE }]}
+          />
           <View style={s.head}>
-            <View style={[s.grip, { backgroundColor: colors.border }]} />
-            <Text
-              style={[s.title, { color: colors.textPrimary, fontSize: typography.subtitle }]}
-            >
-              الإعدادات
-            </Text>
+            <View style={[s.grip, { backgroundColor: colors.primary }]} />
+            <View style={s.fill}>
+              <Text style={[s.title, { color: '#FFFFFF' }]}>الإعدادات</Text>
+              <Text style={[s.subtitle, { color: 'rgba(255,255,255,0.6)' }]}>
+                لفّ واختر وجهتك
+              </Text>
+            </View>
             <PressableScale onPress={close} haptic="Light" scaleTo={0.9}>
               <View
                 style={[
                   s.closeBtn,
-                  { backgroundColor: colors.surface, borderColor: colors.border },
+                  { backgroundColor: 'rgba(255,255,255,0.1)', borderColor: 'rgba(255,255,255,0.16)' },
                 ]}
               >
                 <Icon name="x" size={16} color={colors.textSecondary} />
@@ -181,63 +213,175 @@ export function SettingsDrawer() {
             </PressableScale>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.body}>
-            {/* The one setting changed often enough to belong here outright. */}
-            <Text style={[s.sectionLabel, { color: colors.textSecondary }]}>المظهر</Text>
-            <SegmentedControl segments={THEMES} selected={mode} onSelect={setMode} />
-
-            <Text style={[s.sectionLabel, { color: colors.textSecondary, marginTop: 20 }]}>
-              انتقل إلى
-            </Text>
-            {LINKS.map((link) => (
-              <PressableScale
-                key={link.route}
-                onPress={() => go(link.route)}
-                haptic="Light"
-                scaleTo={0.98}
-              >
-                <View
-                  style={[
-                    s.link,
-                    {
-                      backgroundColor: colors.surface,
-                      borderColor: colors.border,
-                      borderRadius: radius.md,
-                    },
-                  ]}
-                >
-                  <View
-                    style={[
-                      s.linkIcon,
-                      {
-                        borderRadius: radius.sm,
-                        backgroundColor: alpha(colors.primary, 0.12),
-                      },
-                    ]}
-                  >
-                    <Icon name={link.icon} size={17} color={colors.primary} />
-                  </View>
-                  <View style={s.fill}>
-                    <Text style={[s.linkLabel, { color: colors.textPrimary }]}>
-                      {link.label}
-                    </Text>
-                    <Text style={[s.linkHint, { color: colors.textSecondary }]}>
-                      {link.hint}
-                    </Text>
-                  </View>
-                  <View style={s.chevron}>
-                    <Icon name="chevron" size={15} color={colors.textSecondary} />
-                  </View>
-                </View>
-              </PressableScale>
-            ))}
-          </ScrollView>
+          <LinkWheel onOpen={go} />
         </Animated.View>
       </GestureDetector>
     </>
   )
 }
 
+
+/** One stop on the wheel. */
+const ITEM_H = 66
+/** The wheel's curve: a circle this wide, whose nearest point is the middle row. */
+const ARC_R = 520
+/** Where the curve's nearest point sits, in from the panel's far edge. */
+const ARC_X = 26
+
+/** How far a row a given distance from the middle falls back along the curve. */
+function recess(dy: number) {
+  const d = Math.min(Math.abs(dy), ARC_R)
+  return ARC_R - Math.sqrt(ARC_R * ARC_R - d * d)
+}
+
+/**
+ * The links as a wheel turning past a curve.
+ *
+ * The rows sit along a thin arc at the panel's far edge and scroll through it
+ * a stop at a time. The one at the middle is the one chosen: its mark is lit
+ * gold, its name is bold and its hint shows; the rest step back along the
+ * curve, smaller and fainter the further they are from it. Tapping a row
+ * turns it to the middle; tapping the middle one opens it.
+ */
+function LinkWheel({ onOpen }: { onOpen: (route: string) => void }) {
+  const { colors, shadows } = useTokens()
+  const [viewH, setViewH] = React.useState(0)
+  // It opens turned to the middle of the list, not to its first row.
+  const MIDDLE = Math.floor(LINKS.length / 2)
+  const [centre, setCentre] = React.useState(MIDDLE)
+  const scrollY = React.useRef(new RNAnimated.Value(MIDDLE * ITEM_H)).current
+  const listRef = React.useRef<{ scrollTo: (o: { y: number; animated: boolean }) => void } | null>(null)
+
+  const pad = Math.max(0, (viewH - ITEM_H) / 2)
+
+  const turnTo = (i: number) => listRef.current?.scrollTo({ y: i * ITEM_H, animated: true })
+
+  return (
+    <View style={s.fill}>
+      <View style={s.fill} onLayout={(e) => setViewH(e.nativeEvent.layout.height)}>
+        {viewH > 0 ? (
+          <>
+            {/* The curve, and the mark on it where the chosen row sits. */}
+            <View
+              pointerEvents="none"
+              style={[
+                s.arc,
+                {
+                  width: ARC_R * 2,
+                  height: ARC_R * 2,
+                  borderRadius: ARC_R,
+                  left: ARC_X - ARC_R * 2,
+                  top: viewH / 2 - ARC_R,
+                  borderColor: alpha(colors.primary, 0.5),
+                },
+              ]}
+            />
+            <View
+              pointerEvents="none"
+              style={[s.arcMark, { left: ARC_X - 7, top: viewH / 2 - 4, backgroundColor: colors.primary }]}
+            />
+
+            <RNAnimated.ScrollView
+              ref={listRef as never}
+              showsVerticalScrollIndicator={false}
+              snapToInterval={ITEM_H}
+              contentOffset={{ x: 0, y: MIDDLE * ITEM_H }}
+              onLayout={() => listRef.current?.scrollTo({ y: MIDDLE * ITEM_H, animated: false })}
+              decelerationRate="fast"
+              contentContainerStyle={{ paddingVertical: pad }}
+              scrollEventThrottle={16}
+              onScroll={RNAnimated.event(
+                [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+                {
+                  useNativeDriver: true,
+                  listener: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
+                    const i = Math.max(0, Math.min(LINKS.length - 1, Math.round(e.nativeEvent.contentOffset.y / ITEM_H)))
+                    setCentre((c) => (c === i ? c : i))
+                  },
+                },
+              )}
+            >
+              {LINKS.map((link, i) => {
+                // Distances from the middle, a stop at a time, and what each does.
+                const stops = [-3, -2, -1, 0, 1, 2, 3]
+                const input = stops.map((k) => (i + k) * ITEM_H)
+                const shift = scrollY.interpolate({
+                  inputRange: input,
+                  // Back toward the screen's edge, where the curve is.
+                  outputRange: stops.map((k) => recess(k * ITEM_H)),
+                  extrapolate: 'clamp',
+                })
+                const fade = scrollY.interpolate({
+                  inputRange: input,
+                  outputRange: stops.map((k) => [0.15, 0.35, 0.65, 1, 0.65, 0.35, 0.15][k + 3]),
+                  extrapolate: 'clamp',
+                })
+                const size = scrollY.interpolate({
+                  inputRange: input,
+                  outputRange: stops.map((k) => [0.82, 0.88, 0.94, 1, 0.94, 0.88, 0.82][k + 3]),
+                  extrapolate: 'clamp',
+                })
+                const on = i === centre
+
+                return (
+                  <PressableScale
+                    key={link.route}
+                    onPress={() => (on ? onOpen(link.route) : turnTo(i))}
+                    haptic="Light"
+                    scaleTo={0.97}
+                  >
+                    <RNAnimated.View
+                      style={[
+                        s.stop,
+                        { paddingLeft: ARC_X + 16, opacity: fade, transform: [{ translateX: shift }, { scale: size }] },
+                      ]}
+                    >
+                      {/* Its mark, by the curve; its name, out from it. */}
+                      <View
+                        style={[
+                          s.stopIcon,
+                          on
+                            ? { backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: alpha(colors.primary, 0.55) }
+                            : { backgroundColor: 'rgba(255,255,255,0.06)' },
+                        ]}
+                      >
+                        <Icon
+                          name={link.icon}
+                          size={on ? 24 : 18}
+                          // Gold where it is chosen, as the tab bar marks its tab.
+                          color={on ? colors.primary : 'rgba(255,255,255,0.7)'}
+                        />
+                      </View>
+                      <View style={s.stopText}>
+                        <Text
+                          style={[
+                            s.stopLabel,
+                            { color: on ? '#FFFFFF' : 'rgba(255,255,255,0.7)', fontWeight: on ? '800' : '600' },
+                          ]}
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.7}
+                        >
+                          {link.label}
+                        </Text>
+                        {on ? (
+                          <Text style={[s.stopHint, { color: 'rgba(255,255,255,0.6)' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                            {link.hint}
+                          </Text>
+                        ) : null}
+                      </View>
+                    </RNAnimated.View>
+                  </PressableScale>
+                )
+              })}
+            </RNAnimated.ScrollView>
+          </>
+        ) : null}
+      </View>
+
+    </View>
+  )
+}
 
 const borderWidth = Platform.OS === 'android' ? StyleSheet.hairlineWidth : 1
 
@@ -280,13 +424,16 @@ const s = StyleSheet.create({
     paddingHorizontal: 16,
     // The edge facing the page it slides over, which is the far side from the
     // one it is pinned to.
-    borderEndWidth: borderWidth,
+
     zIndex: 50,
   },
+  // Hangs off the panel's open side, over the page.
+  fadeOut: { position: 'absolute', top: 0, bottom: 0, end: -FADE },
 
-  head: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 18 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
   grip: { width: 4, height: 22, borderRadius: 2 },
-  title: { flex: 1, fontWeight: '800' },
+  title: { fontSize: 26, fontWeight: '800', textAlign: 'left' },
+  subtitle: { fontSize: 12, marginTop: 2, textAlign: 'left' },
   closeBtn: {
     width: 32,
     height: 32,
@@ -308,7 +455,28 @@ const s = StyleSheet.create({
     marginBottom: 8,
   },
   linkIcon: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
-  linkLabel: { fontSize: 14, fontWeight: '700' },
-  linkHint: { fontSize: 11, marginTop: 2 },
+  linkLabel: { fontSize: 14, fontWeight: '700', textAlign: 'left' },
+  linkHint: { fontSize: 11, marginTop: 2, textAlign: 'left' },
   chevron: { transform: [{ rotate: '90deg' }] },
+
+  arc: { position: 'absolute', borderWidth: 1 },
+  arcMark: { position: 'absolute', width: 14, height: 8, borderRadius: 4 },
+  stop: {
+    height: ITEM_H,
+    flexDirection: 'row',
+    alignItems: 'center',
+    // In the forced right-to-left layout 'flex-start' is the right, by the
+    // curve; and 'left' (here, 'right'), for the curve's offsets, is swapped
+    // to the right as well, so the whole wheel hugs the screen's edge.
+    justifyContent: 'flex-start',
+    gap: 12,
+  },
+  // Takes the rest of the row, so a long name has its full width to fit in.
+  stopText: { flex: 1, alignItems: 'flex-start' },
+  stopLabel: { fontSize: 15, textAlign: 'left' },
+  stopHint: { fontSize: 11, marginTop: 2, textAlign: 'left' },
+  stopIcon: { width: 46, height: 46, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  cta: { height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', marginTop: 10 },
+  ctaText: { fontSize: 16, fontWeight: '800' },
+
 })

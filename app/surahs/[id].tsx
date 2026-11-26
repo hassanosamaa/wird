@@ -7,6 +7,7 @@ import {
 } from '@/api'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { surahAudioItem } from '@/recitation'
+import { rememberAudio } from '@/audioRegistry'
 import { PressableScale } from '@/components/PressableScale'
 import { useFavorites } from '@/store/favorites'
 import { Icon } from '@/components/Icons'
@@ -141,7 +142,15 @@ export default function SurahRecitersScreen() {
                       </PressableScale>
                     </View>
                   }
-                  onPress={() => router.push(`/audio/${slug}` as never)}
+                  onPress={() => {
+                    const suwar = parseSurahList(item.moshaf.surah_list)
+                    rememberAudio(
+                      surahAudioItem(item.reciter, item.moshaf, surahId),
+                      (suwar.length > 0 ? suwar : [surahId]).map((sid) =>
+                        surahAudioItem(item.reciter, item.moshaf, sid)),
+                    )
+                    router.push(`/audio/${slug}` as never)
+                  }}
                 />
               </Stagger>
             )
@@ -162,5 +171,5 @@ export default function SurahRecitersScreen() {
 const s = StyleSheet.create({
   searchBlock: { marginHorizontal: 16, marginBottom: 12 },
   trailing: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  list: { paddingHorizontal: 16, paddingBottom: 140, gap: 10 },
+  list: { paddingHorizontal: 16, paddingBottom: 200, gap: 10 },
 })

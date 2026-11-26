@@ -1,5 +1,6 @@
 import React from 'react'
-import { Alert, FlatList, StyleSheet, Text, View } from 'react-native'
+import { FlatList, StyleSheet, Text, View } from 'react-native'
+import { showAlert } from '@/components/AppAlert'
 import { useRouter } from 'expo-router'
 import { useQuranStore, type QuranBookmark } from '@/store/quran'
 import { Icon } from '@/components/Icons'
@@ -25,7 +26,7 @@ export default function QuranBookmarksScreen() {
   const { bookmarks, removeBookmark, lastRead } = useQuranStore()
 
   const handleDelete = (b: QuranBookmark) => {
-    Alert.alert(
+    showAlert(
       'حذف العلامة',
       'هل تريد حذف العلامة عند ' + b.surahName + ' — آية ' + b.ayahNum + '؟',
       [
@@ -148,12 +149,12 @@ export default function QuranBookmarksScreen() {
 }
 
 const s = StyleSheet.create({
-  list: { paddingHorizontal: 16, paddingBottom: 140, gap: 10 },
+  list: { paddingHorizontal: 16, paddingBottom: 200, gap: 10 },
   flex: { flex: 1 },
   lastRead: { marginBottom: 12 },
   lastReadRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  lastReadLabel: { fontSize: 11, textAlign: 'right' },
-  lastReadSurah: { fontSize: 14, fontWeight: '700', textAlign: 'right', marginTop: 2 },
+  lastReadLabel: { fontSize: 11, textAlign: 'start' },
+  lastReadSurah: { fontSize: 14, fontWeight: '700', textAlign: 'start', marginTop: 2 },
   rowHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
   deleteBtn: {
     width: 30,
@@ -163,6 +164,6 @@ const s = StyleSheet.create({
   },
   ayahNum: { fontSize: 11 },
   surahName: { fontSize: 14, fontWeight: '700' },
-  ayahText: { textAlign: 'right' },
-  date: { fontSize: 10, textAlign: 'right', marginTop: 10 },
+  ayahText: { textAlign: 'start' },
+  date: { fontSize: 10, textAlign: 'start', marginTop: 10 },
 })

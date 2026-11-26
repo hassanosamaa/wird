@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { createContext, useContext } from 'react'
 import {
   Platform,
   StyleSheet,
@@ -12,6 +12,17 @@ import { PressableScale } from '@/components/PressableScale'
 import { useTokens } from '@/theme/ThemeProvider'
 import { useGoBack } from '@/hooks/useGoBack'
 import { alpha } from '@/theme/tokens'
+
+/**
+ * Solid header buttons for a page that wants them: a filled circle in `bg`
+ * with the icon in `fg`, in place of the usual glass one. The reading pages
+ * set it so back and share read as black buttons on the paper.
+ */
+export interface HeaderButtonTone {
+  bg: string
+  fg: string
+}
+export const HeaderButtonToneContext = createContext<HeaderButtonTone | null>(null)
 
 interface ScreenHeaderProps {
   title: string
@@ -36,6 +47,7 @@ export function ScreenHeader({
   style,
 }: ScreenHeaderProps) {
   const { colors, typography, shadows } = useTokens()
+  const tone = useContext(HeaderButtonToneContext)
   const goBack = useGoBack()
   const borderWidth = Platform.OS === 'android' ? StyleSheet.hairlineWidth : 1
 
@@ -50,14 +62,14 @@ export function ScreenHeader({
             style={[
               s.iconBtn,
               {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
+                backgroundColor: tone ? tone.bg : colors.surface,
+                borderColor: tone ? tone.bg : colors.border,
                 borderWidth,
                 ...shadows.sm,
               },
             ]}
           >
-            <Icon name="arrow" size={20} color={colors.textPrimary} />
+            <Icon name="arrow" size={20} color={tone ? tone.fg : colors.textPrimary} />
           </View>
         </PressableScale>
       ) : null}
@@ -97,8 +109,9 @@ export function HeaderAction({
   active?: boolean
 }) {
   const { colors, shadows } = useTokens()
+  const tone = useContext(HeaderButtonToneContext)
   const borderWidth = Platform.OS === 'android' ? StyleSheet.hairlineWidth : 1
-  const color = tint ?? colors.textPrimary
+  const color = tint ?? (tone ? tone.fg : colors.textPrimary)
 
   return (
     <PressableScale onPress={onPress} haptic="Light" scaleTo={0.9}>
@@ -106,8 +119,8 @@ export function HeaderAction({
         style={[
           s.iconBtn,
           {
-            backgroundColor: active ? alpha(color, 0.16) : colors.surface,
-            borderColor: active ? alpha(color, 0.4) : colors.border,
+            backgroundColor: tone ? tone.bg : active ? alpha(color, 0.16) : colors.surface,
+            borderColor: tone ? tone.bg : active ? alpha(color, 0.4) : colors.border,
             borderWidth,
             ...shadows.sm,
           },
@@ -136,7 +149,7 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   titleCol: { flex: 1 },
-  title: { fontWeight: '700', textAlign: 'right' },
-  subtitle: { fontSize: 12, textAlign: 'right', marginTop: 2 },
+  title: { fontWeight: '700', textAlign: 'start' },
+  subtitle: { fontSize: 12, textAlign: 'start', marginTop: 2 },
   rightSlot: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 })

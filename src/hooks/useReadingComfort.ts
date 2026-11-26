@@ -160,8 +160,10 @@ export function useReaderBrightness(level: number | null) {
 
     ;(async () => {
       try {
-        const { granted } = await B.requestPermissionsAsync()
-        if (!granted || restored) return
+        // The window's own brightness needs no permission. Asking for one
+        // sent Android to its "modify system settings" page, which is about
+        // the phone's brightness, not this screen's — and is never granted.
+        if (restored) return
         await B.setBrightnessAsync(level)
       } catch {}
     })()

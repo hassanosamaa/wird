@@ -4,6 +4,8 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import azkarData from '@/data/azkar.json'
+import surahsData from '@/data/surahs.json'
+import { duasIn } from '@/duas'
 
 const BASE = 'https://mp3quran.net/api/v3'
 const HISN = 'https://www.hisnmuslim.com/api/ar'
@@ -330,6 +332,90 @@ interface BundledAzkarCategory {
 
 const BUNDLED_AZKAR = azkarData as BundledAzkarCategory[]
 
+/** The recordings of one set's adhkar, in order, from the bundled book. */
+export function azkarAudio(id: number): string[] {
+  const set = BUNDLED_AZKAR.find((c) => Number(c.ID) === Number(id))
+  return (set?.items ?? []).map((it) => it.AUDIO).filter((u): u is string => !!u)
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Morning and evening, told apart
+//
+// Read from the du'a reference (`@/duas`, itself bundled from `azkar_obj`)
+// rather than from Hisn al-Muslim's own combined chapter: that book prints
+// the two as one entry with the evening wording bracketed on, which needed
+// splitting apart by hand; `azkar_obj` already carries them as two separate,
+// complete categories under these same titles, so there is nothing left to
+// reconstruct.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Hisn al-Muslim's own chapter 27 — kept out of the general azkar list, now
+ *  that morning and evening are read from `azkar_obj` instead of from it. */
+const AZKAR_COMBINED_ID = 27
+
+/**
+ * The hundred-fold adhkar, which the wird hands over to the beads.
+ *
+ * Three entries of the chapter are said a hundred times — "سبحان الله
+ * وبحمده", "لا إله إلا الله وحده لا شريك له…" and "أستغفر الله وأتوب إليه" —
+ * and all three are already rows of their own on the daily list, counted on
+ * the beads, where a hundred of anything belongs. Leaving them in the wird
+ * as well asks for three hundred taps on a screen built for reading, and
+ * makes a reader who has finished the morning wird look unfinished.
+ *
+ * So they come out of the morning and evening lists. This is a selection,
+ * the same as the morning/evening split above: nothing is rewritten, nothing
+ * is dropped from the day, and the words are still said — on the beads, which
+ * is where their count is kept.
+ */
+const HUNDREDFOLD = 100
+
+/** Synthetic ids. Real ones run 1–132, so these collide with nothing. */
+export const AZKAR_MORNING_ID = 2701
+export const AZKAR_EVENING_ID = 2702
+
+export const AZKAR_MORNING_TITLE = 'أذكار الصباح'
+export const AZKAR_EVENING_TITLE = 'أذكار المساء'
+
+function azkarHalf(part: 'morning' | 'evening'): BundledAzkarCategory | null {
+  const title = part === 'morning' ? AZKAR_MORNING_TITLE : AZKAR_EVENING_TITLE
+  const items: AzkarItem[] = duasIn(title)
+    .filter((d) => (d.count ?? 1) < HUNDREDFOLD)
+    .map((d, i) => ({
+      ID: i,
+      ARABIC_TEXT: d.zekr,
+      REPEAT: d.count ?? 1,
+      FADL: d.description || undefined,
+    }))
+
+  if (items.length === 0) return null
+
+  return {
+    ID: part === 'morning' ? AZKAR_MORNING_ID : AZKAR_EVENING_ID,
+    TITLE: title,
+    items,
+  }
+}
+
+/**
+ * How many times each dhikr of a set is said, in order.
+ *
+ * Read straight out of the bundled text rather than through the async fetch,
+ * because the daily list needs the *size* of a set to know when it has been
+ * finished and it needs it on the first paint: a row that shows the wird as
+ * untouched for half a second and then corrects itself is worse than one that
+ * is simply right. Empty for a category the app does not carry, which is the
+ * signal to fall back to an ordinary tick.
+ */
+export function azkarRepeats(id: number): number[] {
+  const n = Number(id)
+  const set =
+    n === AZKAR_MORNING_ID || n === AZKAR_EVENING_ID
+      ? azkarHalf(n === AZKAR_MORNING_ID ? 'morning' : 'evening')
+      : (BUNDLED_AZKAR.find((c) => Number(c.ID) === n) ?? null)
+  return (set?.items ?? []).map((it) => Math.max(1, Number(it.REPEAT) || 1))
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Endpoint functions
 // ─────────────────────────────────────────────────────────────────────────────
@@ -380,10 +466,19 @@ export async function getMoshafTypes(language: Lang = 'ar'): Promise<ApiMoshafTy
   return r?.riwayat ?? r?.moshaf ?? []
 }
 
-/** GET /suwar */
-export async function getSuwar(language: Lang = 'ar'): Promise<ApiSurah[]> {
-  const r = await get<{ suwar?: ApiSurah[] }>(`${BASE}/suwar?language=${language}`)
-  return r?.suwar ?? []
+/**
+ * The 114 surahs: their names, which Mushaf page each opens and closes on,
+ * and whether each is Meccan or Medinan.
+ *
+ * Bundled rather than fetched. None of that has changed since the API
+ * answered it once, and a reader should be able to open the surah list the
+ * moment the app installs, offline included, rather than wait on a network
+ * call for a fact that was never going to be different.
+ */
+const SUWAR = surahsData as ApiSurah[]
+
+export async function getSuwar(): Promise<ApiSurah[]> {
+  return SUWAR
 }
 
 /** GET /radios */
@@ -497,11 +592,100 @@ interface AladhanDay {
   meta?: { timezone?: string; method?: { name?: string } }
 }
 
+/** "DD-MM-YYYY", the shape Aladhan keys its days by. */
+function aladhanDate(d: Date): string {
+  return `${String(d.getDate()).padStart(2, '0')}-`
+    + `${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`
+}
+
+function toPrayerDay(d: AladhanDay | undefined): PrayerDay | null {
+  if (!d?.timings) return null
+  return {
+    timings: d.timings,
+    hijri: d.date?.hijri?.date ?? '',
+    hijriMonth: d.date?.hijri?.month?.ar ?? '',
+    gregorian: d.date?.readable ?? '',
+    method: d.meta?.method?.name ?? '',
+    timezone: d.meta?.timezone ?? '',
+  }
+}
+
+// ── Prayer times that survive a day without a connection ─────────────────────
+// Each day is its own URL, so the general disk cache has nothing for a new
+// day until the app has been online on it — and the times used to fall back
+// to nothing at all. Two stores, neither of which expires, close that gap:
+// whole months fetched ahead while online, and the last day ever fetched.
+
+const PRAYER_LAST = '@prayer_last/'
+const PRAYER_MONTH = '@prayer_month/'
+
+function placeKey(city: string, country: string, method: number) {
+  return `${city}|${country}|${method}`.replace(/[^a-zA-Z0-9|]/g, '_')
+}
+
+function monthKey(place: string, year: number, month: number) {
+  return `${PRAYER_MONTH}${place}/${year}-${month}`
+}
+
+/** Months already fetched ahead this session, so it happens once. */
+const monthsAhead = new Set<string>()
+
+/** Puts this month and the next on disk, day by day, for the offline days. */
+async function keepMonthsAhead(city: string, country: string, method: number) {
+  const place = placeKey(city, country, method)
+  const now = new Date()
+  const months = [
+    [now.getFullYear(), now.getMonth() + 1],
+    now.getMonth() === 11 ? [now.getFullYear() + 1, 1] : [now.getFullYear(), now.getMonth() + 2],
+  ]
+  for (const [year, month] of months) {
+    const key = monthKey(place, year, month)
+    if (monthsAhead.has(key)) continue
+    monthsAhead.add(key)
+    try {
+      const res = await fetch(
+        `${ALADHAN}/calendarByCity/${year}/${month}?city=${encodeURIComponent(city)}`
+        + `&country=${encodeURIComponent(country)}&method=${method}`,
+      )
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const body = (await res.json()) as { data?: AladhanDay[] }
+      const days: Record<string, PrayerDay> = {}
+      for (const d of body.data ?? []) {
+        const date = (d.date as { gregorian?: { date?: string } } | undefined)?.gregorian?.date
+        const day = toPrayerDay(d)
+        if (date && day) days[date] = day
+      }
+      if (Object.keys(days).length) await AsyncStorage.setItem(key, JSON.stringify(days))
+    } catch {
+      monthsAhead.delete(key) // try again next time
+    }
+  }
+}
+
+/** Today from what is on the device: the stored month, else the last day seen. */
+async function storedPrayerDay(city: string, country: string, method: number): Promise<PrayerDay | null> {
+  const place = placeKey(city, country, method)
+  const now = new Date()
+  try {
+    const raw = await AsyncStorage.getItem(monthKey(place, now.getFullYear(), now.getMonth() + 1))
+    const day = raw ? (JSON.parse(raw) as Record<string, PrayerDay>)[aladhanDate(now)] : null
+    if (day) return day
+  } catch { /* fall through */ }
+  try {
+    // A day or two old is still within a minute or two of today's times —
+    // far better than a blank screen.
+    const raw = await AsyncStorage.getItem(PRAYER_LAST + place)
+    return raw ? (JSON.parse(raw) as PrayerDay) : null
+  } catch { return null }
+}
+
 /**
  * A day of prayer times for one city.
  *
  * Cached for an hour: the times for a given day do not change, and the hour
- * only matters around midnight when the day turns over.
+ * only matters around midnight when the day turns over. Offline, today's
+ * times come from the month stored ahead, or the last day fetched — never
+ * from nothing.
  */
 export async function getPrayerDay(
   city = 'Cairo',
@@ -509,23 +693,48 @@ export async function getPrayerDay(
   method = 5,
 ): Promise<PrayerDay | null> {
   try {
+    // The date is in the path so each day is its own cache entry — without
+    // it, yesterday's times could be served past midnight.
     const r = await get<{ data?: AladhanDay }>(
-      `${ALADHAN}/timingsByCity?city=${encodeURIComponent(city)}`
+      `${ALADHAN}/timingsByCity/${aladhanDate(new Date())}?city=${encodeURIComponent(city)}`
       + `&country=${encodeURIComponent(country)}&method=${method}`,
       60 * 60_000,
     )
-    const d = r?.data
-    if (!d?.timings) return null
-
-    return {
-      timings: d.timings,
-      hijri: d.date?.hijri?.date ?? '',
-      hijriMonth: d.date?.hijri?.month?.ar ?? '',
-      gregorian: d.date?.readable ?? '',
-      method: d.meta?.method?.name ?? '',
-      timezone: d.meta?.timezone ?? '',
+    const day = toPrayerDay(r?.data)
+    if (day) {
+      AsyncStorage.setItem(PRAYER_LAST + placeKey(city, country, method), JSON.stringify(day))
+        .catch(() => {})
+      void keepMonthsAhead(city, country, method)
+      return day
     }
-  } catch { return null }
+  } catch { /* offline — use what is stored */ }
+  return storedPrayerDay(city, country, method)
+}
+
+/**
+ * A month of prayer times, keyed "DD-MM-YYYY", for booking alarms days ahead.
+ * Empty when the request fails; callers fall back to today's times.
+ */
+export async function getPrayerMonth(
+  year: number,
+  month: number,
+  city = 'Cairo',
+  country = 'EG',
+  method = 5,
+): Promise<Record<string, PrayerTimings>> {
+  try {
+    const r = await get<{ data?: AladhanDay[] }>(
+      `${ALADHAN}/calendarByCity/${year}/${month}?city=${encodeURIComponent(city)}`
+      + `&country=${encodeURIComponent(country)}&method=${method}`,
+      6 * 60 * 60_000,
+    )
+    const out: Record<string, PrayerTimings> = {}
+    for (const d of r?.data ?? []) {
+      const key = (d.date as { gregorian?: { date?: string } } | undefined)?.gregorian?.date
+      if (key && d.timings) out[key] = d.timings
+    }
+    return out
+  } catch { return {} }
 }
 
 /** Just the times, for the callers that only need those. */
@@ -555,8 +764,21 @@ function unwrapHisn<T>(payload: unknown): { key: string; items: T[] } {
  * only consulted when a category is somehow missing from the bundle.
  */
 export async function getAzkarCategories(): Promise<AzkarCategory[]> {
-  const bundled = BUNDLED_AZKAR.map(({ ID, TITLE }) => ({ ID, TITLE }))
-  if (bundled.length > 0) return bundled
+  if (BUNDLED_AZKAR.length > 0) {
+    const morning = azkarHalf('morning')
+    const evening = azkarHalf('evening')
+    const rest = BUNDLED_AZKAR
+      .filter((c) => Number(c.ID) !== AZKAR_COMBINED_ID)
+      .map(({ ID, TITLE }) => ({ ID, TITLE }))
+
+    const halves = [morning, evening]
+      .filter((c): c is BundledAzkarCategory => c !== null && c.items.length > 0)
+      .map(({ ID, TITLE }) => ({ ID, TITLE }))
+
+    // If the chapter is missing the split yields nothing, and the list is the
+    // rest on its own rather than two empty rows.
+    return halves.length === 2 ? [...halves, ...rest] : [...rest]
+  }
 
   try {
     const r = await get<unknown>(`${HISN}/husn_ar.json`, 60 * 60_000)
@@ -565,6 +787,14 @@ export async function getAzkarCategories(): Promise<AzkarCategory[]> {
 }
 
 export async function getAzkarDetail(id: number): Promise<AzkarDetail | null> {
+  if (Number(id) === AZKAR_MORNING_ID || Number(id) === AZKAR_EVENING_ID) {
+    const half = azkarHalf(Number(id) === AZKAR_MORNING_ID ? 'morning' : 'evening')
+    if (half && half.items.length > 0) {
+      return { title: half.TITLE, items: half.items.map(secureAudio) }
+    }
+    return null
+  }
+
   const bundled = BUNDLED_AZKAR.find((c) => Number(c.ID) === Number(id))
   if (bundled && bundled.items.length > 0) {
     return { title: bundled.TITLE, items: bundled.items }

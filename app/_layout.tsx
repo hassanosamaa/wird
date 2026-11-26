@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { I18nManager, StyleSheet, View } from 'react-native'
 import { Stack } from 'expo-router'
+import { DarkTheme, DefaultTheme, ThemeProvider as NavThemeProvider } from '@react-navigation/native'
 import { StatusBar } from 'expo-status-bar'
 import * as SplashScreen from 'expo-splash-screen'
 import { loadAsync as loadFontAsync, useFonts } from 'expo-font'
@@ -9,6 +10,7 @@ import { PlayerProvider } from '@/contexts/PlayerContext'
 import { GlobalPlayer } from '@/components/GlobalPlayer'
 import { SettingsDrawer } from '@/components/SettingsDrawer'
 import { DownloadToast } from '@/components/DownloadToast'
+import { AppAlertHost } from '@/components/AppAlert'
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider'
 import { applyUIFont } from '@/theme/applyUIFont'
 import { syncReminders } from '@/reminders'
@@ -67,21 +69,53 @@ function ThemedStack({ ready }: { ready: boolean }) {
    */
   useEffect(() => { void syncReminders() }, [])
 
+  /*
+   * The navigator's own ground, in the app's colours.
+   *
+   * Left to its defaults it is React Navigation's light grey, and that is
+   * what flashed white between pages: it shows through for the moment a
+   * screen slides in before it has drawn, and under every transparent scene.
+   */
+  const navTheme = useMemo(() => {
+    const base = resolvedMode === 'dark' ? DarkTheme : DefaultTheme
+    return {
+      ...base,
+      colors: {
+        ...base.colors,
+        background: colors.bgFrom,
+        card: colors.bgFrom,
+        border: 'transparent',
+        primary: colors.primary,
+        text: colors.textPrimary,
+      },
+    }
+  }, [resolvedMode, colors.bgFrom, colors.primary, colors.textPrimary])
+
   return (
-    <>
+    <NavThemeProvider value={navTheme}>
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bgFrom }]} pointerEvents="none" />
       <StatusBar style={resolvedMode === 'dark' ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: colors.bgFrom },
-          animation: 'slide_from_right',
+          /*
+           * A short cross-fade rather than a slide. A slide pushes the old page
+           * away before the new one has drawn, and the gap between them showed
+           * as a flash of bare ground — white, then black. Fading, the old page
+           * stays under the new one until it has fully appeared.
+           */
+          animation: 'fade',
+          animationDuration: 220,
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="reciters/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="azkar/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="tasbih/index" options={{ headerShown: false }} />
+        <Stack.Screen name="reflect/index" options={{ headerShown: false }} />
         <Stack.Screen name="audio/[slug]" options={{ headerShown: false }} />
-        <Stack.Screen name="downloads" options={{ headerShown: false }} />
+        <Stack.Screen name="more" options={{ headerShown: false }} />
         <Stack.Screen name="watch" options={{ headerShown: false }} />
         <Stack.Screen name="surahs/[id]" options={{ title: 'قراء السورة', headerShown: false }} />
         <Stack.Screen name="favorites/index" options={{ title: 'المفضلة', headerShown: false }} />
@@ -96,9 +130,10 @@ function ThemedStack({ ready }: { ready: boolean }) {
       </Stack>
       <GlobalPlayer />
       <DownloadToast />
+      <AppAlertHost />
       {/* Last, so it draws over the player and anything else on screen. */}
       <SettingsDrawer />
-    </>
+    </NavThemeProvider>
   )
 }
 
@@ -110,6 +145,9 @@ export default function RootLayout() {
     UthmanicHafs: require('../assets/fonts/UthmanicHafs.ttf'),
     'IBMPlexSansArabic-Regular': require('../assets/fonts/IBMPlexSansArabic-Regular.ttf'),
     'IBMPlexSansArabic-SemiBold': require('../assets/fonts/IBMPlexSansArabic-SemiBold.ttf'),
+    // The book face: Naskh as religious books are printed in (OFL, aliftype/amiri).
+    'Amiri-Regular': require('../assets/fonts/Amiri-Regular.ttf'),
+    'Amiri-Bold': require('../assets/fonts/Amiri-Bold.ttf'),
   })
 
   /**
