@@ -32,8 +32,10 @@ export default function WatchScreen() {
 
   const player = useVideoPlayer(url ? { uri: url } : null, (p) => {
     p.loop = false
-    // Keep playing when the user backgrounds the app, like a TV app would.
-    p.staysActiveInBackground = false
+    // Keep playing when the user backgrounds the app, like the radio does,
+    // with its controls in the notification shade.
+    p.staysActiveInBackground = true
+    p.showNowPlayingNotification = true
     p.play()
   })
 
@@ -124,7 +126,7 @@ export default function WatchScreen() {
             <Icon name="x" size={32} color={colors.error} />
             <Text style={s.overlayText}>تعذّر تشغيل هذا المقطع</Text>
             {error?.message ? (
-              <Text style={s.overlaySub} numberOfLines={2}>{error.message}</Text>
+              <Text style={s.overlaySub}>{error.message}</Text>
             ) : null}
           </View>
         ) : null}

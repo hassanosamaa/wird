@@ -89,7 +89,6 @@ export default function QuranSearchScreen() {
                   lineHeight: (typography.quranDefault - 2) * typography.lineHeightArabic,
                 },
               ]}
-              numberOfLines={4}
             >
               {item.text}
             </Text>

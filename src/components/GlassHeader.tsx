@@ -77,14 +77,12 @@ export function GlassHeader({ title, subtitle, left, right, style }: GlassHeader
                 fontWeight: '700',
               },
             ]}
-            numberOfLines={1}
           >
             {title}
           </Text>
           {subtitle ? (
             <Text
               style={[s.subtitle, { color: colors.textSecondary, fontSize: typography.caption }]}
-              numberOfLines={1}
             >
               {subtitle}
             </Text>

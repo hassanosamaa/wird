@@ -7,6 +7,8 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native'
+import { BlurView } from 'expo-blur'
+import { LinearGradient } from 'expo-linear-gradient'
 import { Icon } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
 import { useTokens } from '@/theme/ThemeProvider'
@@ -14,13 +16,18 @@ import { useGoBack } from '@/hooks/useGoBack'
 import { alpha } from '@/theme/tokens'
 
 /**
- * Solid header buttons for a page that wants them: a filled circle in `bg`
- * with the icon in `fg`, in place of the usual glass one. The reading pages
- * set it so back and share read as black buttons on the paper.
+ * Header buttons in a page's own tone: a circle in `bg` with the icon in
+ * `fg`, in place of the usual surface one. `glass` makes it a pane of frosted
+ * glass instead — blurred, a light edge and a sheen along its top — which is
+ * how the reading pages want back and «Aa» to sit on the paper.
  */
 export interface HeaderButtonTone {
   bg: string
   fg: string
+  /** Frosted glass: `bg` should then be a translucent wash. */
+  glass?: boolean
+  /** The edge, when it should differ from `bg`. */
+  border?: string
 }
 export const HeaderButtonToneContext = createContext<HeaderButtonTone | null>(null)
 
@@ -58,33 +65,37 @@ export function ScreenHeader({
     <View style={[s.row, style]}>
       {showBack ? (
         <PressableScale onPress={handleBack} haptic="Light" scaleTo={0.9}>
-          <View
-            style={[
-              s.iconBtn,
-              {
-                backgroundColor: tone ? tone.bg : colors.surface,
-                borderColor: tone ? tone.bg : colors.border,
-                borderWidth,
-                ...shadows.sm,
-              },
-            ]}
-          >
-            <Icon name="arrow" size={20} color={tone ? tone.fg : colors.textPrimary} />
-          </View>
+          {tone?.glass ? (
+            <GlassFace tone={tone}>
+              <Icon name="arrow" size={19} color={tone.fg} />
+            </GlassFace>
+          ) : (
+            <View
+              style={[
+                s.iconBtn,
+                {
+                  backgroundColor: tone ? tone.bg : colors.surface,
+                  borderColor: tone ? tone.border ?? tone.bg : colors.border,
+                  borderWidth,
+                  ...shadows.sm,
+                },
+              ]}
+            >
+              <Icon name="arrow" size={20} color={tone ? tone.fg : colors.textPrimary} />
+            </View>
+          )}
         </PressableScale>
       ) : null}
 
       <View style={s.titleCol}>
         <Text
           style={[s.title, { color: colors.textPrimary, fontSize: typography.title }]}
-          numberOfLines={1}
         >
           {title}
         </Text>
         {subtitle ? (
           <Text
             style={[s.subtitle, { color: colors.textSecondary }]}
-            numberOfLines={1}
           >
             {subtitle}
           </Text>
@@ -115,20 +126,52 @@ export function HeaderAction({
 
   return (
     <PressableScale onPress={onPress} haptic="Light" scaleTo={0.9}>
-      <View
-        style={[
-          s.iconBtn,
-          {
-            backgroundColor: tone ? tone.bg : active ? alpha(color, 0.16) : colors.surface,
-            borderColor: tone ? tone.bg : active ? alpha(color, 0.4) : colors.border,
-            borderWidth,
-            ...shadows.sm,
-          },
-        ]}
-      >
-        <Icon name={icon} size={20} color={color} />
-      </View>
+      {tone?.glass ? (
+        <GlassFace tone={tone}>
+          <Icon name={icon} size={19} color={color} />
+        </GlassFace>
+      ) : (
+        <View
+          style={[
+            s.iconBtn,
+            {
+              backgroundColor: tone ? tone.bg : active ? alpha(color, 0.16) : colors.surface,
+              borderColor: tone ? tone.border ?? tone.bg : active ? alpha(color, 0.4) : colors.border,
+              borderWidth,
+              ...shadows.sm,
+            },
+          ]}
+        >
+          <Icon name={icon} size={20} color={color} />
+        </View>
+      )}
     </PressableScale>
+  )
+}
+
+/**
+ * A round pane of frosted glass: whatever lies under it blurred, a light
+ * translucent wash, a fine bright edge, and a sheen across its upper half —
+ * light, soft, and no heavier than the page it sits on.
+ */
+function GlassFace({ tone, children }: { tone: HeaderButtonTone; children: React.ReactNode }) {
+  return (
+    // The shadow on the outer circle; the glass clipped round inside it, since
+    // on iOS the clipping would cut the shadow off too.
+    <View style={[s.iconBtn, s.glassShadow]}>
+      <View style={[s.glassPane, { borderColor: tone.border ?? 'rgba(255,255,255,0.75)' }]}>
+        <BlurView intensity={28} tint="light" style={StyleSheet.absoluteFill} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: tone.bg }]} />
+        <LinearGradient
+          colors={['rgba(255,255,255,0.7)', 'rgba(255,255,255,0)']}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 0.6 }}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
+      </View>
+      {children}
+    </View>
   )
 }
 
@@ -147,6 +190,18 @@ const s = StyleSheet.create({
     borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  glassPane: {
+    position: 'absolute', top: 0, right: 0, bottom: 0, left: 0,
+    borderRadius: 21, overflow: 'hidden', borderWidth: 1,
+  },
+  glassShadow: {
+    // A soft warm shadow, just enough to lift it off the paper.
+    shadowColor: '#5A3A1E',
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2,
   },
   titleCol: { flex: 1 },
   title: { fontWeight: '700', textAlign: 'start' },

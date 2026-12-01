@@ -24,9 +24,11 @@ import { useQuranStore } from '@/store/quran'
 import { useAzkarProgress } from '@/store/azkarProgress'
 import { useMyBook } from '@/store/myBook'
 import { bookById } from '@/tazkiyahBooks'
-import { useLap } from '@/store/unlocks'
+import { useLap, useMarks } from '@/store/unlocks'
 import { NAMES } from '@/namesOfAllah'
 import { HADITHS } from '@/hadithNawawi'
+import { SEERAH, SEERAH_KEY } from '@/seerah'
+import { toggleWirdRow } from '@/store/progress'
 import { SUNNAH_DUAS } from '@/sunnahDuas'
 import { RAWATIB, countRawatib, rawatibGone } from '@/rawatib'
 import { useMemorize } from '@/store/memorize'
@@ -109,7 +111,7 @@ export function DailyChecklist({
   /** Standing on a picture rather than on the page's own ground. */
   glass?: boolean
 }) {
-  const { colors, radius } = useTokens()
+  const { colors, radius, isDark } = useTokens()
   const router = useRouter()
 
   const {
@@ -120,6 +122,8 @@ export function DailyChecklist({
   const myBookFinished = useMyBookFinished()
   const namesLap = useLap('names', NAMES.length)
   const hadithLap = useLap('hadith', HADITHS.length)
+  // The seerah is open whole: the row counts the chapters marked so far.
+  const seerahDone = Object.keys(useMarks(SEERAH_KEY, SEERAH.length)).length
   const duaLap = useLap('sunnah-duas', SUNNAH_DUAS.length)
   const mem = useMemorize()
   const myBookId = useMyBook((s) => s.bookId)
@@ -494,6 +498,8 @@ export function DailyChecklist({
           ? `${lapTitle(namesLap)} · الاسم ${toArabicNum(namesLap.today)}`
           : task.builtin === 'hadith'
             ? `${lapTitle(hadithLap)} · الحديث ${toArabicNum(hadithLap.today)}`
+          : task.builtin === 'seerah'
+            ? `خلّصت ${toArabicNum(seerahDone)} من ${toArabicNum(SEERAH.length)} باب`
             : task.builtin === 'dua'
               ? `دعاء اليوم ${toArabicNum(duaLap.today)} من ${toArabicNum(SUNNAH_DUAS.length)}`
               : task.builtin === 'memorize'
@@ -566,6 +572,10 @@ export function DailyChecklist({
       case 'names':
         router.push('/names' as never)
         return
+      case 'seerah':
+        // All the chapters, to read and mark in whatever order.
+        router.push('/seerah' as never)
+        return
       case 'tafsir':
         router.push('/quran/ayah' as never)
         return
@@ -597,7 +607,8 @@ export function DailyChecklist({
       }
       case 'tasbih':
         router.push(
-          (task.linkArg ? `/tasbih?dhikr=${task.linkArg}` : '/tasbih') as never
+          // The wird's own count goes along: «استغفار ١٠٠٠» opens on 1000.
+          (task.linkArg ? `/tasbih?dhikr=${task.linkArg}&target=${task.target}` : '/tasbih') as never
         )
         return
       case 'prayer':
@@ -652,14 +663,16 @@ export function DailyChecklist({
     }
     if (fromBeads(task)) {
       // Counted elsewhere; the only honest thing a tap can do is go there.
-      router.push(`/tasbih?dhikr=${task.linkArg}` as never)
+      router.push(`/tasbih?dhikr=${task.linkArg}&target=${task.target}` as never)
       return
     }
     if (task.kind === 'count') {
       // Round back to nothing once the last one is counted, so a miscount is
       // one more tap to put right rather than a trap.
       setCount(task.id, isDone(task) ? 0 : doneCount(task) + 1)
-    } else {
+    } else if (!toggleWirdRow(task.builtin ?? task.id)) {
+      // A marked list (hadith, Names, seerah, the book) ticks its item too;
+      // everything else is a plain tick.
       toggle(task.id)
     }
   }
@@ -671,7 +684,7 @@ export function DailyChecklist({
 
   return (
     <>
-      <SurfaceCard padding={0} glass={glass} radius={flush ? 0 : undefined}>
+      <SurfaceCard padding={0} glass={glass} frost={glass} radius={flush ? 0 : undefined}>
         {title ? <View style={s.titleSlot}>{title}</View> : null}
         <View style={s.head}>
           <Text style={[s.headCount, { color: colors.textPrimary }]}>
@@ -686,7 +699,6 @@ export function DailyChecklist({
           {gone > 0 ? (
             <Text
               style={[s.goneText, { color: colors.warning }]}
-              numberOfLines={1}
             >
               {gone === 1 ? 'فات وقت واحدة' : `فات وقت ${toArabicNum(gone)}`}
             </Text>
@@ -737,7 +749,7 @@ export function DailyChecklist({
 
         {/* How far through the day, before any of the words are read. */}
         {todays.length ? (
-          <View style={[s.track, { backgroundColor: alpha('#FFFFFF', 0.1) }]}>
+          <View style={[s.track, { backgroundColor: isDark ? alpha('#FFFFFF', 0.1) : alpha(colors.textPrimary, 0.1) }]}>
             <View
               style={[
                 s.fill,
@@ -824,13 +836,14 @@ export function DailyChecklist({
                           textDecorationLine: checked ? 'line-through' : 'none',
                         },
                       ]}
-                      numberOfLines={1}
                     >
                       {task.builtin === 'mybook' && myBookTitle
                         ? `${task.label}: ${myBookTitle}`
                         : task.builtin === 'memorize' && mem.plan
                           ? `حفظ سورة ${SURAH_NAMES[mem.plan.id] ?? toArabicNum(mem.plan.id)}`
-                          : task.label}
+                          : task.builtin === 'seerah'
+                            ? 'السيرة النبوية'
+                            : task.label}
                     </Text>
                     {hint ? (
                       <Text
@@ -838,7 +851,6 @@ export function DailyChecklist({
                           s.hint,
                           { color: lost ? colors.warning : colors.textSecondary },
                         ]}
-                        numberOfLines={task.builtin === 'wird' || task.builtin === 'memorize' ? 2 : 1}
                       >
                         {hint}
                       </Text>
@@ -942,7 +954,6 @@ export function DailyChecklist({
                                 st === 'gone' ? 'line-through' : 'none',
                             },
                           ]}
-                          numberOfLines={1}
                         >
                           {prayer.label}
                         </Text>
@@ -990,7 +1001,7 @@ const s = StyleSheet.create({
     paddingBottom: 9,
   },
   titleSlot: { paddingHorizontal: 16, paddingTop: 14 },
-  headCount: { fontSize: 14, fontWeight: '800' },
+  headCount: { fontSize: 14, fontWeight: '800', flexShrink: 1 },
   sealRow: {
     flexDirection: 'row',
     alignItems: 'center',

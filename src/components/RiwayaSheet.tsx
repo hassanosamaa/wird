@@ -102,7 +102,6 @@ export function RiwayaSheet({ visible, options, selected, onPick, onClose }: Pro
                     </View>
                     <Text
                       style={[s.name, { color: on ? colors.primary : colors.textPrimary }]}
-                      numberOfLines={2}
                     >
                       {o.name}
                     </Text>

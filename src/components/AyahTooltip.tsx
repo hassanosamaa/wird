@@ -100,7 +100,7 @@ export function AyahTooltip({
             >
               <Icon name={a.icon} size={17} color={colors.primary} />
             </View>
-            <Text style={[s.label, { color: colors.textSecondary }]} numberOfLines={1}>
+            <Text style={[s.label, { color: colors.textSecondary }]}>
               {a.label}
             </Text>
           </View>

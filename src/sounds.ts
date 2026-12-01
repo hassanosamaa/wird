@@ -29,7 +29,6 @@ export const REMINDER_SOUNDS: Record<ReminderKind, ReminderSound[]> = {
   adhan: [
     { id: 'adhan_hussary', label: 'محمود خليل الحصري', place: 'القاهرة' },
     { id: 'adhan_refaat', label: 'محمد رفعت', place: 'القاهرة' },
-    { id: 'adhan_makkah', label: 'محمد رمضان سعد', place: 'الحرم المكي' },
     { id: 'adhan_afasy', label: 'مشاري راشد العفاسي', place: 'الكويت' },
     { id: 'adhan_trablsy', label: 'أحمد الطرابلسي', place: 'الكويت' },
     { id: 'adhan_haddad', label: 'أحمد الحداد' },
@@ -59,7 +58,6 @@ export const REMINDER_SOUNDS: Record<ReminderKind, ReminderSound[]> = {
 export const SOUND_PREVIEW: Record<string, number> = {
   adhan_hussary: require('../assets/sounds/adhan_hussary.mp3'),
   adhan_refaat: require('../assets/sounds/adhan_refaat.mp3'),
-  adhan_makkah: require('../assets/sounds/adhan_makkah.mp3'),
   adhan_afasy: require('../assets/sounds/adhan_afasy.mp3'),
   adhan_trablsy: require('../assets/sounds/adhan_trablsy.mp3'),
   adhan_haddad: require('../assets/sounds/adhan_haddad.mp3'),

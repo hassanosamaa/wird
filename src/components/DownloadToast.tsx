@@ -73,7 +73,7 @@ export function DownloadToast() {
           <Icon name="x" size={16} color={colors.textSecondary} />
         </PressableScale>
 
-        <Text style={[s.text, { color: colors.textPrimary }]} numberOfLines={2}>
+        <Text style={[s.text, { color: colors.textPrimary }]}>
           {downloadError}
         </Text>
 

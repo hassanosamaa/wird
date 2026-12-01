@@ -1,20 +1,21 @@
 import React, { useEffect, useState } from 'react'
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
+import { useNoteReading } from '@/store/lastReading'
 import { NAMES } from '@/namesOfAllah'
-import { useUnlocks, useLap } from '@/store/unlocks'
+import { useUnlocks, useLap, useItemMarked } from '@/store/unlocks'
+import { toggleItem } from '@/store/progress'
 import { StageBanner, RevealGate, ShareButton, markLabel } from '@/components/LapStage'
 import { Screen, ScreenHeader, SurfaceCard, EmptyState } from '@/components/ui'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
-import { useDaily } from '@/store/daily'
 import { ThemeScope, useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
-import { BookScreen, BookPaper, BookProse, BookHeading } from '@/components/BookScreen'
-import { BookShareAction } from '@/components/BookShare'
-import { ExplainButton, ExplainSheet } from '@/components/ExplainSheet'
-import { versesWithName } from '@/services/explainSection'
-import { hasBookExplain } from '@/services/bookExplain'
+import { BookScreen, BookPaper, BookProse, BookHeading, BookMeta, VintageButton } from '@/components/BookScreen'
+import { ReadingPrefsAction } from '@/components/ReadingPrefs'
+import { VINTAGE } from '@/theme/vintage'
+import { useReadingStyle } from '@/store/readingPrefs'
+import { InlineExplain } from '@/components/ExplainSheet'
 
 const KEY = 'names'
 
@@ -26,19 +27,21 @@ function toArabicNum(n: number) {
 function NameDetailScreenContent() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const { colors, radius, typography } = useTokens()
+  const reading = useReadingStyle()
 
   const name = NAMES.find((n) => n.id === Number(id))
   const ensureStarted = useUnlocks((s) => s.ensureStarted)
   const lap = useLap(KEY, NAMES.length)
   const isToday = name?.id === lap.today
   const [revealed, setRevealed] = useState(false)
-  const [explaining, setExplaining] = useState(false)
   const hidden = isToday && lap.stage === 'recite' && !revealed
 
-  const marked = useDaily((s) => (s.todayProgress()['names'] ?? 0) > 0)
-  const toggle = useDaily((s) => s.toggle)
+  // This Name's own mark: today's is the first one not yet marked.
+  const marked = useItemMarked(KEY, name?.id ?? 0, NAMES.length)
 
   useEffect(() => { ensureStarted(KEY) }, [ensureStarted])
+
+  useNoteReading('أسماء الله الحسنى', name ? (hidden ? `الاسم ${toArabicNum(name.id)}` : name.name) : undefined, `/names/${id}`)
 
   if (!name) {
     return (
@@ -54,15 +57,7 @@ function NameDetailScreenContent() {
       <ScreenHeader
         title={hidden ? `الاسم ${toArabicNum(name.id)}` : name.transliteration}
         subtitle={isToday ? 'اسم اليوم' : undefined}
-        right={
-          hidden ? undefined : (
-            <BookShareAction
-              title={name.name}
-              text={[name.meaningAr, name.virtue].filter(Boolean).join('\n')}
-              source="أسماء الله الحسنى"
-            />
-          )
-        }
+        right={<ReadingPrefsAction />}
       />
       <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
         {isToday ? <StageBanner lap={lap} /> : null}
@@ -74,10 +69,10 @@ function NameDetailScreenContent() {
             style={[
               s.name,
               {
-                color: colors.quranText,
+                color: VINTAGE.heading,
                 fontSize: 46,
                 lineHeight: 84,
-                fontFamily: typography.arabicBookBold,
+                fontFamily: reading.boldFamily,
               },
             ]}
           >
@@ -91,20 +86,10 @@ function NameDetailScreenContent() {
             <BookHeading>المعنى</BookHeading>
             <BookProse>{name.meaningAr}</BookProse>
             <Text style={[s.descEn, { color: colors.textSecondary }]}>{name.meaningEn}</Text>
-            {/* A Name is best explained by the ayahs Allah uses it in. */}
-            <ExplainButton onPress={() => setExplaining(true)} />
+            {/* The plain explanation, read together with the meaning. */}
+            <InlineExplain always book="names" explainKey={String(name.id)} />
           </View>
         </BookPaper>
-
-        <ExplainSheet
-          visible={explaining}
-          onClose={() => setExplaining(false)}
-          title={name.name + ' · في القرآن'}
-          // With the plain explanation shipped, the meaning note would only repeat it.
-          notes={hasBookExplain('names') ? [] : [{ title: 'المعنى ببساطة', body: name.meaningAr }]}
-          simple={{ book: 'names', key: String(name.id) }}
-          loadQuotes={() => versesWithName(name.name)}
-        />
 
         {name.virtue ? (
           <BookPaper>
@@ -123,36 +108,17 @@ function NameDetailScreenContent() {
 
         {/* Only today's own name carries the wird — browsing in from the
             full list is not the same claim. */}
-        {isToday ? (
-          <PressableScale onPress={() => toggle('names')} haptic="Medium" scaleTo={0.97}>
-            <View
-              style={[
-                s.markBtn,
-                {
-                  borderRadius: radius.md,
-                  backgroundColor: marked ? alpha(colors.success, 0.12) : colors.primary,
-                  borderColor: marked ? colors.success : 'transparent',
-                  borderWidth: marked ? 1 : 0,
-                },
-              ]}
-            >
-              <Icon
-                name="check"
-                size={16}
-                color={marked ? colors.success : colors.textOnPrimary}
-              />
-              <Text
-                style={[s.markTxt, { color: marked ? colors.success : colors.textOnPrimary }]}
-              >
-                {markLabel(lap.stage, marked)}
-              </Text>
-            </View>
-          </PressableScale>
-        ) : null}
+        <VintageButton
+          solid={isToday || !marked}
+          done={marked}
+          icon="check"
+          onPress={() => toggleItem('names', KEY, name.id, NAMES.length)}
+          label={marked ? 'خلّصته ✓ — اضغط لو عايز تشيل العلامة' : isToday ? markLabel(lap.stage, false) : 'خلّصته — علّم عليه'}
+        />
 
-        <Text style={[s.footer, { color: colors.textSecondary }]}>
+        <BookMeta center>
           الاسم {toArabicNum(name.id)} من {toArabicNum(NAMES.length)}
-        </Text>
+        </BookMeta>
       </ScrollView>
     </BookScreen>
   )

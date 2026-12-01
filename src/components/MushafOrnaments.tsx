@@ -66,7 +66,6 @@ export function SurahPlate({ name, count }: { name: string; count: number }) {
             s.name,
             { color: colors.quranOrnament, fontSize: typography.subtitle },
           ]}
-          numberOfLines={1}
         >
           {name.replace(/^سورة\s*/, 'سُورَةُ ')}
         </Text>
@@ -86,6 +85,6 @@ const s = StyleSheet.create({
   plate: { alignItems: 'center', gap: 4, marginBottom: 14 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'stretch' },
   rule: { flex: 1, height: StyleSheet.hairlineWidth },
-  name: { fontWeight: '700', letterSpacing: 1, textAlign: 'center' },
+  name: { fontWeight: '700', letterSpacing: 1, textAlign: 'center', flexShrink: 1 },
   meta: { fontSize: 11 },
 })

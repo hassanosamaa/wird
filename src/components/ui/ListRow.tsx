@@ -53,7 +53,7 @@ export function ListRow({
   onLongPress,
   active = false,
   accent,
-  titleLines = 1,
+  titleLines,
   glass,
   bare = false,
   progress,
@@ -84,7 +84,6 @@ export function ListRow({
           {subtitle ? (
             <Text
               style={[s.subtitle, { color: colors.textSecondary }]}
-              numberOfLines={1}
             >
               {subtitle}
             </Text>

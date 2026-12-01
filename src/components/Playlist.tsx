@@ -59,10 +59,10 @@ export function PlaylistHeader({ title, meta, playing = false, onPlay, cover = P
   const heroH = Math.round(win.width * 0.78)
   const titleText = (
     <>
-      <Text style={[s.title, { color: colors.textPrimary, fontSize: typography.title * 1.15 }]} numberOfLines={2}>
+      <Text style={[s.title, { color: colors.textPrimary, fontSize: typography.title * 1.15 }]}>
         {title}
       </Text>
-      <Text style={[s.meta, { color: colors.textSecondary }]} numberOfLines={2}>{meta}</Text>
+      <Text style={[s.meta, { color: colors.textSecondary }]}>{meta}</Text>
     </>
   )
   return (
@@ -154,6 +154,11 @@ type PageProps<T> = Omit<FlatListProps<T>, 'onScroll'> & {
    * underneath them, instead of scrolling away with the list.
    */
   pinned?: React.ReactNode
+  /**
+   * Shown in the cover's place — a playing video — instead of the picture
+   * and the title over it. It slides with the cover but does not drift.
+   */
+  heroMedia?: React.ReactNode
 }
 
 /** How tall a PlaylistPage's cover is, and so how far its list is padded down. */
@@ -171,7 +176,7 @@ export function playlistHeroHeight(width: number, insetTop: number, heroRatio = 
  * the title still showing. The list pads its top by the cover's height so its
  * first row starts just under it. Use on a Screen with safeTop={false}.
  */
-export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, heroRatio = 0.78, onScrollY, listRef, fadeTail = 0, pinned, contentContainerStyle, ...list }: PageProps<T>) {
+export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, heroRatio = 0.78, onScrollY, listRef, fadeTail = 0, pinned, heroMedia, contentContainerStyle, ...list }: PageProps<T>) {
   const { colors, typography } = useTokens()
   const win = useWindowDimensions()
   const insets = useSafeAreaInsets()
@@ -228,21 +233,27 @@ export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, heroRatio
       <Animated.View
         style={[s.fixedHero, { height: heroH, transform: [{ translateY: slide }] }]}
       >
-        <Animated.View style={{ transform: [{ translateY: drift }, { scale: stretch }] }}>
-          {/* Pixel sizes, not fill: on Android a filled image here showed a zoomed slice. */}
-          <Image source={cover} style={{ width: win.width, height: heroH }} resizeMode="cover" />
-        </Animated.View>
-        <LinearGradient
-          colors={['transparent', alpha(colors.bgFrom, 0.55), colors.bgFrom]}
-          locations={[0.35, 0.72, 1]}
-          style={StyleSheet.absoluteFill}
-        />
-        <View style={s.heroText}>
-          <Text style={[s.title, { color: colors.textPrimary, fontSize: typography.title * 1.15 }]} numberOfLines={2}>
-            {title}
-          </Text>
-          <Text style={[s.meta, { color: colors.textSecondary }]} numberOfLines={2}>{meta}</Text>
-        </View>
+        {heroMedia ? (
+          <View style={{ width: win.width, height: heroH }}>{heroMedia}</View>
+        ) : (
+          <>
+            <Animated.View style={{ transform: [{ translateY: drift }, { scale: stretch }] }}>
+              {/* Pixel sizes, not fill: on Android a filled image here showed a zoomed slice. */}
+              <Image source={cover} style={{ width: win.width, height: heroH }} resizeMode="cover" />
+            </Animated.View>
+            <LinearGradient
+              colors={['transparent', alpha(colors.bgFrom, 0.55), colors.bgFrom]}
+              locations={[0.35, 0.72, 1]}
+              style={StyleSheet.absoluteFill}
+            />
+            <View style={s.heroText}>
+              <Text style={[s.title, { color: colors.textPrimary, fontSize: typography.title * 1.15 }]}>
+                {title}
+              </Text>
+              <Text style={[s.meta, { color: colors.textSecondary }]}>{meta}</Text>
+            </View>
+          </>
+        )}
       </Animated.View>
 
       {/* Pinned controls: on the cover's bottom edge, sliding with it. */}
@@ -295,7 +306,7 @@ interface RowProps {
 }
 
 /** One track: its picture, its name, who and how long, and one control at the end. */
-export function TrackRow({ title, subtitle, active, playing, onPress, end, cover = PLAYLIST_COVER, titleLines = 1 }: RowProps) {
+export function TrackRow({ title, subtitle, active, playing, onPress, end, cover = PLAYLIST_COVER, titleLines }: RowProps) {
   const { colors, radius } = useTokens()
   return (
     <PressableScale onPress={onPress} haptic="Light" scaleTo={0.98}>
@@ -316,7 +327,7 @@ export function TrackRow({ title, subtitle, active, playing, onPress, end, cover
             {title}
           </Text>
           {subtitle ? (
-            <Text style={[s.rowSub, { color: colors.textSecondary }]} numberOfLines={1}>{subtitle}</Text>
+            <Text style={[s.rowSub, { color: colors.textSecondary }]}>{subtitle}</Text>
           ) : null}
         </View>
         {end ? (

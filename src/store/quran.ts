@@ -146,6 +146,9 @@ interface QuranStore {
    */
   autoScroll: boolean
   setAutoScroll: (v: boolean) => void
+  /** The mushaf coloured by tajweed rule (the coloured edition, cached per surah). */
+  tajweed: boolean
+  setTajweed: (v: boolean) => void
   /** Points per second. Reading pace, not skimming pace. */
   autoScrollSpeed: number
   setAutoScrollSpeed: (n: number) => void
@@ -308,6 +311,8 @@ export const useQuranStore = create<QuranStore>()(
 
       autoScroll: false,
       setAutoScroll: (autoScroll) => set({ autoScroll }),
+      tajweed: false,
+      setTajweed: (tajweed) => set({ tajweed }),
       autoScrollSpeed: 24,
       setAutoScrollSpeed: (n) =>
         set({ autoScrollSpeed: Math.max(6, Math.min(96, Math.round(n))) }),

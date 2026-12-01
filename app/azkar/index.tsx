@@ -17,7 +17,7 @@ import { Icon } from '@/components/Icons'
 import { alpha } from '@/theme/tokens'
 import { CoverListPage, GlassRow, GlassNum } from '@/components/CoverPage'
 
-const COVER = require('../../assets/bgSounds/azkarDuasBg.jpg')
+const COVER = require('../../assets/scenes/sceneFajr.jpg')
 
 export default function AzkarScreen() {
   const router = useRouter()
@@ -85,7 +85,6 @@ export default function AzkarScreen() {
       <Stagger index={index}>
         <GlassRow
           title={item.TITLE}
-          titleLines={2}
           active={on}
           leading={<GlassNum value={toArabicNum(index + 1)} today={on} />}
           onPress={() =>

@@ -77,11 +77,10 @@ export function AudioRow({ item, queue }: { item: AudioItem; queue: AudioItem[] 
             ) : null}
             <Text
               style={[s.title, { color: colors.textPrimary, fontSize: typography.body }]}
-              numberOfLines={1}
             >
               {item.title}
             </Text>
-            <Text style={[s.sub, { color: colors.textSecondary }]} numberOfLines={1}>
+            <Text style={[s.sub, { color: colors.textSecondary }]}>
               {item.sheikh} · {item.duration}
             </Text>
           </View>

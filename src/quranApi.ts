@@ -4,8 +4,7 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import {
-  readOfflineJuz, readOfflineSurah, readOfflineTafsir, searchOfflineQuran,
-} from '@/services/offlineQuran'
+  readOfflineJuz, readOfflineSurah, readOfflineTafsir, searchOfflineQuran } from '@/services/offlineQuran'
 
 const BASE = 'https://api.alquran.cloud/v1'
 

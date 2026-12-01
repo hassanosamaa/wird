@@ -92,9 +92,12 @@ export function PrayerSceneBackground({
    * bare words sit on the picture, which is the top. A bright noon sky takes
    * a little more than a midnight one.
    */
+  // Light mode keeps the veil thin: a white wash over a photograph turns it
+  // to milk, and the cards are frosted glass that carry their own contrast.
+  // Only the very top, under the date, keeps enough to hold dark text.
   const veil = isDark
     ? (night ? [0.58, 0.18, 0.16, 0.46] : [0.64, 0.24, 0.22, 0.48])
-    : (night ? [0.66, 0.26, 0.24, 0.48] : [0.72, 0.32, 0.3, 0.5])
+    : (night ? [0.42, 0.08, 0.04, 0.16] : [0.48, 0.1, 0.05, 0.18])
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">

@@ -11,7 +11,7 @@ import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 import { useLowEndDevice } from '@/hooks/useLowEndDevice'
 import { LinearGradient } from 'expo-linear-gradient'
-import { glassSurface } from '@/theme/glass'
+import { glassSurface, LIGHT_GLASS } from '@/theme/glass'
 import { useGlassScope } from './GlassScope'
 
 interface SurfaceCardProps {
@@ -34,6 +34,8 @@ interface SurfaceCardProps {
    * paid for twice. See the note in the body about why it is this opaque.
    */
   glass?: boolean
+  /** Light mode only: the home page's milky frost instead of the smoked glass. */
+  frost?: boolean
   /**
    * Drop the surface entirely — no fill, border or shadow — so the content
    * sits straight on the page's own ground.
@@ -56,6 +58,7 @@ export function SurfaceCard({
   radius,
   flat = false,
   glass: glassProp,
+  frost = false,
   bare = false,
   style,
 }: SurfaceCardProps) {
@@ -83,7 +86,10 @@ export function SurfaceCard({
      * Glass, and still readable. The weights — and why the light theme
      * cannot use the dark theme's — are in `glassSurface`.
      */
-    const g = glassSurface(colors, isDark)
+    const base = glassSurface(colors, isDark)
+    const g = frost && !isDark
+      ? { ...base, background: LIGHT_GLASS.frost, border: LIGHT_GLASS.frostEdge, highlight: LIGHT_GLASS.frostSheen }
+      : base
     return (
       <View
         style={[
@@ -103,7 +109,7 @@ export function SurfaceCard({
         {!lowEnd && !isDark ? (
           <BlurView
             intensity={g.intensity}
-            tint={colors.glassTint}
+            tint={isDark ? colors.glassTint : LIGHT_GLASS.tint}
             style={StyleSheet.absoluteFill}
           />
         ) : null}

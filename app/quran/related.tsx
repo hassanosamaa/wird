@@ -8,6 +8,7 @@ import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { Screen, ScreenHeader, ListRow, NumberTile, SearchField, EmptyState } from '@/components/ui'
 import { useTokens } from '@/theme/ThemeProvider'
+import { useMemorize } from '@/store/memorize'
 import { alpha } from '@/theme/tokens'
 import {
   MEMORIZE_COVER, allThemes, sectionById, surahName, themeSections, themesOfSection, toArabicNum,
@@ -118,6 +119,10 @@ function ThemeMap({ theme, currentId }: { theme: string; currentId?: string }) {
   const router = useRouter()
   const { colors, radius } = useTokens()
   const sections = useMemo(() => themeSections(theme), [theme])
+  // The same «حفظتها» marks the surah's mind map keeps, so either place
+  // shows what is done.
+  const memorized = useMemorize((st) => st.memorized)
+  const toggleSection = useMemorize((st) => st.toggleSection)
 
   const [width, setWidth] = useState(0)
   const [rows, setRows] = useState<Record<string, RowBox>>({})
@@ -159,6 +164,8 @@ function ThemeMap({ theme, currentId }: { theme: string; currentId?: string }) {
           section={sec}
           width={nodeW}
           current={sec.id === currentId}
+          done={!!memorized[sec.id]}
+          onToggle={() => toggleSection(sec.id)}
           onPress={() => open(sec)}
         />
       ))}
@@ -240,8 +247,16 @@ function ThemeMap({ theme, currentId }: { theme: string; currentId?: string }) {
 }
 
 function MapNode({
-  section, width, current, onPress,
-}: { section: MemSection; width: number; current: boolean; onPress: () => void }) {
+  section, width, current, done, onToggle, onPress,
+}: {
+  section: MemSection
+  width: number
+  current: boolean
+  /** Marked memorized. */
+  done: boolean
+  onToggle: () => void
+  onPress: () => void
+}) {
   const { colors, radius } = useTokens()
   if (!width) return null
   return (
@@ -267,15 +282,29 @@ function MapNode({
             },
           ]}
         />
-        <Text style={[s.nodeTitle, { color: colors.textPrimary }]} numberOfLines={1}>
+        <Text style={[s.nodeTitle, { color: colors.textPrimary }]}>
           {surahName(section.surah)} · {toArabicNum(section.id)}
         </Text>
         <Text style={[s.nodeMeta, { color: current ? colors.primary : colors.success }]}>
           الآيات {toArabicNum(section.from)}–{toArabicNum(section.to)}
         </Text>
-        <Text style={[s.nodeSub, { color: colors.textSecondary }]} numberOfLines={2}>
+        <Text style={[s.nodeSub, { color: colors.textSecondary }]}>
           {section.title}
         </Text>
+        {/* «حفظتها»: a round tick in the corner, on and off with a tap. */}
+        <PressableScale onPress={onToggle} haptic="Light" scaleTo={0.85} style={s.tickWrap}>
+          <View
+            style={[
+              s.tick,
+              {
+                backgroundColor: done ? colors.success : colors.surfaceSolid,
+                borderColor: done ? colors.success : alpha(colors.textSecondary, 0.45),
+              },
+            ]}
+          >
+            {done ? <Icon name="check" size={13} color={colors.textOnPrimary} /> : null}
+          </View>
+        </PressableScale>
       </View>
     </PressableScale>
   )
@@ -346,6 +375,8 @@ const s = StyleSheet.create({
   nodeTitle: { fontSize: 15, fontWeight: '800', textAlign: 'center' },
   nodeMeta: { fontSize: 13, fontWeight: '600', textAlign: 'center' },
   nodeSub: { fontSize: 11, textAlign: 'center', lineHeight: 16 },
+  tickWrap: { position: 'absolute', top: 6, start: 6 },
+  tick: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
 
   centerWrap: { alignItems: 'center', paddingVertical: CENTER_PAD },
   center: {

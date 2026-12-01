@@ -16,6 +16,15 @@ export interface BookChapter {
   chapterId: number
   titleAr: string
   entries: string[]
+  /** A long chapter cut into parts keeps its first chapter's number and its
+   *  place in it, so the written explanations still find their passages. */
+  explainChapter?: number
+  entryOffset?: number
+}
+
+/** The key a passage's explanation is filed under: chapter:entry:part, as first written. */
+export function explainKeyOf(chapter: BookChapter, entry: number, part: number): string {
+  return `${chapter.explainChapter ?? chapter.chapterId}:${(chapter.entryOffset ?? 0) + entry}:${part}`
 }
 
 export interface TazkiyahBook {

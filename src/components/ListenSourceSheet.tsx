@@ -211,10 +211,10 @@ export function ListenSourceSheet({
                     </View>
 
                     <View style={s.rowText}>
-                      <Text style={[s.rowTitle, { color: colors.textPrimary }]} numberOfLines={1}>
+                      <Text style={[s.rowTitle, { color: colors.textPrimary }]}>
                         {chosen ? chosen.reciter.name : 'تلاوة متصلة'}
                       </Text>
-                      <Text style={[s.rowHint, { color: colors.textSecondary }]} numberOfLines={1}>
+                      <Text style={[s.rowHint, { color: colors.textSecondary }]}>
                         {loading
                           ? 'جارٍ تحميل قائمة القرّاء…'
                           : failed
@@ -250,7 +250,6 @@ export function ListenSourceSheet({
                         s.statusText,
                         { color: saved ? colors.secondary : colors.textSecondary },
                       ]}
-                      numberOfLines={1}
                     >
                       {busy
                         ? progress != null && progress >= 0
@@ -401,7 +400,7 @@ function SmallBtn({
         ]}
       >
         <Icon name={icon} size={14} color={foreground} />
-        <Text style={[s.smallBtnText, { color: foreground }]} numberOfLines={1}>
+        <Text style={[s.smallBtnText, { color: foreground }]}>
           {label}
         </Text>
       </View>
@@ -474,5 +473,5 @@ const s = StyleSheet.create({
     borderWidth,
     paddingVertical: 9,
   },
-  smallBtnText: { fontSize: 12, fontWeight: '700' },
+  smallBtnText: { fontSize: 12, fontWeight: '700', flexShrink: 1 },
 })

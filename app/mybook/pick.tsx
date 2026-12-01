@@ -5,7 +5,8 @@ import { useMyBook } from '@/store/myBook'
 import { useUnlocks, bookFinished } from '@/store/unlocks'
 import { Icon } from '@/components/Icons'
 import { Stagger } from '@/components/ui'
-import { CoverListPage, GlassNum, GlassRow, READING_COVER } from '@/components/CoverPage'
+import { CoverListPage, GlassNum, GlassRow } from '@/components/CoverPage'
+import { BOOKS_ART } from '@/libraryArt'
 import { useTokens } from '@/theme/ThemeProvider'
 
 function toArabicNum(n: number) {
@@ -35,7 +36,7 @@ export default function MyBookPickScreen() {
 
   return (
     <CoverListPage
-      cover={READING_COVER}
+      cover={BOOKS_ART}
       title="اختر كتابك"
       meta={`${toArabicNum(TAZKIYAH_BOOKS.length)} كتابًا · باب واحد يوميًا، بترتيب الكتاب`}
       data={TAZKIYAH_BOOKS}

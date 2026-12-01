@@ -83,7 +83,6 @@ export default function QuranBookmarksScreen() {
                 lineHeight: (typography.quranDefault - 4) * typography.lineHeightArabic,
               },
             ]}
-            numberOfLines={3}
           >
             {item.ayahText}
           </Text>

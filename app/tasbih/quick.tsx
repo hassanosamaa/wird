@@ -2,11 +2,14 @@ import React, { useState } from 'react'
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import * as Haptics from 'expo-haptics'
 import { useTasbih } from '@/store/tasbih'
-import { EMBER, EmberScreen, EmberCard, EmberChip, EmberButton } from '@/components/EmberTheme'
+import { EMBER, EmberScreen, EmberCard, EmberButton, emberSheet } from '@/components/EmberTheme'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
-import { BeadString, BeadCount } from '@/components/BeadString'
+import { TasbihStage, StageButton } from '@/components/TasbihStage'
 import { ThemeScope, useTokens } from '@/theme/ThemeProvider'
+
+/** The counts offered when starting. */
+const COUNTS = [33, 99, 1000]
 
 function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
@@ -26,7 +29,6 @@ function parseCount(s: string): number {
 export default function QuickTasbihScreen() {
   const { typography } = useTokens()
   const adhkar = useTasbih((s) => s.adhkar)
-  const counts = useTasbih((s) => s.todayCounts())
   const hapticsOn = useTasbih((s) => s.haptics)
 
   const [text, setText] = useState('')
@@ -70,59 +72,25 @@ export default function QuickTasbihScreen() {
   }
 
   if (active) {
-    const left = Math.max(0, goal - session)
     return (
+      // On the tasbih picture, the same as the main beads.
       <ThemeScope mode="dark">
-      <EmberScreen
-        right={<EmberChip label={`النهارده ${toArabicNum(counts[active.id] ?? 0)} مرة`} icon="beads" />}
-      >
-        <ScrollView contentContainerStyle={s.counterBody} showsVerticalScrollIndicator={false}>
-          {/* ── What to say, and how many ──────────────────────────────── */}
-          <EmberCard style={s.sayCard}>
-            <Text style={[s.sayLabel, { color: EMBER.muted }]}>• قول</Text>
-            <Text style={[s.dhikr, { color: EMBER.text, fontFamily: typography.arabicBookBold }]}>
-              {active.text}
-            </Text>
-            <View style={s.howMany}>
-              <View style={s.timesPill}>
-                <Text style={s.timesTxt}>× {toArabicNum(goal)}</Text>
-              </View>
-              <Text style={[s.howManyTxt, { color: reached ? EMBER.good : EMBER.muted }]}>
-                {reached ? 'خلصت العدد، تقبّل الله' : `فاضل ${toArabicNum(left)}`}
-              </Text>
-            </View>
-            <View style={s.progressTrack}>
-              <View
-                style={[
-                  s.progressFill,
-                  {
-                    width: `${Math.min(1, session / Math.max(1, goal)) * 100}%`,
-                    backgroundColor: reached ? EMBER.good : EMBER.gold,
-                  },
-                ]}
+        <TasbihStage
+          text={active.text}
+          count={session}
+          goal={goal}
+          done={reached}
+          onTap={tap}
+          footer={
+            <View style={s.actions}>
+              <StageButton
+                icon="plus"
+                label="ذكر جديد"
+                onPress={() => { setActiveId(null); setText(''); setTarget('33') }}
               />
             </View>
-          </EmberCard>
-
-          <BeadString inset={40} count={session} onTap={tap} />
-
-          <Pressable onPress={tap} accessibilityRole="button" accessibilityLabel="سبّح">
-            <BeadCount value={toArabicNum(left)} goal={toArabicNum(goal)} done={reached} />
-          </Pressable>
-          <Text style={[s.hint, { color: EMBER.faint }]}>دوس على السبحة مع كل مرة</Text>
-
-          <View style={s.actions}>
-            <EmberButton label="من الأول" onPress={() => setSession(0)} kind="dark" style={s.flex} />
-            <EmberButton
-              label="ذكر جديد"
-              icon="plus"
-              onPress={() => { setActiveId(null); setText(''); setTarget('33') }}
-              kind="dark"
-              style={s.flex}
-            />
-          </View>
-        </ScrollView>
-      </EmberScreen>
+          }
+        />
       </ThemeScope>
     )
   }
@@ -130,7 +98,7 @@ export default function QuickTasbihScreen() {
   const ready = text.trim().length > 0 && parseCount(target) > 0
 
   return (
-    <ThemeScope mode="dark">
+    <ThemeScope mode={EMBER.dark ? 'dark' : 'light'}>
     <EmberScreen>
       <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={s.formBody} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -155,21 +123,14 @@ export default function QuickTasbihScreen() {
             />
 
             <Text style={[s.fieldLabel, { color: EMBER.gold, marginTop: 16 }]}>كام مرة؟</Text>
+            {/* Three counts to choose from — the ones dhikr is usually said in. */}
             <View style={s.countRow}>
-              <TextInput
-                value={target}
-                onChangeText={setTarget}
-                keyboardType="number-pad"
-                style={[s.input, s.countInput, { color: EMBER.text }]}
-                textAlign="center"
-                maxLength={5}
-              />
-              {[33, 100, 1000].map((n) => {
+              {COUNTS.map((n) => {
                 const on = parseCount(target) === n
                 return (
-                  <PressableScale key={n} onPress={() => setTarget(String(n))} haptic="Light" scaleTo={0.95}>
-                    <View style={[s.chip, on && s.chipOn]}>
-                      <Text style={[s.chipTxt, { color: on ? '#140E0A' : EMBER.text }]}>{toArabicNum(n)}</Text>
+                  <PressableScale key={n} onPress={() => setTarget(String(n))} haptic="Light" scaleTo={0.95} style={s.flex}>
+                    <View style={[s.chip, s.countChip, on && s.chipOn]}>
+                      <Text style={[s.countChipTxt, { color: on ? EMBER.onGold : EMBER.text }]}>{toArabicNum(n)}</Text>
                     </View>
                   </PressableScale>
                 )
@@ -195,7 +156,6 @@ export default function QuickTasbihScreen() {
                     <View style={[s.recentRow, i > 0 && s.recentRule, text.trim() === d.text.trim() && { backgroundColor: EMBER.goldSoft }]}>
                       <Text
                         style={[s.recentText, { color: EMBER.text, fontFamily: typography.arabicQuran }]}
-                        numberOfLines={1}
                       >
                         {d.text}
                       </Text>
@@ -215,13 +175,13 @@ export default function QuickTasbihScreen() {
   )
 }
 
-const s = StyleSheet.create({
+const s = emberSheet((E) => StyleSheet.create({
   flex: { flex: 1 },
 
   hero: { alignItems: 'center', paddingTop: 6, paddingBottom: 6 },
   heroBadge: {
     width: 62, height: 62, borderRadius: 31, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: E.wash2, borderWidth: 1, borderColor: E.border,
     marginBottom: 14,
   },
   title: { fontSize: 30, fontWeight: '800' },
@@ -231,8 +191,8 @@ const s = StyleSheet.create({
   form: { paddingVertical: 20 },
   fieldLabel: { fontSize: 13.5, fontWeight: '800', textAlign: 'left', marginBottom: 10 },
   input: {
-    borderWidth: 1, borderColor: EMBER.border, borderRadius: 18,
-    backgroundColor: 'rgba(0,0,0,0.25)',
+    borderWidth: 1, borderColor: E.border, borderRadius: 18,
+    backgroundColor: E.field,
     paddingHorizontal: 16, paddingVertical: 12, fontSize: 18, minHeight: 52,
     writingDirection: 'rtl',
   },
@@ -240,18 +200,20 @@ const s = StyleSheet.create({
   countInput: { flex: 1, fontSize: 22, fontWeight: '800' },
   chip: {
     paddingVertical: 9, paddingHorizontal: 14, borderRadius: 999,
-    backgroundColor: EMBER.card2, borderWidth: 1, borderColor: EMBER.border,
+    backgroundColor: E.card2, borderWidth: 1, borderColor: E.border,
   },
-  chipOn: { backgroundColor: EMBER.gold, borderColor: EMBER.gold },
+  countChip: { paddingVertical: 14, alignItems: 'center' },
+  countChipTxt: { fontSize: 18, fontWeight: '800' },
+  chipOn: { backgroundColor: E.gold, borderColor: E.gold },
   chipTxt: { fontSize: 13.5, fontWeight: '800' },
 
   recent: { gap: 12, marginTop: 6 },
   recentTitle: { fontSize: 17, fontWeight: '800', textAlign: 'left' },
   recentList: { padding: 0 },
   recentRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 13 },
-  recentRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.1)' },
+  recentRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: E.rule },
   recentText: { flex: 1, fontSize: 17, lineHeight: 30, textAlign: 'left' },
-  recentTimes: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, backgroundColor: EMBER.goldSoft },
+  recentTimes: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, backgroundColor: E.goldSoft },
   recentTimesTxt: { fontSize: 12.5, fontWeight: '800' },
 
   counterBody: { paddingHorizontal: 18, paddingTop: 4, paddingBottom: 120, gap: 14, alignItems: 'stretch' },
@@ -259,14 +221,14 @@ const s = StyleSheet.create({
   sayLabel: { fontSize: 12.5, fontWeight: '700', alignSelf: 'flex-start' },
   dhikr: { fontSize: 32, lineHeight: 58, textAlign: 'center', writingDirection: 'rtl' },
   howMany: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  timesPill: { paddingHorizontal: 14, paddingVertical: 5, borderRadius: 999, backgroundColor: EMBER.gold },
-  timesTxt: { color: '#140E0A', fontSize: 15, fontWeight: '800' },
+  timesPill: { paddingHorizontal: 14, paddingVertical: 5, borderRadius: 999, backgroundColor: E.gold },
+  timesTxt: { color: E.onGold, fontSize: 15, fontWeight: '800' },
   howManyTxt: { fontSize: 13, fontWeight: '600' },
   progressTrack: {
     alignSelf: 'stretch', height: 6, borderRadius: 3, overflow: 'hidden',
-    backgroundColor: 'rgba(255,255,255,0.08)', marginTop: 4,
+    backgroundColor: E.wash, marginTop: 4,
   },
   progressFill: { height: 6, borderRadius: 3 },
   hint: { fontSize: 11.5, textAlign: 'center' },
   actions: { flexDirection: 'row', gap: 10, marginTop: 6 },
-})
+}))

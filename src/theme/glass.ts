@@ -38,10 +38,46 @@ export function glassSurface(colors: Theme['colors'], isDark: boolean): GlassSur
       highlight: 'transparent',
     }
   }
+  // Light: smoked glass — see LIGHT_GLASS.
   return {
-    intensity: 64,
-    background: alpha(colors.surfaceSolid, 0.55),
-    border: alpha('#FFFFFF', 0.62),
-    highlight: alpha('#FFFFFF', 0.38),
+    intensity: LIGHT_GLASS.blur,
+    background: LIGHT_GLASS.fill,
+    border: LIGHT_GLASS.edge,
+    highlight: LIGHT_GLASS.sheen,
   }
+}
+
+/**
+ * The light theme's glass: smoked, not white.
+ *
+ * A white pane over a bright photograph is just white; a faint black tint
+ * keeps it reading as glass — the picture darkened a little behind it —
+ * with a pale edge and sheen for the pane itself. Dark text stays on it.
+ * Used by every light-mode glass surface: the cards, the prayer times, the
+ * «تابع» shelf and the small buttons on the home page.
+ */
+export const LIGHT_GLASS = {
+  /** A card's fill. */
+  fill: 'rgba(0,0,0,0.14)',
+  /** A small control's fill, a step darker so it holds as a button. */
+  fillStrong: 'rgba(0,0,0,0.22)',
+  /** The pane's edge. */
+  edge: 'rgba(255,255,255,0.38)',
+  /** The light along its top. */
+  sheen: 'rgba(255,255,255,0.22)',
+  /**
+   * The home page's frosted pane, over a sharp photograph: milky, the way
+   * the settings cards read over their blurred picture. Android draws no
+   * real blur, so the frost has to be in the fill itself.
+   */
+  frost: 'rgba(250,246,238,0.62)',
+  /** The same for a small round button. */
+  frostStrong: 'rgba(250,246,238,0.78)',
+  /** Its edge and the light along its top. */
+  frostEdge: 'rgba(255,255,255,0.75)',
+  frostSheen: 'rgba(255,255,255,0.45)',
+  /** BlurView intensity. */
+  blur: 50,
+  /** BlurView tint: neither milky nor dark. */
+  tint: 'default' as const,
 }

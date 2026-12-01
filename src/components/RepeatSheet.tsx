@@ -167,7 +167,7 @@ function Choice({
         <Icon name={icon} size={17} color={active ? colors.primary : colors.textSecondary} />
         <View style={s.choiceText}>
           <Text style={[s.choiceTitle, { color: colors.textPrimary }]}>{title}</Text>
-          <Text style={[s.choiceHint, { color: colors.textSecondary }]} numberOfLines={1}>
+          <Text style={[s.choiceHint, { color: colors.textSecondary }]}>
             {hint}
           </Text>
         </View>

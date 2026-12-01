@@ -161,27 +161,61 @@ const s = StyleSheet.create({
   plusTxt: { fontSize: 18, fontWeight: '800' },
 })
 
-/** The count under the beads: big, with the goal under it. */
-export function BeadCount({ value, goal, done }: { value: string; goal: string; done: boolean }) {
-  const { colors } = useTokens()
+/**
+ * The one place the tasbih shows anything: the dhikr being said, and how many
+ * times so far — counting up — with the goal small beneath and a thin ring
+ * filling round as it nears it. Nothing else on the page repeats the number.
+ */
+export function BeadCount({ text, count, goal, done }: {
+  /** The dhikr, written inside the circle. */
+  text?: string
+  /** Said so far, counting up. */
+  count: number
+  goal: number
+  done: boolean
+}) {
+  const { colors, typography } = useTokens()
+  const SIZE = 236
+  const STROKE = 5
+  const r = (SIZE - STROKE) / 2
+  const circ = 2 * Math.PI * r
+  const p = goal > 0 ? Math.min(1, count / goal) : 0
+  const tint = done ? colors.success : colors.primary
   return (
-    <View style={[c.ring, { borderColor: done ? colors.success : colors.borderControl }]}>
-      <Text style={[c.num, { color: done ? colors.success : colors.textPrimary }]}>{value}</Text>
-      <Text style={[c.goal, { color: colors.textSecondary }]}>فاضل من {goal}</Text>
+    <View style={[c.ring, { width: SIZE, height: SIZE, borderRadius: SIZE / 2 }]}>
+      <Svg width={SIZE} height={SIZE} style={[StyleSheet.absoluteFill, { transform: [{ rotate: '-90deg' }] }]}>
+        <Circle cx={SIZE / 2} cy={SIZE / 2} r={r} stroke={colors.borderControl} strokeOpacity={0.35} strokeWidth={STROKE} fill="none" />
+        <Circle
+          cx={SIZE / 2} cy={SIZE / 2} r={r}
+          stroke={tint} strokeWidth={STROKE} fill="none" strokeLinecap="round"
+          strokeDasharray={`${circ} ${circ}`}
+          strokeDashoffset={circ * (1 - p)}
+        />
+      </Svg>
+      {text ? (
+        <Text
+          style={[c.text, { color: colors.textPrimary, fontFamily: typography.arabicBookBold }]}
+          adjustsFontSizeToFit
+          minimumFontScale={0.6}
+        >
+          {text}
+        </Text>
+      ) : null}
+      <Text style={[c.num, { color: done ? colors.success : colors.textPrimary }]}>{toArabicDigits(count)}</Text>
+      <Text style={[c.goal, { color: done ? colors.success : colors.textSecondary }]}>
+        {done ? 'تمّ — تقبّل الله' : `من ${toArabicDigits(goal)}`}
+      </Text>
     </View>
   )
 }
 
+function toArabicDigits(n: number) {
+  return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
+}
+
 const c = StyleSheet.create({
-  ring: {
-    width: 128,
-    height: 128,
-    borderRadius: 64,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'center',
-  },
-  num: { fontSize: 44, fontWeight: '800', lineHeight: 52 },
-  goal: { fontSize: 13, fontWeight: '600' },
+  ring: { alignItems: 'center', justifyContent: 'center', alignSelf: 'center', paddingHorizontal: 30 },
+  text: { fontSize: 22, lineHeight: 36, textAlign: 'center', writingDirection: 'rtl' },
+  num: { fontSize: 50, fontWeight: '800', lineHeight: 58, marginTop: 2 },
+  goal: { fontSize: 13, fontWeight: '700' },
 })

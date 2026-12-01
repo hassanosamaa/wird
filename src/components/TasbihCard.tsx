@@ -90,7 +90,6 @@ export function TasbihCard() {
                 s.dhikr,
                 { color: colors.textPrimary, fontFamily: typography.arabicQuran },
               ]}
-              numberOfLines={1}
             >
               {active.text}
             </Text>

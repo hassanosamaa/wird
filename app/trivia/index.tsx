@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { Icon } from '@/components/Icons'
 import {
-  EMBER, EmberScreen, EmberCard, EmberChip, EmberButton, EmberArc,
+  EMBER, EmberScreen, EmberCard, EmberChip, EmberButton, EmberArc, emberSheet,
 } from '@/components/EmberTheme'
 import { LADDER_LENGTH, SAFE_LEVELS, RANKS } from '@/trivia'
 import { useTrivia } from '@/store/trivia'
@@ -85,7 +85,7 @@ export default function TriviaHomeScreen() {
                     },
                   ]}
                 >
-                  <Text style={[s.rungTxt, { color: reached ? '#140E0A' : EMBER.muted }]}>{toArabicNum(i + 1)}</Text>
+                  <Text style={[s.rungTxt, { color: reached ? EMBER.onGold : EMBER.muted }]}>{toArabicNum(i + 1)}</Text>
                 </View>
               )
             })}
@@ -115,13 +115,13 @@ function Legend({ color, label, ring = false }: { color: string; label: string; 
   )
 }
 
-const s = StyleSheet.create({
+const s = emberSheet((E) => StyleSheet.create({
   body: { paddingHorizontal: 18, paddingBottom: 160, gap: 14 },
 
   hero: { alignItems: 'center', paddingTop: 10, paddingBottom: 14 },
   heroBadge: {
     width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: E.wash2, borderWidth: 1, borderColor: E.border,
     marginBottom: 18,
   },
   kicker: { fontSize: 12.5, fontWeight: '600' },
@@ -141,7 +141,7 @@ const s = StyleSheet.create({
   ladderHead: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 },
   ladderIcon: {
     width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: E.wash,
   },
   ladderTitle: { fontSize: 15, fontWeight: '700' },
   rungs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -154,4 +154,4 @@ const s = StyleSheet.create({
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendSwatch: { width: 16, height: 10, borderRadius: 5 },
   legendTxt: { fontSize: 11.5 },
-})
+}))

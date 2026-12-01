@@ -1,8 +1,15 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import { ALL_TOPICS, type AyahTopic } from '@/data/themedAyahs'
 
 export type ReminderKind = 'salawat' | 'adhan' | 'qiyam' | 'azkar'
+
+/**
+ * What a volume is kept for: any reminder, the dawn adhan on its own, the
+ * morning recitation and the ayah notifications' recitation.
+ */
+export type VolumeKey = ReminderKind | 'fajr' | 'morning' | 'ayah'
 
 export interface ReminderSetting {
   enabled: boolean
@@ -34,6 +41,12 @@ interface RemindersStore {
   /** The minute, when the time is the reader's own. */
   qiyamMinute: number
   /**
+   * How loud each reminder rings, as a share of the phone's alarm volume
+   * (0.25–1), for qiyam, the adhkar and the salawat. The adhan always rings
+   * at the loudest. Missing means: qiyam at the loudest, the others at half.
+   */
+  volume: Partial<Record<VolumeKey, number>>
+  /**
    * How many times the qiyam alarm rings again after the first, a minute
    * apart, until it is told that the sleeper is awake.
    *
@@ -59,7 +72,12 @@ interface RemindersStore {
    * empty sound picker in the settings for it.
    */
   ayahEnabled: boolean
+  /** The hour, when it comes once a day. */
   ayahHour: number
+  /** «آيات في يومك»: how many a day (1–5), spread through the day. */
+  ayahPerDay: number
+  /** Which topics they are drawn from; never empty. */
+  ayahTopics: AyahTopic[]
   /**
    * Which recording each one plays, by its id in `src/sounds.ts`.
    *
@@ -73,10 +91,17 @@ interface RemindersStore {
   setQiyamHour: (hour: number) => void
   setQiyamMinute: (minute: number) => void
   setQiyamMode: (mode: 'lastThird' | 'fixed') => void
+  setVolume: (key: VolumeKey, share: number) => void
   setQiyamRepeats: (times: number) => void
   setPreAdhanMinutes: (minutes: number) => void
   setAyahEnabled: (on: boolean) => void
   setAyahHour: (hour: number) => void
+  setAyahPerDay: (times: number) => void
+  /** Adds or removes a topic, keeping at least one. */
+  toggleAyahTopic: (topic: AyahTopic) => void
+  /** The dawn adhan silenced on its own, the other four still calling. */
+  fajrOff: boolean
+  setFajrOff: (off: boolean) => void
 }
 
 /**
@@ -97,11 +122,16 @@ export const useReminders = create<RemindersStore>()(
       qiyamMode: 'lastThird',
       qiyamHour: 3,
       qiyamMinute: 30,
+      volume: {},
       qiyamRepeats: 5,
       preAdhanMinutes: 5,
       ayahEnabled: false,
       ayahHour: 7,
+      ayahPerDay: 1,
+      ayahTopics: ALL_TOPICS,
       sound: {},
+      fajrOff: false,
+      setFajrOff: (fajrOff) => set({ fajrOff }),
 
       set: (kind, next) =>
         set((s) => ({ [kind]: { ...s[kind], ...next } }) as Partial<RemindersStore>),
@@ -121,6 +151,9 @@ export const useReminders = create<RemindersStore>()(
 
       setQiyamMode: (qiyamMode) => set({ qiyamMode }),
 
+      setVolume: (key, share) =>
+        set((s) => ({ volume: { ...s.volume, [key]: Math.max(MIN_LEVEL, Math.min(1, share)) } })),
+
       // Nine is the ceiling because the whole series has to stay inside the
       // range of ids `cancelAll` sweeps — see QIYAM_NIGHTS in reminders.ts.
       setQiyamRepeats: (qiyamRepeats) =>
@@ -130,6 +163,18 @@ export const useReminders = create<RemindersStore>()(
 
       setAyahHour: (ayahHour) =>
         set({ ayahHour: ((Math.round(ayahHour) % 24) + 24) % 24 }),
+
+      setAyahPerDay: (ayahPerDay) =>
+        set({ ayahPerDay: Math.max(1, Math.min(5, Math.round(ayahPerDay))) }),
+
+      toggleAyahTopic: (topic) =>
+        set((s) => {
+          const has = s.ayahTopics.includes(topic)
+          if (has && s.ayahTopics.length <= 1) return {}
+          const next = has ? s.ayahTopics.filter((t) => t !== topic) : [...s.ayahTopics, topic]
+          // Kept in the chips' order, so the rotation does not depend on the taps.
+          return { ayahTopics: ALL_TOPICS.filter((t) => next.includes(t)) }
+        }),
     }),
     {
       name: 'islamic-reminders',
@@ -137,3 +182,14 @@ export const useReminders = create<RemindersStore>()(
     }
   )
 )
+
+/** The quietest a reminder can be set to ring, as a share of the alarm volume. */
+export const MIN_LEVEL = 0.1
+
+/** The level a reminder rings at (see `volume`). */
+export function volumeOf(key: VolumeKey, volume: Partial<Record<VolumeKey, number>> | undefined): number {
+  const v = volume?.[key]
+  if (v != null) return v
+  if (key === 'morning' || key === 'ayah') return 0.6
+  return key === 'qiyam' || key === 'adhan' || key === 'fajr' ? 1 : 0.5
+}

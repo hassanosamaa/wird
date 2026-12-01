@@ -1,4 +1,7 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
+import { useLocalSearchParams } from 'expo-router'
+import { useNoteAdhkar, openingWords } from '@/store/lastAdhkar'
+import { useResumeAt } from '@/hooks/useResumeAt'
 import { StyleSheet, Text, View } from 'react-native'
 import { SUNNAH_DUAS, DUA_NOTES } from '@/sunnahDuas'
 import { useUnlocks, useLap } from '@/store/unlocks'
@@ -11,7 +14,7 @@ import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 
 const KEY = 'sunnah-duas'
-const COVER = require('../../assets/bgSounds/azkarDuasBg.jpg')
+const COVER = require('../../assets/duas-cover.jpg')
 
 function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
@@ -29,6 +32,20 @@ export default function SunnahDuasScreen() {
   const toggle = useDaily((s) => s.toggle)
 
   useEffect(() => { ensureStarted(KEY) }, [ensureStarted])
+
+  // The dua in view, written down for «تابع»; opened from there, straight to it.
+  const { at } = useLocalSearchParams<{ at?: string }>()
+  const { listRef, onScrollToIndexFailed } = useResumeAt<(typeof SUNNAH_DUAS)[number]>(at != null ? Number(at) : null, true)
+  const [inView, setInView] = useState<number | null>(null)
+  const onViewable = useRef(({ viewableItems }: { viewableItems: { index?: number | null }[] }) => {
+    const first = viewableItems.find((v) => v.index != null)
+    if (first?.index != null) setInView(first.index)
+  }).current
+  useNoteAdhkar(
+    inView != null && SUNNAH_DUAS[inView]
+      ? { kind: 'duas', kicker: 'أدعية من السنة', title: openingWords(SUNNAH_DUAS[inView].text), route: `/sunnah-duas?at=${inView}` }
+      : null,
+  )
 
   const size = typography.quranDefault * 0.82
   const textStyle = {
@@ -51,6 +68,10 @@ export default function SunnahDuasScreen() {
         contentContainerStyle={s.list}
         showsVerticalScrollIndicator={false}
         initialNumToRender={8}
+        listRef={listRef}
+        onScrollToIndexFailed={onScrollToIndexFailed}
+        onViewableItemsChanged={onViewable}
+        viewabilityConfig={{ itemVisiblePercentThreshold: 60 }}
         ListHeaderComponent={
           <View style={s.headerGap}>
           {today ? (

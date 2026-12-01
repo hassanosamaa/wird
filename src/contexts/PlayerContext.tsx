@@ -18,6 +18,8 @@ import { Image } from 'react-native'
 import { artFor } from '@/soundArt'
 import type { AudioItem } from '@/data'
 import { useDownloads } from '@/store/downloads'
+import { isOnline } from '@/hooks/useOnline'
+import { showAlert } from '@/components/AppAlert'
 import { useLastListen } from '@/store/lastListen'
 import { downloadAudio, deleteAudio, deleteAudioAt, type DownloadHandle } from '@/services/offlineAudio'
 
@@ -302,6 +304,26 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       // offline.
       const local = item.asset == null ? getDownloadedUri(item.slug) : null
       const source = item.asset ?? local ?? item.url
+
+      // From the internet with none to be had: say so and put the player
+      // away, rather than leave a play button that does nothing. Asked
+      // alongside the loading, so a good connection waits for nothing.
+      if (item.asset == null && !local) {
+        void isOnline().then((ok) => {
+          if (ok || generation !== playGenerationRef.current) return
+          playGenerationRef.current++
+          teardownPlayer()
+          setCurrent(null)
+          setQueue([])
+          setPlaying(false)
+          showAlert(
+            'مفيش إنترنت',
+            item.duration === 'مباشر'
+              ? 'البث المباشر محتاج نت عشان يشتغل. اتأكد إن الواي فاي أو البيانات شغّالة وجرّب تاني.'
+              : 'الصوت ده محتاج نت عشان يشتغل. اتأكد إن الواي فاي أو البيانات شغّالة، أو حمّله وانت معاك نت عشان تسمعه بعد كده من غير نت.',
+          )
+        })
+      }
 
       const player = createAudioPlayer(
         item.asset != null ? source : { uri: source as string },

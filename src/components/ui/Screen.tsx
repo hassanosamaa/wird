@@ -1,8 +1,7 @@
 import React from 'react'
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
+import { Dimensions, Image, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { GeometricBackground } from '@/components/GeometricBackground'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 
@@ -10,7 +9,7 @@ type PatternVariant = 'star8' | 'arabesque' | 'grid'
 
 interface ScreenProps {
   children: React.ReactNode
-  /** Geometric pattern layer; `false` disables it. */
+  /** The ground picture layer; `false` disables it. (Named for the pattern it replaced.) */
   pattern?: PatternVariant | false
   /** Pad the top by the safe-area inset (default: true). */
   safeTop?: boolean
@@ -27,8 +26,8 @@ interface ScreenProps {
 }
 
 /**
- * The page shell every screen sits in: themed gradient ground, a faint
- * geometric pattern and safe-area handling.
+ * The page shell every screen sits in: themed gradient ground, the app's
+ * ground picture (bgStart.jpg, veiled) and safe-area handling.
  *
  * Replaces the hardcoded `['#EAF4F2','#F2EDE5','#F5EDEA']` gradients that
  * previously locked every screen to the light palette.
@@ -44,11 +43,6 @@ export function Screen({
   const { colors, isDark } = useTokens()
   const insets = useSafeAreaInsets()
 
-  // Keep the pattern at 3–5% so it reads as texture, never as content.
-  const patternColor = alpha(
-    isDark ? colors.primary : colors.secondary,
-    isDark ? 0.07 : 0.055,
-  )
 
   return (
     <LinearGradient
@@ -57,8 +51,19 @@ export function Screen({
       style={s.fill}
     >
       {backdrop}
+      {/* The app's ground picture (the Kaaba door) where the page has none of
+          its own — in place of the old geometric pattern. Veiled in the
+          page's own colour so text holds on it: lightly in the dark look,
+          heavily in the light one, where it is only a faint presence. */}
       {pattern ? (
-        <GeometricBackground color={patternColor} variant={pattern} tileSize={76} />
+        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          <Image
+            source={GROUND}
+            style={{ position: 'absolute', top: 0, left: 0, width: SCREEN.width, height: SCREEN.height }}
+            resizeMode="cover"
+          />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: alpha(colors.bgFrom, isDark ? 0.55 : 0.86) }]} />
+        </View>
       ) : null}
       <View
         style={[
@@ -72,6 +77,10 @@ export function Screen({
     </LinearGradient>
   )
 }
+
+/** The ground picture, and the whole screen it is sized to (Android keeps a filled picture's own shape). */
+const GROUND = require('../../../assets/bgStart.jpg')
+const SCREEN = Dimensions.get('screen')
 
 const s = StyleSheet.create({
   fill: { flex: 1 },

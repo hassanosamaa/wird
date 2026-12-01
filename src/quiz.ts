@@ -1,4 +1,9 @@
-import type { QuranJuzAyah } from '@/quranApi'
+import {
+  getJuzAyahs, getQuranSurah, stripLeadingBismillah, juzOfQuarter,
+  type QuranJuzAyah,
+} from '@/quranApi'
+import { SURAH_NAMES } from '@/api'
+import QUARTER_STARTS from '@/data/quarterStarts.json'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // What is being tested, and over what
@@ -49,6 +54,9 @@ export interface QuizQuestion {
   answer: string | null
   /** A line under the answer — the rule's description, the reference. */
   note: string | null
+  /** For the words test: the verse's words and which of them are blanked. */
+  words?: string[]
+  hidden?: number[]
 }
 
 /** Mulberry32: a small seeded generator, so a test can be repeated exactly. */
@@ -137,6 +145,8 @@ function wordQuestions(ayahs: QuranJuzAyah[], seed: number): QuizQuestion[] {
       masked: null,
       answer: words.join(' '),
       note: place(ayah),
+      words,
+      hidden: [...taken].sort((x, y) => x - y),
     })
   }
   return out
@@ -279,4 +289,82 @@ export function narrow(
   }
   const quarter = (hizb - 1) * 4 + rub
   return ayahs.filter((a) => a.hizbQuarter === quarter)
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Ranges, worked out from the bundled quarter boundaries
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** [surah, ayah] where each of the 240 quarters begins. */
+const QS = QUARTER_STARTS as [number, number][]
+type Pos = [number, number]
+const before = (a: Pos, b: Pos) => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1])
+
+/** The first and last quarter (1-240, inclusive) of what was chosen. */
+export function quarterSpan(scope: QuizScope, juz: number, hizb: number, rub: number): [number, number] {
+  if (scope === 'juz') return [(juz - 1) * 8 + 1, juz * 8]
+  if (scope === 'hizb') return [(hizb - 1) * 4 + 1, hizb * 4]
+  const q = (hizb - 1) * 4 + rub
+  return [q, q]
+}
+
+/** The quarters a surah has verses in — known with no network at all. */
+export function quartersOfSurah(surahId: number): number[] {
+  const out: number[] = []
+  for (let q = 1; q <= QS.length; q++) {
+    const start = QS[q - 1]
+    const next = QS[q] as Pos | undefined
+    if (start[0] > surahId) break
+    if (!next || before([surahId, 1], next)) out.push(q)
+  }
+  return out
+}
+
+/**
+ * Every verse of a juz, hizb or quarter, in order.
+ *
+ * The juz is asked for first (one request, or the full download). When that
+ * fails — no connection and never fetched — the range is put together from
+ * its surahs instead, which the mushaf caches as it is read. `partial` says
+ * some of those surahs could not be had, so only part of the range is there.
+ */
+export async function loadRange(
+  scope: QuizScope, juz: number, hizb: number, rub: number,
+): Promise<{ ayahs: QuranJuzAyah[]; partial: boolean }> {
+  const [from, to] = quarterSpan(scope, juz, hizb, rub)
+  const start = QS[from - 1]
+  const end = QS[to] as Pos | undefined
+  const inRange = (a: QuranJuzAyah) => {
+    const p: Pos = [a.surahNumber, a.numberInSurah]
+    return !before(p, start) && (!end || before(p, end))
+  }
+  // The juz edition glues the Bismillah onto each surah's first verse.
+  const tidy = (a: QuranJuzAyah): QuranJuzAyah =>
+    a.numberInSurah === 1 && a.surahNumber !== 1 && a.surahNumber !== 9
+      ? { ...a, text: stripLeadingBismillah(a.text) }
+      : a
+
+  try {
+    const all = await getJuzAyahs(juzOfQuarter(from))
+    const got = all.filter(inRange).map(tidy)
+    if (got.length) return { ayahs: got, partial: false }
+  } catch { /* try the surahs below */ }
+
+  const last = end ? (end[1] === 1 ? end[0] - 1 : end[0]) : 114
+  const ids: number[] = []
+  for (let id = start[0]; id <= last; id++) ids.push(id)
+
+  const results = await Promise.allSettled(ids.map((id) => getQuranSurah(id)))
+  const ayahs: QuranJuzAyah[] = []
+  let partial = false
+  results.forEach((r, i) => {
+    if (r.status !== 'fulfilled') { partial = true; return }
+    const id = ids[i]
+    for (const a of r.value.ayahs) {
+      const item: QuranJuzAyah = { ...a, surahNumber: id, surahName: SURAH_NAMES[id] ?? '' }
+      if (inRange(item)) ayahs.push(tidy(item))
+    }
+  })
+  if (!ayahs.length) throw new Error('offline')
+  return { ayahs, partial }
 }

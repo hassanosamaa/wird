@@ -1,11 +1,15 @@
 import { Platform } from 'react-native'
-import { getPrayerMonth, getPrayerTimes, type PrayerTimings } from '@/api'
+import { getPrayerMonth, getPrayerTimes, SURAH_NAMES, type PrayerTimings } from '@/api'
+import { useMorningRecitation } from '@/store/morningRecitation'
+import { savedRecitation } from '@/services/morningRecitation'
 import { AdhanAlarm } from '../modules/adhan-alarm'
 import { usePrayerSettings } from '@/store/prayer'
-import { useReminders, type ReminderKind } from '@/store/reminders'
+import { useReminders, volumeOf, type ReminderKind, type VolumeKey } from '@/store/reminders'
 import { ensureNotificationPermission, loadNotifications } from '@/notifications'
 import { REMINDER_SOUNDS, soundFile, soundFor } from '@/sounds'
-import { verseOfDay } from '@/reflect'
+import { THEMED_AYAHS, AYAH_TOPICS, type AyahTopic, type ThemedAyah } from '@/data/themedAyahs'
+import { ensureAyah } from '@/services/ayahAudio'
+import { useAyahAudio } from '@/store/ayahAudio'
 import { PRAYERS } from '@/prayers'
 
 /** expo-notifications itself, once it has been found. */
@@ -18,7 +22,7 @@ const PREPARE_CHANNEL = 'adhan-prepare'
 const LEGACY_QIYAM_RINGS = 15
 const LEGACY_QIYAM_NIGHTS = 7
 
-/** The day's ayah, which is not one of them either. */
+/** «آيات في يومك», which is not one of them either. */
 const AYAH_CHANNEL = 'ayah-of-day'
 
 const CHANNEL_NAME: Record<ReminderKind, string> = {
@@ -59,10 +63,10 @@ function channelId(kind: ReminderKind, sound: string): string {
  * setting. On a phone that already has the old one, the old one is what would
  * go on playing, at the old volume.
  */
-const SOUND_GENERATION = 'alarm4'
+const SOUND_GENERATION = 'alarm5'
 
 /** Every generation before this one, oldest first. '' is before they existed. */
-const PAST_GENERATIONS = ['', 'full', 'alarm', 'alarm2', 'alarm3', 'ring1']
+const PAST_GENERATIONS = ['', 'full', 'alarm', 'alarm2', 'alarm3', 'ring1', 'alarm4']
 
 /** The channels left behind by earlier versions of the app. */
 function oldChannelIds(kind: ReminderKind): string[] {
@@ -253,7 +257,8 @@ async function bookAll(): Promise<boolean> {
   const state = useReminders.getState()
   const anyOn =
     state.salawat.enabled || state.adhan.enabled ||
-    state.qiyam.enabled || state.azkar.enabled
+    state.qiyam.enabled || state.azkar.enabled ||
+    state.ayahEnabled || useMorningRecitation.getState().enabled
 
   // Clearing ours and booking nothing is the whole job when all are off.
   await cancelAll()
@@ -290,27 +295,37 @@ async function bookAll(): Promise<boolean> {
   }
 
   try {
+    // With the alarm service they ring on the alarm volume at the reader's
+    // level (bookNativeRepeating); without it, as ordinary notifications.
     if (state.salawat.enabled) {
-      await ensureChannel('salawat')
       const times = spreadOverDay(state.salawat.perDay)
-      for (let i = 0; i < times.length; i++) {
-        await daily(
-          'salawat', i, times[i].hour, times[i].minute,
-          'الصلاة على النبي ﷺ',
-          SALAWAT[i % SALAWAT.length],
-        )
+      if (AdhanAlarm && nativeLevels()) {
+        bookNativeRepeating('salawat', times, 'الصلاة على النبي ﷺ', SALAWAT)
+      } else {
+        await ensureChannel('salawat')
+        for (let i = 0; i < times.length; i++) {
+          await daily(
+            'salawat', i, times[i].hour, times[i].minute,
+            'الصلاة على النبي ﷺ',
+            SALAWAT[i % SALAWAT.length],
+          )
+        }
       }
     }
 
     if (state.azkar.enabled) {
-      await ensureChannel('azkar')
       const times = spreadOverDay(state.azkar.perDay)
-      for (let i = 0; i < times.length; i++) {
-        await daily(
-          'azkar', i, times[i].hour, times[i].minute,
-          'ذِكر',
-          AZKAR[i % AZKAR.length],
-        )
+      if (AdhanAlarm && nativeLevels()) {
+        bookNativeRepeating('azkar', times, 'ذِكر', AZKAR)
+      } else {
+        await ensureChannel('azkar')
+        for (let i = 0; i < times.length; i++) {
+          await daily(
+            'azkar', i, times[i].hour, times[i].minute,
+            'ذِكر',
+            AZKAR[i % AZKAR.length],
+          )
+        }
       }
     }
 
@@ -351,6 +366,8 @@ async function bookAll(): Promise<boolean> {
       for (let i = 0; i < PRAYERS.length; i++) {
         const at = parseTime(timings[PRAYERS[i].key])
         if (!at) continue
+        // The dawn adhan, when it has been turned off on its own.
+        if (PRAYERS[i].key === 'Fajr' && useReminders.getState().fajrOff) continue
 
         if (warn > 0) {
           const early = minutesBefore(at, warn)
@@ -431,51 +448,11 @@ async function bookAll(): Promise<boolean> {
       }
     }
 
-    /*
-     * آية اليوم.
-     *
-     * On its own channel with the system's own sound: it is a verse to read,
-     * not a call, and borrowing the muezzin for it would teach the reader to
-     * stop hearing him.
-     *
-     * The verse is chosen from the date, so the one booked tonight is the one
-     * that will be true tomorrow morning — the same verse the app shows on
-     * screen that day, with no server and no stored state behind it.
-     */
-    if (state.ayahEnabled) {
-      if (Platform.OS === 'android') {
-        await Notifications.setNotificationChannelAsync(AYAH_CHANNEL, {
-          name: 'آية اليوم',
-          importance: Notifications.AndroidImportance.DEFAULT,
-          vibrationPattern: [0, 120],
-        })
-      }
+    // «آيات في يومك»: verses by topic, a few times a day, a week ahead.
+    // A failure here must not cost the morning recitation booked after it.
+    if (state.ayahEnabled) await bookAyahs().catch(() => {})
 
-      const at = new Date()
-      at.setDate(at.getDate() + 1)
-      const verse = verseOfDay(at)
-
-      if (verse) {
-        await Notifications.scheduleNotificationAsync({
-          identifier: 'ayah-of-day',
-          content: {
-            title: `آية اليوم · ${verse.surahName}`,
-            // Long verses are cut for the shade with an ellipsis; the whole
-            // ayah is one tap away in the mushaf.
-            body: verse.text.length > 220
-              ? verse.text.slice(0, 220).trimEnd() + '…'
-              : verse.text,
-            sound: true,
-          },
-          trigger: {
-            type: Notifications.SchedulableTriggerInputTypes.DAILY,
-            hour: state.ayahHour,
-            minute: 0,
-            channelId: Platform.OS === 'android' ? AYAH_CHANNEL : undefined,
-          },
-        })
-      }
-    }
+    await bookMorningRecitation()
 
     return true
   } catch {
@@ -491,11 +468,39 @@ async function bookAll(): Promise<boolean> {
  * the volume, the vibration and whether the phone is on silent are the
  * system's business, and a sound played in-app answers none of it.
  */
-export async function previewReminder(kind: ReminderKind): Promise<boolean> {
+/** The sample's own stop, so a new one cuts the last rather than both playing. */
+let previewStop: ReturnType<typeof setTimeout> | null = null
+
+/**
+ * A few seconds of a reminder's sound at its chosen level — for the volume
+ * bars, where the point is to hear the loudness, not the whole adhan.
+ */
+export function previewLevel(kind: PreviewKind, key: VolumeKey = kind): void {
+  if (previewStop) clearTimeout(previewStop)
+  try { AdhanAlarm?.stop() } catch { /* nothing playing */ }
+  // A beat for the old one to let go of the alarm volume before the new one sets it.
+  setTimeout(() => {
+    if (kind === 'morning') previewMorningRecitation()
+    else if (kind === 'ayah') void previewAyah()
+    else void previewReminder(kind, key)
+  }, 250)
+  previewStop = setTimeout(() => {
+    previewStop = null
+    try { AdhanAlarm?.stop() } catch { /* already done */ }
+  }, 8000)
+}
+
+export async function previewReminder(kind: ReminderKind, key: VolumeKey = kind): Promise<boolean> {
   // The adhan and qiyam are played by the alarm service; try them the same way.
   if (AdhanAlarm && callsOut(kind)) {
     const sound = chosenSound(kind)
-    return AdhanAlarm.playNow(sound, CHANNEL_NAME[kind], soundFor(kind, sound).label)
+    // The qiyam is tried at the level it will ring at.
+    // Tried at the level it will ring at — the adhan's, or Fajr's.
+    return AdhanAlarm.playNow(alarmSound(kind, key), CHANNEL_NAME[kind], soundFor(kind, sound).label)
+  }
+  // The adhkar and salawat too, when they ring through the alarm service.
+  if (AdhanAlarm && nativeLevels() && (kind === 'salawat' || kind === 'azkar')) {
+    return AdhanAlarm.playNow(alarmSound(kind), CHANNEL_NAME[kind], soundFor(kind, chosenSound(kind)).label)
   }
 
   const Notifications = loadNotifications()
@@ -568,7 +573,9 @@ async function timingsAhead(place: Place, days: number): Promise<Record<string, 
 async function bookNativeAdhan(today: PrayerTimings, place: Place): Promise<void> {
   if (!AdhanAlarm) return
   const ahead = await timingsAhead(place, AHEAD_DAYS)
-  const sound = chosenSound('adhan')
+  // Fajr has a level of its own: it comes in the quiet of the night.
+  const sound = alarmSound('adhan')
+  const fajrSound = alarmSound('adhan', 'fajr')
   const now = Date.now()
   for (let d = 0; d < AHEAD_DAYS; d++) {
     const day = addDays(new Date(), d)
@@ -576,10 +583,11 @@ async function bookNativeAdhan(today: PrayerTimings, place: Place): Promise<void
     for (let i = 0; i < PRAYERS.length; i++) {
       const t = parseTime(timings[PRAYERS[i].key])
       if (!t) continue
+      if (PRAYERS[i].key === 'Fajr' && useReminders.getState().fajrOff) continue
       const at = atTime(day, t)
       if (at <= now) continue
       AdhanAlarm.schedule(
-        `adhan-${d}-${i}`, at, sound,
+        `adhan-${d}-${i}`, at, PRAYERS[i].key === 'Fajr' ? fajrSound : sound,
         `حان الآن موعد صلاة ${PRAYERS[i].label}`,
         'حيّ على الصلاة، حيّ على الفلاح',
       )
@@ -593,7 +601,7 @@ async function bookNativeQiyam(
   if (!AdhanAlarm) return
   const state = useReminders.getState()
   const ahead = state.qiyamMode === 'fixed' ? {} : await timingsAhead(place, AHEAD_DAYS)
-  const sound = chosenSound('qiyam')
+  const sound = qiyamAlarmSound()
   const now = Date.now()
   // Night n runs from the evening of day n-1 into the morning of day n.
   for (let d = 0; d <= AHEAD_DAYS; d++) {
@@ -606,6 +614,320 @@ async function bookNativeQiyam(
     const at = atTime(t.hour >= 12 ? evening : morning, t)
     if (at <= now) continue
     AdhanAlarm.schedule(`qiyam-${d}`, at, sound, 'قيام الليل', body)
+  }
+}
+
+/**
+ * «ورد الصبح»: al-Banna every morning at the reader's hour, from the file
+ * they downloaded, played to its end by the alarm service — on the alarm
+ * stream at its own level from build 16, quietly on the media stream before
+ * that (see AdhanService.playFile and `fileAlarmSound`). Booked a week ahead like
+ * the adhan, and booked again whenever the app opens.
+ *
+ * Nothing is booked until the surah is on the phone: a morning with no
+ * connection would otherwise be a silent alarm. Without the native module
+ * (iOS, Expo Go) it is a plain notification that opens the app.
+ */
+async function bookMorningRecitation(): Promise<void> {
+  const m = useMorningRecitation.getState()
+  if (!m.enabled) return
+  const file = savedRecitation(m.style, m.surah)
+  if (!file) return
+  const surahName = SURAH_NAMES[m.surah] ?? ''
+  const title = 'ورد الصبح'
+  const body = `سورة ${surahName} · الشيخ محمود علي البنا`
+
+  if (AdhanAlarm) {
+    const now = Date.now()
+    const sound = fileAlarmSound(file, 'morning')
+    for (let d = 0; d <= AHEAD_DAYS; d++) {
+      const at = atTime(addDays(new Date(), d), { hour: m.hour, minute: m.minute })
+      if (at <= now) continue
+      // «soft-»: any button on the phone stops it, like the light reminders.
+      // The ids of earlier versions («morning-<d>») go with the native
+      // cancelAll, which clears every alarm the module holds.
+      AdhanAlarm.schedule(`soft-morning-${d}`, at, sound, title, body)
+    }
+    return
+  }
+
+  const Notifications = loadNotifications()
+  if (!Notifications) return
+  await Notifications.scheduleNotificationAsync({
+    identifier: 'morning-recitation',
+    content: { title, body: `${body} — افتح التطبيق للاستماع`, sound: true },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.DAILY,
+      hour: m.hour,
+      minute: m.minute,
+    },
+  })
+}
+
+/** Plays the morning recitation now, the way the alarm will — to try it. */
+export function previewMorningRecitation(): boolean {
+  const m = useMorningRecitation.getState()
+  const file = savedRecitation(m.style, m.surah)
+  if (!file || !AdhanAlarm) return false
+  return AdhanAlarm.playNow(fileAlarmSound(file, 'morning'), 'ورد الصبح', `سورة ${SURAH_NAMES[m.surah] ?? ''}`)
+}
+
+/** Stops whatever the alarm service is playing. */
+export function stopMorningRecitation(): void {
+  try { AdhanAlarm?.stop() } catch { /* nothing playing */ }
+}
+
+/**
+ * The qiyam sound as the alarm service takes it: the recording, and how loud
+ * — «qiyam_alarm@0.5» rings at half the alarm volume. A build from before the
+ * level existed would look the name up with the «@…» on it and find nothing,
+ * so it is only added when the reader actually lowered it.
+ */
+function qiyamAlarmSound(): string {
+  return alarmSound('qiyam')
+}
+
+/**
+ * Whether the installed build's alarm service understands a level in the
+ * sound's name («qiyam@0.50»). It arrived with versionCode 11; an older APK
+ * that gets this code as an over-the-air update would look the name up with
+ * the «@…» on it, find nothing, and ring silently. Unknown means no.
+ */
+export function nativeLevels(): boolean {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const app = require('expo-application') as { nativeBuildVersion?: string | null }
+    return Number(app.nativeBuildVersion ?? 0) >= 11
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Any reminder's sound for the alarm service, with its level when below the
+ * loudest. `key` picks whose level: the dawn adhan keeps one of its own.
+ */
+function alarmSound(kind: ReminderKind, key: VolumeKey = kind): string {
+  const sound = chosenSound(kind)
+  const v = volumeOf(key, useReminders.getState().volume)
+  return v < 1 && nativeLevels() ? `${sound}@${v.toFixed(2)}` : sound
+}
+
+/** What a volume line can try: a reminder's sound, or one of the two recitations. */
+export type PreviewKind = ReminderKind | 'morning' | 'ayah'
+
+/**
+ * Whether the installed build's alarm service plays a downloaded file at a
+ * level on the alarm stream («file:///…/067.mp3@0.60»). It arrived with
+ * versionCode 16; an older APK would take the «@…» as part of the path, fail
+ * to open it, and stay silent. Unknown means no.
+ */
+export function nativeAlarmFiles(): boolean {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const app = require('expo-application') as { nativeBuildVersion?: string | null }
+    return Number(app.nativeBuildVersion ?? 0) >= 16
+  } catch {
+    return false
+  }
+}
+
+/**
+ * A downloaded recitation as the alarm service takes it: the path, and from
+ * build 16 its level — which also moves it onto the alarm stream. Before
+ * that, the plain path: the old quiet play on the media stream.
+ */
+function fileAlarmSound(path: string, key: 'morning' | 'ayah'): string {
+  if (!nativeAlarmFiles()) return path
+  const v = volumeOf(key, useReminders.getState().volume)
+  return `${path}@${v.toFixed(2)}`
+}
+
+/*
+ * «آيات في يومك».
+ *
+ * A verse for a state of the heart — sadness, thanks, provision, fear,
+ * patience, repentance, du'a — a few times a day. The topics take turns, and
+ * each topic walks through its verses in a shuffled order, so the same one
+ * does not come back for days. Everything is worked out from the date, so a
+ * booking made tonight and one made tomorrow agree on what each slot says.
+ */
+
+/** The hours, by how many a day; one a day is at the reader's own hour. */
+const AYAH_HOURS: Record<number, number[]> = {
+  2: [9, 18],
+  3: [9, 14, 20],
+  4: [8, 12, 16, 20],
+  5: [8, 11, 14, 17, 20],
+}
+
+export function ayahHours(perDay: number, hour: number): number[] {
+  return perDay <= 1 ? [hour] : AYAH_HOURS[Math.min(5, perDay)] ?? [hour]
+}
+
+/** The ids the plain notifications are booked under: day × slot. */
+const AYAH_DAYS_MAX = 8
+const AYAH_SLOTS_MAX = 5
+
+/** A fixed shuffle of 0..n-1, different for each seed. */
+function shuffled(n: number, seed: number): number[] {
+  const out = Array.from({ length: n }, (_, i) => i)
+  let x = (seed * 2654435761) >>> 0 || 1
+  for (let i = n - 1; i > 0; i--) {
+    // xorshift32: enough to deal a deck, and the same on every phone.
+    x ^= x << 13; x >>>= 0
+    x ^= x >>> 17
+    x ^= x << 5; x >>>= 0
+    const j = x % (i + 1)
+    ;[out[i], out[j]] = [out[j], out[i]]
+  }
+  return out
+}
+
+/** The verse for the `seq`-th slot since the epoch, from the chosen topics. */
+export function ayahForSlot(seq: number, topics: AyahTopic[]): { topic: AyahTopic; verse: ThemedAyah } {
+  const list = topics.length ? topics : AYAH_TOPICS.map((t) => t.id)
+  const topic = list[seq % list.length]
+  const verses = THEMED_AYAHS[topic]
+  // How many times this topic has come up before: its place in its own walk.
+  const turn = Math.floor(seq / list.length)
+  const round = Math.floor(turn / verses.length)
+  const order = shuffled(verses.length, round * 31 + AYAH_TOPICS.findIndex((t) => t.id === topic) + 1)
+  return { topic, verse: verses[order[turn % verses.length]] }
+}
+
+function verseRef(v: ThemedAyah): string {
+  const name = SURAH_NAMES[v.s] ?? ''
+  return v.to
+    ? `سورة ${name} · الآيات ${toArabicNum(v.a)}–${toArabicNum(v.to)}`
+    : `سورة ${name} · آية ${toArabicNum(v.a)}`
+}
+
+function verseBody(v: ThemedAyah): string {
+  const text = v.text.length > 220 ? v.text.slice(0, 220).trimEnd() + ' …' : v.text
+  return `${text}\n${verseRef(v)}`
+}
+
+/** Days since the epoch, in local time. */
+function dayNumber(d: Date): number {
+  return Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 86_400_000)
+}
+
+/** Resolves to the value, or null once `ms` have passed. */
+function within<T>(p: Promise<T>, ms: number): Promise<T | null> {
+  return new Promise((resolve) => {
+    const t = setTimeout(() => resolve(null), ms)
+    p.then((v) => { clearTimeout(t); resolve(v) }, () => { clearTimeout(t); resolve(null) })
+  })
+}
+
+/**
+ * The reader's chosen reciter's file for a verse, fetching it when it is not
+ * on the phone yet. Null when it cannot be had now (offline, no storage) —
+ * then the slot is a plain notification.
+ */
+async function ayahFile(v: ThemedAyah): Promise<string | null> {
+  // The reciter is read from storage on launch; a booking made in the first
+  // moment waits for it rather than ringing in the default voice.
+  const p = useAyahAudio.persist
+  if (p && !p.hasHydrated()) {
+    await new Promise<void>((resolve) => {
+      const off = p.onFinishHydration(() => { off(); resolve() })
+      setTimeout(resolve, 2000)
+    })
+  }
+  const path = await within(ensureAyah(useAyahAudio.getState().voice, v.s, v.play ?? v.a), 10_000)
+  // A remote URL is what ensureAyah gives without storage; the alarm service plays files only.
+  return path && (path.startsWith('file:') || path.startsWith('/')) ? path : null
+}
+
+async function bookAyahs(): Promise<void> {
+  const state = useReminders.getState()
+  const hours = ayahHours(state.ayahPerDay ?? 1, state.ayahHour)
+  const topics = state.ayahTopics?.length ? state.ayahTopics : AYAH_TOPICS.map((t) => t.id)
+  const Notifications = loadNotifications()
+
+  if (Notifications && Platform.OS === 'android') {
+    await Notifications.setNotificationChannelAsync(AYAH_CHANNEL, {
+      name: 'آيات في يومك',
+      importance: Notifications.AndroidImportance.DEFAULT,
+      vibrationPattern: [0, 120],
+    })
+  }
+
+  // iOS holds 64 pending notifications in all; the ayahs keep to a few days there.
+  const days = Platform.OS === 'ios' ? 3 : AHEAD_DAYS
+  const now = Date.now()
+  // Once one download fails (no connection), the rest are not tried this round.
+  let canFetch = !!AdhanAlarm
+
+  for (let d = 0; d < days; d++) {
+    const day = addDays(new Date(), d)
+    for (let i = 0; i < hours.length; i++) {
+      const at = atTime(day, { hour: hours[i], minute: 0 })
+      if (at <= now) continue
+      const { topic, verse } = ayahForSlot(dayNumber(day) * hours.length + i, topics)
+      const title = AYAH_TOPICS.find((t) => t.id === topic)?.title ?? 'آية'
+      const body = verseBody(verse)
+
+      // Recited, through the alarm service, when the verse can be had as a file.
+      if (AdhanAlarm && canFetch) {
+        const file = await ayahFile(verse)
+        if (file) {
+          AdhanAlarm.schedule(`soft-ayah-${d}-${i}`, at, fileAlarmSound(file, 'ayah'), title, body)
+          continue
+        }
+        canFetch = false
+      }
+
+      if (!Notifications) continue
+      await Notifications.scheduleNotificationAsync({
+        identifier: `ayah-${d}-${i}`,
+        content: { title, body, sound: true },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: at,
+          channelId: Platform.OS === 'android' ? AYAH_CHANNEL : undefined,
+        },
+      })
+    }
+  }
+}
+
+/** A verse from the chosen topics in the chosen voice, at its level — to try. */
+async function previewAyah(): Promise<boolean> {
+  if (!AdhanAlarm) return false
+  const state = useReminders.getState()
+  const { topic, verse } = ayahForSlot(dayNumber(new Date()) * 7 + new Date().getHours(), state.ayahTopics ?? [])
+  const file = await ayahFile(verse)
+  if (!file) return false
+  const title = AYAH_TOPICS.find((t) => t.id === topic)?.title ?? 'آية'
+  return AdhanAlarm.playNow(fileAlarmSound(file, 'ayah'), title, verseRef(verse))
+}
+
+/**
+ * The adhkar and the salawat, several times a day, through the alarm
+ * service: on the alarm volume at the reader's level, a week ahead like the
+ * adhan. Their ids start «soft-» so the service books them as exact alarms
+ * without an alarm clock's icon in the status bar.
+ */
+function bookNativeRepeating(
+  kind: 'salawat' | 'azkar',
+  times: { hour: number; minute: number }[],
+  title: string,
+  bodies: string[],
+): void {
+  if (!AdhanAlarm) return
+  const sound = alarmSound(kind)
+  const now = Date.now()
+  let n = 0
+  for (let d = 0; d < AHEAD_DAYS; d++) {
+    const day = addDays(new Date(), d)
+    for (let i = 0; i < times.length; i++) {
+      const at = atTime(day, times[i])
+      if (at <= now) continue
+      AdhanAlarm.schedule(`soft-${kind}-${d}-${i}`, at, sound, title, bodies[n++ % bodies.length])
+    }
   }
 }
 
@@ -627,6 +949,23 @@ export async function cancelAll(): Promise<void> {
 
   try {
     await Notifications.cancelScheduledNotificationAsync('ayah-of-day')
+  } catch {
+    // Nothing booked under that id.
+  }
+
+  // «آيات في يومك» as plain notifications, day × slot.
+  for (let d = 0; d < AYAH_DAYS_MAX; d++) {
+    for (let i = 0; i < AYAH_SLOTS_MAX; i++) {
+      try {
+        await Notifications.cancelScheduledNotificationAsync(`ayah-${d}-${i}`)
+      } catch {
+        // Nothing booked under that id.
+      }
+    }
+  }
+
+  try {
+    await Notifications.cancelScheduledNotificationAsync('morning-recitation')
   } catch {
     // Nothing booked under that id.
   }

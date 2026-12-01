@@ -99,7 +99,7 @@ export const LEVEL_NOTE: Record<DailyLevel, string> = {
 export type DailyLink =
   | 'quran' | 'azkar' | 'tasbih' | 'prayer' | 'qiyam'
   | 'reflect' | 'hadith' | 'duas' | 'riyad' | 'names' | 'tafsir' | 'memorize' | 'mybook'
-  | 'rawatib'
+  | 'rawatib' | 'seerah'
 
 export interface DailyTask {
   id: string
@@ -236,7 +236,7 @@ export const SUGGESTIONS: Suggestion[] = [
     key: 'istighfar',
     label: 'أستغفر الله',
     kind: 'count',
-    target: 100,
+    target: 99,
     icon: 'astaghfirullah',
     link: 'tasbih',
     linkArg: 'istighfar',
@@ -247,7 +247,7 @@ export const SUGGESTIONS: Suggestion[] = [
     key: 'salawat',
     label: 'الصلاة على النبي ﷺ',
     kind: 'count',
-    target: 100,
+    target: 99,
     icon: 'salawat',
     link: 'tasbih',
     linkArg: 'salawat',
@@ -258,7 +258,7 @@ export const SUGGESTIONS: Suggestion[] = [
     key: 'tahlil',
     label: 'لا إله إلا الله',
     kind: 'count',
-    target: 100,
+    target: 99,
     icon: 'tahlil',
     link: 'tasbih',
     linkArg: 'tahlil',
@@ -269,7 +269,7 @@ export const SUGGESTIONS: Suggestion[] = [
     key: 'hawqala',
     label: 'لا حول ولا قوّة إلا بالله',
     kind: 'count',
-    target: 100,
+    target: 99,
     icon: 'hawqala',
     link: 'tasbih',
     linkArg: 'hawqala',
@@ -280,7 +280,7 @@ export const SUGGESTIONS: Suggestion[] = [
     key: 'subhan',
     label: 'سبحان الله',
     kind: 'count',
-    target: 100,
+    target: 99,
     icon: 'beads',
     link: 'tasbih',
     linkArg: 'subhan',
@@ -348,6 +348,16 @@ export const SUGGESTIONS: Suggestion[] = [
     link: 'names',
     levels: LEVELS_FROM('learner'),
     note: 'اسم اليوم بمعناه — يتغيّر كل يوم ويدور على التسعة والتسعين',
+  },
+  {
+    key: 'seerah',
+    label: 'السيرة النبوية',
+    kind: 'check',
+    target: 1,
+    icon: 'read',
+    link: 'seerah',
+    levels: LEVELS_FROM('learner'),
+    note: 'الأبواب كلها قدامك من مولده ﷺ لحد وفاته — علّم على اللي تخلّصه',
   },
   {
     key: 'tafsir-ayah',

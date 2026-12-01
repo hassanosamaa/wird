@@ -53,7 +53,6 @@ export default function IndexListScreen() {
           <GlassRow
             title={item.title}
             subtitle={item.subtitle}
-            titleLines={2}
             leading={
               kind === 'timeline' || kind === 'khatma'
                 ? undefined

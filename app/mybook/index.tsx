@@ -3,11 +3,13 @@ import { StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { bookById } from '@/tazkiyahBooks'
 import { useMyBook } from '@/store/myBook'
-import { useUnlocks } from '@/store/unlocks'
+import { useUnlocks, useMarks } from '@/store/unlocks'
+import { DoneTick } from '@/components/DoneTick'
 import { BookDoneCard, useMyBookFinished } from '@/components/BookDoneCard'
 import { EmptyState, HeaderAction, Stagger } from '@/components/ui'
 import { PressableScale } from '@/components/PressableScale'
-import { CoverListPage, GlassNum, GlassRow, READING_COVER } from '@/components/CoverPage'
+import { CoverListPage, GlassNum, GlassRow } from '@/components/CoverPage'
+import { BOOKS_ART } from '@/libraryArt'
 import { useTokens } from '@/theme/ThemeProvider'
 
 function toArabicNum(n: number) {
@@ -29,6 +31,7 @@ export default function MyBookScreen() {
   const key = bookId ? `mybook:${bookId}` : 'mybook'
   const ensureStarted = useUnlocks((s) => s.ensureStarted)
   const unlocked = useUnlocks((s) => s.unlockedCount(key, book?.chapters.length ?? 1))
+  const marks = useMarks(key, book?.chapters.length ?? 1)
   const finished = useMyBookFinished()
 
   useEffect(() => {
@@ -40,7 +43,7 @@ export default function MyBookScreen() {
   if (!book) {
     return (
       <CoverListPage
-        cover={READING_COVER}
+        cover={BOOKS_ART}
         title="كتابي"
         meta="كتاب تختاره، وباب منه كل يوم"
         data={[] as number[]}
@@ -70,7 +73,7 @@ export default function MyBookScreen() {
 
   return (
     <CoverListPage
-      cover={READING_COVER}
+      cover={BOOKS_ART}
       title={book.titleAr}
       meta={`${book.authorAr} · ${toArabicNum(book.chapters.length)} باب`}
       right={<HeaderAction icon="edit" onPress={pick} />}
@@ -88,9 +91,9 @@ export default function MyBookScreen() {
             <GlassRow
               title={open ? item.titleAr : `الباب ${toArabicNum(day)}`}
               subtitle={open ? undefined : 'يُفتح غدًا'}
-              titleLines={2}
               leading={<GlassNum value={toArabicNum(day)} today={isToday} locked={!open} />}
               active={isToday}
+              trailing={marks[day] != null ? <DoneTick /> : undefined}
               locked={!open}
               onPress={() => router.push(`/mybook/chapter/${index}` as never)}
             />

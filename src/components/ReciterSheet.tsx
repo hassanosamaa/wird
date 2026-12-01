@@ -120,7 +120,7 @@ function ReciterRow({
 
   return (
     <View style={s.group}>
-      <Text style={[s.groupTitle, { color: colors.textPrimary }]} numberOfLines={1}>
+      <Text style={[s.groupTitle, { color: colors.textPrimary }]}>
         {reciter.name}
       </Text>
 
@@ -145,7 +145,6 @@ function ReciterRow({
             >
               <Text
                 style={[s.moshafName, { color: colors.textPrimary }]}
-                numberOfLines={1}
               >
                 {m.name ?? 'رواية'}
               </Text>

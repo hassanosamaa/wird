@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { AppState, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
+import { useNoteAdhkar, openingWords } from '@/store/lastAdhkar'
+import { useResumeAt } from '@/hooks/useResumeAt'
 import {
   getAzkarDetail, getPrayerDay, AZKAR_MORNING_ID, AZKAR_EVENING_ID,
   AZKAR_MORNING_TITLE, AZKAR_EVENING_TITLE, type AzkarItem,
@@ -44,7 +46,7 @@ const FULL_RECITATION: Partial<Record<number, number>> = {
 }
 
 export default function AzkarDetailScreen() {
-  const { id, title } = useLocalSearchParams<{ id: string; title: string }>()
+  const { id, title, at } = useLocalSearchParams<{ id: string; title: string; at?: string }>()
   const player = usePlayer()
   const { colors } = useTokens()
   const glass = useGlass()
@@ -173,6 +175,12 @@ export default function AzkarDetailScreen() {
     setActive((was) => (was === found ? was : found))
   }
 
+  // Opened from «تابع»: straight to the dhikr that was in hand.
+  const { listRef, onScrollToIndexFailed } = useResumeAt<AzkarItem>(
+    at != null ? Number(at) : null,
+    !!detail?.items.length,
+  )
+
   const renderItem = ({ item, index }: { item: AzkarItem; index: number }) => {
     const slug = `zikr-${id}-${index}`
     const isCurrent = player.current?.slug === slug
@@ -216,6 +224,18 @@ export default function AzkarDetailScreen() {
   }
 
   const pageTitle = title ?? (Number(id) === AZKAR_MORNING_ID ? AZKAR_MORNING_TITLE : Number(id) === AZKAR_EVENING_ID ? AZKAR_EVENING_TITLE : 'الأذكار')
+  // The dhikr in hand, written down for «تابع» on the home page.
+  const inHand = detail?.items[Math.min(active, (detail?.items.length ?? 1) - 1)]
+  useNoteAdhkar(
+    inHand
+      ? {
+          kind: 'adhkar',
+          kicker: pageTitle,
+          title: openingWords(inHand.ARABIC_TEXT),
+          route: `/azkar/${id}?title=${encodeURIComponent(pageTitle)}&at=${active}`,
+        }
+      : null,
+  )
   const pageMeta = detail
     ? finished > 0
       ? `${toArabicNum(finished)} من ${toArabicNum(detail.items.length)} تمّت`
@@ -275,6 +295,8 @@ export default function AzkarDetailScreen() {
       renderItem={renderItem}
       extraData={active}
       onScrollY={pickActive}
+      listRef={listRef}
+      onScrollToIndexFailed={onScrollToIndexFailed}
       ListHeaderComponent={
         <View style={s.top} onLayout={(e) => { headerH.current = e.nativeEvent.layout.height }}>
           {/*

@@ -117,7 +117,6 @@ export default function RecitersScreen() {
                 <Icon name="chevron" size={16} color={colors.textSecondary} />
                 <Text
                   style={[s.riwayaText, { color: colors.textPrimary }]}
-                  numberOfLines={1}
                 >
                   {chosen?.name ?? 'القراءة'}
                 </Text>
@@ -181,7 +180,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     paddingHorizontal: 14,
-    height: 48,
+    minHeight: 48,
   },
   riwayaText: { flex: 1, fontSize: 14, fontWeight: '700', textAlign: 'start' },
   list: { paddingHorizontal: 16, paddingBottom: 200, gap: 2 },

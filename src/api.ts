@@ -737,6 +737,35 @@ export async function getPrayerMonth(
   } catch { return {} }
 }
 
+/**
+ * A month of days with the hijri date beside each day's times — for the home
+ * screen widget, which has to show both with the app closed and no connection.
+ * Keyed "DD-MM-YYYY". Shares its cache with getPrayerMonth (same address).
+ */
+export async function getPrayerMonthDays(
+  year: number,
+  month: number,
+  city = 'Cairo',
+  country = 'EG',
+  method = 5,
+): Promise<Record<string, { timings: PrayerTimings; hijri: string; hijriMonth: string }>> {
+  try {
+    const r = await get<{ data?: AladhanDay[] }>(
+      `${ALADHAN}/calendarByCity/${year}/${month}?city=${encodeURIComponent(city)}`
+      + `&country=${encodeURIComponent(country)}&method=${method}`,
+      6 * 60 * 60_000,
+    )
+    const out: Record<string, { timings: PrayerTimings; hijri: string; hijriMonth: string }> = {}
+    for (const d of r?.data ?? []) {
+      const key = (d.date as { gregorian?: { date?: string } } | undefined)?.gregorian?.date
+      if (key && d.timings) {
+        out[key] = { timings: d.timings, hijri: d.date?.hijri?.date ?? '', hijriMonth: d.date?.hijri?.month?.ar ?? '' }
+      }
+    }
+    return out
+  } catch { return {} }
+}
+
 /** Just the times, for the callers that only need those. */
 export async function getPrayerTimes(
   city = 'Cairo',

@@ -51,10 +51,86 @@ export function bookFinished(
   return n >= total || (n === total - 1 && lastMarked)
 }
 
+/* ───────────────────── moved on by marking, not by the calendar ───────────────────── */
+
+/**
+ * The lists that wait for the reader: today's item is the first one not yet
+ * marked done, so a missed day leaves it where it was, and several can be
+ * marked in one day. Everything else here still moves one a day.
+ */
+export function byMarking(key: string): boolean {
+  return key === 'hadith' || key === 'names' || key === 'seerah' || key.startsWith('mybook:')
+}
+
+/** Where a marked list stands: its lap, which items are done, today's item. */
+export interface MarkProgress {
+  lap: number
+  /** Item (1-based) → the local day it was marked. */
+  marks: Record<number, number>
+  /** The first item not yet done, 1-based. */
+  current: number
+}
+
+/**
+ * Read from the store, carrying over a reader who began before marking
+ * existed: everything before the item the calendar had reached counts as
+ * done, so nobody is sent back to the start.
+ */
+export function progressOf(
+  st: Pick<UnlockState, 'startDay' | 'marks' | 'laps'>, key: string, total: number,
+): MarkProgress {
+  let marks = st.marks[key]
+  let lap = st.laps[key] ?? 0
+  if (marks == null) {
+    marks = {}
+    const start = st.startDay[key]
+    if (start != null && total > 0) {
+      const old = lapOf(start, total)
+      lap = old.lap
+      for (let i = 1; i < old.today; i++) marks[i] = start
+    }
+  }
+  let current = total
+  for (let i = 1; i <= total; i++) {
+    if (marks[i] == null) { current = i; break }
+  }
+  return { lap, marks, current: Math.max(1, current) }
+}
+
 /** Today's place in a list that goes round in laps. */
 export function useLap(key: string, total: number): Lap {
   const start = useUnlocks((s) => s.startDay[key])
-  return lapOf(start, total)
+  const marks = useUnlocks((s) => s.marks[key])
+  const laps = useUnlocks((s) => s.laps[key])
+  if (!byMarking(key)) return lapOf(start, total)
+  const p = progressOf(
+    { startDay: start == null ? {} : { [key]: start }, marks: marks ? { [key]: marks } : {}, laps: { [key]: laps ?? 0 } },
+    key, total,
+  )
+  return { lap: p.lap, stage: STAGES[p.lap % STAGES.length], today: p.current, allOpen: true }
+}
+
+/** Every done item of a marked list (in this lap), for ticking a whole list. */
+export function useMarks(key: string, total: number): Record<number, number> {
+  const start = useUnlocks((s) => s.startDay[key])
+  const marks = useUnlocks((s) => s.marks[key])
+  const laps = useUnlocks((s) => s.laps[key])
+  return progressOf(
+    { startDay: start == null ? {} : { [key]: start }, marks: marks ? { [key]: marks } : {}, laps: { [key]: laps ?? 0 } },
+    key, total,
+  ).marks
+}
+
+/** Whether one item of a marked list is done (in this lap). */
+export function useItemMarked(key: string, item: number, total: number): boolean {
+  const start = useUnlocks((s) => s.startDay[key])
+  const marks = useUnlocks((s) => s.marks[key])
+  const laps = useUnlocks((s) => s.laps[key])
+  const p = progressOf(
+    { startDay: start == null ? {} : { [key]: start }, marks: marks ? { [key]: marks } : {}, laps: { [key]: laps ?? 0 } },
+    key, total,
+  )
+  return p.marks[item] != null
 }
 
 interface UnlockState {
@@ -78,6 +154,17 @@ interface UnlockState {
 
   /** Starts a list over from its first item, today. */
   restart: (key: string) => void
+
+  /** Marked lists (see byMarking): item → the day it was marked. */
+  marks: Record<string, Record<number, number>>
+  /** How many times each marked list has been finished. */
+  laps: Record<string, number>
+  /** Marks an item done. Finishing the last open one starts the next lap. */
+  mark: (key: string, item: number, total: number) => void
+  /** Takes a mark back. */
+  unmark: (key: string, item: number, total: number) => void
+  /** Items marked today, for keeping the day's wird row honest. */
+  markedToday: (key: string) => number[]
 }
 
 export const useUnlocks = create<UnlockState>()(
@@ -91,13 +178,52 @@ export const useUnlocks = create<UnlockState>()(
       },
 
       unlockedCount: (key, total) => {
+        if (byMarking(key)) return progressOf(get(), key, total).current
         const start = get().startDay[key]
         if (start == null) return Math.max(0, Math.min(1, total))
         const elapsed = localDay() - start + 1
         return Math.max(1, Math.min(total, elapsed))
       },
 
-      restart: (key) => set((s) => ({ startDay: { ...s.startDay, [key]: localDay() } })),
+      restart: (key) => set((s) => ({
+        startDay: { ...s.startDay, [key]: localDay() },
+        marks: { ...s.marks, [key]: {} },
+        laps: { ...s.laps, [key]: 0 },
+      })),
+
+      marks: {},
+      laps: {},
+
+      mark: (key, item, total) => set((s) => {
+        const p = progressOf(s, key, total)
+        const marks = { ...p.marks, [item]: localDay() }
+        let lap = p.lap
+        let next = marks
+        // Every item done: the list goes round again from the top — except the
+        // seerah, read as a whole book, which keeps its ticks.
+        let all = total > 0 && key !== 'seerah'
+        for (let i = 1; i <= total; i++) if (marks[i] == null) { all = false; break }
+        if (all) { lap += 1; next = {} }
+        return {
+          startDay: s.startDay[key] == null ? { ...s.startDay, [key]: localDay() } : s.startDay,
+          marks: { ...s.marks, [key]: next },
+          laps: { ...s.laps, [key]: lap },
+        }
+      }),
+
+      unmark: (key, item, total) => set((s) => {
+        const p = progressOf(s, key, total)
+        const marks = { ...p.marks }
+        delete marks[item]
+        return { marks: { ...s.marks, [key]: marks }, laps: { ...s.laps, [key]: p.lap } }
+      }),
+
+      markedToday: (key) => {
+        const m = get().marks[key]
+        if (!m) return []
+        const d = localDay()
+        return Object.entries(m).filter(([, day]) => day === d).map(([i]) => Number(i))
+      },
     }),
     { name: 'islamic-unlocks', storage: createJSONStorage(() => AsyncStorage) }
   )

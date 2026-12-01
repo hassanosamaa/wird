@@ -86,7 +86,7 @@ export function SurahListenSheet({
 
           <View style={s.head}>
             <Image
-            source={require('../../assets/listen-mark.png')}
+            source={require('../../assets/logo-mark.png')}
             style={[s.headIcon, { borderRadius: radius.md }]}
             accessibilityIgnoresInvertColors
           />

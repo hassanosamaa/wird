@@ -190,7 +190,7 @@ export default function StatsScreen() {
                 <Icon name={pct >= 1 ? 'check' : 'repeat'} size={21} color={colors.textPrimary} />
                 <View style={s.taskBody}>
                   <View style={s.taskHead}>
-                    <Text style={[s.taskName, { color: colors.textPrimary }]} numberOfLines={1}>
+                    <Text style={[s.taskName, { color: colors.textPrimary }]}>
                       {nameOf(id)}
                     </Text>
                     <Text style={[s.taskCount, { color: colors.textSecondary }]}>
@@ -273,7 +273,7 @@ function Figure({ value, of, label }: { value: string; of?: string; label: strin
         {value}
         {of ? <Text style={[s.figureOf, { color: colors.textSecondary }]}>{' / ' + of}</Text> : null}
       </Text>
-      <Text style={[s.figureLabel, { color: colors.textSecondary }]} numberOfLines={1}>
+      <Text style={[s.figureLabel, { color: colors.textSecondary }]}>
         {label}
       </Text>
     </View>

@@ -29,6 +29,10 @@ interface AyahAudioState {
   remove: (voice: VoiceId) => void
 }
 
+/** How long a count of what is on the disk is trusted before counting again. */
+const REFRESH_EVERY_MS = 60_000
+let lastRefresh = 0
+
 // Lives here rather than in a screen so a download carries on across them —
 // one per reciter, so two can be fetched side by side.
 const controllers = new Map<VoiceId, AbortController>()
@@ -53,10 +57,23 @@ export const useAyahAudio = create<AyahAudioState>()(
         setVoice: (voice) => set({ voice }),
 
         refresh: () => {
-          for (const v of VOICES) {
-            if (get().byVoice[v.id]?.status === 'downloading') continue
-            settled(v.id, get().byVoice[v.id]?.failed ?? 0)
+          // Counted once a minute at most: the page opening again soon after
+          // shows what was counted before.
+          if (Date.now() - lastRefresh < REFRESH_EVERY_MS) return
+          lastRefresh = Date.now()
+          // After the page has drawn, one reciter per frame, so opening it
+          // never waits on the disk.
+          let i = 0
+          const next = () => {
+            const v = VOICES[i++]
+            if (!v) return
+            if (get().byVoice[v.id]?.status !== 'downloading') {
+              settled(v.id, get().byVoice[v.id]?.failed ?? 0)
+            }
+            setTimeout(next, 16)
           }
+          // Two frames: the page is on screen before the first count.
+          requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(next, 50)))
         },
 
         start: (voice) => {
@@ -81,6 +98,7 @@ export const useAyahAudio = create<AyahAudioState>()(
         },
 
         remove: (voice) => {
+          lastRefresh = 0
           controllers.get(voice)?.abort()
           controllers.delete(voice)
           deleteAll(voice)

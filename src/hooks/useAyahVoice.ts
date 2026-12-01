@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createAudioPlayer, type AudioStatus } from 'expo-audio'
 import { usePlayer } from '@/contexts/PlayerContext'
-import { ayahsIn, ensureAyah } from '@/services/ayahAudio'
+import { ayahsIn, ensureAyah, voiceOf } from '@/services/ayahAudio'
 import { useAyahAudio } from '@/store/ayahAudio'
+import { SURAH_NAMES } from '@/api'
 
 const PLAYBACK_STATUS_UPDATE = 'playbackStatusUpdate'
 export const MAX_TIMES = 99
@@ -38,6 +39,10 @@ export interface VoiceSession {
 
 type Player = ReturnType<typeof createAudioPlayer>
 
+function toArabicNum(n: number) {
+  return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
+}
+
 const clamp = (n: number) => Math.max(1, Math.min(MAX_TIMES, Math.round(n)))
 
 /**
@@ -46,6 +51,12 @@ const clamp = (n: number) => Math.max(1, Math.min(MAX_TIMES, Math.round(n)))
  * A player of its own rather than the app's main one: an ayah is not a track
  * in a queue, and it should not leave the player bar behind. Whatever the
  * main player was doing is paused first, so two voices never overlap.
+ *
+ * One player for the whole session, moved from ayah to ayah with `replace`,
+ * and shown on the lock screen and in the notification shade. That is what
+ * keeps Android playing it with the app in the background or the phone
+ * locked: a fresh unregistered player per ayah was stopped the moment the
+ * app left the screen.
  *
  * The session lives in a ref, which is what the playback callbacks read; the
  * state beside it is only a copy for the screen to draw.
@@ -68,15 +79,56 @@ export function useAyahVoice(onFail?: () => void) {
     setSession(cur ? { ...cur } : null)
   }, [])
 
+  /** The run the player's current ayah belongs to — read by its one listener. */
+  const playingRunRef = useRef(0)
+  /** `didJustFinish` stays true over several updates; one end per hearing. */
+  const armedRef = useRef(true)
+
   const release = useCallback(() => {
     subRef.current?.remove()
     subRef.current = null
     const player = playerRef.current
     playerRef.current = null
     if (player) {
+      try { player.clearLockScreenControls() } catch { /* nothing shown */ }
       try { player.pause() } catch { /* already released */ }
       try { player.remove() } catch { /* already released */ }
     }
+  }, [])
+
+  /** What the lock screen and the shade say: the surah, the ayah, the reciter. */
+  const metadataFor = (cur: VoiceSession) => ({
+    title: `سورة ${SURAH_NAMES[cur.surah] ?? ''} · الآية ${toArabicNum(cur.ayah)}`,
+    artist: voiceOf(useAyahAudio.getState().voice).name,
+    albumTitle: 'القرآن الكريم',
+  })
+
+  /** The session's one player, made on first use and registered for the background. */
+  const ensurePlayer = useCallback((uri: string, cur: VoiceSession): Player => {
+    const existing = playerRef.current
+    if (existing) {
+      existing.replace({ uri })
+      try { existing.updateLockScreenMetadata(metadataFor(cur)) } catch { /* older runtime */ }
+      return existing
+    }
+    const player = createAudioPlayer({ uri })
+    playerRef.current = player
+    subRef.current = player.addListener(PLAYBACK_STATUS_UPDATE, (status: AudioStatus) => {
+      if (playingRunRef.current !== runRef.current) return
+      if (status.playing) armedRef.current = true
+      if (!status.didJustFinish || !armedRef.current) return
+      armedRef.current = false
+      advanceRef.current(runRef.current)
+    })
+    try {
+      player.setActiveForLockScreen(true, metadataFor(cur), {
+        showSeekForward: false,
+        showSeekBackward: false,
+        showNextTrack: false,
+        showPreviousTrack: false,
+      })
+    } catch { /* older runtime without the controls; playback is unaffected */ }
+    return player
   }, [])
 
   const stop = useCallback(() => {
@@ -94,7 +146,9 @@ export function useAyahVoice(onFail?: () => void) {
     if (!cur) return false
     runRef.current++
     const run = runRef.current
-    release()
+    // Quiet the ayah that was playing, but keep the player: it is what holds
+    // the background session open between ayahs.
+    try { playerRef.current?.pause() } catch { /* released */ }
     cur.ayah = ayah
     cur.rep = 1
     cur.loading = true
@@ -115,17 +169,11 @@ export function useAyahVoice(onFail?: () => void) {
     if (run !== runRef.current || sessionRef.current !== cur) return true
 
     try {
-      const player = createAudioPlayer({ uri })
-      playerRef.current = player
-      // `didJustFinish` stays true over several updates; one end per hearing.
-      let armed = true
-      subRef.current = player.addListener(PLAYBACK_STATUS_UPDATE, (status: AudioStatus) => {
-        if (run !== runRef.current) return
-        if (status.playing) armed = true
-        if (!status.didJustFinish || !armed) return
-        armed = false
-        advanceRef.current(run)
-      })
+      const player = ensurePlayer(uri, cur)
+      playingRunRef.current = run
+      // Armed only once this ayah is actually heard, so a leftover "finished"
+      // from the one replaced cannot skip ahead.
+      armedRef.current = false
       cur.loading = false
       if (!cur.paused) player.play()
       publish()
@@ -139,7 +187,7 @@ export function useAyahVoice(onFail?: () => void) {
       failRef.current?.()
       return false
     }
-  }, [release, publish, stop])
+  }, [publish, stop, ensurePlayer])
 
   /** Called when a hearing ends: again, the next ayah, the range again, or done. */
   const advance = useCallback(async (run: number) => {

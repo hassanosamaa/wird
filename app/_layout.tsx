@@ -9,6 +9,9 @@ import { GestureWrapper } from '@/components/GestureWrapper'
 import { PlayerProvider } from '@/contexts/PlayerContext'
 import { GlobalPlayer } from '@/components/GlobalPlayer'
 import { SettingsDrawer } from '@/components/SettingsDrawer'
+import { RouteMemory } from '@/components/RouteMemory'
+import { WidgetSync } from '@/widget/syncWidget'
+import { StartScreen } from '@/components/StartScreen'
 import { DownloadToast } from '@/components/DownloadToast'
 import { AppAlertHost } from '@/components/AppAlert'
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider'
@@ -129,6 +132,9 @@ function ThemedStack({ ready }: { ready: boolean }) {
         <Stack.Screen name="quran/khatmah" options={{ headerShown: false }} />
       </Stack>
       <GlobalPlayer />
+      {/* Reopens the page the reader was on after Android ends the app. */}
+      <RouteMemory />
+      <WidgetSync />
       <DownloadToast />
       <AppAlertHost />
       {/* Last, so it draws over the player and anything else on screen. */}
@@ -148,6 +154,10 @@ export default function RootLayout() {
     // The book face: Naskh as religious books are printed in (OFL, aliftype/amiri).
     'Amiri-Regular': require('../assets/fonts/Amiri-Regular.ttf'),
     'Amiri-Bold': require('../assets/fonts/Amiri-Bold.ttf'),
+    // The reading pages' controls.
+    'Cairo-Regular': require('@expo-google-fonts/cairo/400Regular/Cairo_400Regular.ttf'),
+    'Cairo-Medium': require('@expo-google-fonts/cairo/500Medium/Cairo_500Medium.ttf'),
+    'Cairo-Bold': require('@expo-google-fonts/cairo/700Bold/Cairo_700Bold.ttf'),
   })
 
   /**
@@ -169,6 +179,8 @@ export default function RootLayout() {
         <PlayerProvider>
           <View style={s.root}>
             <ThemedStack ready={ready} />
+            {/* The opening picture, over everything until it fades. */}
+            <StartScreen ready={ready} />
           </View>
         </PlayerProvider>
       </ThemeProvider>

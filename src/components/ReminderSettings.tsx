@@ -1,15 +1,20 @@
 import React from 'react'
-import { Platform, StyleSheet, Switch, Text, View } from 'react-native'
+import { Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native'
 import { useReminders, type ReminderKind } from '@/store/reminders'
-import { syncReminders } from '@/reminders'
+import { useAyahAudio } from '@/store/ayahAudio'
+import { voiceOf } from '@/services/ayahAudio'
+import { AYAH_TOPICS, type AyahTopic } from '@/data/themedAyahs'
+import { syncReminders, nativeLevels, nativeAlarmFiles, ayahHours } from '@/reminders'
 import { areRemindersSupported } from '@/notifications'
 import { SoundPicker } from '@/components/SoundPicker'
 import { QiyamAlarmSheet } from '@/components/QiyamAlarmSheet'
+import { MorningRecitationRow } from '@/components/MorningRecitationSettings'
+import { MixerIntro, ReminderCard } from '@/components/VolumeMixer'
 import { PressableScale } from '@/components/PressableScale'
 import { REMINDER_SOUNDS, soundFor } from '@/sounds'
 import { Icon, type IconName } from '@/components/Icons'
 import { IconBadge } from '@/components/ui'
-import { SettingsGroup, SettingsRow, SettingsSwitch } from '@/components/SettingsGroup'
+import { SettingsGroup, SettingsRow } from '@/components/SettingsGroup'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 
@@ -17,10 +22,16 @@ function toArabicNum(n: number) {
   return String(n).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
 }
 
-/** Every reminder the app can send, each with its own switch and sound. */
+/**
+ * Every reminder the app can send, each a glass card of its own holding all
+ * of it: on/off, loudness, and its voice and other settings.
+ */
 export function RemindersSection() {
   // False inside Expo Go, where the native side of notifications is absent.
   const remindersUsable = areRemindersSupported()
+  const { colors } = useTokens()
+  // Loudness is Android's alone; elsewhere the cards carry no level line.
+  const volume = Platform.OS === 'android' && nativeLevels()
 
   return (
     <>
@@ -34,257 +45,261 @@ export function RemindersSection() {
         </SettingsGroup>
       )}
 
-      <ReminderRow
-        kind="salawat"
-        icon="heart"
-        label="الصلاة على النبي ﷺ"
-        desc="تذكير متكرّر خلال اليوم"
-      />
-      <ReminderRow
-        kind="azkar"
-        icon="beads"
-        label="الأذكار"
-        desc="لا حول ولا قوّة إلا بالله، الله أكبر، وغيرها"
-      />
-      <ReminderRow
-        kind="adhan"
-        icon="mosque"
-        label="الأذان"
-        desc="عند دخول وقت كل صلاة"
-      />
-      <ReminderRow
-        kind="qiyam"
-        icon="moon"
-        label="قيام الليل"
-        desc="في الثلث الأخير من الليل"
-      />
-      <AyahOfDayRow />
-    </>
-  )
-}
+      <MixerIntro />
 
-/**
- * One reminder: on or off, and how often when that means anything.
- * Each reminder is its own block, its settings rows under its switch.
- *
- * Switching any of them rebuilds the whole schedule rather than adding to
- * it — see syncReminders for why.
- */
-function ReminderRow({
-  kind, icon, label, desc,
-}: {
-  kind: ReminderKind
-  icon: IconName
-  label: string
-  desc: string
-}) {
-  const setting = useReminders((st) => st[kind])
-  const update = useReminders((st) => st.set)
-  const chosen = useReminders((st) => st.sound[kind])
-  const [pickingSound, setPickingSound] = React.useState(false)
-
-  const repeats = kind === 'salawat' || kind === 'azkar'
-  const sound = soundFor(kind, chosen)
-  // Shown even where there is only one recording, so every reminder can be
-  // heard before it is turned on.
-  const several = REMINDER_SOUNDS[kind].length > 1
-
-  // Android alone: on iOS the system decides, and the app has no say.
-  const footer = setting.enabled && Platform.OS === 'android'
-    ? kind === 'qiyam'
-      ? 'على صوت المنبّه، مرة واحدة — يقف أول ما تضغط أي زرار'
-      : 'على صوت المنبّه — بيتسمع حتى لو الموبايل صامت'
-    : undefined
-
-  return (
-    <>
-      <SettingsGroup footer={footer}>
-        <SettingsSwitch
-          icon={icon}
-          label={label}
-          desc={desc}
-          value={setting.enabled}
-          onChange={(v) => {
-            update(kind, { enabled: v })
-            void syncReminders()
-          }}
-        />
-
-        {/* Only the adhan is worth warning about ahead of time. */}
-        {setting.enabled && kind === 'adhan' ? <PreAdhanRow /> : null}
-
-        {/* Qiyam is the one reminder meant to wake someone, so the hour
-            it rings at is its own setting rather than a fixed guess. */}
-        {setting.enabled && kind === 'qiyam' ? <QiyamTimeRow /> : null}
-
-        {setting.enabled ? (
-          <SettingsRow
-            icon="volume"
-            label={several ? 'الصوت' : 'استمع للصوت'}
-            value={sound.label}
-            onPress={() => setPickingSound(true)}
-          />
-        ) : null}
-
-        {setting.enabled && repeats ? (
-          <SettingsRow
-            icon="repeat"
-            label={`${toArabicNum(setting.perDay)} مرات في اليوم`}
-            right={
-              <View style={s.perDaySteps}>
-                <PerDayStep
-                  sign="−"
-                  disabled={setting.perDay <= 1}
-                  onPress={() => {
-                    update(kind, { perDay: setting.perDay - 1 })
-                    void syncReminders()
-                  }}
-                />
-                <PerDayStep
-                  sign="+"
-                  disabled={setting.perDay >= 12}
-                  onPress={() => {
-                    update(kind, { perDay: setting.perDay + 1 })
-                    void syncReminders()
-                  }}
-                />
-              </View>
-            }
-          />
-        ) : null}
+      <Text style={[s.section, { color: colors.primary }]}>الأذان</Text>
+      <SettingsGroup>
+        <ReminderCard vkey="adhan" volume={volume}>
+          <SoundLine kind="adhan" label="الأذان" />
+          <PreAdhanLine />
+        </ReminderCard>
+      </SettingsGroup>
+      <SettingsGroup>
+        <ReminderCard vkey="fajr" volume={volume}>
+          <Text style={[s.hint, { color: colors.textSecondary }]}>بنفس صوت المؤذن اللي اخترته للأذان</Text>
+        </ReminderCard>
       </SettingsGroup>
 
-      <SoundPicker
-        kind={kind}
-        title={several ? 'صوت ' + label : label}
-        visible={pickingSound}
-        onClose={() => setPickingSound(false)}
-      />
+      <Text style={[s.section, { color: colors.primary }]}>تنبيهات خفيفة</Text>
+      <SettingsGroup>
+        <ReminderCard vkey="salawat" volume={volume}>
+          <SoundLine kind="salawat" label="الصلاة على النبي ﷺ" />
+          <PerDayLine kind="salawat" />
+        </ReminderCard>
+      </SettingsGroup>
+      <SettingsGroup>
+        <ReminderCard vkey="azkar" volume={volume}>
+          <SoundLine kind="azkar" label="الأذكار" />
+          <PerDayLine kind="azkar" />
+        </ReminderCard>
+      </SettingsGroup>
+      <AyahCard />
+      <SettingsGroup>
+        <ReminderCard vkey="qiyam" volume={volume}>
+          <QiyamTimeLine />
+          <SoundLine kind="qiyam" label="قيام الليل" />
+        </ReminderCard>
+      </SettingsGroup>
+
+      <Text style={[s.section, { color: colors.primary }]}>غير كده</Text>
+      <MorningRecitationRow />
     </>
   )
 }
 
-/**
- * آية اليوم، كإشعار.
- *
- * No sound to choose: it goes out on its own channel with the system's own
- * sound, because it is a verse to read and not a call to answer.
- */
-function AyahOfDayRow() {
-  const enabled = useReminders((st) => st.ayahEnabled)
-  const hour = useReminders((st) => st.ayahHour)
-  const setEnabled = useReminders((st) => st.setAyahEnabled)
-  const setHour = useReminders((st) => st.setAyahHour)
-
-  const HOURS = [5, 6, 7, 8, 9, 10]
-
+/** A small line in a card: icon, name, and what it is set to; a tap opens it. */
+function Line({ icon, label, value, onPress }: { icon: IconName; label: string; value: string; onPress: () => void }) {
+  const { colors } = useTokens()
   return (
-    <SettingsGroup>
-      <SettingsSwitch
-        icon="book"
-        label="آية اليوم"
-        desc="آية واحدة كل صباح، وتفتح في المصحف"
-        value={enabled}
-        onChange={(v) => {
-          setEnabled(v)
-          void syncReminders()
-        }}
-      />
-
-      {enabled ? (
-        <ChoiceRow
-          icon="clock"
-          label="تصلك الساعة"
-          choices={HOURS}
-          active={hour}
-          labelOf={(h) => toArabicNum(h)}
-          onPick={(h) => { setHour(h); void syncReminders() }}
-        />
-      ) : null}
-    </SettingsGroup>
+    <Pressable onPress={onPress} style={({ pressed }) => [s.line, { opacity: pressed ? 0.6 : 1 }]}>
+      <Icon name={icon} size={16} color={colors.textSecondary} />
+      <Text style={[s.lineLabel, { color: colors.textPrimary }]}>{label}</Text>
+      <Text style={[s.lineValue, { color: colors.primary }]}>{value}</Text>
+      <View style={s.lineChev}>
+        <Icon name="chevron" size={13} color={colors.textSecondary} />
+      </View>
+    </Pressable>
   )
 }
 
-function QiyamTimeRow() {
+/** The voice it rings in, chosen in the sound sheet. */
+function SoundLine({ kind, label }: { kind: ReminderKind; label: string }) {
+  const chosen = useReminders((st) => st.sound[kind])
+  const [open, setOpen] = React.useState(false)
+  const several = REMINDER_SOUNDS[kind].length > 1
+  return (
+    <>
+      <Line icon="volume" label={several ? 'الصوت' : 'اسمع الصوت'} value={soundFor(kind, chosen).label} onPress={() => setOpen(true)} />
+      <SoundPicker kind={kind} title={several ? 'صوت ' + label : label} visible={open} onClose={() => setOpen(false)} />
+    </>
+  )
+}
+
+/** How many times a day, for the light reminders that repeat. */
+function PerDayLine({ kind }: { kind: ReminderKind }) {
+  const { colors } = useTokens()
+  const setting = useReminders((st) => st[kind])
+  const update = useReminders((st) => st.set)
+  const step = (d: number) => {
+    update(kind, { perDay: setting.perDay + d })
+    void syncReminders()
+  }
+  return (
+    <View style={s.line}>
+      <Icon name="repeat" size={16} color={colors.textSecondary} />
+      <Text style={[s.lineLabel, { color: colors.textPrimary }]}>عدد المرات</Text>
+      <Text style={[s.lineValue, { color: colors.primary }]}>{toArabicNum(setting.perDay)} في اليوم</Text>
+      <View style={s.steps}>
+        <PerDayStep sign="−" disabled={setting.perDay <= 1} onPress={() => step(-1)} />
+        <PerDayStep sign="+" disabled={setting.perDay >= 12} onPress={() => step(1)} />
+      </View>
+    </View>
+  )
+}
+
+/** When the qiyam alarm rings: the last third, or an hour of one's own. */
+function QiyamTimeLine() {
   const mode = useReminders((st) => st.qiyamMode)
   const hour = useReminders((st) => st.qiyamHour)
   const minute = useReminders((st) => st.qiyamMinute)
   const [open, setOpen] = React.useState(false)
-
   const reads = mode === 'fixed'
     ? toArabicNum(hour) + ':' + toArabicNum(minute).padStart(2, '٠')
     : 'الثلث الأخير'
-
   return (
     <>
-      <SettingsRow icon="alarm" label="وقت المنبّه" value={reads} onPress={() => setOpen(true)} />
+      <Line icon="alarm" label="وقت المنبّه" value={reads} onPress={() => setOpen(true)} />
       <QiyamAlarmSheet visible={open} onClose={() => setOpen(false)} />
     </>
   )
 }
 
 /** How long before the adhan the warning goes out. */
-function PreAdhanRow() {
+function PreAdhanLine() {
+  const { colors, radius } = useTokens()
   const minutes = useReminders((st) => st.preAdhanMinutes)
   const setMinutes = useReminders((st) => st.setPreAdhanMinutes)
-
   const CHOICES = [0, 5, 10, 15, 30]
-
   return (
-    <ChoiceRow
-      icon="clock"
-      label="تنبيه قبل الأذان"
-      choices={CHOICES}
-      active={minutes}
-      labelOf={(n) => (n === 0 ? 'بدون' : toArabicNum(n))}
-      onPick={(n) => { setMinutes(n); void syncReminders() }}
-    />
+    <View style={s.lineCol}>
+      <View style={s.line}>
+        <Icon name="clock" size={16} color={colors.textSecondary} />
+        <Text style={[s.lineLabel, { color: colors.textPrimary }]}>تنبيه قبل الأذان بـ (دقايق)</Text>
+      </View>
+      <View style={s.chipsSmall}>
+        {CHOICES.map((n) => {
+          const on = minutes === n
+          return (
+            <PressableScale key={n} onPress={() => { setMinutes(n); void syncReminders() }} haptic="Light" scaleTo={0.92}>
+              <View style={[s.chipSmall, { borderRadius: radius.sm, borderColor: on ? colors.primary : colors.border, backgroundColor: on ? alpha(colors.primary, 0.14) : 'transparent' }]}>
+                <Text style={[s.chipSmallTxt, { color: on ? colors.primary : colors.textSecondary }]}>
+                  {n === 0 ? 'بدون' : toArabicNum(n)}
+                </Text>
+              </View>
+            </PressableScale>
+          )
+        })}
+      </View>
+    </View>
   )
 }
 
 /**
- * A settings row whose value is picked from a few chips, laid out under the
- * label so the row keeps the icon-and-label rhythm of its neighbours.
+ * «آيات في يومك»: verses by topic, one to five times a day. From the
+ * alarm service they come recited in the mushaf's chosen voice, at their
+ * own level; otherwise as a plain notification with the verse to read.
  */
-function ChoiceRow({
-  icon, label, choices, active, labelOf, onPick,
-}: {
+function AyahCard() {
+  const { colors } = useTokens()
+  const android = Platform.OS === 'android'
+  const perDay = useReminders((st) => st.ayahPerDay ?? 1)
+  const hour = useReminders((st) => st.ayahHour)
+  const setPerDay = useReminders((st) => st.setAyahPerDay)
+  const setHour = useReminders((st) => st.setAyahHour)
+  const voice = useAyahAudio((st) => st.voice)
+
+  const step = (d: number) => {
+    setPerDay(perDay + d)
+    void syncReminders()
+  }
+  const hours = ayahHours(perDay, hour)
+
+  return (
+    <SettingsGroup>
+      <ReminderCard
+        vkey="ayah"
+        volume={android}
+        note={android && !nativeAlarmFiles() ? 'علو الصوت ده هيشتغل من نسخة ١٦' : undefined}
+      >
+        <View style={s.line}>
+          <Icon name="repeat" size={16} color={colors.textSecondary} />
+          <Text style={[s.lineLabel, { color: colors.textPrimary }]}>عدد المرات</Text>
+          <Text style={[s.lineValue, { color: colors.primary }]}>{toArabicNum(perDay)} في اليوم</Text>
+          <View style={s.steps}>
+            <PerDayStep sign="−" disabled={perDay <= 1} onPress={() => step(-1)} />
+            <PerDayStep sign="+" disabled={perDay >= 5} onPress={() => step(1)} />
+          </View>
+        </View>
+
+        {perDay === 1 ? (
+          <SmallChips
+            icon="clock"
+            label="الساعة"
+            items={[5, 6, 7, 8, 9, 10].map((h) => ({ key: String(h), label: hourLabel(h) }))}
+            isOn={(k) => Number(k) === hour}
+            onPick={(k) => { setHour(Number(k)); void syncReminders() }}
+          />
+        ) : (
+          <View style={s.line}>
+            <Icon name="clock" size={16} color={colors.textSecondary} />
+            <Text style={[s.lineLabel, { color: colors.textPrimary }]}>المواعيد</Text>
+            <Text style={[s.lineValue, { color: colors.primary }]}>{hours.map(hourLabel).join(' · ')}</Text>
+          </View>
+        )}
+
+        <TopicsLine />
+
+        {android ? (
+          <View style={s.lineCol}>
+            <View style={s.line}>
+              <Icon name="headphones" size={16} color={colors.textSecondary} />
+              <Text style={[s.lineLabel, { color: colors.textPrimary }]}>بصوت</Text>
+              <Text style={[s.lineValue, { color: colors.primary }]}>{voiceOf(voice).name}</Text>
+            </View>
+            <Text style={[s.hint, s.hintIndent, { color: colors.textSecondary }]}>من القارئ اللي اخترته في المصحف</Text>
+          </View>
+        ) : null}
+      </ReminderCard>
+    </SettingsGroup>
+  )
+}
+
+/** «٩ ص», «٦ م». */
+function hourLabel(h: number): string {
+  return `${toArabicNum(h % 12 === 0 ? 12 : h % 12)} ${h < 12 ? 'ص' : 'م'}`
+}
+
+/** Which topics the verses come from: several at once, never none. */
+function TopicsLine() {
+  const topics = useReminders((st) => st.ayahTopics)
+  const toggle = useReminders((st) => st.toggleAyahTopic)
+  return (
+    <SmallChips
+      icon="heart"
+      label="المواضيع"
+      items={AYAH_TOPICS.map((t) => ({ key: t.id, label: t.label }))}
+      isOn={(k) => topics.includes(k as AyahTopic)}
+      onPick={(k) => { toggle(k as AyahTopic); void syncReminders() }}
+    />
+  )
+}
+
+/** A small line's label with its chips under it, like the warning before the adhan. */
+function SmallChips({ icon, label, items, isOn, onPick }: {
   icon: IconName
   label: string
-  choices: number[]
-  active: number
-  labelOf: (n: number) => string
-  onPick: (n: number) => void
+  items: { key: string; label: string }[]
+  isOn: (key: string) => boolean
+  onPick: (key: string) => void
 }) {
   const { colors, radius } = useTokens()
   return (
-    <View style={s.choiceRow}>
-      <Icon name={icon} size={21} color={colors.textPrimary} />
-      <View style={s.flex}>
-        <Text style={[s.choiceLabel, { color: colors.textPrimary }]}>{label}</Text>
-        <View style={s.chips}>
-          {choices.map((n) => {
-            const on = active === n
-            return (
-              <PressableScale key={n} onPress={() => onPick(n)} haptic="Light" scaleTo={0.92}>
-                <View
-                  style={[
-                    s.chip,
-                    {
-                      borderRadius: radius.sm,
-                      borderColor: on ? colors.primary : colors.border,
-                      backgroundColor: on ? alpha(colors.primary, 0.12) : 'transparent',
-                    },
-                  ]}
-                >
-                  <Text style={[s.chipText, { color: on ? colors.primary : colors.textSecondary }]}>
-                    {labelOf(n)}
-                  </Text>
-                </View>
-              </PressableScale>
-            )
-          })}
-        </View>
+    <View style={s.lineCol}>
+      <View style={s.line}>
+        <Icon name={icon} size={16} color={colors.textSecondary} />
+        <Text style={[s.lineLabel, { color: colors.textPrimary }]}>{label}</Text>
+      </View>
+      <View style={s.chipsSmall}>
+        {items.map((it) => {
+          const on = isOn(it.key)
+          return (
+            <PressableScale key={it.key} onPress={() => onPick(it.key)} haptic="Light" scaleTo={0.92}>
+              <View style={[s.chipSmall, { borderRadius: radius.sm, borderColor: on ? colors.primary : colors.borderControl, backgroundColor: on ? alpha(colors.primary, 0.14) : 'transparent' }]}>
+                <Text style={[s.chipSmallTxt, { color: on ? colors.primary : colors.textSecondary }]}>{it.label}</Text>
+              </View>
+            </PressableScale>
+          )
+        })}
       </View>
     </View>
   )
@@ -350,6 +365,23 @@ export function ToggleRow({
 
 const s = StyleSheet.create({
   flex: { flex: 1 },
+  section: { fontSize: 13.5, fontWeight: '800', textAlign: 'left', marginTop: 18, marginBottom: -4 },
+  hint: { fontSize: 11, lineHeight: 16, textAlign: 'left', paddingVertical: 6 },
+  hintIndent: { paddingStart: 24, paddingTop: 0 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9 },
+  lineCol: { paddingBottom: 6 },
+  lineLabel: { flex: 1, fontSize: 12.5, fontWeight: '600', textAlign: 'left' },
+  lineValue: { fontSize: 12, fontWeight: '700', flexShrink: 1, textAlign: 'left' },
+  lineChev: { transform: [{ rotate: '90deg' }] },
+  steps: { flexDirection: 'row', gap: 6 },
+  chipsSmall: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingStart: 24 },
+  chipSmall: { borderWidth: 1, paddingHorizontal: 9, paddingVertical: 4, minWidth: 36, alignItems: 'center' },
+  chipSmallTxt: { fontSize: 11.5, fontWeight: '700', lineHeight: 16 },
+  sectionSub: { fontSize: 12.5, marginTop: 4, textAlign: 'left' },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 12, paddingVertical: 12 },
+  headTile: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
+  headTitle: { fontSize: 14.5, fontWeight: '800', textAlign: 'left' },
+  headDesc: { fontSize: 11, lineHeight: 16, marginTop: 1, textAlign: 'left' },
   label: { fontWeight: '600', textAlign: 'left' },
   desc: { fontSize: 12, marginTop: 2, textAlign: 'left' },
   // Same metrics as SettingsRow, so the hairlines and icons line up.
@@ -372,14 +404,14 @@ const s = StyleSheet.create({
   chipText: { fontSize: 12, fontWeight: '700', lineHeight: 17 },
   perDaySteps: { flexDirection: 'row', gap: 8 },
   perDayBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth,
   },
-  perDaySign: { fontSize: 18, fontWeight: '700', lineHeight: 22 },
+  perDaySign: { fontSize: 16, fontWeight: '700', lineHeight: 20 },
   toggleRow: {
     flexDirection: 'row',
     alignItems: 'center',

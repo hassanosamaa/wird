@@ -3,8 +3,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { bookById } from '@/tazkiyahBooks'
 import { useMyBook } from '@/store/myBook'
-import { useUnlocks, bookFinished } from '@/store/unlocks'
-import { useDaily } from '@/store/daily'
+import { useUnlocks, progressOf } from '@/store/unlocks'
 import { SurfaceCard } from '@/components/ui'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
@@ -14,10 +13,19 @@ import { alpha } from '@/theme/tokens'
 /** Whether the book chosen for the wird has been read to its last chapter. */
 export function useMyBookFinished(): boolean {
   const bookId = useMyBook((s) => s.bookId)
-  const start = useUnlocks((s) => (bookId ? s.startDay[`mybook:${bookId}`] : undefined))
-  const marked = useDaily((s) => (s.todayProgress()['mybook'] ?? 0) > 0)
+  // Finished once every chapter has been marked — the list has gone round
+  // once — counting a reader carried over from the old one-a-day calendar.
+  const key = bookId ? `mybook:${bookId}` : ''
+  const start = useUnlocks((s) => s.startDay[key])
+  const marks = useUnlocks((s) => s.marks[key])
+  const laps = useUnlocks((s) => s.laps[key])
   const book = bookId ? bookById(bookId) : null
-  return book ? bookFinished(start, book.chapters.length, marked) : false
+  if (!book) return false
+  const p = progressOf(
+    { startDay: start == null ? {} : { [key]: start }, marks: marks ? { [key]: marks } : {}, laps: { [key]: laps ?? 0 } },
+    key, book.chapters.length,
+  )
+  return p.lap > 0
 }
 
 /** Shown once the chosen book is done: well done, now pick the next one. */

@@ -27,9 +27,18 @@ interface Props {
   onClose: () => void
   /** Lifted above the global player bar when one is on screen. */
   bottomOffset?: number
-  /** The tafsir chosen in the reader menu — only sizes the panel; there is no switch here. */
+  /** The tafsir showing; it also sizes the panel. */
   tafsirStyle?: TafsirStyle
+  /** Given, the panel shows the three tafsirs as tabs and switches on a tap. */
+  onTafsirStyle?: (next: TafsirStyle) => void
 }
+
+/** The tabs, plainest first — the same three the reader menu offers. */
+const TAFSIR_TABS: { key: TafsirStyle; label: string }[] = [
+  { key: 'easy', label: 'سهل جدًا' },
+  { key: 'simple', label: 'مبسّط' },
+  { key: 'muyassar', label: 'الميسّر' },
+]
 
 /**
  * A panel docked to the bottom of the reader for whatever an ayah action
@@ -39,7 +48,7 @@ interface Props {
  * explains stays in view above. Its height is capped and the text scrolls,
  * since a tafsir can run long.
  */
-export function AyahFooter({ content, onClose, bottomOffset = 0, tafsirStyle }: Props) {
+export function AyahFooter({ content, onClose, bottomOffset = 0, tafsirStyle, onTafsirStyle }: Props) {
   const { colors, radius, shadows, typography } = useTokens()
   const { height: screenH } = useWindowDimensions()
   const insets = useSafeAreaInsets()
@@ -50,7 +59,8 @@ export function AyahFooter({ content, onClose, bottomOffset = 0, tafsirStyle }: 
         s.panel,
         {
           bottom: bottomOffset,
-          maxHeight: screenH * (tafsirStyle === 'muyassar' ? 0.42 : 0.58),
+          // With the tabs, one height for all three, so switching does not jump.
+          maxHeight: screenH * (onTafsirStyle ? 0.6 : tafsirStyle === 'muyassar' ? 0.42 : 0.58),
           backgroundColor: colors.surfaceSolid,
           borderTopColor: colors.border,
           paddingBottom: insets.bottom + 12,
@@ -64,12 +74,11 @@ export function AyahFooter({ content, onClose, bottomOffset = 0, tafsirStyle }: 
         <View style={s.headText}>
           <Text
             style={[s.title, { color: colors.textPrimary, fontSize: typography.subtitle }]}
-            numberOfLines={1}
           >
             {content.title}
           </Text>
           {content.subtitle ? (
-            <Text style={[s.subtitle, { color: colors.textSecondary }]} numberOfLines={1}>
+            <Text style={[s.subtitle, { color: colors.textSecondary }]}>
               {content.subtitle}
             </Text>
           ) : null}
@@ -89,6 +98,41 @@ export function AyahFooter({ content, onClose, bottomOffset = 0, tafsirStyle }: 
           </View>
         </PressableScale>
       </View>
+
+      {/* The three tafsirs side by side: one tap moves between them on the
+          same ayah, instead of going back to the reader menu each time. */}
+      {onTafsirStyle && tafsirStyle ? (
+        <View style={[s.tabs, { backgroundColor: alpha(colors.textSecondary, 0.08), borderRadius: radius.md }]}>
+          {TAFSIR_TABS.map((t) => {
+            const on = t.key === tafsirStyle
+            return (
+              <PressableScale
+                key={t.key}
+                onPress={() => { if (!on) onTafsirStyle(t.key) }}
+                haptic="Light"
+                scaleTo={0.96}
+                style={s.tabWrap}
+              >
+                <View
+                  style={[
+                    s.tab,
+                    {
+                      borderRadius: radius.md - 3,
+                      backgroundColor: on ? colors.primary : 'transparent',
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[s.tabTxt, { color: on ? colors.textOnPrimary : colors.textSecondary }]}
+                  >
+                    {t.label}
+                  </Text>
+                </View>
+              </PressableScale>
+            )
+          })}
+        </View>
+      ) : null}
 
       <View style={[s.rule, { backgroundColor: colors.separator }]} />
 
@@ -217,6 +261,10 @@ function Section({ icon, title, children }: {
 }
 
 const s = StyleSheet.create({
+  tabs: { flexDirection: 'row', padding: 3, marginHorizontal: 16, marginBottom: 10, gap: 3 },
+  tabWrap: { flex: 1 },
+  tab: { paddingVertical: 8, alignItems: 'center', justifyContent: 'center' },
+  tabTxt: { fontSize: 13.5, fontWeight: '700' },
   panel: {
     position: 'absolute',
     left: 0,

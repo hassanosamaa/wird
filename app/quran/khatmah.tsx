@@ -293,7 +293,7 @@ function SpanEnd({ label, surah, ayah }: { label: string; surah: number; ayah: n
   return (
     <View style={s.spanEnd}>
       <Text style={[s.spanLabel, { color: colors.textSecondary }]}>{label}</Text>
-      <Text style={[s.spanSurah, { color: colors.textPrimary }]} numberOfLines={1}>
+      <Text style={[s.spanSurah, { color: colors.textPrimary }]}>
         {SURAH_NAMES[surah] ?? toArabicNum(surah)}
       </Text>
       <Text style={[s.spanAyah, { color: colors.secondary }]}>آية {toArabicNum(ayah)}</Text>

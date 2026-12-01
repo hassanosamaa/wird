@@ -1,19 +1,20 @@
 import React, { useState } from 'react'
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
-import { bookById } from '@/tazkiyahBooks'
+import { useNoteReading } from '@/store/lastReading'
+import { bookById, explainKeyOf } from '@/tazkiyahBooks'
 import { useMyBook } from '@/store/myBook'
-import { useUnlocks } from '@/store/unlocks'
+import { useUnlocks, useItemMarked } from '@/store/unlocks'
+import { toggleItem } from '@/store/progress'
 import { BookDoneCard, useMyBookFinished } from '@/components/BookDoneCard'
-import { useDaily } from '@/store/daily'
 import { Screen, ScreenHeader, SurfaceCard, EmptyState } from '@/components/ui'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { ThemeScope, useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
-import { BookScreen, BookPaper, BookText, BookHeading } from '@/components/BookScreen'
-import { BookShareAction } from '@/components/BookShare'
-import { ExplainButton, ExplainSheet } from '@/components/ExplainSheet'
+import { BookScreen, BookPaper, BookText, BookHeading, BookMeta, VintageButton } from '@/components/BookScreen'
+import { ReadingPrefsAction } from '@/components/ReadingPrefs'
+import { ExplainButton, ExplainSheet, EXPLAIN_ON, InlineExplain } from '@/components/ExplainSheet'
 import { hasExplainable, splitPassages } from '@/services/explainSection'
 import { hasBookExplain } from '@/services/bookExplain'
 
@@ -35,12 +36,16 @@ function MyBookChapterScreenContent() {
   const key = bookId ? `mybook:${bookId}` : 'mybook'
   const unlocked = useUnlocks((s) => s.unlockedCount(key, book?.chapters.length ?? 1))
 
-  const marked = useDaily((s) => (s.todayProgress()['mybook'] ?? 0) > 0)
-  const toggle = useDaily((s) => s.toggle)
+  // This chapter's own mark: today's is the first chapter not yet marked.
+  const marked = useItemMarked(key, day, book?.chapters.length ?? 1)
   const finished = useMyBookFinished()
   const [explain, setExplain] = useState<{ title: string; text: string; key: string } | null>(null)
-  // Once the book is done, the last chapter is no longer "today's" on the days after.
-  const isToday = day === unlocked && (!finished || marked)
+  /** Whether this book's plain explanations ship with the app (Bidayat today). */
+  const written = !!book && hasBookExplain(book.id)
+  // Once the book is done there is no chapter of the day.
+  const isToday = day === unlocked && !finished
+
+  useNoteReading(book?.titleAr, chapter?.titleAr, `/mybook/chapter/${id}`)
 
   if (!book || !chapter) {
     return (
@@ -56,23 +61,21 @@ function MyBookChapterScreenContent() {
       <ScreenHeader
         title={chapter.titleAr}
         subtitle={isToday ? `${book.titleAr} · باب اليوم` : book.titleAr}
-        right={
-          <BookShareAction
-            title={chapter.titleAr}
-            text={chapter.entries.join('\n')}
-            source={`${book.titleAr} · ${book.authorAr}`}
-          />
-        }
+        right={<ReadingPrefsAction />}
       />
       <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
         <BookPaper>
           <View style={s.paperBody}>
             <BookHeading big>{chapter.titleAr}</BookHeading>
-            {chapter.entries.flatMap((entry, i) => splitPassages(entry).map((part, j) => (
+            {/* A book whose explanations are written is cut the way they were
+                written, each part with its plain explanation right under it. */}
+            {chapter.entries.flatMap((entry, i) => (EXPLAIN_ON || written ? splitPassages(entry) : [entry]).map((part, j) => (
               <View key={i + '-' + j} style={s.passage}>
                 <BookText>{part}</BookText>
-                {hasBookExplain(book.id) || hasExplainable(part) ? (
-                  <ExplainButton onPress={() => setExplain({ title: chapter.titleAr, text: part, key: `${chapter.chapterId}:${i}:${j}` })} />
+                {written ? (
+                  <InlineExplain always book={book.id} explainKey={explainKeyOf(chapter, i, j)} />
+                ) : hasBookExplain(book.id) || hasExplainable(part) ? (
+                  <ExplainButton onPress={() => setExplain({ title: chapter.titleAr, text: part, key: explainKeyOf(chapter, i, j) })} />
                 ) : null}
               </View>
             )))}
@@ -89,26 +92,14 @@ function MyBookChapterScreenContent() {
 
         {/* Only today's own chapter carries the wird — reading one found
             through the full book is not the same claim. */}
-        {isToday ? (
-          <PressableScale onPress={() => toggle('mybook')} haptic="Medium" scaleTo={0.97}>
-            <View
-              style={[
-                s.markBtn,
-                {
-                  borderRadius: radius.md,
-                  backgroundColor: marked ? alpha(colors.success, 0.12) : colors.primary,
-                  borderColor: marked ? colors.success : 'transparent',
-                  borderWidth: marked ? 1 : 0,
-                },
-              ]}
-            >
-              <Icon name="check" size={16} color={marked ? colors.success : colors.textOnPrimary} />
-              <Text style={[s.markTxt, { color: marked ? colors.success : colors.textOnPrimary }]}>
-                {marked ? 'تمّ تعليمه في وردك' : 'قرأته — علّمه في وردك'}
-              </Text>
-            </View>
-          </PressableScale>
-        ) : null}
+        {/* Every chapter can be marked; marking one ticks the day's wird. */}
+        <VintageButton
+          solid={isToday || !marked}
+          done={marked}
+          icon="check"
+          onPress={() => toggleItem('mybook', key, day, book.chapters.length)}
+          label={marked ? 'خلّصته ✓ — اضغط لو عايز تشيل العلامة' : isToday ? 'قرأته — علّمه في وردك' : 'خلّصته — علّم عليه'}
+        />
 
         {finished ? <BookDoneCard title={book.titleAr} /> : null}
       </ScrollView>

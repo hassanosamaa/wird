@@ -7,8 +7,9 @@ import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { REMINDER_SOUNDS, SOUND_PREVIEW, soundFor } from '@/sounds'
 import { previewReminder, syncReminders } from '@/reminders'
-import { areRemindersSupported } from '@/notifications'
 import { useReminders } from '@/store/reminders'
+import { areRemindersSupported } from '@/notifications'
+import { volumeOf } from '@/store/reminders'
 import type { ReminderKind } from '@/store/reminders'
 
 const PLAYBACK_STATUS_UPDATE = 'playbackStatusUpdate'
@@ -85,6 +86,9 @@ export function SoundPicker({ kind, title, visible, onClose }: Props) {
     try {
       const player = createAudioPlayer(source)
       playerRef.current = player
+      // Played here, on the media volume — so it is scaled by the level the
+      // reminder is set to, and turning it down is heard here too.
+      try { player.volume = volumeOf(kind, useReminders.getState().volume) } catch { /* older runtime */ }
 
       let finished = false
       subRef.current = player.addListener(

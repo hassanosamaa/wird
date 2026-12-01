@@ -101,7 +101,7 @@ export function AppAlertHost() {
                         },
                       ]}
                     >
-                      <Text style={[s.btnText, { color: fg }]} numberOfLines={1}>{b.text}</Text>
+                      <Text style={[s.btnText, { color: fg }]}>{b.text}</Text>
                     </View>
                   </PressableScale>
                 )
@@ -121,7 +121,7 @@ const s = StyleSheet.create({
   message: { fontSize: 14, lineHeight: 22, marginTop: 8, textAlign: 'left' },
   buttons: { flexDirection: 'row', gap: 10, marginTop: 20 },
   flex: { flex: 1 },
-  btn: { height: 46, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
+  btn: { minHeight: 46, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
   btnText: { fontSize: 15, fontWeight: '700' },
 })
 

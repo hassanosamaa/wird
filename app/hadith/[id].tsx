@@ -1,18 +1,19 @@
 import React, { useEffect, useState } from 'react'
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
+import { useNoteReading } from '@/store/lastReading'
 import { HADITHS } from '@/hadithNawawi'
-import { useUnlocks, useLap } from '@/store/unlocks'
+import { useUnlocks, useLap, useItemMarked } from '@/store/unlocks'
+import { toggleItem } from '@/store/progress'
 import { StageBanner, RevealGate, ShareButton, markLabel } from '@/components/LapStage'
 import { Screen, ScreenHeader, SurfaceCard, EmptyState } from '@/components/ui'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
-import { useDaily } from '@/store/daily'
 import { ThemeScope, useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
-import { BookScreen, BookPaper, BookText, BookProse, BookHeading } from '@/components/BookScreen'
-import { BookShareAction } from '@/components/BookShare'
-import { ExplainButton, ExplainSheet, type ExplainNote } from '@/components/ExplainSheet'
+import { BookScreen, BookPaper, BookText, BookProse, BookHeading, BookMeta, VintageButton } from '@/components/BookScreen'
+import { ReadingPrefsAction } from '@/components/ReadingPrefs'
+import { ExplainButton, ExplainSheet, EXPLAIN_ON, InlineExplain, type ExplainNote } from '@/components/ExplainSheet'
 import { hasExplainable, splitPassages } from '@/services/explainSection'
 
 const KEY = 'hadith'
@@ -35,10 +36,13 @@ function HadithDetailScreenContent() {
   const [explain, setExplain] = useState<{ title: string; text: string; notes: ExplainNote[]; key?: string } | null>(null)
   const hidden = isToday && lap.stage === 'recite' && !revealed
 
-  const marked = useDaily((s) => (s.todayProgress()['hadith'] ?? 0) > 0)
-  const toggle = useDaily((s) => s.toggle)
+  // This hadith's own mark: today's is the first one not yet marked, so it
+  // waits until it is done, and several can be marked in a day.
+  const marked = useItemMarked(KEY, hadith?.index ?? 0, HADITHS.length)
 
   useEffect(() => { ensureStarted(KEY) }, [ensureStarted])
+
+  useNoteReading('الأربعون النووية', hadith ? (hidden ? `الحديث ${toArabicNum(hadith.index)}` : hadith.title) : undefined, `/hadith/${id}`)
 
   if (!hadith) {
     return (
@@ -54,11 +58,7 @@ function HadithDetailScreenContent() {
       <ScreenHeader
         title={hidden ? `الحديث ${toArabicNum(hadith.index)}` : hadith.title}
         subtitle={isToday ? 'حديث اليوم' : undefined}
-        right={
-          hidden ? undefined : (
-            <BookShareAction title={hadith.title} text={hadith.text} source="الأربعون النووية" />
-          )
-        }
+        right={<ReadingPrefsAction />}
       />
       <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
         {isToday ? <StageBanner lap={lap} /> : null}
@@ -69,18 +69,8 @@ function HadithDetailScreenContent() {
           <View style={s.paperBody}>
             <BookHeading big>{hadith.title}</BookHeading>
             <BookText>{hadith.text}</BookText>
-            {/* The hadith itself: explained by the opening of its commentary,
-                and any verse it quotes. */}
-            <ExplainButton
-              onPress={() => setExplain({
-                title: hadith.title,
-                text: hadith.text,
-                key: String(hadith.index),
-                notes: hadith.description
-                  ? [{ title: 'معنى الحديث باختصار', body: briefOf(hadith.description) }]
-                  : [],
-              })}
-            />
+            {/* The plain explanation, read right under the hadith. */}
+            <InlineExplain always book="nawawi" explainKey={String(hadith.index)} />
           </View>
         </BookPaper>
 
@@ -88,7 +78,10 @@ function HadithDetailScreenContent() {
           <BookPaper>
             <View style={s.paperBody}>
               <BookHeading>شرح وفوائد الحديث</BookHeading>
-              {splitPassages(hadith.description.replace(/^شرح وفوائد الحديث\s*/, '')).map((part, i) => (
+              {(EXPLAIN_ON
+                ? splitPassages(hadith.description.replace(/^شرح وفوائد الحديث\s*/, ''))
+                : [hadith.description.replace(/^شرح وفوائد الحديث\s*/, '')]
+              ).map((part, i) => (
                 <View key={i} style={s.passage}>
                   <BookProse>{part}</BookProse>
                   {hasExplainable(part) ? (
@@ -119,50 +112,20 @@ function HadithDetailScreenContent() {
 
         {/* Only today's own hadith carries the wird — reading one found
             through the full list is not the same claim. */}
-        {isToday ? (
-          <PressableScale onPress={() => toggle('hadith')} haptic="Medium" scaleTo={0.97}>
-            <View
-              style={[
-                s.markBtn,
-                {
-                  borderRadius: radius.md,
-                  backgroundColor: marked ? alpha(colors.success, 0.12) : colors.primary,
-                  borderColor: marked ? colors.success : 'transparent',
-                  borderWidth: marked ? 1 : 0,
-                },
-              ]}
-            >
-              <Icon
-                name="check"
-                size={16}
-                color={marked ? colors.success : colors.textOnPrimary}
-              />
-              <Text
-                style={[s.markTxt, { color: marked ? colors.success : colors.textOnPrimary }]}
-              >
-                {markLabel(lap.stage, marked)}
-              </Text>
-            </View>
-          </PressableScale>
-        ) : null}
+        <VintageButton
+          solid={isToday || !marked}
+          done={marked}
+          icon="check"
+          onPress={() => toggleItem('hadith', KEY, hadith.index, HADITHS.length)}
+          label={marked ? 'خلّصته ✓ — اضغط لو عايز تشيل العلامة' : isToday ? markLabel(lap.stage, false) : 'خلّصته — علّم عليه'}
+        />
 
-        <Text style={[s.footer, { color: colors.textSecondary }]}>
+        <BookMeta center>
           الحديث {toArabicNum(hadith.index)} من {toArabicNum(HADITHS.length)}
-        </Text>
+        </BookMeta>
       </ScrollView>
     </BookScreen>
   )
-}
-
-/** The first paragraph or two of a commentary — the gist, before the detail. */
-function briefOf(description: string): string {
-  const paras = description.replace(/^شرح وفوائد الحديث\s*/, '').split(/\n+/).map((p) => p.trim()).filter(Boolean)
-  let out = ''
-  for (const p of paras) {
-    out += (out ? '\n' : '') + p
-    if (out.length > 350) break
-  }
-  return out
 }
 
 const s = StyleSheet.create({

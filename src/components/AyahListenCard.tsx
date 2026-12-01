@@ -65,18 +65,17 @@ export function AyahListenCard({
       {/* ── What is playing ─────────────────────────────────────────── */}
       <View style={s.head}>
         <Image
-            source={require('../../assets/listen-mark.png')}
+            source={require('../../assets/logo-mark.png')}
             style={[s.headIcon, { borderRadius: radius.md }]}
             accessibilityIgnoresInvertColors
           />
         <View style={s.headText}>
           <Text
             style={[s.title, { color: colors.textPrimary, fontSize: typography.body }]}
-            numberOfLines={1}
           >
             {surahName} · الآية {toArabicNum(session.ayah)}
           </Text>
-          <Text style={[s.sub, { color: colors.textSecondary }]} numberOfLines={1}>
+          <Text style={[s.sub, { color: colors.textSecondary }]}>
             {surahMode
               ? `${session.from === 1 && session.to >= ayahCount
                 ? 'السورة كلها'
@@ -167,7 +166,7 @@ function Counter({
   return (
     <View style={s.counter}>
       <Icon name="repeat" size={15} color={colors.textSecondary} />
-      <Text style={[s.counterLabel, { color: colors.textPrimary }]} numberOfLines={1}>
+      <Text style={[s.counterLabel, { color: colors.textPrimary }]}>
         {label}
       </Text>
       <Step sign="−" onPress={() => onChange(value - 1)} disabled={value <= 1} />

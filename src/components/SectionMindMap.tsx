@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React from 'react'
 import { Platform, StyleSheet, Text, View } from 'react-native'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
@@ -202,12 +202,10 @@ function MetaChip({ label, strong = false }: { label: string; strong?: boolean }
 /**
  * What ties a section to the one after it, set on the spine between their
  * cards: a diamond where the link sits, the kind of link (تفصيل، مقابلة…) as
- * a small gold label, and the sentence that explains it — two lines, the
- * rest on a tap. So the stories of the surah read as one thread, not a list.
+ * a small gold label, and the sentence that explains it in full. So the stories of the surah read as one thread, not a list.
  */
 function FlowLink({ flow }: { flow: SectionFlow }) {
   const { colors, radius } = useTokens()
-  const [open, setOpen] = useState(false)
   const line = alpha(colors.primary, 0.3)
   return (
     <View style={s.flowRow}>
@@ -221,33 +219,30 @@ function FlowLink({ flow }: { flow: SectionFlow }) {
         />
       </View>
       <View style={s.flowBody}>
-        <PressableScale onPress={() => setOpen((o) => !o)} haptic="Light" scaleTo={0.98}>
-          <View
-            style={[
-              s.flowCard,
-              {
-                borderRadius: radius.lg,
-                borderColor: alpha(colors.secondary, 0.35),
-                backgroundColor: alpha(colors.secondary, 0.08),
-              },
-            ]}
-          >
-            <View style={s.flowHead}>
-              <View style={[s.flowType, { backgroundColor: alpha(colors.secondary, 0.18) }]}>
-                <Text style={[s.flowTypeTxt, { color: colors.secondary }]}>{flow.type}</Text>
-              </View>
-              <Text style={[s.flowHint, { color: alpha(colors.textSecondary, 0.8) }]}>
-                ↓ الصلة بالمقطع التالي
-              </Text>
+        <View
+          style={[
+            s.flowCard,
+            {
+              borderRadius: radius.lg,
+              borderColor: alpha(colors.secondary, 0.35),
+              backgroundColor: alpha(colors.secondary, 0.08),
+            },
+          ]}
+        >
+          <View style={s.flowHead}>
+            <View style={[s.flowType, { backgroundColor: alpha(colors.secondary, 0.18) }]}>
+              <Text style={[s.flowTypeTxt, { color: colors.secondary }]}>{flow.type}</Text>
             </View>
-            <Text
-              style={[s.flowTxt, { color: colors.textSecondary }]}
-              numberOfLines={open ? undefined : 2}
-            >
-              {flow.relation}
+            <Text style={[s.flowHint, { color: alpha(colors.textSecondary, 0.8) }]}>
+              ↓ الصلة بالمقطع التالي
             </Text>
           </View>
-        </PressableScale>
+          <Text
+            style={[s.flowTxt, { color: colors.textSecondary }]}
+          >
+            {flow.relation}
+          </Text>
+        </View>
       </View>
     </View>
   )
@@ -313,7 +308,7 @@ function BranchNode({
             </Text>
 
             <View style={s.body}>
-              <Text style={[s.title, { color: colors.textPrimary }]} numberOfLines={3}>
+              <Text style={[s.title, { color: colors.textPrimary }]}>
                 {section.title}
               </Text>
               <Text style={[s.meta, { color: colors.textSecondary }]}>

@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import {
   Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View,
 } from 'react-native'
@@ -12,6 +12,13 @@ import type { TafsirStyle } from '@/store/quran'
 function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
 }
+
+/** The three tafsirs, plainest first: a short name for the switch, a line on each. */
+const TAFSIRS = [
+  { key: 'easy', title: 'سهل جدًا', hint: 'كلام بسيط زي ما بنتكلم، ومعاه ليه الكلمة دي بالذات — من غير نت' },
+  { key: 'simple', title: 'مبسّط', hint: 'المختصر ومعاني الكلمات ولطائف السعدي' },
+  { key: 'muyassar', title: 'الميسّر', hint: 'التفسير الميسّر من مجمع الملك فهد — من غير نت بعد تحميل المصحف' },
+] as const
 
 interface Props {
   visible: boolean
@@ -28,6 +35,10 @@ interface Props {
   onTafsirStyle: (next: TafsirStyle) => void
   memorizeMode: boolean
   onMemorizeMode: (next: boolean) => void
+  /** The surah coloured by tajweed rule, and the sheet that says what each colour means. */
+  tajweed: boolean
+  onTajweed: (next: boolean) => void
+  onTajweedLegend: () => void
   /** Focus mode hides the header, so the sheet closes behind it. */
   autoScroll: boolean
   onAutoScroll: (next: boolean) => void
@@ -53,18 +64,50 @@ export function ReaderMenu({
   fontSize, minFontSize, maxFontSize, onFontSize,
   showTranslation, onShowTranslation, tafsirStyle, onTafsirStyle,
   memorizeMode, onMemorizeMode,
+  tajweed, onTajweed, onTajweedLegend,
   autoScroll, onAutoScroll, autoScrollSpeed, onAutoScrollSpeed,
   onFocusMode, onTest, onListenSurah,
 }: Props) {
   const { colors, radius, shadows, typography } = useTokens()
   const insets = useSafeAreaInsets()
 
+  /*
+   * The choices are held here while the sheet is open and handed to the page
+   * once, as it closes. Every one of them re-lays the whole surah — in
+   * Al-Baqarah, with the tajweed colours on, that is a pause per tap — so
+   * the sheet answers at once and the page is rebuilt a single time behind it.
+   */
+  const now = { fontSize, showTranslation, tafsirStyle, memorizeMode, tajweed, autoScroll, autoScrollSpeed }
+  const [d, setD] = useState(now)
+  const draft = useRef(now)
+  draft.current = d
+  useEffect(() => {
+    if (visible) setD(now)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible])
+  const put = <K extends keyof typeof now>(k: K, v: (typeof now)[K]) => setD((x) => ({ ...x, [k]: v }))
+
+  /** Hands the page whatever changed, after the sheet has slid away. */
+  const commit = () => {
+    const x = draft.current
+    setTimeout(() => {
+      if (x.fontSize !== fontSize) onFontSize(x.fontSize)
+      if (x.showTranslation !== showTranslation) onShowTranslation(x.showTranslation)
+      if (x.tafsirStyle !== tafsirStyle) onTafsirStyle(x.tafsirStyle)
+      if (x.memorizeMode !== memorizeMode) onMemorizeMode(x.memorizeMode)
+      if (x.tajweed !== tajweed) onTajweed(x.tajweed)
+      if (x.autoScroll !== autoScroll) onAutoScroll(x.autoScroll)
+      if (x.autoScrollSpeed !== autoScrollSpeed) onAutoScrollSpeed(x.autoScrollSpeed)
+    }, 260)
+  }
+  const close = () => { commit(); onClose() }
+
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={close}>
       {/* Tapping the dimmed area is the quickest way out. */}
       <Pressable
         style={[s.overlay, { backgroundColor: alpha('#000000', 0.55) }]}
-        onPress={onClose}
+        onPress={close}
       >
         <Pressable
           style={[
@@ -99,7 +142,7 @@ export function ReaderMenu({
                 خيارات القراءة
               </Text>
               <Text style={[s.sub, { color: colors.textSecondary }]}>
-                اضبط الصفحة كما يريحك
+                اختار براحتك — الصفحة بتتظبط مرة واحدة لما تقفل
               </Text>
             </View>
           </View>
@@ -113,7 +156,7 @@ export function ReaderMenu({
               icon="headphones"
               title="اسمع السورة كلها"
               hint="آية آية بصوت القارئ اللي تختاره — الحصري أو المنشاوي أو البنا أو عبد الباسط أو مشاري"
-              onPress={onListenSurah}
+              onPress={() => { commit(); onListenSurah() }}
             />
 
             {/* ── Font size ─────────────────────────────────────────────── */}
@@ -131,89 +174,97 @@ export function ReaderMenu({
               <View style={s.rowText}>
                 <Text style={[s.rowTitle, { color: colors.textPrimary }]}>حجم الخط</Text>
                 <Text style={[s.rowHint, { color: colors.textSecondary }]}>
-                  كبّر أو صغّر حجم الآيات — الآن {toArabicNum(fontSize)}
+                  كبّر أو صغّر حجم الآيات — الآن {toArabicNum(d.fontSize)}
                 </Text>
               </View>
               <View style={s.steppers}>
                 <SizeButton
                   label="أ−"
-                  disabled={fontSize <= minFontSize}
-                  onPress={() => onFontSize(Math.max(minFontSize, fontSize - 2))}
+                  disabled={d.fontSize <= minFontSize}
+                  onPress={() => put('fontSize', Math.max(minFontSize, d.fontSize - 2))}
                 />
                 <SizeButton
                   label="أ+"
-                  disabled={fontSize >= maxFontSize}
-                  onPress={() => onFontSize(Math.min(maxFontSize, fontSize + 2))}
+                  disabled={d.fontSize >= maxFontSize}
+                  onPress={() => put('fontSize', Math.min(maxFontSize, d.fontSize + 2))}
                 />
               </View>
             </View>
 
-            {/* ── Toggles ───────────────────────────────────────────────── */}
-            <OptionRow
-              icon="book"
-              title="التفسير"
-              hint="اعرض معنى كل آية تحتها"
-              active={showTranslation}
-              onPress={() => onShowTranslation(!showTranslation)}
-            />
+            {/* ── Tafsir: shown under the ayat or not, and which one — one card ── */}
+            <View
+              style={[
+                s.tafsirCard,
+                {
+                  backgroundColor: d.showTranslation ? alpha(colors.primary, 0.06) : colors.surface,
+                  borderColor: d.showTranslation ? alpha(colors.primary, 0.4) : colors.border,
+                  borderRadius: radius.md,
+                },
+              ]}
+            >
+              <PressableScale onPress={() => put('showTranslation', !d.showTranslation)} haptic="Light" scaleTo={0.98}>
+                <View style={s.tafsirHead}>
+                  <RowIcon icon="book" active={d.showTranslation} />
+                  <View style={s.rowText}>
+                    <Text style={[s.rowTitle, { color: colors.textPrimary }]}>التفسير</Text>
+                    <Text style={[s.rowHint, { color: colors.textSecondary }]}>اعرض معنى كل آية تحتها</Text>
+                  </View>
+                  <Switch active={d.showTranslation} />
+                </View>
+              </PressableScale>
 
-            {/* Which tafsir — from the plainest to the scholarly. */}
-            <View style={s.styleList}>
-              <Text style={[s.styleLabel, { color: colors.textSecondary }]}>اختار التفسير</Text>
-              {([
-                { key: 'easy', title: 'سهل جدًا', hint: 'كلام بسيط زي ما بنتكلم + لمسة: ليه الكلمة دي بالذات — جوه التطبيق من غير نت' },
-                { key: 'simple', title: 'تفسير مبسّط', hint: 'المختصر + معاني الكلمات + لطائف السعدي' },
-                { key: 'muyassar', title: 'التفسير الميسّر', hint: 'مجمع الملك فهد — يشتغل من غير نت بعد تحميل المصحف' },
-              ] as const).map((o) => {
-                const on = tafsirStyle === o.key
-                return (
-                  <PressableScale key={o.key} onPress={() => onTafsirStyle(o.key)} haptic="Light" scaleTo={0.97}>
-                    <View
-                      style={[
-                        s.styleCard,
-                        {
-                          borderRadius: radius.md,
-                          borderColor: on ? colors.primary : colors.border,
-                          backgroundColor: on ? alpha(colors.primary, 0.1) : colors.surface,
-                        },
-                      ]}
+              {/* Which one — also the one a tapped ayah opens. */}
+              <View style={[s.segments, { backgroundColor: alpha(colors.textSecondary, 0.1), borderRadius: radius.md }]}>
+                {TAFSIRS.map((o) => {
+                  const on = d.tafsirStyle === o.key
+                  return (
+                    <Pressable
+                      key={o.key}
+                      onPress={() => put('tafsirStyle', o.key)}
+                      style={[s.segment, { borderRadius: radius.sm, backgroundColor: on ? colors.surfaceSolid : 'transparent', borderColor: on ? alpha(colors.primary, 0.5) : 'transparent' }]}
                     >
-                      <View style={s.styleHead}>
-                        <Icon name={on ? 'check' : 'book'} size={15} color={on ? colors.primary : colors.textSecondary} />
-                        <Text style={[s.rowTitle, { color: on ? colors.primary : colors.textPrimary }]}>{o.title}</Text>
-                      </View>
-                      <Text style={[s.rowHint, { color: colors.textSecondary }]}>{o.hint}</Text>
-                    </View>
-                  </PressableScale>
-                )
-              })}
+                      <Text style={[s.segmentTxt, { color: on ? colors.primary : colors.textSecondary }]}>{o.title}</Text>
+                    </Pressable>
+                  )
+                })}
+              </View>
+              <Text style={[s.tafsirHint, { color: colors.textSecondary }]}>
+                {TAFSIRS.find((o) => o.key === d.tafsirStyle)?.hint}
+              </Text>
             </View>
 
+            <OptionRow
+              icon="palette"
+              title="التجويد بالألوان"
+              hint="لوّن أحكام التجويد في السورة: المدود والغنة والإخفاء والإدغام والقلقلة"
+              active={d.tajweed}
+              onPress={() => put('tajweed', !d.tajweed)}
+            />
             <OptionRow
               icon="school"
               title="وضع الحفظ"
               hint="يُخفي الآيات واكشفها واحدة واحدة"
-              active={memorizeMode}
-              onPress={() => onMemorizeMode(!memorizeMode)}
+              active={d.memorizeMode}
+              onPress={() => put('memorizeMode', !d.memorizeMode)}
             />
 
             <LinkRow
               icon="school"
               title="اختبر نفسك"
               hint="على جزء أو حزب أو ربع — آيات أو كلمات أو تجويد أو تفسير"
-              onPress={onTest}
+              onPress={() => { commit(); onTest() }}
             />
 
             <OptionRow
               icon="scroll"
               title="التمرير التلقائي"
               hint="تزحف الصفحة وأنت تقرأ، وتتوقّف ما دام هناك صوت يُشغَّل"
-              active={autoScroll}
-              onPress={() => onAutoScroll(!autoScroll)}
+              active={d.autoScroll}
+              onPress={() => put('autoScroll', !d.autoScroll)}
             />
 
             {/* Only worth a row once something is moving. */}
-            {autoScroll ? (
+            {d.autoScroll ? (
               <View
                 style={[
                   s.row,
@@ -228,19 +279,19 @@ export function ReaderMenu({
                 <View style={s.rowText}>
                   <Text style={[s.rowTitle, { color: colors.textPrimary }]}>سرعة التمرير</Text>
                   <Text style={[s.rowHint, { color: colors.textSecondary }]}>
-                    {toArabicNum(autoScrollSpeed)} نقطة في الثانية
+                    {toArabicNum(d.autoScrollSpeed)} نقطة في الثانية
                   </Text>
                 </View>
                 <View style={s.steppers}>
                   <SizeButton
                     label="−"
-                    disabled={autoScrollSpeed <= 6}
-                    onPress={() => onAutoScrollSpeed(autoScrollSpeed - 6)}
+                    disabled={d.autoScrollSpeed <= 6}
+                    onPress={() => put('autoScrollSpeed', d.autoScrollSpeed - 6)}
                   />
                   <SizeButton
                     label="+"
-                    disabled={autoScrollSpeed >= 96}
-                    onPress={() => onAutoScrollSpeed(autoScrollSpeed + 6)}
+                    disabled={d.autoScrollSpeed >= 96}
+                    onPress={() => put('autoScrollSpeed', d.autoScrollSpeed + 6)}
                   />
                 </View>
               </View>
@@ -252,7 +303,7 @@ export function ReaderMenu({
               hint="اقرأ بملء الشاشة بلا أي أزرار"
               active={false}
               onPress={() => {
-                onClose()
+                close()
                 onFocusMode()
               }}
             />
@@ -260,7 +311,7 @@ export function ReaderMenu({
           </ScrollView>
 
           {/* ── Done ──────────────────────────────────────────────────── */}
-          <PressableScale onPress={onClose} haptic="Light" scaleTo={0.97}>
+          <PressableScale onPress={close} haptic="Light" scaleTo={0.97}>
             <View
               style={[s.done, { backgroundColor: colors.primary, borderRadius: radius.md }]}
             >
@@ -422,6 +473,12 @@ const borderWidth = Platform.OS === 'android' ? StyleSheet.hairlineWidth : 1
 const s = StyleSheet.create({
   flex: { flex: 1 },
   styleList: { gap: 8 },
+  tafsirCard: { borderWidth, padding: 12, gap: 10 },
+  tafsirHead: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  segments: { flexDirection: 'row', padding: 3, gap: 3 },
+  segment: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 8, borderWidth: 1 },
+  segmentTxt: { fontSize: 13, fontWeight: '800' },
+  tafsirHint: { fontSize: 11, lineHeight: 16, textAlign: 'left' },
   styleLabel: { fontSize: 12, fontWeight: '700', textAlign: 'left', marginTop: 2 },
   styleCard: { borderWidth: 1.2, paddingHorizontal: 12, paddingVertical: 10, gap: 3 },
   styleHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },

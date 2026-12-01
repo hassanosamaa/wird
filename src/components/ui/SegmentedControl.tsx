@@ -74,7 +74,6 @@ export function SegmentedControl<T extends string | number>({
                   s.label,
                   { color: isActive ? colors.textOnPrimary : colors.textSecondary },
                 ]}
-                numberOfLines={1}
               >
                 {seg.label}
               </Text>
@@ -98,5 +97,5 @@ const s = StyleSheet.create({
     paddingHorizontal: 12,
   },
   segmentCompact: { paddingVertical: 7, paddingHorizontal: 14 },
-  label: { fontSize: 13, fontWeight: '600' },
+  label: { fontSize: 13, fontWeight: '600', flexShrink: 1 },
 })

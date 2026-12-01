@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
-import { EMBER, EmberScreen, EmberCard, EmberChip, EmberButton, EmberArc, EmberShine } from '@/components/EmberTheme'
+import { EMBER, EmberScreen, EmberCard, EmberChip, EmberButton, EmberArc, EmberShine, emberSheet } from '@/components/EmberTheme'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import {
@@ -117,7 +117,7 @@ export default function TriviaPlayScreen() {
                 style={[
                   s.rung,
                   {
-                    backgroundColor: passed ? '#F3E9E1' : isCurrent ? EMBER.gold : 'rgba(255,255,255,0.1)',
+                    backgroundColor: passed ? '#F3E9E1' : isCurrent ? EMBER.gold : EMBER.rule,
                     borderColor: safe && !isCurrent ? EMBER.gold : 'transparent',
                   },
                   isCurrent && s.rungNow,
@@ -152,7 +152,6 @@ export default function TriviaPlayScreen() {
               >
                 <View style={[s.lifeline, { opacity: used[key] ? 0.35 : 1 }]}>
                   <Text
-                    numberOfLines={1}
                     style={[
                       s.lifelineTxt,
                       {
@@ -278,7 +277,7 @@ export default function TriviaPlayScreen() {
   )
 }
 
-const s = StyleSheet.create({
+const s = emberSheet((E) => StyleSheet.create({
   flex: { flex: 1 },
   body: { paddingHorizontal: 18, paddingBottom: 160, gap: 14 },
 
@@ -293,7 +292,7 @@ const s = StyleSheet.create({
   lifelines: { flexDirection: 'row', gap: 8 },
   lifeline: {
     paddingVertical: 11, borderRadius: 999, alignItems: 'center',
-    backgroundColor: EMBER.card2, borderWidth: 1, borderColor: EMBER.border,
+    backgroundColor: E.card2, borderWidth: 1, borderColor: E.border,
   },
   lifelineTxt: { fontSize: 13, fontWeight: '800' },
 
@@ -307,8 +306,8 @@ const s = StyleSheet.create({
   letterTxt: { fontSize: 15, fontWeight: '800' },
   optionTxt: { fontSize: 15, fontWeight: '600', lineHeight: 23, textAlign: 'left' },
   voteRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
-  voteTrack: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.08)' },
-  voteFill: { height: 6, borderRadius: 3, backgroundColor: EMBER.gold },
+  voteTrack: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: E.wash },
+  voteFill: { height: 6, borderRadius: 3, backgroundColor: E.gold },
   votePct: { fontSize: 11, fontWeight: '700', minWidth: 32, textAlign: 'left' },
 
   note: { padding: 16 },
@@ -316,11 +315,11 @@ const s = StyleSheet.create({
   noteTxt: { fontSize: 13.5, lineHeight: 22, textAlign: 'left' },
   after: { gap: 12 },
 
-  overlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 22, backgroundColor: 'rgba(0,0,0,0.72)' },
+  overlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 22, backgroundColor: E.scrim },
   result: {
     width: '100%', maxWidth: 380, alignItems: 'center', padding: 22, paddingTop: 26,
     // Glass over the dimmed page: a little more body than the cards, so it reads on its own.
-    borderRadius: 30, backgroundColor: 'rgba(40,28,20,0.72)', borderWidth: 1, borderColor: EMBER.border,
+    borderRadius: 30, backgroundColor: E.sheet, borderWidth: 1, borderColor: E.border,
     overflow: 'hidden',
   },
   resultScore: { fontSize: 40, fontWeight: '800' },
@@ -328,4 +327,4 @@ const s = StyleSheet.create({
   resultTitle: { fontSize: 19, fontWeight: '800', marginTop: 4 },
   resultRank: { fontSize: 15, fontWeight: '700', marginTop: 6 },
   resultActions: { flexDirection: 'row', gap: 10, width: '100%', marginTop: 20 },
-})
+}))

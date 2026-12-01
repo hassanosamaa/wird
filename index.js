@@ -26,4 +26,14 @@ if (typeof global.TextDecoder === 'undefined') {
   }
 }
 
+// The home screen widget draws itself in a small task of its own, even with
+// the app closed — registered here, before the app, so Android can wake it.
+// Only where this build carries the widget: the library throws on import
+// otherwise, and older builds get the same over-the-air updates.
+if (require('./src/widget/available').widgetsAvailable()) {
+  const { registerWidgetTaskHandler } = require('react-native-android-widget')
+  const { widgetTaskHandler } = require('./src/widget/taskHandler')
+  registerWidgetTaskHandler(widgetTaskHandler)
+}
+
 require('expo-router/entry')

@@ -1,6 +1,7 @@
 import React from 'react'
 import {
-  Image, Platform, StyleSheet, Text, View,
+  FlatList,
+  Dimensions, Image, Platform, StyleSheet, Text, View,
   type FlatListProps, type ImageSourcePropType, type StyleProp, type ViewStyle,
 } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
@@ -30,11 +31,21 @@ export const READING_COVER = require('../../assets/reading.jpg')
  * cards have something to show through. Solid at the top where the cover's
  * own fade ends, then opening up. Pass as a Screen `backdrop`.
  */
+const SCREEN = Dimensions.get('screen')
+
 export function CoverBackdrop({ cover }: { cover: ImageSourcePropType }) {
   const { colors, isDark } = useTokens()
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      <Image source={cover} style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={28} />
+      {/* Sized to the whole screen in numbers: on Android a picture set to
+          fill keeps its own proportions, and a wide one stopped part-way
+          down, leaving the bottom of a short page bare black. */}
+      <Image
+        source={cover}
+        style={{ position: 'absolute', top: 0, left: 0, width: SCREEN.width, height: SCREEN.height }}
+        resizeMode="cover"
+        blurRadius={28}
+      />
       <LinearGradient
         colors={[
           colors.bgFrom,
@@ -89,7 +100,7 @@ export function GlassLayers({ fill, shine, r }: { fill: string; shine: string; r
  */
 export function GlassRow({
   title, subtitle, leading, trailing, onPress, active = false, locked = false,
-  titleLines = 1, subtitleLines = 2,
+  titleLines, subtitleLines,
 }: {
   title: string
   subtitle?: string
@@ -167,6 +178,8 @@ export function GlassNum({
 /* ─────────────────────────────── the page ─────────────────────────────── */
 
 type CoverListPageProps<T> = Omit<FlatListProps<T>, 'onScroll'> & {
+  /** The list itself, to scroll it from outside. */
+  listRef?: React.Ref<FlatList<T>>
   cover: ImageSourcePropType
   title: string
   meta: string
@@ -177,6 +190,8 @@ type CoverListPageProps<T> = Omit<FlatListProps<T>, 'onScroll'> & {
   /** The list's scroll position, as it moves. */
   onScrollY?: (y: number) => void
   contentContainerStyle?: StyleProp<ViewStyle>
+  /** A playing video in the cover's place (see PlaylistPage). */
+  heroMedia?: React.ReactNode
 }
 
 /**
@@ -185,7 +200,7 @@ type CoverListPageProps<T> = Omit<FlatListProps<T>, 'onScroll'> & {
  * behind the rows. Rows are best as `GlassRow`s.
  */
 export function CoverListPage<T>({
-  cover, title, meta, right, pinned, contentContainerStyle, ...list
+  cover, title, meta, right, pinned, heroMedia, contentContainerStyle, ...list
 }: CoverListPageProps<T>) {
   const insets = useSafeAreaInsets()
   return (
@@ -198,6 +213,7 @@ export function CoverListPage<T>({
         meta={meta}
         fadeTail={56}
         pinned={pinned}
+        heroMedia={heroMedia}
         contentContainerStyle={[s.list, contentContainerStyle]}
         showsVerticalScrollIndicator={false}
       />
@@ -212,12 +228,14 @@ export function CoverListPage<T>({
  * page scrolling over its blur, and every card on it turned to glass.
  */
 export function CoverScrollPage({
-  cover = READING_COVER, title, meta, right, children,
+  cover = READING_COVER, title, meta, right, pinned, children,
 }: {
   cover?: ImageSourcePropType
   title: string
   meta: string
   right?: React.ReactNode
+  /** Stays under the cover while the page scrolls (steps, tabs). */
+  pinned?: React.ReactNode
   children: React.ReactNode
 }) {
   return (
@@ -227,6 +245,7 @@ export function CoverScrollPage({
         title={title}
         meta={meta}
         right={right}
+        pinned={pinned}
         data={PAGE}
         keyExtractor={pageKey}
         renderItem={() => <View>{children}</View>}

@@ -215,12 +215,11 @@ function AudioDetail() {
               </Text>
               <Text
                 style={[s.title, { color: colors.textPrimary, fontSize: typography.title }]}
-                numberOfLines={1}
               >
                 {item.title}
               </Text>
               {item.sheikh ? (
-                <Text style={[s.sheikh, { color: colors.textPrimary }]} numberOfLines={1}>
+                <Text style={[s.sheikh, { color: colors.textPrimary }]}>
                   {item.sheikh}
                 </Text>
               ) : null}

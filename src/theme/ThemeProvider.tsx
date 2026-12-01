@@ -14,6 +14,7 @@ import {
   resolveTheme,
   lightTheme,
 } from './tokens'
+import { setEmberDark } from './emberMode'
 
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -91,6 +92,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     [theme, mode, resolvedMode, setMode, toggleDark],
   )
 
+  // The beads and the quiz follow the app's look; set before the pages render.
+  setEmberDark(resolvedMode === 'dark')
+
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
 }
 
@@ -125,6 +129,16 @@ export function ThemeScope({
     [parent, theme, mode, resolvedMode],
   )
 
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
+}
+
+/**
+ * A subtree painted with a theme of its own rather than one of the modes —
+ * the vintage reading pages. Mode setters still reach the app's theme.
+ */
+export function ThemeOverride({ theme, children }: { theme: Theme; children: React.ReactNode }) {
+  const parent = useTheme()
+  const value = useMemo(() => ({ ...parent, theme, resolvedMode: 'sepia' as const }), [parent, theme])
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
 }
 

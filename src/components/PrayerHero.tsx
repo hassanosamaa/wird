@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from 'react'
-import { Animated, AppState, Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Animated, AppState, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
+import { BlurView } from 'expo-blur'
 import { Icon } from '@/components/Icons'
 import { PRAYERS, minutesOfClock } from '@/prayers'
 import { useDaily } from '@/store/daily'
 import type { PrayerDay } from '@/api'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
+import { LIGHT_GLASS } from '@/theme/glass'
 
 function toArabicNum(n: number | string) {
   return String(n).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
@@ -98,10 +100,14 @@ export function PrayerHero({
   /** The page's scroll, when it pins this at the top: the date fades and the cards draw in. */
   scrollY?: Animated.Value
 }) {
-  const { colors, radius, shadows } = useTokens()
+  const { colors, isDark } = useTokens()
+  // Dark: the deep card. Light: smoked glass, so the picture shows through.
+  const card = isDark
+    ? { backgroundColor: alpha(colors.bgFrom, 0.78) }
+    : { backgroundColor: LIGHT_GLASS.frost, borderWidth: 1, borderColor: LIGHT_GLASS.frostEdge, overflow: 'hidden' as const }
   const progress = useDaily((s) => s.todayProgress())
   const marked = progress['prayers'] ?? 0
-  const borderWidth = Platform.OS === 'android' ? StyleSheet.hairlineWidth : 1
+  const frost = isDark ? null : <BlurView intensity={LIGHT_GLASS.blur} tint={LIGHT_GLASS.tint} style={StyleSheet.absoluteFill} />
 
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
@@ -134,7 +140,7 @@ export function PrayerHero({
 
   return (
     <View style={s.wrap}>
-      {/* The date alone heads the page, in white: the day, then the hijri. */}
+      {/* The date alone heads the page — white in dark mode, ink in light: the day, then the hijri. */}
       <Animated.View
         style={[
           s.dateRow,
@@ -142,12 +148,12 @@ export function PrayerHero({
         ]}
       >
         <View style={s.flex}>
-          <Text style={[s.dateMain, { color: '#FFFFFF' }]} numberOfLines={1}>
+          <Text style={[s.dateMain, { color: isDark ? '#FFFFFF' : colors.textPrimary }]}>
             {WEEKDAY[now.getDay()]}
             {' '}{toArabicNum(now.getDate())} {MONTH[now.getMonth()]} {toArabicNum(now.getFullYear())}
           </Text>
           {hijri ? (
-            <Text style={[s.dateSub, { color: '#FFFFFF' }]} numberOfLines={1}>{hijri}</Text>
+            <Text style={[s.dateSub, { color: isDark ? '#FFFFFF' : colors.textPrimary }]}>{hijri}</Text>
           ) : null}
         </View>
         {trailing}
@@ -173,14 +179,9 @@ export function PrayerHero({
             return (
               <View
                 key={String(column.key)}
-                style={[
-                  s.big,
-                  {
-                    borderRadius: 22,
-                    backgroundColor: alpha(colors.bgFrom, 0.78),
-                  },
-                ]}
+                style={[s.big, { borderRadius: 22 }, card]}
               >
+                {frost}
                 {/* The same deep card as the rest, warmed a touch so the
                     next prayer stands out without a frame round it. */}
                 <LinearGradient
@@ -192,12 +193,12 @@ export function PrayerHero({
                 <View style={[s.bigIcon, { backgroundColor: alpha(colors.secondary, 0.25) }]}>
                   <Icon name="mosque" size={13} color={colors.secondary} />
                 </View>
-                <Text style={[s.bigName, { color: colors.secondary }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{column.label}</Text>
-                <Text style={[s.bigTime, { color: colors.textPrimary }]} numberOfLines={1}>
+                <Text style={[s.bigName, { color: colors.secondary }]} adjustsFontSizeToFit minimumFontScale={0.75}>{column.label}</Text>
+                <Text style={[s.bigTime, { color: colors.textPrimary }]}>
                   {clockOf(timings?.[column.key] as string | undefined)}
                 </Text>
-                <View style={[s.rule, { backgroundColor: alpha('#FFFFFF', 0.12) }]} />
-                <Text style={[s.count, { color: colors.textPrimary }]} numberOfLines={1}>
+                <View style={[s.rule, { backgroundColor: isDark ? alpha('#FFFFFF', 0.12) : alpha(colors.textPrimary, 0.12) }]} />
+                <Text style={[s.count, { color: colors.textPrimary }]}>
                   {`${pad(hours)}:${pad(minutes)}:${pad(seconds)}`}
                 </Text>
                 <Text style={[s.countLabel, { color: colors.textSecondary }]}>
@@ -211,24 +212,19 @@ export function PrayerHero({
           return (
             <View
               key={String(column.key)}
-              style={[
-                s.small,
-                {
-                  borderRadius: 18,
-                  backgroundColor: alpha(colors.bgFrom, 0.78),
-                },
-              ]}
+              style={[s.small, { borderRadius: 18 }, card]}
             >
+              {frost}
               <View style={s.smallHead}>
-                <Text style={[s.smallName, { color: colors.textSecondary }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                <Text style={[s.smallName, { color: colors.textSecondary }]} adjustsFontSizeToFit minimumFontScale={0.75}>
                   {column.label}
                 </Text>
                 {done ? <Icon name="check" size={12} color={colors.secondary} /> : null}
               </View>
-              <Text style={[s.smallTime, { color: colors.textPrimary }]} numberOfLines={1}>
+              <Text style={[s.smallTime, { color: colors.textPrimary }]}>
                 {clockOf(timings?.[column.key] as string | undefined)}
               </Text>
-              <Text style={[s.smallNote, { color: colors.textSecondary }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+              <Text style={[s.smallNote, { color: colors.textSecondary }]} adjustsFontSizeToFit minimumFontScale={0.75}>
                 {at == null ? '' : ahead ? inLabel(at - mins) : done ? 'صلّيتها' : 'مضى وقتها'}
               </Text>
             </View>
@@ -274,7 +270,7 @@ const s = StyleSheet.create({
   glow: { textShadowRadius: 10, textShadowOffset: { width: 0, height: 0 } },
   small: { width: 88, paddingHorizontal: 10, paddingVertical: 9 },
   smallHead: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  smallName: { fontSize: 12, fontWeight: '700', textAlign: 'left', flexGrow: 1 },
+  smallName: { fontSize: 12, fontWeight: '700', textAlign: 'left', flexGrow: 1, flexShrink: 1 },
   smallTime: { fontSize: 15, fontWeight: '700', marginTop: 4, textAlign: 'left' },
   smallNote: { fontSize: 9, fontWeight: '600', marginTop: 5, textAlign: 'left' },
 })

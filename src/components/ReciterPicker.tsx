@@ -201,11 +201,10 @@ export function ReciterPicker() {
             <View style={s.flex}>
               <Text
                 style={[s.label, { color: colors.textPrimary, fontSize: typography.body }]}
-                numberOfLines={1}
               >
                 {chosen ? chosen.reciter.name : 'لم يتم اختيار قارئ'}
               </Text>
-              <Text style={[s.desc, { color: colors.textSecondary }]} numberOfLines={1}>
+              <Text style={[s.desc, { color: colors.textSecondary }]}>
                 {failed
                   ? 'تعذّر تحميل قائمة القرّاء'
                   : loading
@@ -255,11 +254,10 @@ export function ReciterPicker() {
             <View style={s.flex}>
               <Text
                 style={[s.label, { color: colors.textPrimary, fontSize: typography.body }]}
-                numberOfLines={1}
               >
                 سور {chosen.reciter.name} بدون إنترنت
               </Text>
-              <Text style={[s.desc, { color: colors.textSecondary }]} numberOfLines={1}>
+              <Text style={[s.desc, { color: colors.textSecondary }]}>
                 {bulk
                   ? bulk.title || 'جارٍ التحميل…'
                   : savedCount === 0

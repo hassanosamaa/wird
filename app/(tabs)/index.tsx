@@ -1,6 +1,6 @@
-import React, { useMemo, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Animated, StyleSheet, Text, View } from 'react-native'
-import { useRouter } from 'expo-router'
+import { useLocalSearchParams, useRouter } from 'expo-router'
 import { getPrayerDay, SURAH_NAMES } from '@/api'
 import { useApi } from '@/hooks/useApi'
 import { useQuranStore } from '@/store/quran'
@@ -21,6 +21,7 @@ import { useLastListen } from '@/store/lastListen'
 import { useTokens } from '@/theme/ThemeProvider'
 import { useTabBar } from '@/store/tabBar'
 import { alpha } from '@/theme/tokens'
+import { LIGHT_GLASS } from '@/theme/glass'
 
 function toArabicNum(n: number | string) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
@@ -63,7 +64,7 @@ function greeting(): string {
  */
 export default function HomeScreen() {
   const router = useRouter()
-  const { colors, typography } = useTokens()
+  const { colors, typography, isDark } = useTokens()
 
   const { lastRead, khatmah, bookmarks } = useQuranStore()
   const taskCount = useDaily((s) => s.tasks.length)
@@ -71,6 +72,14 @@ export default function HomeScreen() {
 
   const player = usePlayer()
   const lastListen = useLastListen((s) => s.entry)
+  // From the home screen widget's «آخر سماع»: carry on where it stopped.
+  const { resume: resumeParam } = useLocalSearchParams<{ resume?: string }>()
+  const resumed = useRef(false)
+  useEffect(() => {
+    if (resumeParam !== 'listen' || resumed.current || !lastListen) return
+    resumed.current = true
+    player.play(lastListen.item, undefined, lastListen.position)
+  }, [resumeParam, lastListen, player])
   /*
    * Not shown while it is the very thing already playing — the bar at the
    * bottom of the screen is that row, and a second one above it would say
@@ -141,14 +150,19 @@ export default function HomeScreen() {
       first
       actions={
         <>
-          {/* The beads and the quiz, beside the wird they belong to. */}
+          {/* The beads, the adhkar and duas, and the quiz, beside the wird they belong to. */}
           <PressableScale onPress={() => router.push('/tasbih/quick' as never)} haptic="Light" scaleTo={0.9} accessibilityLabel="السبحة">
-            <View style={s.miniBtn}>
+            <View style={[s.miniBtn, !isDark && s.miniBtnLight]}>
               <Icon name="beads" size={19} color={EMBER.gold} />
             </View>
           </PressableScale>
+          <PressableScale onPress={() => router.push('/adhkar-duas' as never)} haptic="Light" scaleTo={0.9} accessibilityLabel="الأذكار والأدعية">
+            <View style={[s.miniBtn, !isDark && s.miniBtnLight]}>
+              <Icon name="adhkarMorning" size={19} color={EMBER.gold} />
+            </View>
+          </PressableScale>
           <PressableScale onPress={() => router.push('/trivia' as never)} haptic="Light" scaleTo={0.9} accessibilityLabel="المسابقة">
-            <View style={s.miniBtn}>
+            <View style={[s.miniBtn, !isDark && s.miniBtnLight]}>
               <Icon name="trophy" size={18} color={EMBER.gold} />
             </View>
           </PressableScale>
@@ -191,12 +205,16 @@ export default function HomeScreen() {
               {/* No edges: the pane rises out of the picture above and runs
                   straight on into the wird card's colour below, so the
                   three read as one surface deepening down the page. */}
-              <LinearGradient
-                pointerEvents="none"
-                colors={[alpha(colors.bgFrom, 0), alpha(colors.bgFrom, 0.6), alpha(colors.bgFrom, 0.78)]}
-                locations={[0, 0.3, 1]}
-                style={StyleSheet.absoluteFill}
-              />
+              {/* Dark mode only: in light the picture is left clear, and the
+                  glass cards carry their own contrast. */}
+              {isDark ? (
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={[alpha(colors.bgFrom, 0), alpha(colors.bgFrom, 0.6), alpha(colors.bgFrom, 0.78)]}
+                  locations={[0, 0.3, 1]}
+                  style={StyleSheet.absoluteFill}
+                />
+              ) : null}
               <Text style={[s.paneTitle, { color: colors.textPrimary }]}>تابع</Text>
               <HomeShelf timings={timings ?? undefined} />
             </View>
@@ -220,7 +238,7 @@ export default function HomeScreen() {
           {/* The wird card's own ground, carried on under the tab bar and the
               player to the bottom of the screen, so no strip of picture shows
               between the last row and the bar. */}
-          <View style={[s.footGround, { minHeight: footRoom, backgroundColor: alpha(colors.bgFrom, 0.78) }]} />
+          <View style={[s.footGround, { minHeight: footRoom, backgroundColor: isDark ? alpha(colors.bgFrom, 0.78) : 'transparent' }]} />
         </Animated.ScrollView>
 
         {/* ── The pinned prayer times ───────────────────────────────── */}
@@ -268,9 +286,10 @@ function Heading({
   /** Small round buttons at the far end of the heading. */
   actions?: React.ReactNode
 }) {
-  const { colors } = useTokens()
+  const { colors, isDark } = useTokens()
+  const line = isDark ? alpha('#FFFFFF', 0.08) : alpha(colors.textPrimary, 0.08)
   return (
-    <View style={[s.head, !first && { borderTopColor: alpha('#FFFFFF', 0.08), borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 18 }]}>
+    <View style={[s.head, !first && { borderTopColor: line, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 18 }]}>
       <View style={s.flex}>
         <Text style={[s.kicker, { color: colors.textSecondary }]}>{kicker}</Text>
         <Text style={[s.headTitle, { color: colors.textPrimary }]}>{title}</Text>
@@ -278,7 +297,7 @@ function Heading({
       {actions ? <View style={s.headActions}>{actions}</View> : null}
       {onMore ? (
         <PressableScale onPress={onMore} haptic="Light" scaleTo={0.95}>
-          <View style={[s.morePill, { borderColor: 'transparent', backgroundColor: alpha('#FFFFFF', 0.08) }]}>
+          <View style={[s.morePill, { borderColor: 'transparent', backgroundColor: line }]}>
             <Text style={[s.moreText, { color: colors.textPrimary }]}>{moreLabel}</Text>
             <Icon name="arrow" size={12} color={colors.textSecondary} />
           </View>
@@ -356,4 +375,6 @@ const s = StyleSheet.create({
     width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center',
     backgroundColor: 'rgba(20,14,10,0.55)', borderWidth: 1, borderColor: alpha(EMBER.gold, 0.55),
   },
+  // In light mode: smoked glass with a pale edge.
+  miniBtnLight: { backgroundColor: LIGHT_GLASS.frostStrong, borderColor: LIGHT_GLASS.frostEdge },
 })

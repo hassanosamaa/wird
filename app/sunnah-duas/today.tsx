@@ -6,7 +6,7 @@ import { useDaily } from '@/store/daily'
 import { SurfaceCard } from '@/components/ui'
 import { CoverScrollPage } from '@/components/CoverPage'
 
-const COVER = require('../../assets/bgSounds/azkarDuasBg.jpg')
+const COVER = require('../../assets/duas-cover.jpg')
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { useTokens } from '@/theme/ThemeProvider'

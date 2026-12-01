@@ -87,7 +87,13 @@ export async function ensureAyah(voice: VoiceId, surah: number, ayah: number): P
 export function countSaved(voice: VoiceId): number {
   if (!canStoreFiles()) return 0
   try {
-    return folder(voice).list().filter((e) => e instanceof File && e.size > 1024).length
+    // By name only. Asking each file its size is a native call per file —
+    // thousands per reciter — and was what made the settings page crawl.
+    // A broken file is caught where it matters: downloadAll checks sizes
+    // before it skips anything, and playback re-fetches what fails.
+    const dir = new Directory(Paths.document, voiceOf(voice).folder)
+    if (!dir.exists) return 0
+    return dir.list().filter((e) => e instanceof File && e.uri.endsWith('.mp3')).length
   } catch {
     return 0
   }
@@ -101,7 +107,18 @@ function allAyahs(): [number, number][] {
 }
 
 /**
- * Fetches every ayah not yet saved, a few at a time. Stopping and starting
+ * How many ayahs are fetched side by side. Each file is small (a few dozen
+ * KB), so the time goes on the round trip rather than the bytes — more at
+ * once is what makes it fast. Kept modest enough not to look like a flood
+ * to everyayah.com.
+ */
+const PARALLEL = 16
+
+/** Progress is reported at most this often: every file would redraw the screen 6,236 times. */
+const PROGRESS_EVERY_MS = 300
+
+/**
+ * Fetches every ayah not yet saved, many at a time. Stopping and starting
  * again picks up where it left off, since saved files are skipped.
  */
 export async function downloadAll(
@@ -109,22 +126,36 @@ export async function downloadAll(
   onProgress: (done: number, total: number) => void,
   signal: AbortSignal,
 ): Promise<{ failed: number }> {
-  const queue = allAyahs()
+  const dir = folder(voice)
+  // One listing of the folder instead of asking about 6,236 files one by one.
+  const have = new Set<string>()
+  try {
+    for (const e of dir.list()) if (e instanceof File && e.size > 1024) have.add(e.name)
+  } catch { /* an unreadable folder just means nothing is saved */ }
+
   let done = 0
   let failed = 0
   const missing: [number, number][] = []
-  for (const [s, a] of queue) {
-    if (saved(fileFor(voice, s, a))) done++
+  for (const [s, a] of allAyahs()) {
+    if (have.has(`${pad(s)}${pad(a)}.mp3`)) done++
     else missing.push([s, a])
   }
   onProgress(done, TOTAL_AYAHS)
+
+  let last = 0
+  const report = (force = false) => {
+    const now = Date.now()
+    if (!force && now - last < PROGRESS_EVERY_MS) return
+    last = now
+    onProgress(done, TOTAL_AYAHS)
+  }
 
   let next = 0
   const worker = async () => {
     while (!signal.aborted && next < missing.length) {
       const [s, a] = missing[next++]
       try {
-        const target = fileFor(voice, s, a)
+        const target = new File(dir, `${pad(s)}${pad(a)}.mp3`)
         const got = await File.downloadFileAsync(remoteUrl(voice, s, a), target, { idempotent: true, signal })
         if (saved(got)) done++
         else { failed++; try { got.delete() } catch { /* best effort */ } }
@@ -132,10 +163,11 @@ export async function downloadAll(
         if (signal.aborted) return
         failed++
       }
-      onProgress(done, TOTAL_AYAHS)
+      report()
     }
   }
-  await Promise.all(Array.from({ length: 6 }, worker))
+  await Promise.all(Array.from({ length: PARALLEL }, worker))
+  report(true)
   return { failed }
 }
 

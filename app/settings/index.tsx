@@ -69,11 +69,6 @@ export default function SettingsScreen() {
           value={plan ? (SURAH_NAMES[plan.id] ?? toArabicNum(plan.id)) : 'اختار'}
           onPress={() => router.push('/quran/memorize-setup' as never)}
         />
-        <SettingsRow
-          icon="map"
-          label="فهارس التدبّر"
-          onPress={() => router.push('/tadabbur' as never)}
-        />
       </SettingsGroup>
 
       <SettingsGroup title="راحة القراءة">

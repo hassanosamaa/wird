@@ -10,6 +10,8 @@ import { Icon } from '@/components/Icons'
 import { Explanation } from '@/components/AyahFooter'
 import { explainQuote, findQuotes, type ExplainedVerse, type Quote } from '@/services/explainSection'
 import { getPassageExplanation } from '@/services/bookExplain'
+import { useReadingStyle } from '@/store/readingPrefs'
+import { VINTAGE, VINTAGE_FONTS } from '@/theme/vintage'
 
 function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
@@ -112,8 +114,8 @@ export function ExplainSheet({
           <View style={s.head}>
             <Icon name="tafsir" size={20} color={colors.secondary} />
             <View style={s.flex}>
-              <Text style={[s.title, { color: colors.textPrimary }]} numberOfLines={1}>اشرحلي</Text>
-              <Text style={[s.subtitle, { color: colors.textSecondary }]} numberOfLines={1}>{title}</Text>
+              <Text style={[s.title, { color: colors.textPrimary }]}>اشرحلي</Text>
+              <Text style={[s.subtitle, { color: colors.textSecondary }]}>{title}</Text>
             </View>
             <PressableScale onPress={onClose} haptic="Light" scaleTo={0.9}>
               <View style={[s.close, { backgroundColor: alpha(colors.textSecondary, 0.1), borderRadius: radius.md }]}>
@@ -154,7 +156,6 @@ export function ExplainSheet({
               >
                 <Text
                   style={[s.quote, { color: colors.quranText, fontFamily: typography.arabicQuran }]}
-                  numberOfLines={4}
                 >
                   ﴿{v.quote.text}﴾
                 </Text>
@@ -187,9 +188,18 @@ export function ExplainSheet({
   )
 }
 
+/**
+ * «اشرحلي» on the books, the hadith and the Names. Off until every book has
+ * its written explanations — the shipped ones stay in assets/explain and come
+ * back by flipping this. While off, the readers show each chapter whole
+ * instead of cut into passages.
+ */
+export const EXPLAIN_ON = false
+
 /** The small «اشرحلي» link set under a passage. */
 export function ExplainButton({ onPress }: { onPress: () => void }) {
   const { colors, radius } = useTokens()
+  if (!EXPLAIN_ON) return null
   return (
     <PressableScale onPress={onPress} haptic="Light" scaleTo={0.94} style={s.btnWrap}>
       <View style={[s.btn, { borderColor: alpha(colors.textPrimary, 0.35), borderRadius: radius.full }]}>
@@ -200,8 +210,79 @@ export function ExplainButton({ onPress }: { onPress: () => void }) {
   )
 }
 
+/**
+ * «اشرحلي» that opens in the page itself: one tap and the plain explanation
+ * is set right under the text, in the book's own ink; another tap folds it.
+ * Used where every entry already has its explanation written — the Names and
+ * al-Nawawi's forty — so it does not wait on EXPLAIN_ON.
+ */
+export function InlineExplain({ book, explainKey, always = false }: {
+  book: string
+  explainKey: string
+  /** Shown with the text from the start, no button — the Names read this way. */
+  always?: boolean
+}) {
+  const { radius } = useTokens()
+  const r = useReadingStyle()
+  const [opened, setOpen] = useState(false)
+  const open = always || opened
+  const [text, setText] = useState<string | null | undefined>(undefined)
+
+  // A new entry (swiping to the next Name) starts folded.
+  useEffect(() => { setOpen(false); setText(undefined) }, [book, explainKey])
+
+  useEffect(() => {
+    if (!open || text !== undefined) return
+    let alive = true
+    getPassageExplanation(book, explainKey)
+      .then((t) => { if (alive) setText(t) })
+      .catch(() => { if (alive) setText(null) })
+    return () => { alive = false }
+  }, [open, text, book, explainKey])
+
+  return (
+    <View>
+      {always ? null : (
+        <PressableScale onPress={() => setOpen((o) => !o)} haptic="Light" scaleTo={0.94} style={s.btnWrap}>
+          <View style={[s.btn, { borderColor: alpha(INK_EXPLAIN, 0.35), borderRadius: radius.full }]}>
+            <Icon name={open ? 'x' : 'tafsir'} size={14} color={INK_EXPLAIN} />
+            <Text style={[s.btnTxt, { color: INK_EXPLAIN }]}>{open ? 'اخفي الشرح' : 'اشرحلي'}</Text>
+          </View>
+        </PressableScale>
+      )}
+      {open ? (
+        // A margin note on the same paper: a gold rule down the reading
+        // side and a small label, no card behind it.
+        <View style={[s.inline, { borderColor: VINTAGE.divider }]}>
+          <Text style={[s.inlineLabel, { color: VINTAGE.accent }]}>ببساطة</Text>
+          {text === undefined ? (
+            <ActivityIndicator color={VINTAGE.accent} style={s.spinner} />
+          ) : (
+            <Text
+              selectable
+              style={[s.plain, {
+                color: VINTAGE.secondary,
+                fontFamily: r.fontFamily,
+                fontSize: r.fontSize - 1,
+                lineHeight: Math.round((r.fontSize - 1) * (35 / 19)),
+              }]}
+            >
+              {text ?? 'الشرح مش متاح للجزء ده لسه.'}
+            </Text>
+          )}
+        </View>
+      ) : null}
+    </View>
+  )
+}
+
+/** The reading pages' heading brown, for the button. */
+const INK_EXPLAIN = VINTAGE.heading
+
 const s = StyleSheet.create({
   flex: { flex: 1 },
+  inline: { borderStartWidth: 2, paddingStart: 12, paddingVertical: 2, gap: 4, marginTop: 12 },
+  inlineLabel: { fontFamily: VINTAGE_FONTS.uiBold, fontSize: 13, lineHeight: 20, textAlign: 'left' },
   overlay: { flex: 1, justifyContent: 'flex-end' },
   sheet: { paddingTop: 8 },
   grip: { width: 40, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 8 },

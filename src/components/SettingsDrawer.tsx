@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect } from 'react'
+import { askToPinPrayerWidget } from '@/widget/syncWidget'
 import {
   Animated as RNAnimated, Image, Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View,
 } from 'react-native'
@@ -33,13 +34,14 @@ const OPEN_AT = 0.4
 
 const LINKS: { label: string; hint: string; icon: IconName; route: string }[] = [
   { label: 'كل الإعدادات', hint: 'صوت المصحف، القراءة، الحفظ', icon: 'settings', route: '/settings' },
-  { label: 'تأمّل', hint: 'آيةٌ لحالك', icon: 'heart', route: '/reflect' },
-  { label: 'أدعية من السنة', hint: 'خمسون دعاءً وأوقات الإجابة', icon: 'scroll', route: '/sunnah-duas' },
-  { label: 'الأذكار', hint: 'كل الأذكار المكتوبة', icon: 'beads', route: '/azkar' },
+  { label: 'فهارس التدبّر', hint: 'المتشابهات · الأدعية · الأنبياء', icon: 'map', route: '/tadabbur' },
+  { label: 'الإذاعات', hint: 'أكثر من ١٧٠ إذاعة قرآنية', icon: 'radio', route: '/radio' },
   { label: 'مواقيت الصلاة', hint: 'الصلاة القادمة ومواقيت يومك', icon: 'mosque', route: '/prayer' },
   { label: 'ختمتي', hint: 'وردك اليومي وتقدّمك', icon: 'book', route: '/quran/khatmah' },
   { label: 'إحصاءاتك', hint: 'كل يوم: عملت إيه وكام في المية', icon: 'school', route: '/stats' },
   { label: 'الإشعارات', hint: 'الأذان والأذكار والقيام', icon: 'bell', route: '/notifications' },
+  // Not a page: Android's prompt to put the prayer widget on the home screen.
+  { label: 'ويدجت المواقيت', hint: 'ضيفه على شاشة الموبايل بضغطة', icon: 'mosque', route: 'widget:pin' },
 ]
 
 /**
@@ -55,7 +57,9 @@ const LINKS: { label: string; hint: string; icon: IconName; route: string }[] = 
  */
 export function SettingsDrawer() {
   const router = useRouter()
-  const { colors, radius, shadows, typography } = useTokens()
+  const { colors, radius, shadows, typography, isDark } = useTokens()
+  // The panel's words: white on the dark ground, near-black on the light.
+  const ink = (a = 1) => alpha(isDark ? '#FFFFFF' : colors.textPrimary, a)
   const insets = useSafeAreaInsets()
   const { width } = useWindowDimensions()
 
@@ -126,6 +130,10 @@ export function SettingsDrawer() {
 
   const go = (route: string) => {
     close()
+    if (route === 'widget:pin') {
+      void askToPinPrayerWidget()
+      return
+    }
     router.push(route as never)
   }
 
@@ -196,8 +204,8 @@ export function SettingsDrawer() {
           <View style={s.head}>
             <View style={[s.grip, { backgroundColor: colors.primary }]} />
             <View style={s.fill}>
-              <Text style={[s.title, { color: '#FFFFFF' }]}>الإعدادات</Text>
-              <Text style={[s.subtitle, { color: 'rgba(255,255,255,0.6)' }]}>
+              <Text style={[s.title, { color: ink() }]}>الإعدادات</Text>
+              <Text style={[s.subtitle, { color: ink(0.6) }]}>
                 لفّ واختر وجهتك
               </Text>
             </View>
@@ -205,7 +213,7 @@ export function SettingsDrawer() {
               <View
                 style={[
                   s.closeBtn,
-                  { backgroundColor: 'rgba(255,255,255,0.1)', borderColor: 'rgba(255,255,255,0.16)' },
+                  { backgroundColor: ink(0.08), borderColor: ink(0.14) },
                 ]}
               >
                 <Icon name="x" size={16} color={colors.textSecondary} />
@@ -244,7 +252,8 @@ function recess(dy: number) {
  * turns it to the middle; tapping the middle one opens it.
  */
 function LinkWheel({ onOpen }: { onOpen: (route: string) => void }) {
-  const { colors, shadows } = useTokens()
+  const { colors, shadows, isDark } = useTokens()
+  const ink = (a = 1) => alpha(isDark ? '#FFFFFF' : colors.textPrimary, a)
   const [viewH, setViewH] = React.useState(0)
   // It opens turned to the middle of the list, not to its first row.
   const MIDDLE = Math.floor(LINKS.length / 2)
@@ -341,31 +350,30 @@ function LinkWheel({ onOpen }: { onOpen: (route: string) => void }) {
                         style={[
                           s.stopIcon,
                           on
-                            ? { backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: alpha(colors.primary, 0.55) }
-                            : { backgroundColor: 'rgba(255,255,255,0.06)' },
+                            ? { backgroundColor: ink(0.08), borderWidth: 1, borderColor: alpha(colors.primary, 0.55) }
+                            : { backgroundColor: ink(0.06) },
                         ]}
                       >
                         <Icon
                           name={link.icon}
                           size={on ? 24 : 18}
                           // Gold where it is chosen, as the tab bar marks its tab.
-                          color={on ? colors.primary : 'rgba(255,255,255,0.7)'}
+                          color={on ? colors.primary : ink(0.7)}
                         />
                       </View>
                       <View style={s.stopText}>
                         <Text
                           style={[
                             s.stopLabel,
-                            { color: on ? '#FFFFFF' : 'rgba(255,255,255,0.7)', fontWeight: on ? '800' : '600' },
+                            { color: on ? ink() : ink(0.7), fontWeight: on ? '800' : '600' },
                           ]}
-                          numberOfLines={1}
                           adjustsFontSizeToFit
                           minimumFontScale={0.7}
                         >
                           {link.label}
                         </Text>
                         {on ? (
-                          <Text style={[s.stopHint, { color: 'rgba(255,255,255,0.6)' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                          <Text style={[s.stopHint, { color: ink(0.6) }]} adjustsFontSizeToFit minimumFontScale={0.7}>
                             {link.hint}
                           </Text>
                         ) : null}

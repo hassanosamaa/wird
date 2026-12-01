@@ -1,4 +1,3 @@
-import type { TasbihTemplate } from '@/components/TasbihTemplates'
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import { debouncedStorage } from '@/store/debouncedStorage'
@@ -59,8 +58,6 @@ interface TasbihStore {
   counts: Record<string, number>
   /** Whether the phone taps back on every bead. */
   haptics: boolean
-  /** How the beads look: see TasbihTemplates. Chosen in Settings. */
-  template: TasbihTemplate
 
   todayCounts: () => Record<string, number>
   countOf: (id: string) => number
@@ -76,7 +73,6 @@ interface TasbihStore {
   moveDhikr: (id: string, by: number) => void
   restoreDefaults: () => void
   setHaptics: (on: boolean) => void
-  setTemplate: (t: TasbihTemplate) => void
 }
 
 /**
@@ -94,7 +90,6 @@ export const useTasbih = create<TasbihStore>()(
       day: today(),
       counts: {},
       haptics: true,
-      template: 'cosmos',
 
       todayCounts: () => (get().day === today() ? get().counts : EMPTY_COUNTS),
       countOf: (id) => (get().day === today() ? (get().counts[id] ?? 0) : 0),
@@ -182,16 +177,14 @@ export const useTasbih = create<TasbihStore>()(
         set({ adhkar: defaultAdhkar(), activeId: 'subhan' }),
 
       setHaptics: (haptics) => set({ haptics }),
-      setTemplate: (template) => set({ template }),
     }),
     {
       name: 'islamic-tasbih',
       storage: createJSONStorage(() => tasbihStorage),
-      // The heart template was removed: anyone who had it gets the glowing beads.
+      // Old saves carried a bead style ("template"); the styles are gone, so it is dropped.
       merge: (persisted, current) => {
-        const p = (persisted ?? {}) as Partial<typeof current>
-        const template = p.template === 'load' || p.template === 'cosmos' ? p.template : 'cosmos'
-        return { ...current, ...p, template }
+        const { template: _gone, ...p } = (persisted ?? {}) as Partial<typeof current> & { template?: unknown }
+        return { ...current, ...p }
       },
     }
   )

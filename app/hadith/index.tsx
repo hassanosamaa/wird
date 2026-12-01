@@ -1,10 +1,12 @@
 import React, { useEffect } from 'react'
 import { useRouter } from 'expo-router'
 import { HADITHS } from '@/hadithNawawi'
-import { useUnlocks, useLap } from '@/store/unlocks'
+import { useUnlocks, useLap, useMarks } from '@/store/unlocks'
+import { DoneTick } from '@/components/DoneTick'
 import { lapTitle } from '@/components/LapStage'
 import { Stagger } from '@/components/ui'
-import { CoverListPage, GlassNum, GlassRow, READING_COVER } from '@/components/CoverPage'
+import { CoverListPage, GlassNum, GlassRow } from '@/components/CoverPage'
+import { HADITH_ART } from '@/libraryArt'
 
 const KEY = 'hadith'
 
@@ -29,12 +31,13 @@ export default function HadithListScreen() {
   const router = useRouter()
   const ensureStarted = useUnlocks((s) => s.ensureStarted)
   const lap = useLap(KEY, HADITHS.length)
+  const marks = useMarks(KEY, HADITHS.length)
 
   useEffect(() => { ensureStarted(KEY) }, [ensureStarted])
 
   return (
     <CoverListPage
-      cover={READING_COVER}
+      cover={HADITH_ART}
       title="الأربعون النووية"
       meta={
         lap.allOpen
@@ -53,6 +56,7 @@ export default function HadithListScreen() {
               subtitle={open ? excerpt(item.text) : 'يُفتح غدًا'}
               leading={<GlassNum value={toArabicNum(item.index)} today={isToday} locked={!open} />}
               active={isToday}
+              trailing={marks[item.index] != null ? <DoneTick /> : undefined}
               locked={!open}
               onPress={() => router.push(`/hadith/${item.index}` as never)}
             />

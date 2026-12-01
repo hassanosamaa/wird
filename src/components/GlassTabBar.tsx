@@ -35,6 +35,7 @@ interface TabItemProps {
 }
 
 function TabItem({ route, isFocused, center, options, colors, onPress }: TabItemProps) {
+  const isDark = useTokens().isDark
   const scaleAnim = useRef(new Animated.Value(1)).current
   const reducedMotion = useReducedMotion()
 
@@ -67,7 +68,7 @@ function TabItem({ route, isFocused, center, options, colors, onPress }: TabItem
           style={[
             s.disc,
             {
-              borderColor: alpha('#FFFFFF', isFocused ? 0.55 : 0.25),
+              borderColor: alpha('#FFFFFF', isFocused ? 0.55 : isDark ? 0.25 : 0.7),
               shadowColor: colors.primary,
             },
           ]}
@@ -96,7 +97,7 @@ function TabItem({ route, isFocused, center, options, colors, onPress }: TabItem
       <Animated.View style={[s.tabInner, { transform: [{ scale: scaleAnim }] }]}>
         {options.tabBarIcon?.({ focused: isFocused, color, size: 22 })}
         <Text
-          style={[s.label, { color: isFocused ? colors.primary : alpha('#FFFFFF', 0.6) }]}
+          style={[s.label, { color: isFocused ? colors.primary : isDark ? alpha('#FFFFFF', 0.6) : alpha(colors.textPrimary, 0.62) }]}
           numberOfLines={1}
         >
           {label}
@@ -123,7 +124,7 @@ export function GlassTabBar({
   /** Hand back the height that was there before, on the way out, instead of zero. */
   keepHeight?: boolean
 }) {
-  const { colors, shadows } = useTokens()
+  const { colors, shadows, isDark } = useTokens()
   const insets = useSafeAreaInsets()
   const lowEnd = useLowEndDevice()
   const current = usePlayer().current
@@ -153,9 +154,11 @@ export function GlassTabBar({
     // screen runs on underneath it as it does in the picture it is modelled on.
     <View style={[s.wrapper, { paddingBottom: BOTTOM_PAD }]} pointerEvents="box-none">
       <View style={[s.bar, { height: BAR_HEIGHT, ...shadows.md }]}>
-        <View style={[StyleSheet.absoluteFill, s.glass]}>
+        {/* Dark: the picture frosted under a dark veil. Light: the same
+            frost under a white one — a pane of milk glass with a bright edge. */}
+        <View style={[StyleSheet.absoluteFill, s.glass, !isDark && s.glassLight]}>
           <Image source={art} style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={lowEnd ? 12 : 40} />
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.5)' }]} />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: isDark ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.82)' }]} />
         </View>
 
         <View style={s.row}>
@@ -210,6 +213,7 @@ const s = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(255,255,255,0.18)',
   },
+  glassLight: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)' },
   row: {
     flex: 1,
     flexDirection: 'row',
@@ -244,7 +248,7 @@ const TABS: { name: string; title: string; icon: IconName }[] = [
   { name: 'index', title: 'الرئيسية', icon: 'home' },
   { name: 'surahs', title: 'القرآن', icon: 'mushaf' },
   { name: 'reciters', title: 'الاستماع', icon: 'headphones' },
-  { name: 'radio', title: 'الإذاعة', icon: 'liveTv' },
+  { name: 'library', title: 'المكتبة', icon: 'book' },
   { name: 'downloads', title: 'التحميلات', icon: 'download' },
 ]
 

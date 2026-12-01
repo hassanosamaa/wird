@@ -2,26 +2,30 @@ import React from 'react'
 import { Dimensions, Image, Platform, StyleSheet, Text, View, type TextStyle } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { Screen, HeaderButtonToneContext } from '@/components/ui'
-import { ThemeScope, useTokens } from '@/theme/ThemeProvider'
+import { PressableScale } from '@/components/PressableScale'
+import { Icon, type IconName } from '@/components/Icons'
+import { ThemeOverride } from '@/theme/ThemeProvider'
+import { VINTAGE, VINTAGE_FONTS, VINTAGE_TYPE, vintageTheme } from '@/theme/vintage'
+import { useReadingStyle } from '@/store/readingPrefs'
 
 /**
  * The shell for reading pages — the hadith, the Names, the reader's book,
  * Riyad as-Salihin.
  *
- * A sheet of old book paper behind the text (`bgBook.jpg`), shown as it
- * is, and the page always in the sepia scope whatever the app is set to:
- * dark brown ink on cream, set in Amiri — the Bulaq press face — the way an
- * Arabic novel or a religious book is printed.
+ * A sheet of warm aged paper (`backgroundReading.jpg`) held still behind the
+ * page while the text scrolls over it: Amiri in dark brown, titles in dark
+ * red — the page of an old Arabic novel. Only the size is the reader's.
+ * Colours, faces and sizes all come from theme/vintage.ts.
  */
 export function BookScreen({ children }: { children: React.ReactNode; pattern?: unknown }) {
   return (
-    <ThemeScope mode="sepia">
+    <ThemeOverride theme={vintageTheme}>
       <StatusBar style="dark" />
-      {/* Back and share as solid ink circles, the paper's own colour inside. */}
+      {/* Back and «Aa» as small panes of frosted glass. */}
       <HeaderButtonToneContext.Provider value={INK_BUTTONS}>
         <Shell>{children}</Shell>
       </HeaderButtonToneContext.Provider>
-    </ThemeScope>
+    </ThemeOverride>
   )
 }
 
@@ -30,20 +34,12 @@ function Shell({ children }: { children: React.ReactNode }) {
     <Screen
       pattern={false}
       backdrop={
-        <View style={StyleSheet.absoluteFill} pointerEvents="none">
-          {/* The paper is the page, binding shade and all: nothing over it.
-              Sized to the whole physical screen rather than to this view, so
-              it runs on under the navigation buttons instead of stopping
-              short and leaving a pale strip below them. */}
-          <Image
-            source={BOOK_PAPER}
-            style={s.paperImage}
-            // The whole sheet, edge to edge — the light falling across its
-            // top corner included. "cover" scaled it past the screen and cut
-            // that corner off; the picture is a phone's shape already, so
-            // fitting it exactly barely stretches it.
-            resizeMode="stretch"
-          />
+        <View style={[StyleSheet.absoluteFill, s.backdrop]} pointerEvents="none">
+          {/* The paper is the page: nothing over it. Sized to the whole
+              physical screen so it runs on under the navigation buttons.
+              Stretched to the screen: the paper is an even cream, so any
+              stretch on a tall phone cannot show. */}
+          <Image source={READING_PAPER} style={s.paperImage} resizeMode="stretch" />
         </View>
       }
     >
@@ -52,8 +48,8 @@ function Shell({ children }: { children: React.ReactNode }) {
   )
 }
 
-/** The sheet of paper every reading page — and every shared card — is printed on. */
-export const BOOK_PAPER = require('../../assets/bgBook.jpg')
+/** The paper behind every reading page, and under every shared card. */
+export const READING_PAPER = require('../../assets/backgroundReading.jpg')
 
 /* ───────────────────────── the printed page ───────────────────────── */
 
@@ -65,30 +61,27 @@ export const JUSTIFY: TextStyle['textAlign'] =
 
 /**
  * One block of the book, set straight on the page — no card behind it.
- * Successive blocks are told apart by their ornamented headings alone.
+ * Successive blocks are told apart by their headings alone.
  */
 export function BookPaper({ children }: { children: React.ReactNode }) {
   return <View style={s.paper}>{children}</View>
 }
 
-/**
- * Printer's black: not pure #000, which glares on cream, but the near-black
- * of ink soaked into paper — what a printed Arabic novel reads in.
- */
-export const INK = '#16110B'
+/** The main ink — dark brown, never pure black. */
+export const INK = VINTAGE.ink
 
-const INK_BUTTONS = { bg: '#16110B', fg: '#F3E7CF' }
+/** Back and «Aa»: frosted glass on the paper, the icon in the headings' red. */
+const INK_BUTTONS = { bg: 'rgba(255,250,240,0.38)', fg: VINTAGE.heading, glass: true, border: 'rgba(255,255,255,0.8)' }
 
-/** The line spacing of a printed page: close, but with room for the marks. */
-export const LEADING = 1.8
+/** Line height as a multiple of size: 19/35. */
+export const LEADING = 35 / 19
 
 /** A first-line indent, the way a novel opens each paragraph. */
-const INDENT = '  '
+const INDENT = '  '
 
 /**
- * A run of text set like the page of a novel: each paragraph on its own line
- * with its first line indented and almost no gap between paragraphs — the
- * page reads as one continuous block, not a stack of cards. Dialogue lines
+ * A run of text set like the page of a novel: each paragraph on its own line,
+ * first line indented, a comfortable gap between paragraphs. Dialogue lines
  * (starting with a dash) and quotations are not indented, as in print.
  */
 function Paragraphs({ text, style }: { text: React.ReactNode; style: TextStyle }) {
@@ -106,81 +99,118 @@ function Paragraphs({ text, style }: { text: React.ReactNode; style: TextStyle }
   )
 }
 
-/** The text itself — the matn — in the book face, justified, in printer's black. */
-export function BookText({ children, size = 22 }: { children: React.ReactNode; size?: number }) {
-  const { typography } = useTokens()
+/** The text itself — the matn — in the reader's face, size and ink. */
+export function BookText({ children }: { children: React.ReactNode; size?: number }) {
+  const r = useReadingStyle()
   return (
     <Paragraphs
       text={children}
-      style={{
-        color: INK,
-        fontSize: size,
-        lineHeight: Math.round(size * LEADING),
-        fontFamily: typography.arabicBook,
-        textAlign: JUSTIFY,
-      }}
+      style={{ color: r.color, fontSize: r.fontSize, lineHeight: r.lineHeight, fontFamily: r.fontFamily, textAlign: JUSTIFY }}
     />
   )
 }
 
-/** Commentary under the text: the same face and ink, a step smaller. */
+/** Commentary under the text: the same face, a step smaller and softer. */
 export function BookProse({ children }: { children: React.ReactNode }) {
-  const { typography } = useTokens()
+  const r = useReadingStyle()
+  const size = r.fontSize - 1
   return (
     <Paragraphs
       text={children}
-      style={{
-        color: INK,
-        fontSize: 20,
-        lineHeight: Math.round(20 * LEADING),
-        fontFamily: typography.arabicBook,
-        textAlign: JUSTIFY,
-      }}
+      style={{ color: r.color, fontSize: size, lineHeight: Math.round(size * LEADING), fontFamily: r.fontFamily, textAlign: JUSTIFY }}
     />
   )
 }
 
 /**
- * A heading as a novel sets one: on the reading side, in the bold cut, with
- * a thin rule running on from it to the far margin.
+ * A heading: on the reading side, in the bold cut, with a hairline in
+ * antique gold running on from it to the far margin. `big` is an entry's
+ * title (24), otherwise a section (20).
  */
 export function BookHeading({ children, big = false }: { children: React.ReactNode; big?: boolean }) {
-  const { typography } = useTokens()
+  const r = useReadingStyle()
+  const type = big ? VINTAGE_TYPE.entryTitle : VINTAGE_TYPE.section
   return (
     <View style={s.headingRow}>
-      <Text
-        style={[
-          s.heading,
-          {
-            color: INK,
-            fontFamily: typography.arabicBookBold,
-            fontSize: big ? 24 : 20,
-            lineHeight: big ? 42 : 36,
-          },
-        ]}
-      >
+      <Text style={[s.heading, type, { color: VINTAGE.heading, fontFamily: r.boldFamily }]}>
         {children}
       </Text>
-      <View style={[s.headingRule, { backgroundColor: INK }]} />
+      <View style={[s.headingRule, { backgroundColor: VINTAGE.divider }]} />
     </View>
+  )
+}
+
+/** Dates, sources, «الحديث ٣ من ٤٢» — small and in the softer brown. */
+export function BookMeta({ children, center = false }: { children: React.ReactNode; center?: boolean }) {
+  return (
+    <Text style={[s.meta, center && s.center, { color: VINTAGE.secondary, fontFamily: VINTAGE_FONTS.amiri }]}>
+      {children}
+    </Text>
+  )
+}
+
+/** A quiet antique-gold rule with a small diamond at its middle. */
+export function AntiqueDivider() {
+  return (
+    <View style={s.divider}>
+      <View style={[s.dividerLine, { backgroundColor: VINTAGE.divider }]} />
+      <View style={[s.diamond, { borderColor: VINTAGE.accent }]} />
+      <View style={[s.dividerLine, { backgroundColor: VINTAGE.divider }]} />
+    </View>
+  )
+}
+
+/**
+ * A button on the paper: outlined in brown by default, solid brown when it
+ * is the page's one main action. Cairo, as every control here.
+ */
+export function VintageButton({
+  label, onPress, icon, solid = false, done = false,
+}: {
+  label: string
+  onPress: () => void
+  icon?: IconName
+  solid?: boolean
+  /** Already done: a softer outline in olive. */
+  done?: boolean
+}) {
+  const edge = done ? vintageTheme.colors.success : VINTAGE.heading
+  const fg = solid && !done ? VINTAGE.paper : edge
+  return (
+    <PressableScale onPress={onPress} haptic={solid ? 'Medium' : 'Light'} scaleTo={0.97}>
+      <View style={[s.btn, { borderColor: edge, backgroundColor: solid && !done ? VINTAGE.heading : 'transparent' }]}>
+        {icon ? <Icon name={icon} size={16} color={fg} /> : null}
+        <Text style={[s.btnTxt, { color: fg }]}>{label}</Text>
+      </View>
+    </PressableScale>
   )
 }
 
 const SCREEN = Dimensions.get('screen')
 
 const s = StyleSheet.create({
+  // The paper's own cream, so nothing else flashes while the picture loads.
+  backdrop: { backgroundColor: '#FEE6B6' },
   paperImage: {
     position: 'absolute', top: 0, left: 0,
     width: SCREEN.width,
     height: SCREEN.height,
   },
-  // Book margins: wider than the app's usual 16 a side.
-  paper: { paddingTop: 18, paddingBottom: 10, paddingHorizontal: 14 },
+  // Book margins: about 22 a side with the screen's own padding.
+  paper: { paddingTop: 18, paddingBottom: 10, paddingHorizontal: 8 },
   matn: { writingDirection: 'rtl' },
-  // Paragraphs follow on closely, as printed; the indent marks each one.
-  paras: { gap: 4 },
-  headingRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 },
-  // A solid rule in the same ink: a half-tone one read as a pale, almost white line on the cream.
-  headingRule: { flex: 1, height: 1.2, minWidth: 40, opacity: 0.85 },
+  paras: { gap: 10 },
+  headingRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
+  headingRule: { flex: 1, height: StyleSheet.hairlineWidth * 2, minWidth: 40 },
   heading: { textAlign: 'left', writingDirection: 'rtl', flexShrink: 1 },
+  meta: { ...VINTAGE_TYPE.meta, textAlign: 'left', writingDirection: 'rtl' },
+  center: { textAlign: 'center' },
+  divider: { flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 14, paddingHorizontal: 24 },
+  dividerLine: { flex: 1, height: StyleSheet.hairlineWidth * 2 },
+  diamond: { width: 7, height: 7, borderWidth: 1, transform: [{ rotate: '45deg' }] },
+  btn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    borderWidth: 1.2, borderRadius: 10, paddingVertical: 12, paddingHorizontal: 18,
+  },
+  btnTxt: { fontFamily: VINTAGE_FONTS.uiMedium, ...VINTAGE_TYPE.button },
 })

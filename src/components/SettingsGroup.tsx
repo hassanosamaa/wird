@@ -123,13 +123,13 @@ export function SettingsRow({ icon, iconColor, label, value, onPress, right, des
     <View style={s.row}>
       <Icon name={icon} size={21} color={iconColor ?? colors.textPrimary} />
       <View style={s.flex}>
-        <Text style={[s.label, { color: colors.textPrimary }]} numberOfLines={1}>{label}</Text>
-        {desc ? <Text style={[s.desc, { color: colors.textSecondary }]} numberOfLines={2}>{desc}</Text> : null}
+        <Text style={[s.label, { color: colors.textPrimary }]}>{label}</Text>
+        {desc ? <Text style={[s.desc, { color: colors.textSecondary }]}>{desc}</Text> : null}
       </View>
       {right ?? (
         <>
           {value ? (
-            <Text style={[s.value, { color: colors.textSecondary }]} numberOfLines={1}>{value}</Text>
+            <Text style={[s.value, { color: colors.textSecondary }]}>{value}</Text>
           ) : null}
           {onPress ? <Icon name="arrow" size={15} color={colors.iconInactive} /> : null}
         </>

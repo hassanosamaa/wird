@@ -319,7 +319,7 @@ const lightColors: ColorTokens = {
   textOnGlass: '#1A1510',
 
   quranText: '#1C1608',
-  quranPaper: '#FAF8F1',
+  quranPaper: '#FFFEFA',
   quranPaperBorder: 'rgba(154,117,38,0.22)',
   quranOrnament: '#9A7526',
 

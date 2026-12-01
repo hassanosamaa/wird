@@ -143,7 +143,6 @@ export default function VideosScreen() {
                     <View style={s.cardBody}>
                       <Text
                         style={[s.videoTitle, { color: colors.textPrimary }]}
-                        numberOfLines={2}
                       >
                         {label}
                       </Text>

@@ -10,6 +10,7 @@ import { Icon } from '@/components/Icons'
 import { SoundPicker } from '@/components/SoundPicker'
 import { useReminders } from '@/store/reminders'
 import { syncReminders, previewReminder } from '@/reminders'
+import { VolumeRow } from '@/components/VolumeRow'
 import { exactAlarmsAllowed, askForExactAlarms } from '@/notifications'
 import { soundFor } from '@/sounds'
 
@@ -302,17 +303,20 @@ export function QiyamAlarmSheet({ visible, onClose }: Props) {
                 <Icon name="volume" size={15} color={colors.textSecondary} />
                 <Text style={[s.rowLabel, { color: colors.textSecondary }]}>الصوت</Text>
                 <View style={s.flex} />
-                <Text style={[s.rowValue, { color: colors.primary }]} numberOfLines={1}>
+                <Text style={[s.rowValue, { color: colors.primary }]}>
                   {chosen.label}
                 </Text>
               </View>
             </PressableScale>
 
+            {/* ── How loud: the alarm volume it rings at ─────────────────── */}
+            <VolumeRow kind="qiyam" bordered withTry={false} />
+
             <PressableScale onPress={hear} haptic="Light" scaleTo={0.98} disabled={previewing}>
               <View style={[s.row, { borderColor: colors.border, borderRadius: radius.md }]}>
                 <Icon name="play" size={14} color={colors.textSecondary} />
                 <Text style={[s.rowLabel, { color: colors.textSecondary }]}>
-                  {previewing ? 'يُرسَل الآن…' : 'جرّب الصوت كإشعار'}
+                  {previewing ? 'بيشتغل…' : 'جرّب الصوت بالعلو ده'}
                 </Text>
               </View>
             </PressableScale>
@@ -396,11 +400,10 @@ function ModeBtn({
       >
         <Text
           style={[s.modeLabel, { color: active ? colors.primary : colors.textPrimary }]}
-          numberOfLines={1}
         >
           {label}
         </Text>
-        <Text style={[s.modeNote, { color: colors.textSecondary }]} numberOfLines={1}>
+        <Text style={[s.modeNote, { color: colors.textSecondary }]}>
           {note}
         </Text>
       </View>

@@ -172,10 +172,10 @@ export function GlobalPlayer() {
           <View style={s.side}>
             <View style={s.headRow}>
               <TouchableOpacity onPress={open} activeOpacity={0.7} style={s.trackText}>
-                <Text style={[s.trackTitle, { color: WHITE }]} numberOfLines={1}>
+                <Text style={[s.trackTitle, { color: WHITE }]}>
                   {current.title}
                 </Text>
-                <Text style={[s.trackSub, { color: SOFT }]} numberOfLines={1}>
+                <Text style={[s.trackSub, { color: SOFT }]}>
                   {isLive ? 'بث مباشر' : current.sheikh}
                 </Text>
               </TouchableOpacity>

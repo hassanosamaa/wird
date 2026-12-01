@@ -38,7 +38,6 @@ export default function DuasListScreen() {
           <Stagger index={index}>
             <GlassRow
               title={item}
-              titleLines={2}
               subtitle={`${toArabicNum(duasIn(item).length)} ${duasIn(item).length === 1 ? 'دعاء' : 'أدعية'}`}
               leading={<GlassNum value={toArabicNum(DUA_CATEGORIES.indexOf(item) + 1)} />}
               onPress={() =>
