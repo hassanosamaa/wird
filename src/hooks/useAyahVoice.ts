@@ -4,6 +4,7 @@ import { usePlayer } from '@/contexts/PlayerContext'
 import { ayahsIn, ensureAyah, voiceOf } from '@/services/ayahAudio'
 import { useAyahAudio } from '@/store/ayahAudio'
 import { SURAH_NAMES } from '@/api'
+import { artUriFor } from '@/soundArt'
 
 const PLAYBACK_STATUS_UPDATE = 'playbackStatusUpdate'
 export const MAX_TIMES = 99
@@ -108,7 +109,10 @@ export function useAyahVoice(onFail?: () => void) {
     const existing = playerRef.current
     if (existing) {
       existing.replace({ uri })
-      try { existing.updateLockScreenMetadata(metadataFor(cur)) } catch { /* older runtime */ }
+      artUriFor(`ayah-s${cur.surah}`).then((artworkUrl) => {
+        if (playerRef.current !== existing) return
+        try { existing.updateLockScreenMetadata({ ...metadataFor(cur), artworkUrl }) } catch { /* older runtime */ }
+      })
       return existing
     }
     const player = createAudioPlayer({ uri })
@@ -128,6 +132,11 @@ export function useAyahVoice(onFail?: () => void) {
         showPreviousTrack: false,
       })
     } catch { /* older runtime without the controls; playback is unaffected */ }
+    // One of the listening card's pictures behind it, as the player bar has.
+    artUriFor(`ayah-s${cur.surah}`).then((artworkUrl) => {
+      if (!artworkUrl || playerRef.current !== player) return
+      try { player.updateLockScreenMetadata({ ...metadataFor(cur), artworkUrl }) } catch { /* released */ }
+    })
     return player
   }, [])
 

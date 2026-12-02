@@ -269,6 +269,9 @@ async function bookAll(): Promise<boolean> {
 
   // Clearing ours and booking nothing is the whole job when all are off.
   await cancelAll()
+  // The card in the shade stands apart from the reminders: it can be on
+  // with every one of them off. A failure here must not cost them.
+  await bookPrayerBar().catch(() => {})
   if (!anyOn) return true
 
   const allowed = await ensureNotificationPermission()
@@ -581,6 +584,48 @@ async function bookNativeAdhan(today: PrayerTimings, place: Place): Promise<void
       )
     }
   }
+}
+
+/** "٣:١٤ م": the hour as the reader's clock on the wall says it. */
+function clockLabel(t: { hour: number; minute: number }): string {
+  const h = t.hour % 12 || 12
+  return `${toArabicNum(h)}:${toArabicNum(String(t.minute).padStart(2, '0'))} ${t.hour < 12 ? 'ص' : 'م'}`
+}
+
+/**
+ * The next prayer kept in the notification shade: "العصر الساعة ٣:١٤ م" over
+ * a countdown the system ticks itself. A week of times is handed over at
+ * once, so the card moves on from prayer to prayer with the app closed; it is
+ * refreshed whenever the app opens. Android only, and only from the build
+ * that carries it.
+ */
+async function bookPrayerBar(): Promise<void> {
+  const show = AdhanAlarm?.showPrayerBar
+  const hide = AdhanAlarm?.hidePrayerBar
+  if (!AdhanAlarm || !show || !hide) return
+  if (!useReminders.getState().prayerBar) {
+    hide.call(AdhanAlarm)
+    return
+  }
+  // No permission prompt from here: this runs on every start. Without the
+  // permission the system simply does not show it; the switch asks.
+  const place = usePrayerSettings.getState()
+  const ahead = await timingsAhead(place, AHEAD_DAYS)
+  const now = Date.now()
+  const entries: { at: number; title: string }[] = []
+  for (let d = 0; d <= AHEAD_DAYS; d++) {
+    const day = addDays(new Date(), d)
+    const timings = ahead[dayKey(day)]
+    if (!timings) continue
+    for (const p of PRAYERS) {
+      const t = parseTime(timings[p.key])
+      if (!t) continue
+      const at = atTime(day, t)
+      if (at > now) entries.push({ at, title: `${p.label} الساعة ${clockLabel(t)}` })
+    }
+  }
+  // Nothing to go on (no connection and nothing saved): leave what is showing.
+  if (entries.length) show.call(AdhanAlarm, JSON.stringify(entries))
 }
 
 async function bookNativeQiyam(

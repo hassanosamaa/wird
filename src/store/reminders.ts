@@ -102,6 +102,9 @@ interface RemindersStore {
   /** The dawn adhan silenced on its own, the other four still calling. */
   fajrOff: boolean
   setFajrOff: (off: boolean) => void
+  /** The next prayer and the time left to it, kept in the notification shade (Android). */
+  prayerBar: boolean
+  setPrayerBar: (on: boolean) => void
 }
 
 /**
@@ -132,6 +135,8 @@ export const useReminders = create<RemindersStore>()(
       sound: {},
       fajrOff: false,
       setFajrOff: (fajrOff) => set({ fajrOff }),
+      prayerBar: true,
+      setPrayerBar: (prayerBar) => set({ prayerBar }),
 
       set: (kind, next) =>
         set((s) => ({ [kind]: { ...s[kind], ...next } }) as Partial<RemindersStore>),

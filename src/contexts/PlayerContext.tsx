@@ -14,8 +14,7 @@ import {
 } from 'expo-audio'
 
 const PLAYBACK_STATUS_UPDATE = 'playbackStatusUpdate'
-import { Image } from 'react-native'
-import { artFor } from '@/soundArt'
+import { artUriFor } from '@/soundArt'
 import type { AudioItem } from '@/data'
 import { useDownloads } from '@/store/downloads'
 import { isOnline } from '@/hooks/useOnline'
@@ -240,22 +239,19 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       artist: item.sheikh || undefined,
       albumTitle: isLive ? 'بث مباشر' : undefined,
     }
-    // The same picture the app shows for it, so the notification and the
-    // lock screen are tinted by it too. Only a real file or web address can
-    // be read from outside JS; a picture packed inside the APK is a resource
-    // name, which is not.
-    const uri = Image.resolveAssetSource(artFor(item.slug))?.uri
-    const artworkUrl = uri && /^(file|https?):\/\//.test(uri) ? uri : undefined
     try {
-      player.setActiveForLockScreen(true, { ...metadata, artworkUrl }, options)
+      player.setActiveForLockScreen(true, metadata, options)
     } catch {
-      try {
-        // Without the picture, if that is what it refused.
-        player.setActiveForLockScreen(true, metadata, options)
-      } catch {
-        // Older runtimes without the controls; playback itself is unaffected.
-      }
+      // Older runtimes without the controls; playback itself is unaffected.
+      return
     }
+    // The same picture the listening card shows, so the notification and the
+    // lock screen carry it too. Copying it out of the APK takes a moment the
+    // first time, so it follows the title rather than holding it up.
+    artUriFor(item.slug).then((artworkUrl) => {
+      if (!artworkUrl || playerRef.current !== player) return
+      try { player.updateLockScreenMetadata({ ...metadata, artworkUrl }) } catch { /* released */ }
+    })
   }, [])
 
   const hideFromLockScreen = useCallback((player: Player | null) => {

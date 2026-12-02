@@ -5,7 +5,7 @@ import { useAyahAudio } from '@/store/ayahAudio'
 import { voiceOf } from '@/services/ayahAudio'
 import { AYAH_TOPICS, type AyahTopic } from '@/data/themedAyahs'
 import { syncReminders, nativeLevels, nativeAlarmFiles, ayahHours } from '@/reminders'
-import { areRemindersSupported } from '@/notifications'
+import { areRemindersSupported, ensureNotificationPermission } from '@/notifications'
 import { SoundPicker } from '@/components/SoundPicker'
 import { QiyamAlarmSheet } from '@/components/QiyamAlarmSheet'
 import { MorningRecitationRow } from '@/components/MorningRecitationSettings'
@@ -14,7 +14,8 @@ import { PressableScale } from '@/components/PressableScale'
 import { REMINDER_SOUNDS, soundFor } from '@/sounds'
 import { Icon, type IconName } from '@/components/Icons'
 import { IconBadge } from '@/components/ui'
-import { SettingsGroup, SettingsRow } from '@/components/SettingsGroup'
+import { SettingsGroup, SettingsRow, SettingsSwitch } from '@/components/SettingsGroup'
+import { AdhanAlarm } from '../../modules/adhan-alarm'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 
@@ -77,7 +78,29 @@ export function RemindersSection() {
 
       <Text style={[s.section, { color: colors.primary }]}>غير كده</Text>
       <MorningRecitationRow />
+      {Platform.OS === 'android' && AdhanAlarm?.showPrayerBar ? <PrayerBarRow /> : null}
     </>
+  )
+}
+
+/** The next prayer and the time left to it, kept in the notification shade. */
+function PrayerBarRow() {
+  const on = useReminders((st) => st.prayerBar)
+  const setOn = useReminders((st) => st.setPrayerBar)
+  return (
+    <SettingsGroup>
+      <SettingsSwitch
+        icon="clock"
+        label="الصلاة الجاية في الإشعارات"
+        desc="إشعار ثابت فوق بالصلاة الجاية والوقت الباقي عليها"
+        value={on}
+        onChange={(v) => {
+          setOn(v)
+          if (v) void ensureNotificationPermission().then(() => syncReminders())
+          else void syncReminders()
+        }}
+      />
+    </SettingsGroup>
   )
 }
 

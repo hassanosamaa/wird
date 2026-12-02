@@ -6,6 +6,9 @@ interface AdhanAlarmNative {
   cancelAll(): boolean
   playNow(sound: string, title: string, body: string): boolean
   stop(): boolean
+  /** Builds 19 on; absent on an install built before them. */
+  showPrayerBar?(entries: string): boolean
+  hidePrayerBar?(): boolean
 }
 
 /**

@@ -1,4 +1,5 @@
-import type { ImageSourcePropType } from 'react-native'
+import { Image, type ImageSourcePropType } from 'react-native'
+import { Asset } from 'expo-asset'
 
 /** The pictures in assets/bgSounds, shown behind and beside a recitation. */
 const ARTS: ImageSourcePropType[] = [
@@ -24,4 +25,31 @@ export function artFor(slug: string): ImageSourcePropType {
   }
   last = i
   return ARTS[i]
+}
+
+const files = new Map<number, Promise<string | undefined>>()
+
+/**
+ * The same picture as `artFor`, as an address the media notification can open.
+ *
+ * In a release build a picture packed into the APK is a resource name, which
+ * the notification service cannot read, so the shade fell back to a plain
+ * card. expo-asset copies it out to the cache once and hands back a file://
+ * path; in development it is already an http:// address from Metro.
+ */
+export function artUriFor(slug: string): Promise<string | undefined> {
+  const mod = artFor(slug) as number
+  let job = files.get(mod)
+  if (!job) {
+    job = (async () => {
+      const direct = Image.resolveAssetSource(mod)?.uri
+      if (direct && /^(file|https?):\/\//.test(direct)) return direct
+      const asset = await Asset.fromModule(mod).downloadAsync()
+      return asset.localUri ?? undefined
+    })().catch(() => undefined)
+    // A failure is not kept, so the next track tries again.
+    job.then((uri) => { if (!uri) files.delete(mod) })
+    files.set(mod, job)
+  }
+  return job
 }

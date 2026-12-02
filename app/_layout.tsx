@@ -17,6 +17,7 @@ import { AppAlertHost } from '@/components/AppAlert'
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider'
 import { applyUIFont } from '@/theme/applyUIFont'
 import { syncReminders } from '@/reminders'
+import { usePrayerSettings } from '@/store/prayer'
 
 SplashScreen.preventAutoHideAsync()
 
@@ -71,6 +72,14 @@ function ThemedStack({ ready }: { ready: boolean }) {
    * nothing when no reminder is switched on.
    */
   useEffect(() => { void syncReminders() }, [])
+
+  // A new city or a new way of reckoning moves every time: the adhan and the
+  // next-prayer card in the shade are booked again from it.
+  useEffect(() => usePrayerSettings.subscribe((now, was) => {
+    if (now.city !== was.city || now.country !== was.country || now.method !== was.method) {
+      void syncReminders()
+    }
+  }), [])
 
   /*
    * The navigator's own ground, in the app's colours.
