@@ -300,13 +300,14 @@ function ShelfCard({
           ) : null}
         </View>
 
+        {/* One line each, so every card on the shelf stands the same height whatever its words. */}
         <View style={s.body}>
           <View style={s.kickerRow}>
             <Icon name={kickerIcon} size={12} color={colors.secondary} />
-            <Text style={[s.kicker, { color: colors.secondary }]} adjustsFontSizeToFit minimumFontScale={0.8}>{kicker}</Text>
+            <Text style={[s.kicker, { color: colors.secondary }]} numberOfLines={1} ellipsizeMode="tail" adjustsFontSizeToFit minimumFontScale={0.8}>{kicker}</Text>
           </View>
-          <Text style={[s.title, { color: colors.textPrimary }]} adjustsFontSizeToFit minimumFontScale={0.8}>{title}</Text>
-          <Text style={[s.meta, { color: colors.textSecondary }]} adjustsFontSizeToFit minimumFontScale={0.8}>{meta}</Text>
+          <Text style={[s.title, { color: colors.textPrimary }]} numberOfLines={1} ellipsizeMode="tail" adjustsFontSizeToFit minimumFontScale={0.8}>{title}</Text>
+          <Text style={[s.meta, { color: colors.textSecondary }]} numberOfLines={1} ellipsizeMode="tail" adjustsFontSizeToFit minimumFontScale={0.8}>{meta}</Text>
         </View>
       </View>
     </PressableScale>
