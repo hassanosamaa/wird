@@ -52,6 +52,7 @@ const SOUNDS = [
   { src: 'اذكار/سبحان-ربي-العظيم.mp3', out: 'dhikr_azim', label: 'سبحان ربي العظيم', place: '' },
   { src: 'اذكار/سبحان-الله-والحمد-لله-والله-أكبر.mp3', out: 'dhikr_baqiyat', label: 'سبحان الله والحمد لله والله أكبر', place: '' },
   { src: 'اذكار/اشهد-ان-لا-اله-الا-الله-وحده-لا-شريك-له.mp3', out: 'dhikr_shahada', label: 'أشهد أن لا إله إلا الله وحده لا شريك له', place: '' },
+  { src: 'اقامة/قد قامت الصلاة.mp3', out: 'iqama', label: 'الإقامة', place: '' },
 ]
 
 /** `npm run build:sounds -- dhikr_tahlil azkar` builds only those; no names builds them all. */

@@ -102,6 +102,9 @@ interface RemindersStore {
   /** The dawn adhan silenced on its own, the other four still calling. */
   fajrOff: boolean
   setFajrOff: (off: boolean) => void
+  /** «قد قامت الصلاة» a quarter of an hour after each adhan, while the adhan is on. */
+  iqama: boolean
+  setIqama: (on: boolean) => void
   /** The next prayer and the time left to it, kept in the notification shade (Android). */
   prayerBar: boolean
   setPrayerBar: (on: boolean) => void
@@ -135,6 +138,8 @@ export const useReminders = create<RemindersStore>()(
       sound: {},
       fajrOff: false,
       setFajrOff: (fajrOff) => set({ fajrOff }),
+      iqama: true,
+      setIqama: (iqama) => set({ iqama }),
       prayerBar: true,
       setPrayerBar: (prayerBar) => set({ prayerBar }),
 

@@ -53,6 +53,7 @@ export function RemindersSection() {
         <ReminderCard vkey="adhan" volume={volume}>
           <SoundLine kind="adhan" label="الأذان" />
           <PreAdhanLine />
+          <IqamaLine />
         </ReminderCard>
       </SettingsGroup>
       <SettingsGroup>
@@ -101,6 +102,27 @@ function PrayerBarRow() {
         }}
       />
     </SettingsGroup>
+  )
+}
+
+/** «قد قامت الصلاة» a quarter of an hour after each adhan: on or off. */
+function IqamaLine() {
+  const { colors } = useTokens()
+  const on = useReminders((st) => st.iqama)
+  const setOn = useReminders((st) => st.setIqama)
+  return (
+    <View style={s.line}>
+      <Icon name="mosque" size={16} color={colors.textSecondary} />
+      <Text style={[s.lineLabel, { color: colors.textPrimary }]}>الإقامة بعد الأذان بربع ساعة</Text>
+      <Switch
+        value={on}
+        onValueChange={(v) => { setOn(v); void syncReminders() }}
+        trackColor={{ false: colors.separator, true: colors.primary }}
+        thumbColor={colors.textOnPrimary}
+        ios_backgroundColor={colors.separator}
+        accessibilityLabel="الإقامة بعد الأذان بربع ساعة"
+      />
+    </View>
   )
 }
 

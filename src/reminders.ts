@@ -390,6 +390,7 @@ async function bookAll(): Promise<boolean> {
       }
 
       if (AdhanAlarm) await bookNativeAdhan(timings, place)
+      if (AdhanAlarm && state.iqama) await bookNativeIqama(timings, place)
     }
 
     if (state.qiyam.enabled) {
@@ -581,6 +582,61 @@ async function bookNativeAdhan(today: PrayerTimings, place: Place): Promise<void
         `adhan-${d}-${i}`, at, PRAYERS[i].key === 'Fajr' ? fajrSound : sound,
         `حان الآن موعد صلاة ${PRAYERS[i].label}`,
         'حيّ على الصلاة، حيّ على الفلاح',
+      )
+    }
+  }
+}
+
+/** How long after the adhan the iqama is called. */
+const IQAMA_AFTER_MINUTES = 15
+
+/**
+ * The iqama's recording as a file the alarm service can open. It is not one
+ * of the sounds compiled into the APK, so expo-asset copies it out to the
+ * cache once and hands back its file:// path — which the service plays from
+ * versionCode 16 on (nativeAlarmFiles), with no new build needed.
+ */
+async function iqamaFile(): Promise<string | null> {
+  if (!nativeAlarmFiles()) return null
+  try {
+    /* eslint-disable @typescript-eslint/no-require-imports */
+    const { Asset } = require('expo-asset') as typeof import('expo-asset')
+    const asset = await Asset.fromModule(require('../assets/sounds/iqama.mp3')).downloadAsync()
+    /* eslint-enable @typescript-eslint/no-require-imports */
+    const path = asset.localUri ?? null
+    return path && (path.startsWith('file:') || path.startsWith('/')) ? path : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * «قد قامت الصلاة», a quarter of an hour after each adhan, a week ahead like
+ * the adhan itself and at the adhan's level (Fajr's own for Fajr). Left out
+ * where the adhan is: Fajr when it has been turned off on its own.
+ */
+async function bookNativeIqama(today: PrayerTimings, place: Place): Promise<void> {
+  if (!AdhanAlarm) return
+  const file = await iqamaFile()
+  if (!file) return
+  const ahead = await timingsAhead(place, AHEAD_DAYS)
+  const vol = useReminders.getState().volume
+  const level = (key: VolumeKey) => `${file}@${volumeOf(key, vol).toFixed(2)}`
+  const now = Date.now()
+  for (let d = 0; d < AHEAD_DAYS; d++) {
+    const day = addDays(new Date(), d)
+    const timings = ahead[dayKey(day)] ?? today
+    for (let i = 0; i < PRAYERS.length; i++) {
+      const t = parseTime(timings[PRAYERS[i].key])
+      if (!t) continue
+      const fajr = PRAYERS[i].key === 'Fajr'
+      if (fajr && useReminders.getState().fajrOff) continue
+      const at = atTime(day, t) + IQAMA_AFTER_MINUTES * 60_000
+      if (at <= now) continue
+      AdhanAlarm.schedule(
+        `iqama-${d}-${i}`, at, level(fajr ? 'fajr' : 'adhan'),
+        `إقامة صلاة ${PRAYERS[i].label}`,
+        'قد قامت الصلاة، قد قامت الصلاة',
       )
     }
   }
