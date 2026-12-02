@@ -24,7 +24,7 @@ const CHANNELS: { key: VolumeKey; kind: PreviewKind; label: string; icon: IconNa
   { key: 'salawat', kind: 'salawat', label: 'الصلاة على النبي ﷺ', icon: 'heart',
     what: 'صوت قصير، كذا مرة في اليوم' },
   { key: 'azkar', kind: 'azkar', label: 'الأذكار', icon: 'beads',
-    what: 'ذكر قصير زي «لا حول ولا قوة إلا بالله»' },
+    what: 'استغفار وصلاة على النبي ﷺ وأذكار تانية، كل واحد بصوته' },
   { key: 'qiyam', kind: 'qiyam', label: 'القيام', icon: 'moon',
     what: 'منبّه يصحّيك لقيام الليل' },
   { key: 'morning', kind: 'morning', label: 'ورد الصبح بصوت الشيخ البنا', icon: 'sun',

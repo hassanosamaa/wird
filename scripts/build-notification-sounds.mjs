@@ -47,7 +47,15 @@ const SOUNDS = [
   { src: 'قبل الفجر/fajr_alarm.mp3', out: 'qiyam_alarm', label: 'منبّه قبل الفجر', place: '' },
   { src: 'الصلاه/الصلاه على النبي.mp3', out: 'salawat', label: 'الصلاة على النبي', place: '' },
   { src: 'استغفر الله/استغفر لله.mp3', out: 'azkar', label: 'أستغفر الله', place: '' },
+  { src: 'اذكار/لا-حول-ولا-قوة-الا-بالله.mp3', out: 'dhikr_hawqala', label: 'لا حول ولا قوة إلا بالله', place: '' },
+  { src: 'اذكار/لا-اله-الا-الله.mp3', out: 'dhikr_tahlil', label: 'لا إله إلا الله', place: '' },
+  { src: 'اذكار/سبحان-ربي-العظيم.mp3', out: 'dhikr_azim', label: 'سبحان ربي العظيم', place: '' },
+  { src: 'اذكار/سبحان-الله-والحمد-لله-والله-أكبر.mp3', out: 'dhikr_baqiyat', label: 'سبحان الله والحمد لله والله أكبر', place: '' },
+  { src: 'اذكار/اشهد-ان-لا-اله-الا-الله-وحده-لا-شريك-له.mp3', out: 'dhikr_shahada', label: 'أشهد أن لا إله إلا الله وحده لا شريك له', place: '' },
 ]
+
+/** `npm run build:sounds -- dhikr_tahlil azkar` builds only those; no names builds them all. */
+const ONLY = process.argv.slice(2)
 
 // ── reading the mp3 ───────────────────────────────────────────────────────
 
@@ -187,6 +195,7 @@ function toWav(samples, rate) {
 const manifest = []
 
 for (const sound of SOUNDS) {
+  if (ONLY.length && !ONLY.includes(sound.out)) continue
   const buf = fs.readFileSync(path.join(SOURCE_DIR, sound.src))
   // A little more than needed, so trimming the silence at the head does not
   // eat into the twenty-five seconds that are kept.

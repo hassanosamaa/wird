@@ -19,13 +19,6 @@ export interface ReminderSetting {
    * once a night.
    */
   perDay: number
-  /**
-   * Every how many hours, for the salawat and the adhkar (1–6), through the
-   * waking day. Replaces `perDay` for those two: a reminder that comes back
-   * every hour keeps the tongue busy in a way a fixed count a day does not.
-   * Missing on settings saved before it: read through `everyHoursOf`.
-   */
-  everyHours?: number
 }
 
 interface RemindersStore {
@@ -186,14 +179,24 @@ export const useReminders = create<RemindersStore>()(
     {
       name: 'islamic-reminders',
       storage: createJSONStorage(() => AsyncStorage),
+      version: 1,
+      /**
+       * Version 0 had the salawat as a reminder of its own. It is one of the
+       * adhkar now, which take turns every half hour, so whoever had either
+       * switched on keeps the adhkar on.
+       */
+      migrate: (persisted, version) => {
+        const st = (persisted ?? {}) as Partial<RemindersStore>
+        if (version >= 1 || !st.salawat || !st.azkar) return st
+        return {
+          ...st,
+          azkar: { ...st.azkar, enabled: st.azkar.enabled || st.salawat.enabled },
+          salawat: { ...st.salawat, enabled: false },
+        }
+      },
     }
   )
 )
-
-/** How often a repeating reminder comes back, in hours: every hour unless set. */
-export function everyHoursOf(setting: ReminderSetting): number {
-  return Math.max(1, Math.min(6, Math.round(setting.everyHours ?? 1)))
-}
 
 /** The quietest a reminder can be set to ring, as a share of the alarm volume. */
 export const MIN_LEVEL = 0.1

@@ -4,7 +4,7 @@ import { useMorningRecitation } from '@/store/morningRecitation'
 import { savedRecitation } from '@/services/morningRecitation'
 import { AdhanAlarm } from '../modules/adhan-alarm'
 import { usePrayerSettings } from '@/store/prayer'
-import { everyHoursOf, useReminders, volumeOf, type ReminderKind, type VolumeKey } from '@/store/reminders'
+import { useReminders, volumeOf, type ReminderKind, type VolumeKey } from '@/store/reminders'
 import { ensureNotificationPermission, loadNotifications } from '@/notifications'
 import { REMINDER_SOUNDS, soundFile, soundFor } from '@/sounds'
 import { THEMED_AYAHS, AYAH_TOPICS, type AyahTopic, type ThemedAyah } from '@/data/themedAyahs'
@@ -77,22 +77,39 @@ function oldChannelIds(kind: ReminderKind): string[] {
   )
 }
 
-/** Rotated so the same words are not repeated every single time. */
-const SALAWAT = [
-  'اللّهُمَّ صَلِّ وسَلِّم على نبيّنا محمد',
-  'صلّى الله عليه وسلّم — أكثِروا من الصلاة عليه',
-  'اللّهُمَّ صَلِّ على محمد وعلى آل محمد',
-  'من صلّى عليّ واحدة صلّى الله عليه بها عشرًا',
+/**
+ * The adhkar, one after another through the day, each in its own voice.
+ * `sound` is the recording's resource name (src/sounds.ts, app.json).
+ */
+const DHIKR_ROTATION: { sound: string; text: string }[] = [
+  { sound: 'azkar', text: 'أستغفر الله العظيم وأتوب إليه' },
+  { sound: 'salawat', text: 'اللّهُمَّ صَلِّ وسَلِّم على نبيّنا محمد' },
+  { sound: 'dhikr_hawqala', text: 'لا حول ولا قوّة إلا بالله' },
+  { sound: 'dhikr_tahlil', text: 'لا إله إلا الله' },
+  { sound: 'dhikr_azim', text: 'سبحان ربّي العظيم' },
+  { sound: 'dhikr_baqiyat', text: 'سبحان الله، والحمد لله، والله أكبر' },
+  { sound: 'dhikr_shahada', text: 'أشهد أن لا إله إلا الله وحده لا شريك له' },
 ]
 
-const AZKAR = [
-  'لا حول ولا قوّة إلا بالله',
-  'الله أكبر',
-  'سبحان الله وبحمده، سبحان الله العظيم',
-  'لا إله إلا الله وحده لا شريك له',
-  'أستغفر الله العظيم وأتوب إليه',
-  'الحمد لله ربّ العالمين',
-]
+/**
+ * The adhkar this build can voice: all of them from versionCode 18, which
+ * carries their recordings; before it only the two every build has, so the
+ * words never come with another dhikr's voice.
+ */
+function dhikrRotation(): { sound: string; text: string }[] {
+  return dhikrVoices() ? DHIKR_ROTATION : DHIKR_ROTATION.filter((x) => x.sound === 'azkar' || x.sound === 'salawat')
+}
+
+/** Whether the installed build carries the adhkar's own recordings (versionCode 18 on). */
+function dhikrVoices(): boolean {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const app = require('expo-application') as { nativeBuildVersion?: string | null }
+    return Number(app.nativeBuildVersion ?? 0) >= 18
+  } catch {
+    return false
+  }
+}
 
 
 /** The same clock time, a number of minutes earlier, wrapping past midnight. */
@@ -113,16 +130,12 @@ function parseTime(value: string | undefined): { hour: number; minute: number } 
 }
 
 /**
- * Every `hours` hours through the waking day, 8:00 to 22:00, starting
- * `offset` minutes past the hour — so two reminders that both come every hour
- * ring half an hour apart instead of on top of each other.
+ * Every half hour through the waking day, 8:00 to 22:00: the times the
+ * adhkar come, each a different one (see DHIKR_ROTATION).
  */
-export function everyFewHours(hours: number, offset = 0): { hour: number; minute: number }[] {
-  const FROM = 8 * 60 + offset
-  const TO = 22 * 60
-  const step = Math.max(1, hours) * 60
+function everyHalfHour(): { hour: number; minute: number }[] {
   const out: { hour: number; minute: number }[] = []
-  for (let at = FROM; at <= TO; at += step) out.push({ hour: Math.floor(at / 60), minute: at % 60 })
+  for (let at = 8 * 60; at <= 22 * 60; at += 30) out.push({ hour: Math.floor(at / 60), minute: at % 60 })
   return out
 }
 
@@ -290,35 +303,16 @@ async function bookAll(): Promise<boolean> {
 
   try {
     // With the alarm service they ring on the alarm volume at the reader's
-    // level (bookNativeRepeating); without it, as ordinary notifications.
-    if (state.salawat.enabled) {
-      const times = everyFewHours(everyHoursOf(state.salawat))
-      if (AdhanAlarm && nativeLevels()) {
-        bookNativeRepeating('salawat', times, 'الصلاة على النبي ﷺ', SALAWAT)
-      } else {
-        await ensureChannel('salawat')
-        for (let i = 0; i < times.length; i++) {
-          await daily(
-            'salawat', i, times[i].hour, times[i].minute,
-            'الصلاة على النبي ﷺ',
-            SALAWAT[i % SALAWAT.length],
-          )
-        }
-      }
-    }
-
+    // level (bookNativeDhikr); without it, as ordinary notifications.
+    // The adhkar: every half hour a different one, in its own voice.
     if (state.azkar.enabled) {
-      const times = everyFewHours(everyHoursOf(state.azkar), 30)
+      const times = everyHalfHour()
       if (AdhanAlarm && nativeLevels()) {
-        bookNativeRepeating('azkar', times, 'ذِكر', AZKAR)
+        bookNativeDhikr(times)
       } else {
         await ensureChannel('azkar')
         for (let i = 0; i < times.length; i++) {
-          await daily(
-            'azkar', i, times[i].hour, times[i].minute,
-            'ذِكر',
-            AZKAR[i % AZKAR.length],
-          )
+          await daily('azkar', i, times[i].hour, times[i].minute, 'ذِكر', DHIKR_ROTATION[i % DHIKR_ROTATION.length].text)
         }
       }
     }
@@ -900,27 +894,23 @@ async function previewAyah(): Promise<boolean> {
 }
 
 /**
- * The adhkar and the salawat, several times a day, through the alarm
- * service: on the alarm volume at the reader's level, a week ahead like the
- * adhan. Their ids start «soft-» so the service books them as exact alarms
- * without an alarm clock's icon in the status bar.
+ * The adhkar through the alarm service, a week ahead: each slot the next
+ * dhikr in DHIKR_ROTATION, with its own recording and words. Counted on
+ * across the days, so the same hour does not bring the same dhikr every day.
  */
-function bookNativeRepeating(
-  kind: 'salawat' | 'azkar',
-  times: { hour: number; minute: number }[],
-  title: string,
-  bodies: string[],
-): void {
+function bookNativeDhikr(times: { hour: number; minute: number }[]): void {
   if (!AdhanAlarm) return
-  const sound = alarmSound(kind)
+  const rotation = dhikrRotation()
+  const v = volumeOf('azkar', useReminders.getState().volume)
   const now = Date.now()
   let n = 0
   for (let d = 0; d < AHEAD_DAYS; d++) {
     const day = addDays(new Date(), d)
     for (let i = 0; i < times.length; i++) {
+      const dhikr = rotation[n++ % rotation.length]
       const at = atTime(day, times[i])
       if (at <= now) continue
-      AdhanAlarm.schedule(`soft-${kind}-${d}-${i}`, at, sound, title, bodies[n++ % bodies.length])
+      AdhanAlarm.schedule(`soft-azkar-${d}-${i}`, at, v < 1 ? `${dhikr.sound}@${v.toFixed(2)}` : dhikr.sound, 'ذِكر', dhikr.text)
     }
   }
 }
@@ -978,7 +968,7 @@ export async function cancelAll(): Promise<void> {
   for (const kind of kinds) {
     // More than any of them schedules, so none is left behind after the
     // count is lowered.
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 32; i++) {
       try {
         await Notifications.cancelScheduledNotificationAsync(`${kind}-${i}`)
       } catch {

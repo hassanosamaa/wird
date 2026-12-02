@@ -63,7 +63,12 @@
             "./assets/sounds/qiyam.mp3",
             "./assets/sounds/qiyam_alarm.mp3",
             "./assets/sounds/salawat.mp3",
-            "./assets/sounds/azkar.mp3"
+            "./assets/sounds/azkar.mp3",
+            "./assets/sounds/dhikr_hawqala.mp3",
+            "./assets/sounds/dhikr_tahlil.mp3",
+            "./assets/sounds/dhikr_azim.mp3",
+            "./assets/sounds/dhikr_baqiyat.mp3",
+            "./assets/sounds/dhikr_shahada.mp3"
           ],
           "icon": "./assets/notification-icon.png",
           "color": "#D4AF37"
