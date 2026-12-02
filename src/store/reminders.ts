@@ -19,6 +19,13 @@ export interface ReminderSetting {
    * once a night.
    */
   perDay: number
+  /**
+   * Every how many hours, for the salawat and the adhkar (1–6), through the
+   * waking day. Replaces `perDay` for those two: a reminder that comes back
+   * every hour keeps the tongue busy in a way a fixed count a day does not.
+   * Missing on settings saved before it: read through `everyHoursOf`.
+   */
+  everyHours?: number
 }
 
 interface RemindersStore {
@@ -182,6 +189,11 @@ export const useReminders = create<RemindersStore>()(
     }
   )
 )
+
+/** How often a repeating reminder comes back, in hours: every hour unless set. */
+export function everyHoursOf(setting: ReminderSetting): number {
+  return Math.max(1, Math.min(6, Math.round(setting.everyHours ?? 1)))
+}
 
 /** The quietest a reminder can be set to ring, as a share of the alarm volume. */
 export const MIN_LEVEL = 0.1

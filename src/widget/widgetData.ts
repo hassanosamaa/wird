@@ -1,3 +1,4 @@
+import { Appearance } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import type { PrayerTimings } from '@/api'
 import { sceneAt, type PrayerScene } from '@/prayers'
@@ -14,6 +15,9 @@ import { sceneAt, type PrayerScene } from '@/prayers'
 export const WIDGET_DAYS_KEY = 'wird-widget-days'
 const LAST_LISTEN_KEY = 'islamic-last-listen'
 const LAST_READING_KEY = 'islamic-last-reading'
+const LAST_QURAN_KEY = 'islamic-quran'
+/** The app's chosen look (ThemeProvider): light, dark, sepia or system. */
+const THEME_MODE_KEY = 'islamic-theme-mode'
 
 export interface WidgetDay {
   timings: Pick<PrayerTimings, 'Fajr' | 'Dhuhr' | 'Asr' | 'Maghrib' | 'Isha'> & { Sunrise?: string }
@@ -83,8 +87,17 @@ export interface WidgetView {
   scene: PrayerScene
   hijri: string
   city: string
-  /** The last thing heard or read, whichever is newer. */
-  resume: { icon: 'listen' | 'read'; title: string; sub: string; uri: string } | null
+  /** Whichever was touched last — the mushaf, a recitation or a book — opened straight from the widget. */
+  resume: WidgetResume | null
+  /** The app is set to a light look: the widget is a white card instead of the night picture. */
+  light: boolean
+}
+
+export interface WidgetResume {
+  icon: string
+  title: string
+  sub: string
+  uri: string
 }
 
 async function readJSON<T>(key: string): Promise<T | null> {
@@ -94,6 +107,15 @@ async function readJSON<T>(key: string): Promise<T | null> {
   } catch {
     return null
   }
+}
+
+/** Light and sepia are light; «system» follows the phone; the app's default is dark. */
+async function isLight(): Promise<boolean> {
+  let mode: string | null = null
+  try { mode = await AsyncStorage.getItem(THEME_MODE_KEY) } catch { /* the default */ }
+  if (mode === 'light' || mode === 'sepia') return true
+  if (mode === 'system') return Appearance.getColorScheme() === 'light'
+  return false
 }
 
 /** Everything the widget shows, worked out at this moment from what is on disk. */
@@ -119,30 +141,50 @@ export async function widgetView(now = new Date()): Promise<WidgetView> {
     }
   }
 
-  // The newer of the last recitation and the last page.
+  // The newest of the three: the mushaf, a recitation, a book's page.
+  type Quran = { state?: { lastRead?: { surahId?: number; ayahNum?: number; surahName?: string; savedAt?: number } | null } }
   type Listen = { state?: { entry?: { item?: { title?: string; sheikh?: string }; savedAt?: number } | null } }
   type Reading = { state?: { entry?: { kicker?: string; title?: string; route?: string; at?: number } | null } }
-  const listen = (await readJSON<Listen>(LAST_LISTEN_KEY))?.state?.entry
-  const reading = (await readJSON<Reading>(LAST_READING_KEY))?.state?.entry
-  let resume: WidgetView['resume'] = null
-  const listenAt = listen?.item?.title ? listen.savedAt ?? 0 : -1
-  const readAt = reading?.title && reading.route ? reading.at ?? 0 : -1
-  if (listenAt >= 0 && listenAt >= readAt) {
-    resume = {
-      icon: 'listen',
-      title: listen!.item!.title!,
-      sub: listen!.item!.sheikh ? `آخر سماع · ${listen!.item!.sheikh}` : 'آخر سماع',
-      // The home page picks this up and carries on where it stopped.
-      uri: 'islamicaudio://?resume=listen',
-    }
-  } else if (readAt >= 0) {
-    resume = {
-      icon: 'read',
-      title: reading!.title!,
-      sub: `كمّل القراءة · ${reading!.kicker ?? ''}`,
-      uri: 'islamicaudio:/' + reading!.route!,
-    }
+  const lastQuran = (await readJSON<Quran>(LAST_QURAN_KEY))?.state?.lastRead
+  const lastListen = (await readJSON<Listen>(LAST_LISTEN_KEY))?.state?.entry
+  const lastReading = (await readJSON<Reading>(LAST_READING_KEY))?.state?.entry
+  const candidates: { at: number; resume: WidgetResume }[] = []
+  if (lastQuran?.surahId && lastQuran.ayahNum) {
+    candidates.push({
+      at: lastQuran.savedAt ?? 0,
+      resume: {
+        icon: '📖',
+        title: !lastQuran.surahName ? 'المصحف' : lastQuran.surahName.startsWith('سورة') ? lastQuran.surahName : `سورة ${lastQuran.surahName}`,
+        sub: `كمّل المصحف · الآية ${toArabicNum(lastQuran.ayahNum)}`,
+        uri: `islamicaudio://quran/${lastQuran.surahId}?ayah=${lastQuran.ayahNum}`,
+      },
+    })
   }
+  if (lastListen?.item?.title) {
+    candidates.push({
+      at: lastListen.savedAt ?? 0,
+      resume: {
+        icon: '🎧',
+        title: lastListen.item.title,
+        sub: lastListen.item.sheikh ? `كمّل السماع · ${lastListen.item.sheikh}` : 'كمّل السماع',
+        // The home page picks this up and plays on from where it stopped.
+        uri: 'islamicaudio://?resume=listen',
+      },
+    })
+  }
+  if (lastReading?.title && lastReading.route) {
+    candidates.push({
+      at: lastReading.at ?? 0,
+      resume: {
+        icon: '📚',
+        title: lastReading.title,
+        sub: lastReading.kicker ? `كمّل القراءة · ${lastReading.kicker}` : 'كمّل القراءة',
+        uri: 'islamicaudio:/' + lastReading.route,
+      },
+    })
+  }
+  candidates.sort((a, b) => b.at - a.at)
+  const resume = candidates[0]?.resume ?? null
 
   return {
     ready: at != null,
@@ -154,5 +196,6 @@ export async function widgetView(now = new Date()): Promise<WidgetView> {
     scene: sceneAt(today?.timings.Sunrise ? (today.timings as unknown as PrayerTimings) : undefined, now),
     city: snap?.city ?? '',
     resume,
+    light: await isLight(),
   }
 }

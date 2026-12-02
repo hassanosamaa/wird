@@ -90,7 +90,7 @@
               "name": "Prayer",
               "label": "ورد · مواقيت الصلاة",
               "description": "الصلاة الجاية ووقتها، والتاريخ الهجري، وآخر حاجة سمعتها أو قريتها",
-              "minWidth": "250dp",
+              "minWidth": "110dp",
               "minHeight": "110dp",
               "targetCellWidth": 4,
               "targetCellHeight": 2,

@@ -5,6 +5,7 @@ import { getPrayerMonthDays } from '@/api'
 import { usePrayerSettings } from '@/store/prayer'
 import { useLastListen } from '@/store/lastListen'
 import { useLastReading } from '@/store/lastReading'
+import { useQuranStore } from '@/store/quran'
 import { widgetsAvailable } from './available'
 import { WIDGET_DAYS_KEY, dayKey, widgetView, type WidgetDay, type WidgetSnapshot } from './widgetData'
 
@@ -138,11 +139,14 @@ export function WidgetSync() {
     }
     const unListen = useLastListen.subscribe((s, prev) => { if (s.entry?.item.slug !== prev.entry?.item.slug) redraw() })
     const unRead = useLastReading.subscribe((s, prev) => { if (s.entry?.route !== prev.entry?.route) redraw() })
+    const unQuran = useQuranStore.subscribe((s, prev) => {
+      if (s.lastRead?.surahId !== prev.lastRead?.surahId || s.lastRead?.ayahNum !== prev.lastRead?.ayahNum) redraw()
+    })
     // Leaving the app: the countdown and the last thing heard are fresh on the home screen.
     const app = AppState.addEventListener('change', (st) => { if (st === 'background') void requestPrayerWidgetUpdate() })
 
     return () => {
-      unPrayer(); unListen(); unRead(); app.remove()
+      unPrayer(); unListen(); unRead(); unQuran(); app.remove()
       clearTimeout(ask)
       if (t) clearTimeout(t)
     }

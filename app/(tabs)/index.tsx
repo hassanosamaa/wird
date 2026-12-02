@@ -18,6 +18,7 @@ import { Screen, ListRow, Stagger } from '@/components/ui'
 import { LinearGradient } from 'expo-linear-gradient'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { useLastListen } from '@/store/lastListen'
+import { useMemorize } from '@/store/memorize'
 import { useTokens } from '@/theme/ThemeProvider'
 import { useTabBar } from '@/store/tabBar'
 import { alpha } from '@/theme/tokens'
@@ -68,6 +69,7 @@ export default function HomeScreen() {
 
   const { lastRead, khatmah, bookmarks } = useQuranStore()
   const taskCount = useDaily((s) => s.tasks.length)
+  const memPlan = useMemorize((s) => s.plan)
   const { city, country, method } = usePrayerSettings()
 
   const player = usePlayer()
@@ -78,8 +80,19 @@ export default function HomeScreen() {
   useEffect(() => {
     if (resumeParam !== 'listen' || resumed.current || !lastListen) return
     resumed.current = true
-    player.play(lastListen.item, undefined, lastListen.position)
-  }, [resumeParam, lastListen, player])
+    // Already the track in the player (paused): carry on, not from the saved spot.
+    if (player.current?.slug === lastListen.item.slug) {
+      if (!player.playing) player.toggle()
+    } else {
+      player.play(lastListen.item, undefined, lastListen.position)
+    }
+    // Taken off again, so the next tap on the widget — with the home page
+    // still open behind it — plays again instead of finding it already used.
+    router.setParams({ resume: undefined })
+  }, [resumeParam, lastListen, player, router])
+  useEffect(() => {
+    if (resumeParam !== 'listen') resumed.current = false
+  }, [resumeParam])
   /*
    * Not shown while it is the very thing already playing — the bar at the
    * bottom of the screen is that row, and a second one above it would say
@@ -154,6 +167,17 @@ export default function HomeScreen() {
           <PressableScale onPress={() => router.push('/tasbih/quick' as never)} haptic="Light" scaleTo={0.9} accessibilityLabel="السبحة">
             <View style={[s.miniBtn, !isDark && s.miniBtnLight]}>
               <Icon name="beads" size={19} color={EMBER.gold} />
+            </View>
+          </PressableScale>
+          {/* The memorization map of the surah being memorized; the surah picker when none is chosen yet. */}
+          <PressableScale
+            onPress={() => router.push((memPlan ? '/quran/memorize' : '/quran/memorize-setup') as never)}
+            haptic="Light"
+            scaleTo={0.9}
+            accessibilityLabel={memPlan ? `خريطة حفظ سورة ${SURAH_NAMES[memPlan.id] ?? toArabicNum(memPlan.id)}` : 'اختار السورة اللي هتحفظها'}
+          >
+            <View style={[s.miniBtn, !isDark && s.miniBtnLight]}>
+              <Icon name="memorize" size={19} color={EMBER.gold} />
             </View>
           </PressableScale>
           <PressableScale onPress={() => router.push('/adhkar-duas' as never)} haptic="Light" scaleTo={0.9} accessibilityLabel="الأذكار والأدعية">

@@ -4,7 +4,7 @@ import { useMorningRecitation } from '@/store/morningRecitation'
 import { savedRecitation } from '@/services/morningRecitation'
 import { AdhanAlarm } from '../modules/adhan-alarm'
 import { usePrayerSettings } from '@/store/prayer'
-import { useReminders, volumeOf, type ReminderKind, type VolumeKey } from '@/store/reminders'
+import { everyHoursOf, useReminders, volumeOf, type ReminderKind, type VolumeKey } from '@/store/reminders'
 import { ensureNotificationPermission, loadNotifications } from '@/notifications'
 import { REMINDER_SOUNDS, soundFile, soundFor } from '@/sounds'
 import { THEMED_AYAHS, AYAH_TOPICS, type AyahTopic, type ThemedAyah } from '@/data/themedAyahs'
@@ -113,23 +113,17 @@ function parseTime(value: string | undefined): { hour: number; minute: number } 
 }
 
 /**
- * Times spread across the waking day.
- *
- * Between eight in the morning and ten at night, evenly, so a reminder set to
- * five a day does not put all five in one afternoon or any of them at four in
- * the morning.
+ * Every `hours` hours through the waking day, 8:00 to 22:00, starting
+ * `offset` minutes past the hour — so two reminders that both come every hour
+ * ring half an hour apart instead of on top of each other.
  */
-function spreadOverDay(count: number): { hour: number; minute: number }[] {
-  const FROM = 8 * 60
+export function everyFewHours(hours: number, offset = 0): { hour: number; minute: number }[] {
+  const FROM = 8 * 60 + offset
   const TO = 22 * 60
-  const n = Math.max(1, count)
-  if (n === 1) return [{ hour: 12, minute: 0 }]
-
-  const step = (TO - FROM) / (n - 1)
-  return Array.from({ length: n }, (_, i) => {
-    const at = Math.round(FROM + step * i)
-    return { hour: Math.floor(at / 60), minute: at % 60 }
-  })
+  const step = Math.max(1, hours) * 60
+  const out: { hour: number; minute: number }[] = []
+  for (let at = FROM; at <= TO; at += step) out.push({ hour: Math.floor(at / 60), minute: at % 60 })
+  return out
 }
 
 /**
@@ -298,7 +292,7 @@ async function bookAll(): Promise<boolean> {
     // With the alarm service they ring on the alarm volume at the reader's
     // level (bookNativeRepeating); without it, as ordinary notifications.
     if (state.salawat.enabled) {
-      const times = spreadOverDay(state.salawat.perDay)
+      const times = everyFewHours(everyHoursOf(state.salawat))
       if (AdhanAlarm && nativeLevels()) {
         bookNativeRepeating('salawat', times, 'الصلاة على النبي ﷺ', SALAWAT)
       } else {
@@ -314,7 +308,7 @@ async function bookAll(): Promise<boolean> {
     }
 
     if (state.azkar.enabled) {
-      const times = spreadOverDay(state.azkar.perDay)
+      const times = everyFewHours(everyHoursOf(state.azkar), 30)
       if (AdhanAlarm && nativeLevels()) {
         bookNativeRepeating('azkar', times, 'ذِكر', AZKAR)
       } else {

@@ -1,6 +1,6 @@
 import React from 'react'
 import { Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native'
-import { useReminders, type ReminderKind } from '@/store/reminders'
+import { everyHoursOf, useReminders, type ReminderKind } from '@/store/reminders'
 import { useAyahAudio } from '@/store/ayahAudio'
 import { voiceOf } from '@/services/ayahAudio'
 import { AYAH_TOPICS, type AyahTopic } from '@/data/themedAyahs'
@@ -115,23 +115,31 @@ function SoundLine({ kind, label }: { kind: ReminderKind; label: string }) {
   )
 }
 
-/** How many times a day, for the light reminders that repeat. */
+/** «كل ساعة», «كل ساعتين»… */
+function everyLabel(h: number): string {
+  if (h === 1) return 'كل ساعة'
+  if (h === 2) return 'كل ساعتين'
+  return `كل ${toArabicNum(h)} ساعات`
+}
+
+/** Every how many hours, for the light reminders that repeat through the day (8 ص – 10 م). */
 function PerDayLine({ kind }: { kind: ReminderKind }) {
   const { colors } = useTokens()
   const setting = useReminders((st) => st[kind])
   const update = useReminders((st) => st.set)
+  const every = everyHoursOf(setting)
   const step = (d: number) => {
-    update(kind, { perDay: setting.perDay + d })
+    update(kind, { everyHours: Math.max(1, Math.min(6, every + d)) })
     void syncReminders()
   }
   return (
     <View style={s.line}>
       <Icon name="repeat" size={16} color={colors.textSecondary} />
-      <Text style={[s.lineLabel, { color: colors.textPrimary }]}>عدد المرات</Text>
-      <Text style={[s.lineValue, { color: colors.primary }]}>{toArabicNum(setting.perDay)} في اليوم</Text>
+      <Text style={[s.lineLabel, { color: colors.textPrimary }]}>بيفكّرك</Text>
+      <Text style={[s.lineValue, { color: colors.primary }]}>{everyLabel(every)}</Text>
       <View style={s.steps}>
-        <PerDayStep sign="−" disabled={setting.perDay <= 1} onPress={() => step(-1)} />
-        <PerDayStep sign="+" disabled={setting.perDay >= 12} onPress={() => step(1)} />
+        <PerDayStep sign="−" disabled={every <= 1} onPress={() => step(-1)} />
+        <PerDayStep sign="+" disabled={every >= 6} onPress={() => step(1)} />
       </View>
     </View>
   )
