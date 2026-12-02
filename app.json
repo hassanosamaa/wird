@@ -74,6 +74,12 @@
           "color": "#D4AF37"
         }
       ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "ورد محتاج يعرف مكانك عشان يحدّد اتجاه القبلة"
+        }
+      ],
       "expo-brightness",
       "expo-sharing",
       [

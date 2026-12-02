@@ -37,6 +37,7 @@ const LINKS: { label: string; hint: string; icon: IconName; route: string }[] = 
   { label: 'فهارس التدبّر', hint: 'المتشابهات · الأدعية · الأنبياء', icon: 'map', route: '/tadabbur' },
   { label: 'الإذاعات', hint: 'أكثر من ١٧٠ إذاعة قرآنية', icon: 'radio', route: '/radio' },
   { label: 'مواقيت الصلاة', hint: 'الصلاة القادمة ومواقيت يومك', icon: 'mosque', route: '/prayer' },
+  { label: 'القبلة', hint: 'بوصلة تشاورلك على اتجاه الكعبة', icon: 'compass', route: '/qibla' },
   { label: 'ختمتي', hint: 'وردك اليومي وتقدّمك', icon: 'book', route: '/quran/khatmah' },
   { label: 'إحصاءاتك', hint: 'كل يوم: عملت إيه وكام في المية', icon: 'school', route: '/stats' },
   { label: 'الإشعارات', hint: 'الأذان والأذكار والقيام', icon: 'bell', route: '/notifications' },
