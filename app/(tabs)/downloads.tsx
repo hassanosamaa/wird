@@ -8,6 +8,11 @@ import { Screen, ScreenHeader, EmptyState, Stagger } from '@/components/ui'
 import { PlaylistControls, PlaylistPage, TrackRow } from '@/components/Playlist'
 import { useTokens } from '@/theme/ThemeProvider'
 import type { AudioItem } from '@/data'
+import { View, Text } from 'react-native'
+import { useRouter } from 'expo-router'
+import { PressableScale } from '@/components/PressableScale'
+import { Icon } from '@/components/Icons'
+import { PACK_TOTAL, usePack } from '@/services/tajweedAudio'
 
 const DOWNLOAD_COVER = require('../../assets/bgSounds/DownloadBg.jpg')
 
@@ -105,6 +110,7 @@ export default function DownloadsScreen() {
           title="لا توجد مقاطع محمَّلة بعد"
           hint="اضغط على أيقونة التحميل بجانب أي تلاوة لحفظها على جهازك والاستماع إليها بدون إنترنت."
         />
+        <View style={s.packAlone}><TajweedPackRow /></View>
       </Screen>
     )
   }
@@ -127,7 +133,9 @@ export default function DownloadsScreen() {
               { icon: 'shuffle', label: 'ترتيب عشوائي', on: player.shuffle, onPress: () => player.setShuffle(!player.shuffle) },
               { icon: 'trash', label: 'حذف الكل', tint: colors.error, onPress: confirmClearAll },
             ]}
-          />
+          >
+            <TajweedPackRow />
+          </PlaylistControls>
         }
         renderItem={renderItem}
       />
@@ -135,6 +143,52 @@ export default function DownloadsScreen() {
   )
 }
 
+/**
+ * The tajweed lessons' sound, as its own item: kept apart from the
+ * recitations above, and from the mushaf's voices, so it is deleted (or
+ * fetched) on its own.
+ */
+function TajweedPackRow() {
+  const router = useRouter()
+  const { colors, radius } = useTokens()
+  const pack = usePack()
+  if (pack.saved === 0 && pack.progress == null) return null
+  const busy = pack.progress != null
+  const remove = () =>
+    showAlert('حذف صوت دروس التجويد', 'الدروس مش هتشتغل لحد ما تحمّله تاني. تحذفه؟', [
+      { text: 'إلغاء', style: 'cancel' },
+      { text: 'حذف', style: 'destructive', onPress: pack.remove },
+    ])
+  return (
+    <PressableScale onPress={() => router.push('/tajweed' as never)} haptic="Light" scaleTo={0.98}>
+      <View style={[s.pack, { borderColor: colors.borderStrong, backgroundColor: colors.surface, borderRadius: radius.lg }]}>
+        <Icon name="school" size={20} color={colors.primary} />
+        <View style={s.flex}>
+          <Text style={[s.packTitle, { color: colors.textPrimary }]}>دروس التجويد · الحصري</Text>
+          <Text style={[s.packMeta, { color: colors.textSecondary }]}>
+            {busy
+              ? `بيحمّل ${toArabicNum(pack.progress ?? 0)} من ${toArabicNum(PACK_TOTAL)} آية`
+              : `${toArabicNum(pack.saved)} من ${toArabicNum(PACK_TOTAL)} آية على الجهاز`}
+          </Text>
+        </View>
+        {!busy ? (
+          <PressableScale onPress={remove} haptic="Light" scaleTo={0.9} accessibilityLabel="حذف صوت دروس التجويد">
+            <View style={[s.packDel, { borderColor: colors.borderControl, borderRadius: radius.full }]}>
+              <Icon name="trash" size={15} color={colors.error} />
+            </View>
+          </PressableScale>
+        ) : null}
+      </View>
+    </PressableScale>
+  )
+}
+
 const s = StyleSheet.create({
+  flex: { flex: 1 },
+  packAlone: { paddingHorizontal: 16 },
+  pack: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, padding: 12, marginTop: 12 },
+  packTitle: { fontSize: 14, fontWeight: '700', textAlign: 'start' },
+  packMeta: { fontSize: 12, textAlign: 'start', marginTop: 2 },
+  packDel: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
   list: { paddingHorizontal: 16, paddingBottom: 200, gap: 2 },
 })

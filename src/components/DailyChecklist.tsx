@@ -28,6 +28,7 @@ import { useLap, useMarks } from '@/store/unlocks'
 import { NAMES } from '@/namesOfAllah'
 import { HADITHS } from '@/hadithNawawi'
 import { SEERAH, SEERAH_KEY } from '@/seerah'
+import { TAJWEED_KEY, TAJWEED_LESSONS } from '@/tajweedLessons'
 import { toggleWirdRow } from '@/store/progress'
 import { SUNNAH_DUAS } from '@/sunnahDuas'
 import { RAWATIB, countRawatib, rawatibGone } from '@/rawatib'
@@ -40,6 +41,7 @@ const BUILTIN_ROUTE: Record<string, string> = {
   'sunnah-prayers': '/rawatib',
   'tafsir-ayah': '/quran/ayah',
   memorize: '/quran/memorize',
+  tajweed: '/tajweed',
   dua: '/sunnah-duas/today',
   mybook: '/mybook',
 }
@@ -124,6 +126,7 @@ export function DailyChecklist({
   const hadithLap = useLap('hadith', HADITHS.length)
   // The seerah is open whole: the row counts the chapters marked so far.
   const seerahDone = Object.keys(useMarks(SEERAH_KEY, SEERAH.length)).length
+  const tajweedDone = Object.keys(useMarks(TAJWEED_KEY, TAJWEED_LESSONS.length)).length
   const duaLap = useLap('sunnah-duas', SUNNAH_DUAS.length)
   const mem = useMemorize()
   const myBookId = useMyBook((s) => s.bookId)
@@ -500,6 +503,8 @@ export function DailyChecklist({
             ? `${lapTitle(hadithLap)} · الحديث ${toArabicNum(hadithLap.today)}`
           : task.builtin === 'seerah'
             ? `خلّصت ${toArabicNum(seerahDone)} من ${toArabicNum(SEERAH.length)} باب`
+          : task.builtin === 'tajweed'
+            ? `خلّصت ${toArabicNum(tajweedDone)} من ${toArabicNum(TAJWEED_LESSONS.length)} درس`
             : task.builtin === 'dua'
               ? `دعاء اليوم ${toArabicNum(duaLap.today)} من ${toArabicNum(SUNNAH_DUAS.length)}`
               : task.builtin === 'memorize'
@@ -581,6 +586,9 @@ export function DailyChecklist({
         return
       case 'memorize':
         router.push('/quran/memorize' as never)
+        return
+      case 'tajweed':
+        router.push('/tajweed' as never)
         return
       case 'mybook':
         router.push('/mybook' as never)

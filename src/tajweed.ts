@@ -28,8 +28,8 @@ export const TAJWEED_GROUPS: { title: string; rules: TajweedRule[] }[] = [
     title: 'المدود',
     rules: [
       { code: 'n', name: 'المد الطبيعي', what: 'مد حرف المد بمقدار حركتين بس', light: '#537FFF', dark: '#7EA0FF' },
-      { code: 'p', name: 'المد الجائز المنفصل', what: 'حرف مد آخر الكلمة وهمزة أول اللي بعدها: ٢ أو ٤ أو ٥ حركات', light: '#4050FF', dark: '#8C96FF' },
-      { code: 'o', name: 'المد الواجب المتصل', what: 'حرف مد بعده همزة في نفس الكلمة: ٤ أو ٥ حركات', light: '#2144C1', dark: '#6F8EFF' },
+      { code: 'p', name: 'المد العارض ومد اللين', what: 'حرف مد أو لين قبل آخر حرف وقفت عليه: ٢ أو ٤ أو ٦ حركات', light: '#4050FF', dark: '#8C96FF' },
+      { code: 'o', name: 'المد المتصل والمنفصل', what: 'حرف مد بعده همزة، في نفس الكلمة أو أول اللي بعدها: ٤ أو ٥ حركات', light: '#2144C1', dark: '#6F8EFF' },
       { code: 'm', name: 'المد اللازم', what: 'حرف مد بعده سكون أو شدّة: ٦ حركات دايمًا (زي: الٓمٓ)', light: '#000EBC', dark: '#5F6DFF' },
     ],
   },
@@ -158,6 +158,11 @@ function tajweedMap(): TajweedMap {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   if (!MAP) MAP = require('../assets/tajweed-map.json') as TajweedMap
   return MAP
+}
+
+/** One verse's coloured ranges, `[fromEnd, length, code]`, as the map holds them. */
+export function tajweedRanges(surah: number, ayah: number): [number, number, string][] {
+  return tajweedMap()[String(surah)]?.[String(ayah)] ?? []
 }
 
 /** A surah's verses cut into coloured runs, keyed by verse number. */

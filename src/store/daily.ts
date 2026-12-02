@@ -83,7 +83,7 @@ export const LEVEL_NOTE: Record<DailyLevel, string> = {
   dhakir: 'ذكر ودعاء على مدار اليوم',
   mindful: 'غضّ البصر، وسورة الملك، والكهف يوم الجمعة',
   striving: 'السنن الرواتب وصلاة الفجر جماعة',
-  learner: 'حديث واسم من أسماء الله وتفسير آية',
+  learner: 'حديث واسم من أسماء الله وتفسير آية ودرس تجويد',
   abid: 'قيام وصيام وتسبيح أكثر',
   devoted: 'حفظ القرآن وصدقة كل يوم',
   pious: 'كل ما سبق، مع كتاب تقرؤه بابًا كل يوم',
@@ -98,7 +98,7 @@ export const LEVEL_NOTE: Record<DailyLevel, string> = {
  */
 export type DailyLink =
   | 'quran' | 'azkar' | 'tasbih' | 'prayer' | 'qiyam'
-  | 'reflect' | 'hadith' | 'duas' | 'riyad' | 'names' | 'tafsir' | 'memorize' | 'mybook'
+  | 'reflect' | 'hadith' | 'duas' | 'riyad' | 'names' | 'tafsir' | 'memorize' | 'mybook' | 'tajweed'
   | 'rawatib' | 'seerah'
 
 export interface DailyTask {
@@ -368,6 +368,16 @@ export const SUGGESTIONS: Suggestion[] = [
     link: 'tafsir',
     levels: LEVELS_FROM('learner'),
     note: 'آية عشوائية من القرآن وتفسيرها، تتغيّر كل يوم',
+  },
+  {
+    key: 'tajweed',
+    label: 'درس تجويد',
+    kind: 'check',
+    target: 1,
+    icon: 'school',
+    link: 'tajweed',
+    levels: LEVELS_FROM('learner'),
+    note: 'حكم من أحكام التجويد بشرحه، وتسمعه في الآيات بصوت الحصري',
   },
   {
     key: 'memorize',

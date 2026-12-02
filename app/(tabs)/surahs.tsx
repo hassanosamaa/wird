@@ -1,7 +1,11 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { SURAH_NAMES } from '@/api'
+import { useMemorize } from '@/store/memorize'
 import { getSuwar, type ApiSurah } from '@/api'
+import type { IconName } from '@/components/Icons'
 import { useQuranStore } from '@/store/quran'
 import { Icon } from '@/components/Icons'
 import {
@@ -27,6 +31,8 @@ export default function SurahsScreen() {
   const router = useRouter()
   const { colors, typography, radius } = useTokens()
   const { lastRead } = useQuranStore()
+  const insets = useSafeAreaInsets()
+  const memPlan = useMemorize((st) => st.plan)
 
   const [surahs, setSurahs] = useState<ApiSurah[]>([])
   const [query, setQuery] = useState('')
@@ -161,7 +167,31 @@ export default function SurahsScreen() {
           )
         }
       />
+
+      {/* Over the cover: learning tajweed, and the map of the surah being
+          memorized (the surah picker when none is chosen yet). */}
+      <View style={[s.topActions, { top: insets.top + 10 }]} pointerEvents="box-none">
+        <TopPill icon="school" label="اتعلم التجويد" onPress={() => router.push('/tajweed' as never)} />
+        <TopPill
+          icon="memorize"
+          label="خريطة حفظي"
+          a11y={memPlan ? `خريطة حفظ سورة ${SURAH_NAMES[memPlan.id] ?? toArabicNum(memPlan.id)}` : 'اختار السورة اللي هتحفظها'}
+          onPress={() => router.push((memPlan ? '/quran/memorize' : '/quran/memorize-setup') as never)}
+        />
+      </View>
     </Screen>
+  )
+}
+
+function TopPill({ icon, label, a11y, onPress }: { icon: IconName; label: string; a11y?: string; onPress: () => void }) {
+  const { colors, radius } = useTokens()
+  return (
+    <PressableScale onPress={onPress} haptic="Light" scaleTo={0.93} accessibilityLabel={a11y ?? label}>
+      <View style={[s.pill, { backgroundColor: colors.surfaceSolid, borderColor: colors.borderControl, borderRadius: radius.full }]}>
+        <Icon name={icon} size={16} color={colors.primary} />
+        <Text style={[s.pillTxt, { color: colors.textPrimary }]}>{label}</Text>
+      </View>
+    </PressableScale>
   )
 }
 
@@ -177,4 +207,7 @@ const s = StyleSheet.create({
     height: 50, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 6,
   },
   ayahSearchTxt: { fontSize: 13, fontWeight: '700' },
+  topActions: { position: 'absolute', start: 16, end: 16, flexDirection: 'row', justifyContent: 'flex-end', gap: 8, zIndex: 10 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 12, borderWidth: 1 },
+  pillTxt: { fontSize: 12.5, fontWeight: '700' },
 })

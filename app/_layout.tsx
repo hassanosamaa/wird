@@ -139,6 +139,8 @@ function ThemedStack({ ready }: { ready: boolean }) {
         <Stack.Screen name="quran/search" options={{ headerShown: false }} />
         <Stack.Screen name="quran/bookmarks" options={{ headerShown: false }} />
         <Stack.Screen name="quran/khatmah" options={{ headerShown: false }} />
+        <Stack.Screen name="tajweed/index" options={{ headerShown: false }} />
+        <Stack.Screen name="tajweed/[id]" options={{ headerShown: false }} />
       </Stack>
       <GlobalPlayer />
       {/* Reopens the page the reader was on after Android ends the app. */}

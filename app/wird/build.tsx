@@ -25,7 +25,7 @@ function toArabicNum(n: number | string) {
 /** What the app holds, grouped the way someone thinks about their day. */
 const GROUPS: { title: string; icon: IconName; keys: string[] }[] = [
   { title: 'الصلاة', icon: 'prayers', keys: ['prayers', 'fajr-jamaah', 'sunnah-prayers', 'qiyam'] },
-  { title: 'القرآن', icon: 'mushaf', keys: ['wird', 'memorize', 'tafsir-ayah', 'mulk', 'kahf'] },
+  { title: 'القرآن', icon: 'mushaf', keys: ['wird', 'memorize', 'tajweed', 'tafsir-ayah', 'mulk', 'kahf'] },
   {
     title: 'الأذكار والتسبيح',
     icon: 'beads',

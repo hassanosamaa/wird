@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Animated, StyleSheet, Text, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { getPrayerDay, SURAH_NAMES } from '@/api'
+import { getPrayerDay } from '@/api'
 import { useApi } from '@/hooks/useApi'
 import { useQuranStore } from '@/store/quran'
 import { usePrayerSettings } from '@/store/prayer'
@@ -18,7 +18,6 @@ import { Screen, ListRow, Stagger } from '@/components/ui'
 import { LinearGradient } from 'expo-linear-gradient'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { useLastListen } from '@/store/lastListen'
-import { useMemorize } from '@/store/memorize'
 import { useTokens } from '@/theme/ThemeProvider'
 import { useTabBar } from '@/store/tabBar'
 import { alpha } from '@/theme/tokens'
@@ -69,7 +68,6 @@ export default function HomeScreen() {
 
   const { lastRead, khatmah, bookmarks } = useQuranStore()
   const taskCount = useDaily((s) => s.tasks.length)
-  const memPlan = useMemorize((s) => s.plan)
   const { city, country, method } = usePrayerSettings()
 
   const player = usePlayer()
@@ -167,17 +165,6 @@ export default function HomeScreen() {
           <PressableScale onPress={() => router.push('/tasbih/quick' as never)} haptic="Light" scaleTo={0.9} accessibilityLabel="السبحة">
             <View style={[s.miniBtn, !isDark && s.miniBtnLight]}>
               <Icon name="beads" size={19} color={EMBER.gold} />
-            </View>
-          </PressableScale>
-          {/* The memorization map of the surah being memorized; the surah picker when none is chosen yet. */}
-          <PressableScale
-            onPress={() => router.push((memPlan ? '/quran/memorize' : '/quran/memorize-setup') as never)}
-            haptic="Light"
-            scaleTo={0.9}
-            accessibilityLabel={memPlan ? `خريطة حفظ سورة ${SURAH_NAMES[memPlan.id] ?? toArabicNum(memPlan.id)}` : 'اختار السورة اللي هتحفظها'}
-          >
-            <View style={[s.miniBtn, !isDark && s.miniBtnLight]}>
-              <Icon name="memorize" size={19} color={EMBER.gold} />
             </View>
           </PressableScale>
           <PressableScale onPress={() => router.push('/adhkar-duas' as never)} haptic="Light" scaleTo={0.9} accessibilityLabel="الأذكار والأدعية">

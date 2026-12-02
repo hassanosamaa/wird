@@ -59,7 +59,7 @@ export function bookFinished(
  * marked in one day. Everything else here still moves one a day.
  */
 export function byMarking(key: string): boolean {
-  return key === 'hadith' || key === 'names' || key === 'seerah' || key.startsWith('mybook:')
+  return key === 'hadith' || key === 'names' || key === 'seerah' || key === 'tajweed' || key.startsWith('mybook:')
 }
 
 /** Where a marked list stands: its lap, which items are done, today's item. */
@@ -200,8 +200,8 @@ export const useUnlocks = create<UnlockState>()(
         let lap = p.lap
         let next = marks
         // Every item done: the list goes round again from the top — except the
-        // seerah, read as a whole book, which keeps its ticks.
-        let all = total > 0 && key !== 'seerah'
+        // seerah, read as a whole book, and the tajweed course, which keep their ticks.
+        let all = total > 0 && key !== 'seerah' && key !== 'tajweed'
         for (let i = 1; i <= total; i++) if (marks[i] == null) { all = false; break }
         if (all) { lap += 1; next = {} }
         return {
