@@ -1,10 +1,8 @@
 import React from 'react'
 import { Image, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { useRouter } from 'expo-router'
-import Svg, { G, Rect, Text as SvgText } from 'react-native-svg'
-import { EMBER, EmberCard, EmberChip, EmberScreen, emberSheet } from '@/components/EmberTheme'
+import { EMBER, EmberChip, EmberScreen, emberSheet } from '@/components/EmberTheme'
 import { PressableScale } from '@/components/PressableScale'
-import { Icon } from '@/components/Icons'
 import { WORLDS } from '@/games/worlds'
 import { useGames, worldProgress } from '@/store/games'
 import { toArabicNum } from '@/components/games/GameKit'
@@ -12,11 +10,13 @@ import { toArabicNum } from '@/components/games/GameKit'
 const ISLANDS = require('../../assets/games/islands.jpg')
 /** The picture's own proportions (assets/games/islands.jpg). */
 const RATIO = 1152 / 1080
+/** The box each label is centred in; the label itself is only as wide as its words. */
+const SLOT = 160
 
 /**
  * «رحلة في عالم المعرفة»: the five islands on one picture, each a world of
- * eight stages, and below them the same worlds as a list with how far each
- * has come — plus the question ladder, which lives here now.
+ * eight stages, its name laid over it on a see-through tag — and nothing
+ * else, so the picture is the page.
  */
 export default function GamesMapScreen() {
   const router = useRouter()
@@ -31,90 +31,71 @@ export default function GamesMapScreen() {
     <EmberScreen right={<EmberChip label={`${toArabicNum(totalStars)} نجمة`} icon="trophy" tone="gold" />}>
       <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
         <View style={s.head}>
-          <Text style={[s.kicker, { color: EMBER.muted }]}>• ألعاب تعليمية بدون إنترنت</Text>
           <Text style={[s.title, { color: EMBER.text }]}>رحلة في عالم المعرفة</Text>
-          <Text style={[s.lead, { color: EMBER.muted }]}>
-            خمس جزر، في كل جزيرة ثماني مراحل. كل مرحلة تنجح فيها تفتح اللي بعدها، وفي آخر كل جزيرة شهادة إنجاز.
-          </Text>
+          <Text style={[s.lead, { color: EMBER.muted }]}>اختار جزيرة وابدأ. كل مرحلة تنجح فيها تفتح اللي بعدها.</Text>
         </View>
 
-        {/* The islands: each tap goes to its world. */}
-        <View style={[s.mapBox, { width: W, height: H, borderColor: EMBER.border }]}>
+        <View style={[s.mapBox, { width: W, height: H }]}>
           <Image source={ISLANDS} style={{ width: W, height: H }} resizeMode="cover" accessibilityIgnoresInvertColors />
-          <Svg width={W} height={H} style={StyleSheet.absoluteFill}>
-            {WORLDS.map((w) => {
-              const p = worldProgress(stars, w.id)
-              const cx = w.at.x * W
-              const cy = w.at.y * H
-              const pw = Math.max(96, w.name.length * 9 + 28)
-              return (
-                <G key={w.id} onPress={() => router.push(`/games/${w.id}` as never)}>
-                  <Rect x={cx - pw / 2} y={cy - 22} width={pw} height={44} rx={22} fill="rgba(12,9,7,0.72)" stroke={p.done ? '#E8C46E' : 'rgba(255,255,255,0.35)'} strokeWidth={p.done ? 2 : 1} />
-                  <SvgText x={cx} y={cy - 3} fontSize={14} fontFamily="IBMPlexSansArabic-SemiBold" fill="#FFFFFF" textAnchor="middle">
-                    {w.name}
-                  </SvgText>
-                  <SvgText x={cx} y={cy + 14} fontSize={11} fontFamily="IBMPlexSansArabic-SemiBold" fill="#E8C46E" textAnchor="middle">
-                    {p.done ? 'تمّت ✓' : `${toArabicNum(p.passed)} من ${toArabicNum(p.total)}`}
-                  </SvgText>
-                </G>
-              )
-            })}
-          </Svg>
-        </View>
-
-        <View style={s.list}>
           {WORLDS.map((w) => {
             const p = worldProgress(stars, w.id)
+            // Placed from the start edge, which is the right in this RTL app:
+            // the picture's x is measured from its left, so it is mirrored.
             return (
-              <PressableScale key={w.id} onPress={() => router.push(`/games/${w.id}` as never)} haptic="Light" scaleTo={0.98}>
-                <EmberCard style={s.world}>
-                  <View style={s.worldTop}>
-                    <Text style={[s.worldName, { color: EMBER.text }]}>{w.name}</Text>
-                    {p.done ? <EmberChip label="الشهادة" icon="trophy" tone="gold" /> : null}
-                    <Text style={[s.worldMeta, { color: EMBER.muted }]}>{toArabicNum(p.earned)}/{toArabicNum(p.max)} ★</Text>
+              <View
+                key={w.id}
+                pointerEvents="box-none"
+                style={[s.slot, { start: (1 - w.at.x) * W - SLOT / 2, top: w.at.y * H - 24 }]}
+              >
+                <PressableScale onPress={() => router.push(`/games/${w.id}` as never)} haptic="Light" scaleTo={0.94} accessibilityLabel={w.name}>
+                  <View style={[s.tag, p.done && s.tagDone]}>
+                    <Text style={s.tagName}>{w.name}</Text>
+                    <Text style={s.tagMeta}>
+                      {p.done ? 'تمّت ✓' : `${toArabicNum(p.passed)} من ${toArabicNum(p.total)}`}
+                    </Text>
                   </View>
-                  <View style={[s.track, { backgroundColor: EMBER.wash2 }]}>
-                    <View style={[s.fill, { width: `${(p.passed / p.total) * 100}%`, backgroundColor: EMBER.gold }]} />
-                  </View>
-                </EmberCard>
-              </PressableScale>
+                </PressableScale>
+              </View>
             )
           })}
-
-          {/* The question ladder: the quiz that used to sit beside the beads. */}
-          <PressableScale onPress={() => router.push('/trivia' as never)} haptic="Light" scaleTo={0.98}>
-            <EmberCard style={s.ladder}>
-              <View style={[s.ladderIcon, { backgroundColor: EMBER.goldSoft }]}>
-                <Icon name="trophy" size={22} color={EMBER.gold} />
-              </View>
-              <View style={s.flex}>
-                <Text style={[s.worldName, { color: EMBER.text }]}>سلّم العلم</Text>
-                <Text style={[s.worldMeta, { color: EMBER.muted }]}>مسابقة الأسئلة: ١٥ سؤال تصعب كل ما تطلع</Text>
-              </View>
-              <Icon name="chevron" size={14} color={EMBER.muted} />
-            </EmberCard>
-          </PressableScale>
         </View>
       </ScrollView>
     </EmberScreen>
   )
 }
 
+/** Over a photograph, in either theme: white words, a faint dark glass, a shadow to hold them. */
 const s = emberSheet(() => StyleSheet.create({
-  body: { paddingHorizontal: 16, paddingBottom: 48, gap: 18 },
-  head: { gap: 6, paddingTop: 4 },
-  kicker: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 12, textAlign: 'left' },
+  body: { paddingHorizontal: 16, paddingBottom: 48, gap: 16 },
+  head: { gap: 4, paddingTop: 4 },
   title: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 28, textAlign: 'left' },
-  lead: { fontFamily: 'IBMPlexSansArabic-Regular', fontSize: 14, lineHeight: 24, textAlign: 'left' },
-  mapBox: { borderRadius: 24, overflow: 'hidden', borderWidth: 1 },
-  list: { gap: 10 },
-  world: { padding: 16, gap: 10 },
-  worldTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  worldName: { flex: 1, fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 17, textAlign: 'left' },
-  worldMeta: { fontFamily: 'IBMPlexSansArabic-Regular', fontSize: 13, textAlign: 'left' },
-  track: { height: 6, borderRadius: 3, overflow: 'hidden' },
-  fill: { position: 'absolute', top: 0, bottom: 0, start: 0, borderRadius: 3 },
-  ladder: { padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  ladderIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  flex: { flex: 1, gap: 2 },
+  lead: { fontFamily: 'IBMPlexSansArabic-Regular', fontSize: 14, lineHeight: 22, textAlign: 'left' },
+  mapBox: { borderRadius: 24, overflow: 'hidden' },
+  slot: { position: 'absolute', width: SLOT, alignItems: 'center' },
+  tag: {
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 5,
+    borderRadius: 18,
+    backgroundColor: 'rgba(0,0,0,0.22)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.45)',
+  },
+  tagDone: { borderColor: '#E8C46E', borderWidth: 1.5 },
+  tagName: {
+    fontFamily: 'IBMPlexSansArabic-SemiBold',
+    fontSize: 14,
+    color: '#FFFFFF',
+    textShadowColor: 'rgba(0,0,0,0.85)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 4,
+  },
+  tagMeta: {
+    fontFamily: 'IBMPlexSansArabic-SemiBold',
+    fontSize: 11,
+    color: '#FFE3A0',
+    textShadowColor: 'rgba(0,0,0,0.85)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 4,
+  },
 }))
