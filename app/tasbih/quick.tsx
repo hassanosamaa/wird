@@ -2,7 +2,8 @@ import React, { useState } from 'react'
 import { StyleSheet, Text, TextInput, View } from 'react-native'
 import * as Haptics from 'expo-haptics'
 import { useTasbih } from '@/store/tasbih'
-import { EMBER, EmberCard, EmberButton, emberSheet } from '@/components/EmberTheme'
+import { EMBER, EmberCard, emberSheet } from '@/components/EmberTheme'
+import { Icon } from '@/components/Icons'
 import { CoverScrollPage } from '@/components/CoverPage'
 import { PressableScale } from '@/components/PressableScale'
 import { TasbihStage, StageButton } from '@/components/TasbihStage'
@@ -120,25 +121,29 @@ export default function QuickTasbihScreen() {
               multiline
             />
 
-            <Text style={[s.fieldLabel, { color: EMBER.gold, marginTop: 16 }]}>كام مرة؟</Text>
-            {/* Three counts to choose from — the ones dhikr is usually said in. */}
+            <Text style={[s.fieldLabel, { color: EMBER.gold, marginTop: 12 }]}>كام مرة؟</Text>
+            {/* The three usual counts as small pills, and the start beside them. */}
             <View style={s.countRow}>
-              {COUNTS.map((n) => {
-                const on = parseCount(target) === n
-                return (
-                  <PressableScale key={n} onPress={() => setTarget(String(n))} haptic="Light" scaleTo={0.95} style={s.flex}>
-                    <View style={[s.chip, s.countChip, on && s.chipOn]}>
-                      <Text style={[s.countChipTxt, { color: on ? EMBER.onGold : EMBER.text }]}>{toArabicNum(n)}</Text>
-                    </View>
-                  </PressableScale>
-                )
-              })}
+              <View style={s.chips}>
+                {COUNTS.map((n) => {
+                  const on = parseCount(target) === n
+                  return (
+                    <PressableScale key={n} onPress={() => setTarget(String(n))} haptic="Light" scaleTo={0.93}>
+                      <View style={[s.chip, on && s.chipOn]}>
+                        <Text style={[s.chipTxt, { color: on ? EMBER.onGold : EMBER.text }]}>{toArabicNum(n)}</Text>
+                      </View>
+                    </PressableScale>
+                  )
+                })}
+              </View>
+              <PressableScale onPress={() => { if (ready) start() }} haptic="Medium" scaleTo={0.94} disabled={!ready}>
+                <View style={[s.startBtn, { opacity: ready ? 1 : 0.45 }]}>
+                  <Icon name="play" size={13} color={EMBER.onGold} />
+                  <Text style={[s.startTxt, { color: EMBER.onGold }]}>ابدأ</Text>
+                </View>
+              </PressableScale>
             </View>
           </EmberCard>
-
-          <View style={{ opacity: ready ? 1 : 0.5 }}>
-            <EmberButton label="ابدأ" icon="play" onPress={() => { if (ready) start() }} kind="gold" />
-          </View>
 
           {adhkar.length ? (
             <View style={s.recent}>
@@ -184,25 +189,28 @@ const s = emberSheet((E) => StyleSheet.create({
   title: { fontSize: 30, fontWeight: '800' },
   lead: { fontSize: 13.5, marginTop: 6 },
 
-  formBody: { gap: 16 },
-  form: { paddingVertical: 20 },
-  fieldLabel: { fontSize: 13.5, fontWeight: '800', textAlign: 'left', marginBottom: 10 },
+  formBody: { gap: 14 },
+  form: { paddingVertical: 14, paddingHorizontal: 14 },
+  fieldLabel: { fontSize: 12, fontWeight: '800', textAlign: 'left', marginBottom: 6 },
   input: {
-    borderWidth: 1, borderColor: E.border, borderRadius: 18,
+    borderWidth: 1, borderColor: E.border, borderRadius: 14,
     backgroundColor: E.field,
-    paddingHorizontal: 16, paddingVertical: 12, fontSize: 18, minHeight: 52,
+    paddingHorizontal: 12, paddingVertical: 8, fontSize: 16, minHeight: 42, maxHeight: 96,
     writingDirection: 'rtl',
   },
-  countRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  countInput: { flex: 1, fontSize: 22, fontWeight: '800' },
+  countRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  chips: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   chip: {
-    paddingVertical: 9, paddingHorizontal: 14, borderRadius: 999,
+    height: 32, minWidth: 44, paddingHorizontal: 12, borderRadius: 16, alignItems: 'center', justifyContent: 'center',
     backgroundColor: E.card2, borderWidth: 1, borderColor: E.border,
   },
-  countChip: { paddingVertical: 14, alignItems: 'center' },
-  countChipTxt: { fontSize: 18, fontWeight: '800' },
   chipOn: { backgroundColor: E.gold, borderColor: E.gold },
-  chipTxt: { fontSize: 13.5, fontWeight: '800' },
+  chipTxt: { fontSize: 14, fontWeight: '800' },
+  startBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    height: 36, paddingHorizontal: 18, borderRadius: 18, backgroundColor: E.gold,
+  },
+  startTxt: { fontSize: 14.5, fontWeight: '800' },
 
   recent: { gap: 12, marginTop: 6 },
   recentTitle: { fontSize: 17, fontWeight: '800', textAlign: 'left' },
