@@ -147,7 +147,13 @@ function VolumeLine({ vkey: volumeKey, kind, label }: { vkey: VolumeKey; kind: P
   const level = useReminders((s) => volumeOf(volumeKey, s.volume))
   const setVolume = useReminders((s) => s.setVolume)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
+  // Leaving the page before the finger has rested still books the new level;
+  // only the sample is skipped.
+  useEffect(() => () => {
+    if (!timer.current) return
+    clearTimeout(timer.current)
+    void syncReminders()
+  }, [])
   const [w, setW] = useState(0)
 
   /* Set now, heard once the finger has rested: a run of taps or a drag plays it once. */
