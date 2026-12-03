@@ -8,10 +8,6 @@ import { Screen, ScreenHeader, EmptyState, Stagger } from '@/components/ui'
 import { PlaylistControls, PlaylistPage, TrackRow } from '@/components/Playlist'
 import { useTokens } from '@/theme/ThemeProvider'
 import type { AudioItem } from '@/data'
-import { View, Text } from 'react-native'
-import { useRouter } from 'expo-router'
-import { PressableScale } from '@/components/PressableScale'
-import { Icon } from '@/components/Icons'
 
 const DOWNLOAD_COVER = require('../../assets/bgSounds/DownloadBg.jpg')
 
