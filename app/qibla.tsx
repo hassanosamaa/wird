@@ -1,10 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native'
-import Svg, { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg'
+import Svg, { Circle, Defs, G, Line, LinearGradient as SvgLinear, Path, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg'
+import { LinearGradient } from 'expo-linear-gradient'
+import { StatusBar } from 'expo-status-bar'
+import { useRouter } from 'expo-router'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as Haptics from 'expo-haptics'
-import { Screen, ScreenHeader, EmptyState } from '@/components/ui'
+import { PressableScale } from '@/components/PressableScale'
+import { Icon } from '@/components/Icons'
 import { usePrayerSettings } from '@/store/prayer'
-import { useTokens } from '@/theme/ThemeProvider'
 
 type LocationModule = typeof import('expo-location')
 
@@ -77,16 +81,18 @@ function arabicThousands(n: number): string {
 type Place = { lat: number; lng: number; label: string }
 
 /**
- * «القبلة»: a compass that turns with the phone, the Kaaba marked on its
- * rim, and a word on which way to turn until it sits under the pointer at
- * the top.
+ * «القبلة»: an instrument, green and gold — a gold bezel held still, the
+ * dial turning inside it with the phone, the Kaaba on its rim and a gold
+ * needle pointing at it, and a word on which way to turn until the Kaaba
+ * sits under the marker at the top.
  *
  * The place comes from the phone's location when it is allowed, and from the
  * city chosen for the prayer times when it is not; the heading from the
  * phone's compass, true north where the phone can work it out.
  */
 export default function QiblaScreen() {
-  const { colors, typography, spacing, radius } = useTokens()
+  const router = useRouter()
+  const insets = useSafeAreaInsets()
   const { width } = useWindowDimensions()
   const city = usePrayerSettings((s) => s.city)
 
@@ -154,137 +160,247 @@ export default function QiblaScreen() {
     wasAligned.current = aligned
   }, [aligned])
 
-  const size = Math.min(300, width - spacing.xl * 2)
+  const size = Math.min(340, width - 32)
   const c = size / 2
-  const ring = c - 14
-
-  if (!place) {
-    return (
-      <Screen>
-        <ScreenHeader title="القبلة" />
-        <EmptyState
-          icon="compass"
-          title={denied ? 'محتاجين مكانك' : 'بنحدّد مكانك…'}
-          hint={denied ? 'اسمح للتطبيق يعرف موقعك، أو اختار مدينتك من مواقيت الصلاة.' : undefined}
-        />
-      </Screen>
-    )
-  }
+  const bezel = c - 6
+  const face = bezel - 9
+  const tickOut = face - 4
 
   const noCompass = !Location
-  const say = noCompass
-    ? 'حدّث التطبيق من المتجر عشان البوصلة تشتغل'
-    : heading == null
-      ? 'بنقرا البوصلة…'
-      : aligned
-        ? 'انت في اتجاه القبلة'
-        : turn! > 0
-          ? `لفّ ناحية اليمين ${toArabicNum(Math.round(turn!))}°`
-          : `لفّ ناحية اليسار ${toArabicNum(Math.round(-turn!))}°`
+  const say = !place
+    ? denied ? 'محتاجين مكانك' : 'بنحدّد مكانك…'
+    : noCompass
+      ? 'حدّث التطبيق من المتجر عشان البوصلة تشتغل'
+      : heading == null
+        ? 'بنقرا البوصلة…'
+        : aligned
+          ? 'انت في اتجاه القبلة'
+          : turn! > 0
+            ? `لفّ ناحية اليمين ${toArabicNum(Math.round(turn!))}°`
+            : `لفّ ناحية اليسار ${toArabicNum(Math.round(-turn!))}°`
 
-  const marks = ['ش', 'ق', 'ج', 'غ']
+  /** A point on the dial: `d` degrees clockwise from its north, `r` from its centre. */
+  const at = (d: number, r: number) => ({ x: c + r * Math.sin(rad(d)), y: c - r * Math.cos(rad(d)) })
+  const cardinals = [
+    { d: 0, ch: 'ش' },
+    { d: 90, ch: 'ق' },
+    { d: 180, ch: 'ج' },
+    { d: 270, ch: 'غ' },
+  ]
 
   return (
-    <Screen>
-      <ScreenHeader title="القبلة" subtitle={place.label} />
-      <View style={[s.body, { paddingHorizontal: spacing.md, gap: spacing.lg }]}>
-        <Text
-          style={[s.say, { color: aligned ? colors.primary : colors.textPrimary, fontFamily: typography.arabicUIBold, fontSize: typography.title }]}
-          accessibilityLiveRegion="polite"
-        >
+    <View style={s.page}>
+      <StatusBar style="light" />
+      <LinearGradient colors={[DEEP, NIGHT]} style={StyleSheet.absoluteFill} />
+      {/* A glow behind the dial, gold over green. */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={['rgba(232,196,110,0.16)', 'rgba(232,196,110,0)']}
+        style={[StyleSheet.absoluteFill, { height: '55%' }]}
+      />
+
+      <View style={[s.top, { paddingTop: insets.top + 6 }]}>
+        <PressableScale onPress={() => router.back()} haptic="Light" scaleTo={0.9} accessibilityLabel="رجوع">
+          <View style={s.back}>
+            <Icon name="arrow" size={18} color={CREAM} />
+          </View>
+        </PressableScale>
+        <View style={s.titleBox}>
+          <Text style={s.title}>القبلة</Text>
+          {place ? <Text style={s.sub}>{place.label}</Text> : null}
+        </View>
+        <View style={s.backSpace} />
+      </View>
+
+      <View style={s.body}>
+        <Text style={[s.say, { color: aligned ? GOLD_LIGHT : CREAM }]} accessibilityLiveRegion="polite">
           {say}
         </Text>
+        {!place && denied ? (
+          <Text style={s.hint}>اسمح للتطبيق يعرف موقعك، أو اختار مدينتك من مواقيت الصلاة.</Text>
+        ) : null}
 
-        <View style={{ width: size, height: size + 16 }}>
-          {/* The phone's own direction: fixed at the top, the dial turns under it. */}
-          <Svg width={size} height={16} style={s.pointer}>
-            <Path d={`M ${c - 9} 0 L ${c + 9} 0 L ${c} 14 Z`} fill={aligned ? colors.primary : colors.textPrimary} />
+        <View style={{ width: size, height: size + 24 }}>
+          {/* The phone's own direction: a gold marker fixed at the top, the dial turns under it. */}
+          <Svg width={size} height={24} style={s.pointer}>
+            <Path d={`M ${c - 12} 0 L ${c + 12} 0 L ${c} 22 Z`} fill={aligned ? '#FFF1C4' : GOLD_LIGHT} stroke={GOLD_DARK} strokeWidth={1} />
           </Svg>
-          <View style={{ width: size, height: size, transform: [{ rotate: `${noCompass ? 0 : dialTurn}deg` }] }}>
-            <Svg width={size} height={size}>
-              <Circle cx={c} cy={c} r={ring} fill={colors.surface} stroke={colors.borderControl} strokeWidth={2} />
-              {Array.from({ length: 72 }, (_, i) => {
-                const a = rad(i * 5)
-                const long = i % 18 === 0
-                const r1 = ring - (long ? 14 : i % 2 === 0 ? 8 : 5)
-                return (
-                  <Line
-                    key={i}
-                    x1={c + ring * Math.sin(a)} y1={c - ring * Math.cos(a)}
-                    x2={c + r1 * Math.sin(a)} y2={c - r1 * Math.cos(a)}
-                    stroke={long ? colors.textPrimary : colors.border}
-                    strokeWidth={long ? 2 : 1}
-                  />
-                )
-              })}
-              {marks.map((m, i) => {
-                const a = rad(i * 90)
-                const r = ring - 30
-                return (
-                  <SvgText
-                    key={m}
-                    x={c + r * Math.sin(a)} y={c - r * Math.cos(a) + 6}
-                    fontSize={typography.subtitle} fontFamily={typography.arabicUIBold}
-                    fill={i === 0 ? colors.error : colors.textSecondary}
-                    textAnchor="middle"
-                  >
-                    {m}
-                  </SvgText>
-                )
-              })}
-              {bearing != null ? (
-                <G>
-                  {/* From the centre to the Kaaba on the rim. */}
-                  <Line
-                    x1={c} y1={c}
-                    x2={c + (ring - 44) * Math.sin(rad(bearing))} y2={c - (ring - 44) * Math.cos(rad(bearing))}
-                    stroke={colors.primary} strokeWidth={3} strokeLinecap="round"
-                  />
-                  <G x={c + (ring - 30) * Math.sin(rad(bearing))} y={c - (ring - 30) * Math.cos(rad(bearing))}>
-                    {/* The Kaaba: a dark cube with its gold band — filled gold once faced. */}
-                    <Path d="M -11 -11 H 11 V 11 H -11 Z" fill={aligned ? colors.primary : colors.textPrimary} stroke={colors.primary} strokeWidth={2} />
-                    <Line x1={-11} y1={-4} x2={11} y2={-4} stroke={aligned ? colors.textOnPrimary : colors.primary} strokeWidth={2.5} />
+
+          <View style={{ width: size, height: size }}>
+            {/* The dial, turning with the phone. */}
+            <View style={{ width: size, height: size, transform: [{ rotate: `${noCompass ? 0 : dialTurn}deg` }] }}>
+              <Svg width={size} height={size}>
+                <Defs>
+                  <RadialGradient id="face" cx="50%" cy="45%" r="55%">
+                    <Stop offset="0" stopColor="#1C6158" />
+                    <Stop offset="0.7" stopColor="#0E3D37" />
+                    <Stop offset="1" stopColor="#082824" />
+                  </RadialGradient>
+                  <SvgLinear id="needleGold" x1="0" y1="0" x2="1" y2="0">
+                    <Stop offset="0" stopColor={GOLD_DARK} />
+                    <Stop offset="0.5" stopColor="#FFF1C4" />
+                    <Stop offset="1" stopColor={GOLD_LIGHT} />
+                  </SvgLinear>
+                  <SvgLinear id="needleSilver" x1="0" y1="0" x2="1" y2="0">
+                    <Stop offset="0" stopColor="#8E9AA0" />
+                    <Stop offset="0.5" stopColor="#F4F7F8" />
+                    <Stop offset="1" stopColor="#B8C2C6" />
+                  </SvgLinear>
+                </Defs>
+
+                <Circle cx={c} cy={c} r={face} fill="url(#face)" />
+                <Circle cx={c} cy={c} r={face - 50} fill="none" stroke="rgba(232,196,110,0.22)" strokeWidth={1} />
+
+                {/* A tick every 3°, longer every 15°, longest at the four quarters. */}
+                {Array.from({ length: 120 }, (_, i) => {
+                  const d = i * 3
+                  const quarter = d % 90 === 0
+                  const major = d % 15 === 0
+                  const a = at(d, tickOut)
+                  const b = at(d, tickOut - (quarter ? 14 : major ? 10 : 5))
+                  return (
+                    <Line
+                      key={i}
+                      x1={a.x} y1={a.y} x2={b.x} y2={b.y}
+                      stroke={major ? GOLD_LIGHT : 'rgba(232,196,110,0.45)'}
+                      strokeWidth={quarter ? 2.5 : major ? 1.5 : 1}
+                    />
+                  )
+                })}
+
+                {/* The degrees every 30°, upright to the rim like a ship's compass. */}
+                {[30, 60, 120, 150, 210, 240, 300, 330].map((d) => {
+                  const p = at(d, tickOut - 24)
+                  return (
+                    <SvgText
+                      key={d}
+                      x={p.x} y={p.y + 4}
+                      fontSize={11}
+                      fill="rgba(255,241,196,0.8)"
+                      textAnchor="middle"
+                      transform={`rotate(${d} ${p.x} ${p.y})`}
+                    >
+                      {toArabicNum(d)}
+                    </SvgText>
+                  )
+                })}
+
+                {/* The quarters: north in red, the rest in gold. */}
+                {cardinals.map(({ d, ch }) => {
+                  const p = at(d, tickOut - 30)
+                  return (
+                    <SvgText
+                      key={ch}
+                      x={p.x} y={p.y + 8}
+                      fontSize={22}
+                      fontWeight="bold"
+                      fill={d === 0 ? '#FF8A7A' : GOLD_LIGHT}
+                      textAnchor="middle"
+                      transform={`rotate(${d} ${p.x} ${p.y})`}
+                    >
+                      {ch}
+                    </SvgText>
+                  )
+                })}
+
+                {bearing != null ? (
+                  <G transform={`rotate(${bearing} ${c} ${c})`}>
+                    {/* The needle: gold toward the Kaaba, silver behind. */}
+                    <Path d={`M ${c} ${c - face + 64} L ${c + 11} ${c} L ${c - 11} ${c} Z`} fill="url(#needleGold)" stroke={GOLD_DARK} strokeWidth={0.8} />
+                    <Path d={`M ${c} ${c + face - 64} L ${c + 11} ${c} L ${c - 11} ${c} Z`} fill="url(#needleSilver)" stroke="#6E7A80" strokeWidth={0.8} />
+
+                    {/* The Kaaba where the needle points: black, its gold band and its door. */}
+                    <G transform={`translate(${c} ${c - face + 38})`}>
+                      <Circle r={21} fill={aligned ? 'rgba(255,241,196,0.5)' : 'rgba(232,196,110,0.22)'} />
+                      <Rect x={-12} y={-12} width={24} height={24} rx={2} fill="#141414" stroke={GOLD_LIGHT} strokeWidth={1.2} />
+                      <Rect x={-12} y={-6} width={24} height={4} fill={GOLD_LIGHT} />
+                      <Rect x={3} y={1} width={5} height={10} fill={GOLD_DARK} />
+                    </G>
                   </G>
-                </G>
-              ) : null}
-              <Circle cx={c} cy={c} r={5} fill={colors.textPrimary} />
+                ) : null}
+
+                {/* The hub. */}
+                <Circle cx={c} cy={c} r={13} fill={GOLD_DARK} />
+                <Circle cx={c} cy={c} r={9} fill="url(#needleGold)" />
+              </Svg>
+            </View>
+
+            {/* The bezel, held still around the dial. */}
+            <Svg width={size} height={size} style={StyleSheet.absoluteFill} pointerEvents="none">
+              <Defs>
+                <SvgLinear id="bezel" x1="0" y1="0" x2="1" y2="1">
+                  <Stop offset="0" stopColor="#FFF1C4" />
+                  <Stop offset="0.35" stopColor={GOLD_LIGHT} />
+                  <Stop offset="0.7" stopColor={GOLD_DARK} />
+                  <Stop offset="1" stopColor={GOLD_LIGHT} />
+                </SvgLinear>
+              </Defs>
+              <Circle cx={c} cy={c} r={bezel} fill="none" stroke="url(#bezel)" strokeWidth={10} />
+              <Circle
+                cx={c} cy={c} r={bezel + 5}
+                fill="none"
+                stroke={aligned ? '#FFF1C4' : 'rgba(255,241,196,0.25)'}
+                strokeWidth={aligned ? 3 : 1}
+              />
             </Svg>
           </View>
         </View>
 
-        <View style={[s.facts, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.card, padding: spacing.md }]}>
-          <Fact label="اتجاه القبلة" value={bearing != null ? `${toArabicNum(Math.round(bearing))}° من الشمال` : '—'} />
-          <View style={[s.rule, { backgroundColor: colors.border }]} />
-          <Fact label="المسافة لمكة" value={`${arabicThousands(distanceKm(place.lat, place.lng))} كم`} />
-        </View>
+        {place ? (
+          <View style={s.facts}>
+            <Fact label="اتجاه القبلة" value={bearing != null ? `${toArabicNum(Math.round(bearing))}° من الشمال` : '—'} />
+            <View style={s.rule} />
+            <Fact label="المسافة لمكة" value={`${arabicThousands(distanceKm(place.lat, place.lng))} كم`} />
+          </View>
+        ) : null}
 
-        <Text style={[s.hint, { color: colors.textSecondary, fontFamily: typography.arabicUI, fontSize: typography.caption }]}>
+        <Text style={s.hint}>
           {accuracy != null && accuracy < 2
             ? 'البوصلة محتاجة تتظبط: حرّك الموبايل في الهوا على شكل رقم ٨'
             : 'خلّي الموبايل مسطّح، وبعيد عن الحديد والمغناطيس'}
         </Text>
       </View>
-    </Screen>
-  )
-}
-
-function Fact({ label, value }: { label: string; value: string }) {
-  const { colors, typography } = useTokens()
-  return (
-    <View style={s.fact}>
-      <Text style={{ color: colors.textSecondary, fontFamily: typography.arabicUI, fontSize: typography.caption }}>{label}</Text>
-      <Text style={{ color: colors.textPrimary, fontFamily: typography.arabicUIBold, fontSize: typography.body }}>{value}</Text>
     </View>
   )
 }
 
-const s = StyleSheet.create({
-  body: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  say: { textAlign: 'center' },
-  pointer: { alignSelf: 'center' },
-  facts: { flexDirection: 'row', alignSelf: 'stretch', borderWidth: 1, alignItems: 'center' },
-  fact: { flex: 1, alignItems: 'center', gap: 2 },
-  rule: { width: 1, alignSelf: 'stretch' },
-  hint: { textAlign: 'center' },
-})
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={s.fact}>
+      <Text style={s.factLabel}>{label}</Text>
+      <Text style={s.factValue}>{value}</Text>
+    </View>
+  )
+}
 
+/** A compass is an instrument: the same green, gold and cream in either theme. */
+const DEEP = '#0F3F39'
+const NIGHT = '#061C19'
+const GOLD_LIGHT = '#E8C46E'
+const GOLD_DARK = '#9A7526'
+const CREAM = '#FBF3DC'
+
+const s = StyleSheet.create({
+  page: { flex: 1, backgroundColor: NIGHT },
+  top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 12 },
+  back: {
+    width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.3)', borderWidth: 1, borderColor: 'rgba(232,196,110,0.6)',
+  },
+  backSpace: { width: 44 },
+  titleBox: { flex: 1, alignItems: 'center' },
+  title: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 22, color: CREAM },
+  sub: { fontFamily: 'IBMPlexSansArabic-Regular', fontSize: 12, color: GOLD_LIGHT },
+  body: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, gap: 22 },
+  say: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 22, textAlign: 'center' },
+  pointer: { alignSelf: 'center' },
+  facts: {
+    flexDirection: 'row', alignSelf: 'stretch', alignItems: 'center', padding: 16, borderRadius: 22,
+    backgroundColor: 'rgba(0,0,0,0.28)', borderWidth: 1, borderColor: 'rgba(232,196,110,0.45)',
+  },
+  fact: { flex: 1, alignItems: 'center', gap: 2 },
+  factLabel: { fontFamily: 'IBMPlexSansArabic-Regular', fontSize: 12, color: 'rgba(251,243,220,0.7)' },
+  factValue: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 16, color: CREAM },
+  rule: { width: 1, alignSelf: 'stretch', backgroundColor: 'rgba(232,196,110,0.35)' },
+  hint: { fontFamily: 'IBMPlexSansArabic-Regular', fontSize: 12, color: 'rgba(251,243,220,0.65)', textAlign: 'center' },
+})
