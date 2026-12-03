@@ -1,17 +1,26 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { WORLDS, type WorldId } from '@/games/worlds'
+import { MAX_LEVEL, WORLDS, type WorldId } from '@/games/worlds'
 
 interface GamesState {
-  /** Best stars per stage id; a stage with an entry has been passed. */
+  /** Best stars per stage id, at the current level; a stage with an entry has been passed. */
   stars: Record<string, number>
   /** The name written on the certificates. */
   name: string
-  /** When each world was finished, epoch ms. */
+  /** When each world was finished at the current level, epoch ms. */
   finishedAt: Partial<Record<WorldId, number>>
+  /** The journey's level, 1 to 3: each one deals harder rounds over the same stages. */
+  level: number
+  /**
+   * Each world's medal: the highest level it was finished at — 1 bronze,
+   * 2 silver, 3 gold. Kept across levels: starting over never takes one away.
+   */
+  medals: Partial<Record<WorldId, number>>
   record: (stageId: string, stars: number) => void
   setName: (name: string) => void
+  /** All five finished: the same stages again, harder, from the first. */
+  levelUp: () => void
 }
 
 export const useGames = create<GamesState>()(
@@ -20,22 +29,50 @@ export const useGames = create<GamesState>()(
       stars: {},
       name: '',
       finishedAt: {},
+      level: 1,
+      medals: {},
       record: (stageId, stars) => {
         const best = Math.max(get().stars[stageId] ?? 0, stars)
         const next = { ...get().stars, [stageId]: best }
-        // The world's last stage passed for the first time: that is the day on its certificate.
+        // The world's last stage passed for the first time: that is the day on its certificate, and its medal.
         const world = WORLDS.find((w) => w.stages.some((s) => s.id === stageId))
         const finishedAt = { ...get().finishedAt }
+        const medals = { ...get().medals }
         if (world && !finishedAt[world.id] && world.stages.every((s) => next[s.id] != null)) {
           finishedAt[world.id] = Date.now()
+          medals[world.id] = Math.max(medals[world.id] ?? 0, get().level)
         }
-        set({ stars: next, finishedAt })
+        set({ stars: next, finishedAt, medals })
       },
       setName: (name) => set({ name }),
+      levelUp: () => {
+        const s = get()
+        if (!journeyDone(s.stars)) return
+        set({ level: Math.min(MAX_LEVEL, s.level + 1), stars: {}, finishedAt: {} })
+      },
     }),
-    { name: 'wird-games', storage: createJSONStorage(() => AsyncStorage) },
+    {
+      name: 'wird-games',
+      storage: createJSONStorage(() => AsyncStorage),
+      version: 1,
+      // Before levels: whatever was finished was finished at the first one.
+      migrate: (old, version) => {
+        const s = (old ?? {}) as Partial<GamesState>
+        if (version < 1) {
+          const medals: Partial<Record<WorldId, number>> = {}
+          for (const w of WORLDS) if (worldProgress(s.stars ?? {}, w.id).done) medals[w.id] = 1
+          return { ...s, level: 1, medals } as GamesState
+        }
+        return s as GamesState
+      },
+    },
   ),
 )
+
+/** Every world finished at the current level. */
+export function journeyDone(stars: Record<string, number>): boolean {
+  return WORLDS.every((w) => worldProgress(stars, w.id).done)
+}
 
 /**
  * A world opens once the one before it is finished: القرآن, then الأنبياء,

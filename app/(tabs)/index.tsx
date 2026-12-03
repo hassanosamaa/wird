@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { MedalStrip } from '@/components/MedalStrip'
 import { Animated, StyleSheet, Text, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { getPrayerDay } from '@/api'
@@ -283,6 +284,8 @@ function HomeContent() {
               trailing={
                 <View style={s.heroBtns}>
                   {/* The knowledge journey: the five islands and the question ladder. */}
+                  {/* The medals won, beside the games they come from. */}
+                  <MedalStrip />
                   <GamesBtn onPress={() => router.push('/games' as never)} />
                   <RoundBtn icon="settings" onPress={openSettingsDrawer} />
                 </View>

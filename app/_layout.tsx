@@ -18,6 +18,7 @@ import { ThemeProvider, useTheme } from '@/theme/ThemeProvider'
 import { applyUIFont } from '@/theme/applyUIFont'
 import { syncReminders } from '@/reminders'
 import { usePrayerSettings } from '@/store/prayer'
+import { startPointsSync } from '@/store/points'
 
 SplashScreen.preventAutoHideAsync()
 
@@ -72,6 +73,9 @@ function ThemedStack({ ready }: { ready: boolean }) {
    * nothing when no reminder is switched on.
    */
   useEffect(() => { void syncReminders() }, [])
+
+  // The points ledger: written as the reader reads, beads, memorizes and plays.
+  useEffect(() => startPointsSync(), [])
 
   // A new city or a new way of reckoning moves every time: the adhan and the
   // next-prayer card in the shade are booked again from it.

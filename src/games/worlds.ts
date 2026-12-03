@@ -41,7 +41,8 @@ export interface Stage {
   title: string
   /** One line on what to do. */
   how: string
-  build: () => Round
+  /** Deals a fresh round at the journey's level, 1 to 3: the higher, the more and the harder. */
+  build: (level: number) => Round
 }
 
 export interface World {
@@ -147,9 +148,13 @@ interface RawQuestion {
 }
 const QUESTIONS = (questionsRaw as unknown as { questions: RawQuestion[] }).questions
 
-function quiz(categories: string[], levels: number[], n = 5): QuizItem[] {
-  const pool = QUESTIONS.filter((q) => categories.includes(q.category) && levels.includes(q.difficulty))
-  return pick(pool, n).map((q) => ({
+function quiz(categories: string[], levels: number[], L = 1, n = 5): QuizItem[] {
+  // Each level up moves the questions one step harder, and asks one more.
+  const at = [...new Set(levels.map((l) => Math.min(3, l + L - 1)))]
+  const count = n + (L - 1)
+  let pool = QUESTIONS.filter((q) => categories.includes(q.category) && at.includes(q.difficulty))
+  if (pool.length < count) pool = QUESTIONS.filter((q) => categories.includes(q.category))
+  return pick(pool, count).map((q) => ({
     question: q.question_ar,
     options: q.type === 'tf' ? ['صح', 'خطأ'] : q.options_ar ?? [],
     correct: q.correct,
@@ -158,17 +163,27 @@ function quiz(categories: string[], levels: number[], n = 5): QuizItem[] {
 }
 
 /** Surahs to set in the mushaf's order: five, spread over the whole book. */
-function surahOrder(): OrderSet {
-  const ids = pick(Array.from({ length: 114 }, (_, i) => i + 1), 5).sort((a, b) => a - b)
+function surahOrder(L = 1): OrderSet {
+  const ids = pick(Array.from({ length: 114 }, (_, i) => i + 1), 4 + L).sort((a, b) => a - b)
   return { title: 'رتّب السور كما في المصحف', items: ids.map((id) => `سورة ${SURAH_NAMES[id]}`), source: 'ترتيب المصحف' }
 }
 
 /** Words that fit the grid: up to seven letters. */
 const fits = (w: string) => w.length >= 3 && w.length <= 7
 
+/** n at the first level, one more at each level after. */
+const more = (n: number, L: number) => n + (L - 1)
+
+/** Words for the letters game: longer ones as the levels climb, while there are enough. */
+function letters(pool: string[], L: number): string[] {
+  const n = more(4, L)
+  const longer = pool.filter((w) => plain(w).length >= 3 + L)
+  return pick(longer.length >= n ? longer : pool, n)
+}
+
 // ── the five worlds ───────────────────────────────────────────────────────
 
-const S = (id: string, kind: GameKind, title: string, how: string, build: () => Round): Stage => ({ id, kind, title, how, build })
+const S = (id: string, kind: GameKind, title: string, how: string, build: (L: number) => Round): Stage => ({ id, kind, title, how, build })
 
 export const WORLDS: World[] = [
   {
@@ -176,14 +191,14 @@ export const WORLDS: World[] = [
     name: 'عالم القرآن',
     at: { x: 0.3, y: 0.22 },
     stages: [
-      S('quran-1', 'scramble', 'الحروف المتناثرة', 'رتّب الحروف لتكوّن اسم السورة', () => ({ kind: 'scramble', words: pick(ONE_WORD_SURAHS.filter(fits), 4) })),
-      S('quran-2', 'fillblank', 'أكمل الآية', 'اختر الكلمة الناقصة من الآية', () => ({ kind: 'fillblank', items: blanks(AYAT, 5) })),
-      S('quran-3', 'wordsearch', 'صائد السور', 'ابحث عن أسماء السور في الشبكة', () => ({ kind: 'wordsearch', words: pick(ONE_WORD_SURAHS.filter(fits), 5) })),
-      S('quran-4', 'order', 'خريطة السور', 'رتّب السور كما في المصحف', () => ({ kind: 'order', sets: [surahOrder(), surahOrder()] })),
-      S('quran-5', 'quiz', 'أسئلة القرآن', 'أجب عن خمسة أسئلة', () => ({ kind: 'quiz', items: quiz(['quran'], [1, 2]) })),
-      S('quran-6', 'crossword', 'الكلمات المتقاطعة', 'اضغط على التلميح واكتب الإجابة', () => ({ kind: 'crossword', clues: pick(QURAN_CLUES, 6) })),
-      S('quran-7', 'fillblank', 'أكمل الآية ٢', 'اختر الكلمة الناقصة من الآية', () => ({ kind: 'fillblank', items: blanks(AYAT, 6) })),
-      S('quran-8', 'quiz', 'التحدي الأخير', 'أسئلة أصعب في القرآن', () => ({ kind: 'quiz', items: quiz(['quran'], [2, 3]) })),
+      S('quran-1', 'scramble', 'الحروف المتناثرة', 'رتّب الحروف لتكوّن اسم السورة', (L) => ({ kind: 'scramble', words: letters(ONE_WORD_SURAHS.filter(fits), L) })),
+      S('quran-2', 'fillblank', 'أكمل الآية', 'اختر الكلمة الناقصة من الآية', (L) => ({ kind: 'fillblank', items: blanks(AYAT, more(5, L)) })),
+      S('quran-3', 'wordsearch', 'صائد السور', 'ابحث عن أسماء السور في الشبكة', (L) => ({ kind: 'wordsearch', words: pick(ONE_WORD_SURAHS.filter(fits), more(5, L)) })),
+      S('quran-4', 'order', 'خريطة السور', 'رتّب السور كما في المصحف', (L) => ({ kind: 'order', sets: [surahOrder(L), surahOrder(L)] })),
+      S('quran-5', 'quiz', 'أسئلة القرآن', 'أجب عن الأسئلة', (L) => ({ kind: 'quiz', items: quiz(['quran'], [1, 2], L) })),
+      S('quran-6', 'crossword', 'الكلمات المتقاطعة', 'اضغط على التلميح واكتب الإجابة', (L) => ({ kind: 'crossword', clues: pick(QURAN_CLUES, more(6, L)) })),
+      S('quran-7', 'fillblank', 'أكمل الآية ٢', 'اختر الكلمة الناقصة من الآية', (L) => ({ kind: 'fillblank', items: blanks(AYAT, more(6, L)) })),
+      S('quran-8', 'quiz', 'التحدي الأخير', 'أسئلة أصعب في القرآن', (L) => ({ kind: 'quiz', items: quiz(['quran'], [2, 3], L) })),
     ],
   },
   {
@@ -191,14 +206,14 @@ export const WORLDS: World[] = [
     name: 'عالم الأنبياء',
     at: { x: 0.8, y: 0.24 },
     stages: [
-      S('prophets-1', 'scramble', 'الحروف المتناثرة', 'رتّب الحروف لتكوّن اسم النبي', () => ({ kind: 'scramble', words: pick(PROPHETS.filter((p) => fits(p) && p !== 'محمد'), 4) })),
-      S('prophets-2', 'match', 'صاحب القصة', 'صِل كل قصة بالنبي صاحبها', () => ({ kind: 'match', pairs: distinctPairs(PROPHET_PAIRS, 5) })),
-      S('prophets-3', 'wordsearch', 'صائد الأنبياء', 'ابحث عن أسماء الأنبياء في الشبكة', () => ({ kind: 'wordsearch', words: pick(PROPHETS.filter(fits), 5) })),
-      S('prophets-4', 'order', 'سلسلة الأنبياء', 'رتّب الأنبياء حسب زمانهم', () => ({ kind: 'order', sets: pick(PROPHET_ORDERS, 2) })),
-      S('prophets-5', 'quiz', 'أسئلة الأنبياء', 'أجب عن خمسة أسئلة', () => ({ kind: 'quiz', items: quiz(['prophets'], [1, 2]) })),
-      S('prophets-6', 'map', 'أين وقعت القصة؟', 'اضغط على المكان الصحيح في الخريطة', () => ({ kind: 'map', places: PLACES, stories: pick(PROPHET_STORIES, 4) })),
-      S('prophets-7', 'crossword', 'الكلمات المتقاطعة', 'اضغط على التلميح واكتب الإجابة', () => ({ kind: 'crossword', clues: pick(PROPHET_CLUES, 6) })),
-      S('prophets-8', 'quiz', 'التحدي الأخير', 'أسئلة أصعب عن الأنبياء', () => ({ kind: 'quiz', items: quiz(['prophets'], [2, 3]) })),
+      S('prophets-1', 'scramble', 'الحروف المتناثرة', 'رتّب الحروف لتكوّن اسم النبي', (L) => ({ kind: 'scramble', words: letters(PROPHETS.filter((p) => fits(p) && p !== 'محمد'), L) })),
+      S('prophets-2', 'match', 'صاحب القصة', 'صِل كل قصة بالنبي صاحبها', (L) => ({ kind: 'match', pairs: distinctPairs(PROPHET_PAIRS, more(5, L)) })),
+      S('prophets-3', 'wordsearch', 'صائد الأنبياء', 'ابحث عن أسماء الأنبياء في الشبكة', (L) => ({ kind: 'wordsearch', words: pick(PROPHETS.filter(fits), more(5, L)) })),
+      S('prophets-4', 'order', 'سلسلة الأنبياء', 'رتّب الأنبياء حسب زمانهم', (L) => ({ kind: 'order', sets: pick(PROPHET_ORDERS, 2) })),
+      S('prophets-5', 'quiz', 'أسئلة الأنبياء', 'أجب عن الأسئلة', (L) => ({ kind: 'quiz', items: quiz(['prophets'], [1, 2], L) })),
+      S('prophets-6', 'map', 'أين وقعت القصة؟', 'اضغط على المكان الصحيح في الخريطة', (L) => ({ kind: 'map', places: PLACES, stories: pick(PROPHET_STORIES, more(4, L)) })),
+      S('prophets-7', 'crossword', 'الكلمات المتقاطعة', 'اضغط على التلميح واكتب الإجابة', (L) => ({ kind: 'crossword', clues: pick(PROPHET_CLUES, more(6, L)) })),
+      S('prophets-8', 'quiz', 'التحدي الأخير', 'أسئلة أصعب عن الأنبياء', (L) => ({ kind: 'quiz', items: quiz(['prophets'], [2, 3], L) })),
     ],
   },
   {
@@ -206,14 +221,14 @@ export const WORLDS: World[] = [
     name: 'عالم السيرة',
     at: { x: 0.54, y: 0.41 },
     stages: [
-      S('seerah-1', 'order', 'محطات السيرة', 'رتّب الأحداث حسب وقوعها', () => ({ kind: 'order', sets: [SEERAH_ORDERS[0]] })),
-      S('seerah-2', 'map', 'أين وقعت القصة؟', 'اضغط على المكان الصحيح في الخريطة', () => ({ kind: 'map', places: PLACES, stories: pick(SEERAH_STORIES, 5) })),
-      S('seerah-3', 'match', 'صاحب القصة', 'صِل كل وصف بالصحابي صاحبه', () => ({ kind: 'match', pairs: distinctPairs(COMPANION_PAIRS, 5) })),
-      S('seerah-4', 'quiz', 'أسئلة السيرة', 'أجب عن خمسة أسئلة', () => ({ kind: 'quiz', items: quiz(['seerah'], [1, 2]) })),
-      S('seerah-5', 'order', 'بطاقات الهجرة', 'رتّب أحداث الهجرة النبوية', () => ({ kind: 'order', sets: [HIJRA_ORDER] })),
-      S('seerah-6', 'crossword', 'الكلمات المتقاطعة', 'اضغط على التلميح واكتب الإجابة', () => ({ kind: 'crossword', clues: pick(SEERAH_CLUES, 6) })),
-      S('seerah-7', 'order', 'الغزوات', 'رتّب الأحداث حسب وقوعها', () => ({ kind: 'order', sets: [SEERAH_ORDERS[1]] })),
-      S('seerah-8', 'quiz', 'التحدي الأخير', 'أسئلة في الغزوات والصحابة', () => ({ kind: 'quiz', items: quiz(['battles', 'companions'], [1, 2, 3]) })),
+      S('seerah-1', 'order', 'محطات السيرة', 'رتّب الأحداث حسب وقوعها', (L) => ({ kind: 'order', sets: [SEERAH_ORDERS[0]] })),
+      S('seerah-2', 'map', 'أين وقعت القصة؟', 'اضغط على المكان الصحيح في الخريطة', (L) => ({ kind: 'map', places: PLACES, stories: pick(SEERAH_STORIES, more(5, L)) })),
+      S('seerah-3', 'match', 'صاحب القصة', 'صِل كل وصف بالصحابي صاحبه', (L) => ({ kind: 'match', pairs: distinctPairs(COMPANION_PAIRS, more(5, L)) })),
+      S('seerah-4', 'quiz', 'أسئلة السيرة', 'أجب عن الأسئلة', (L) => ({ kind: 'quiz', items: quiz(['seerah'], [1, 2], L) })),
+      S('seerah-5', 'order', 'بطاقات الهجرة', 'رتّب أحداث الهجرة النبوية', (L) => ({ kind: 'order', sets: [HIJRA_ORDER] })),
+      S('seerah-6', 'crossword', 'الكلمات المتقاطعة', 'اضغط على التلميح واكتب الإجابة', (L) => ({ kind: 'crossword', clues: pick(SEERAH_CLUES, more(6, L)) })),
+      S('seerah-7', 'order', 'الغزوات', 'رتّب الأحداث حسب وقوعها', (L) => ({ kind: 'order', sets: [SEERAH_ORDERS[1]] })),
+      S('seerah-8', 'quiz', 'التحدي الأخير', 'أسئلة في الغزوات والصحابة', (L) => ({ kind: 'quiz', items: quiz(['battles', 'companions'], [1, 2, 3], L) })),
     ],
   },
   {
@@ -221,14 +236,14 @@ export const WORLDS: World[] = [
     name: 'عالم الحديث',
     at: { x: 0.28, y: 0.7 },
     stages: [
-      S('hadith-1', 'match', 'صاحب الحديث', 'صِل كل حديث براويه', () => ({ kind: 'match', pairs: distinctPairs(NARRATOR_PAIRS, 5) })),
-      S('hadith-2', 'fillblank', 'أكمل الحديث', 'اختر الكلمة الناقصة من الحديث', () => ({ kind: 'fillblank', items: blanks(HADITH_SAYINGS, 5) })),
-      S('hadith-3', 'wordsearch', 'صائد الكلمات', 'ابحث عن الكلمات في الشبكة', () => ({ kind: 'wordsearch', words: pick(HADITH_WORDS.filter(fits), 5) })),
-      S('hadith-4', 'scramble', 'الحروف المتناثرة', 'رتّب الحروف لتكوّن الكلمة', () => ({ kind: 'scramble', words: pick(HADITH_WORDS.filter(fits), 4) })),
-      S('hadith-5', 'crossword', 'الكلمات المتقاطعة', 'اضغط على التلميح واكتب الإجابة', () => ({ kind: 'crossword', clues: pick(HADITH_CLUES, 6) })),
-      S('hadith-6', 'match', 'صاحب الحديث ٢', 'صِل كل حديث براويه', () => ({ kind: 'match', pairs: distinctPairs(NARRATOR_PAIRS, 5) })),
-      S('hadith-7', 'fillblank', 'أكمل الحديث ٢', 'اختر الكلمة الناقصة من الحديث', () => ({ kind: 'fillblank', items: blanks(HADITH_SAYINGS, 6) })),
-      S('hadith-8', 'quiz', 'التحدي الأخير', 'أسئلة في المعلومات الدينية', () => ({ kind: 'quiz', items: quiz(['general'], [1, 2]) })),
+      S('hadith-1', 'match', 'صاحب الحديث', 'صِل كل حديث براويه', (L) => ({ kind: 'match', pairs: distinctPairs(NARRATOR_PAIRS, more(5, L)) })),
+      S('hadith-2', 'fillblank', 'أكمل الحديث', 'اختر الكلمة الناقصة من الحديث', (L) => ({ kind: 'fillblank', items: blanks(HADITH_SAYINGS, more(5, L)) })),
+      S('hadith-3', 'wordsearch', 'صائد الكلمات', 'ابحث عن الكلمات في الشبكة', (L) => ({ kind: 'wordsearch', words: pick(HADITH_WORDS.filter(fits), more(5, L)) })),
+      S('hadith-4', 'scramble', 'الحروف المتناثرة', 'رتّب الحروف لتكوّن الكلمة', (L) => ({ kind: 'scramble', words: letters(HADITH_WORDS.filter(fits), L) })),
+      S('hadith-5', 'crossword', 'الكلمات المتقاطعة', 'اضغط على التلميح واكتب الإجابة', (L) => ({ kind: 'crossword', clues: pick(HADITH_CLUES, more(6, L)) })),
+      S('hadith-6', 'match', 'صاحب الحديث ٢', 'صِل كل حديث براويه', (L) => ({ kind: 'match', pairs: distinctPairs(NARRATOR_PAIRS, more(5, L)) })),
+      S('hadith-7', 'fillblank', 'أكمل الحديث ٢', 'اختر الكلمة الناقصة من الحديث', (L) => ({ kind: 'fillblank', items: blanks(HADITH_SAYINGS, more(6, L)) })),
+      S('hadith-8', 'quiz', 'التحدي الأخير', 'أسئلة في المعلومات الدينية', (L) => ({ kind: 'quiz', items: quiz(['general'], [1, 2], L) })),
     ],
   },
   {
@@ -236,14 +251,14 @@ export const WORLDS: World[] = [
     name: 'عالم العبادات',
     at: { x: 0.8, y: 0.7 },
     stages: [
-      S('worship-1', 'order', 'خطوات الوضوء', 'رتّب خطوات الوضوء', () => ({ kind: 'order', sets: [WORSHIP_ORDERS[0]] })),
-      S('worship-2', 'match', 'أوقات الصلاة', 'صِل كل صلاة بوقتها', () => ({ kind: 'match', pairs: PRAYER_TIME_PAIRS })),
-      S('worship-3', 'order', 'أركان الإسلام', 'رتّب أركان الإسلام', () => ({ kind: 'order', sets: [WORSHIP_ORDERS[1]] })),
-      S('worship-4', 'wordsearch', 'صائد العبادات', 'ابحث عن الكلمات في الشبكة', () => ({ kind: 'wordsearch', words: pick(WORSHIP_WORDS.filter(fits), 5) })),
-      S('worship-5', 'order', 'أركان الإيمان', 'رتّب أركان الإيمان', () => ({ kind: 'order', sets: [WORSHIP_ORDERS[2]] })),
-      S('worship-6', 'crossword', 'الكلمات المتقاطعة', 'اضغط على التلميح واكتب الإجابة', () => ({ kind: 'crossword', clues: pick(WORSHIP_CLUES, 6) })),
-      S('worship-7', 'match', 'مواقيت العبادات', 'صِل كل عبادة بوقتها', () => ({ kind: 'match', pairs: WORSHIP_TIME_PAIRS })),
-      S('worship-8', 'quiz', 'التحدي الأخير', 'أسئلة في المعلومات الدينية', () => ({ kind: 'quiz', items: quiz(['general'], [2, 3]) })),
+      S('worship-1', 'order', 'خطوات الوضوء', 'رتّب خطوات الوضوء', (L) => ({ kind: 'order', sets: [WORSHIP_ORDERS[0]] })),
+      S('worship-2', 'match', 'أوقات الصلاة', 'صِل كل صلاة بوقتها', (L) => ({ kind: 'match', pairs: PRAYER_TIME_PAIRS })),
+      S('worship-3', 'order', 'أركان الإسلام', 'رتّب أركان الإسلام', (L) => ({ kind: 'order', sets: [WORSHIP_ORDERS[1]] })),
+      S('worship-4', 'wordsearch', 'صائد العبادات', 'ابحث عن الكلمات في الشبكة', (L) => ({ kind: 'wordsearch', words: pick(WORSHIP_WORDS.filter(fits), more(5, L)) })),
+      S('worship-5', 'order', 'أركان الإيمان', 'رتّب أركان الإيمان', (L) => ({ kind: 'order', sets: [WORSHIP_ORDERS[2]] })),
+      S('worship-6', 'crossword', 'الكلمات المتقاطعة', 'اضغط على التلميح واكتب الإجابة', (L) => ({ kind: 'crossword', clues: pick(WORSHIP_CLUES, more(6, L)) })),
+      S('worship-7', 'match', 'مواقيت العبادات', 'صِل كل عبادة بوقتها', (L) => ({ kind: 'match', pairs: WORSHIP_TIME_PAIRS })),
+      S('worship-8', 'quiz', 'التحدي الأخير', 'أسئلة في المعلومات الدينية', (L) => ({ kind: 'quiz', items: quiz(['general'], [2, 3], L) })),
     ],
   },
 ]
@@ -267,14 +282,28 @@ export function stageOf(id: string): { world: World; stage: Stage; index: number
  * solved, so they are judged by the slips on the way. The ones answered once
  * each (questions, blanks) pass at three in five.
  */
-export function grade(kind: GameKind, o: Outcome): { stars: 0 | 1 | 2 | 3; passed: boolean } {
+export function grade(kind: GameKind, o: Outcome, level = 1): { stars: 0 | 1 | 2 | 3; passed: boolean } {
   if (kind === 'quiz' || kind === 'fillblank') {
     const r = o.total ? o.correct / o.total : 0
-    if (r < 0.6) return { stars: 0, passed: false }
+    if (o.correct < needed(o.total, level)) return { stars: 0, passed: false }
     return { stars: r === 1 ? 3 : r >= 0.8 ? 2 : 1, passed: true }
   }
+  // The higher levels allow fewer slips: past them the stage is tried again.
+  if (o.mistakes > SLIPS_ALLOWED[level - 1]) return { stars: 0, passed: false }
   return { stars: o.mistakes === 0 ? 3 : o.mistakes <= 2 ? 2 : 1, passed: true }
 }
+
+/** Right answers needed to pass: three in five at first, then more. */
+export function needed(total: number, level = 1): number {
+  return Math.ceil(total * [0.6, 0.7, 0.8][Math.max(0, Math.min(2, level - 1))])
+}
+
+/** Slips a played-to-the-end game may have at each level. */
+export const SLIPS_ALLOWED = [Infinity, 6, 3]
+
+/** Level names, as the reader sees them. */
+export const LEVEL_NAME = ['المستوى الأول', 'المستوى الثاني', 'المستوى الثالث']
+export const MAX_LEVEL = 3
 
 /** Kept for the screens that name a question's category. */
 export const QUESTION_CATEGORIES = CATEGORIES

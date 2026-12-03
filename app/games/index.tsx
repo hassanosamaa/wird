@@ -1,4 +1,6 @@
 import React from 'react'
+import { startNextLevel } from '@/games/levelUp'
+import { LEVEL_NAME, MAX_LEVEL } from '@/games/worlds'
 import { Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { useRouter } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
@@ -55,6 +57,7 @@ export default function GamesMapScreen() {
   const insets = useSafeAreaInsets()
   const { width: SW, height: SH } = useWindowDimensions()
   const stars = useGames((s) => s.stars)
+  const level = useGames((s) => s.level)
 
   const D = Math.round(SW * 0.23)
   const xs = WORLDS.map((w) => SPOT[w.id].x)
@@ -146,9 +149,20 @@ export default function GamesMapScreen() {
         ))}
       </Svg>
 
-      {/* The journey's end. */}
-      <View style={[s.trophy, { width: TROPHY * 2, height: TROPHY * 2, borderRadius: TROPHY, start: SW - end.x - TROPHY, top: end.y - TROPHY, borderColor: allDone ? '#FFF1C4' : GOLD, backgroundColor: allDone ? GOLD : 'rgba(42,33,22,0.55)' }]}>
-        <Icon name="trophy" size={24} color={allDone ? INK : GOLD} />
+      {/* The journey's end: once all five are done, the way into the next, harder level. */}
+      <View style={[s.trophyWrap, { start: SW - end.x - TROPHY, top: end.y - TROPHY }]}>
+        <PressableScale
+          onPress={() => allDone
+            ? startNextLevel(level, () => {})
+            : showAlert('آخر الرحلة', `خلّص العوالم الخمسة في ${LEVEL_NAME[level - 1]}، وبعدها يتفتح ${level < MAX_LEVEL ? LEVEL_NAME[level] : 'اللعب من الأول'}.`)}
+          haptic="Medium"
+          scaleTo={0.9}
+          accessibilityLabel="آخر الرحلة"
+        >
+          <View style={[s.trophy, { width: TROPHY * 2, height: TROPHY * 2, borderRadius: TROPHY, borderColor: allDone ? '#FFF1C4' : GOLD, backgroundColor: allDone ? GOLD : 'rgba(42,33,22,0.55)' }]}>
+            <Icon name="trophy" size={24} color={allDone ? INK : GOLD} />
+          </View>
+        </PressableScale>
       </View>
 
       {WORLDS.map((w, i) => {
@@ -201,7 +215,22 @@ export default function GamesMapScreen() {
           </View>
         </View>
         <Text style={s.title}>رحلة في عالم المعرفة</Text>
+        <Text style={s.level}>{LEVEL_NAME[level - 1]}{level > 1 ? ' · أصعب' : ''}</Text>
       </View>
+
+      {allDone ? (
+        <View style={[s.doneCard, { bottom: insets.bottom + 18 }]}>
+          <Text style={s.doneTxt}>
+            {level < MAX_LEVEL ? `خلّصت ${LEVEL_NAME[level - 1]}! ${LEVEL_NAME[level]} مستنيك بأسئلة أصعب` : 'خلّصت أصعب مستوى!'}
+          </Text>
+          <PressableScale onPress={() => startNextLevel(level, () => {})} haptic="Medium" scaleTo={0.95}>
+            <View style={s.doneBtn}>
+              <Icon name="trophy" size={16} color={INK} />
+              <Text style={s.doneBtnTxt}>{level < MAX_LEVEL ? `ابدأ ${LEVEL_NAME[level]}` : 'العب الرحلة تاني'}</Text>
+            </View>
+          </PressableScale>
+        </View>
+      ) : null}
     </View>
   )
 }
@@ -230,7 +259,22 @@ const s = StyleSheet.create({
     fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 24, color: '#FFFFFF', textAlign: 'left',
     textShadowColor: 'rgba(0,0,0,0.7)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6,
   },
-  trophy: { position: 'absolute', alignItems: 'center', justifyContent: 'center', borderWidth: 2.5 },
+  trophyWrap: { position: 'absolute' },
+  trophy: { alignItems: 'center', justifyContent: 'center', borderWidth: 2.5 },
+  level: {
+    fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 14, color: GOLD, textAlign: 'left', marginTop: -4,
+    textShadowColor: 'rgba(0,0,0,0.7)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4,
+  },
+  doneCard: {
+    position: 'absolute', start: 16, end: 16, padding: 14, gap: 10, borderRadius: 20, alignItems: 'center',
+    backgroundColor: CREAM, borderWidth: 2, borderColor: GOLD,
+  },
+  doneTxt: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 15, color: INK, textAlign: 'center' },
+  doneBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 22, height: 46, borderRadius: 23,
+    backgroundColor: GOLD, borderWidth: 2, borderColor: '#FFF1C4',
+  },
+  doneBtnTxt: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 16, color: INK },
   // No shadow: under a clear window Android draws it as a grey smudge.
   medal: { position: 'absolute' },
   ring: { borderWidth: 3, overflow: 'hidden', backgroundColor: 'transparent' },

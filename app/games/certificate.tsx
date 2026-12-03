@@ -3,7 +3,7 @@ import { ScrollView, Share, StyleSheet, Text, TextInput, View, type ViewInstance
 import { useLocalSearchParams } from 'expo-router'
 import { captureRef } from 'react-native-view-shot'
 import { G as EMBER, GameButton as EmberButton, GameScreen as EmberScreen, gameSheet as emberSheet } from '@/components/games/GameTheme'
-import { worldOf } from '@/games/worlds'
+import { LEVEL_NAME, worldOf } from '@/games/worlds'
 import { useGames, worldProgress } from '@/store/games'
 import { toArabicNum } from '@/components/games/GameKit'
 
@@ -29,6 +29,7 @@ export default function CertificateScreen() {
   const stars = useGames((s) => s.stars)
   const name = useGames((s) => s.name)
   const setName = useGames((s) => s.setName)
+  const level = useGames((s) => s.level)
   const finishedAt = useGames((s) => (world ? s.finishedAt[world.id] : undefined))
   const card = useRef<ViewInstance>(null)
   const [busy, setBusy] = useState(false)
@@ -79,7 +80,7 @@ export default function CertificateScreen() {
                 <Text style={s.name}>{name.trim() || '..........'}</Text>
                 <Text style={s.line}>قد أتمّ بنجاح جميع مراحل</Text>
                 <Text style={s.world}>{world.name}</Text>
-                <Text style={s.meta}>{toArabicNum(p.total)} مراحل · {dateText}</Text>
+                <Text style={s.meta}>{toArabicNum(p.total)} مراحل · {LEVEL_NAME[level - 1]} · {dateText}</Text>
                 <Text style={s.dua}>«من سلك طريقًا يلتمس فيه علمًا سهّل الله له به طريقًا إلى الجنة»</Text>
                 <Text style={s.duaRef}>رواه مسلم</Text>
                 <Text style={s.brand}>تطبيق ورد</Text>

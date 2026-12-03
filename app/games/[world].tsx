@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Path } from 'react-native-svg'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
-import { worldOf, type GameKind } from '@/games/worlds'
+import { LEVEL_NAME, worldOf, type GameKind } from '@/games/worlds'
 import { isOpen, useGames, worldOpen, worldProgress } from '@/store/games'
 import { toArabicNum } from '@/components/games/GameKit'
 
@@ -58,6 +58,7 @@ export default function WorldScreen() {
   const { world: id } = useLocalSearchParams<{ world: string }>()
   const world = worldOf(id ?? '')
   const stars = useGames((s) => s.stars)
+  const level = useGames((s) => s.level)
   if (!world) return <View style={s.screen} />
   // Reached before the world before it is finished (an old link): back to the map.
   if (!worldOpen(stars, world.id)) {
@@ -168,7 +169,7 @@ export default function WorldScreen() {
         <View style={s.plaque}>
           <Text style={s.plaqueTitle} numberOfLines={1}>{world.name}</Text>
           <Text style={s.plaqueSub}>
-            {p.done ? 'خلّصت كل المراحل' : `${toArabicNum(p.passed)} من ${toArabicNum(p.total)} مراحل`}
+            {p.done ? 'خلّصت كل المراحل' : `${toArabicNum(p.passed)} من ${toArabicNum(p.total)} مراحل`} · {LEVEL_NAME[level - 1]}
           </Text>
         </View>
         <View style={s.chip}>

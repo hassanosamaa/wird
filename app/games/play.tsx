@@ -2,8 +2,11 @@ import React, { useMemo, useState } from 'react'
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { G as EMBER, GameButton as EmberButton, GameCard as EmberCard, GameChip as EmberChip, GameScreen as EmberScreen, gameSheet as emberSheet } from '@/components/games/GameTheme'
-import { WORLDS, grade, stageOf, type Outcome, type Round } from '@/games/worlds'
-import { useGames, worldProgress } from '@/store/games'
+import { LEVEL_NAME, MAX_LEVEL, SLIPS_ALLOWED, WORLDS, grade, needed, stageOf, type Outcome, type Round } from '@/games/worlds'
+import { journeyDone, useGames, worldProgress } from '@/store/games'
+import { MEDALS, TIER_NAME } from '@/store/points'
+import { Medal } from '@/components/Medal'
+import { startNextLevel } from '@/games/levelUp'
 import { Scramble } from '@/components/games/Scramble'
 import { WordSearch } from '@/components/games/WordSearch'
 import { FillBlank } from '@/components/games/FillBlank'
@@ -43,10 +46,11 @@ export default function PlayScreen() {
   const found = stageOf(id ?? '')
   const record = useGames((s) => s.record)
   const stars = useGames((s) => s.stars)
+  const level = useGames((s) => s.level)
 
   // A new round for each try: «العب تاني» deals fresh words and questions.
   const [attempt, setAttempt] = useState(0)
-  const round = useMemo(() => found?.stage.build(), [found, attempt])
+  const round = useMemo(() => found?.stage.build(level), [found, attempt, level])
   const [result, setResult] = useState<{ stars: number; passed: boolean; outcome: Outcome; finishedWorld: boolean } | null>(null)
 
   if (!found || !round) return <EmberScreen>{null}</EmberScreen>
@@ -55,7 +59,7 @@ export default function PlayScreen() {
   const nextWorld = WORLDS[WORLDS.findIndex((w) => w.id === world.id) + 1]
 
   const done = (outcome: Outcome) => {
-    const g = grade(stage.kind, outcome)
+    const g = grade(stage.kind, outcome, level)
     const before = worldProgress(stars, world.id).done
     if (g.passed) record(stage.id, g.stars)
     const after = worldProgress(useGames.getState().stars, world.id).done
@@ -87,15 +91,41 @@ export default function PlayScreen() {
               </Text>
               <Text style={[s.detail, { color: EMBER.muted }]}>
                 {stage.kind === 'quiz' || stage.kind === 'fillblank'
-                  ? `${toArabicNum(result.outcome.correct)} من ${toArabicNum(result.outcome.total)} إجابات صحيحة${result.passed ? '' : ' · محتاج ٣ على الأقل'}`
-                  : result.outcome.mistakes === 0 ? 'من غير ولا غلطة' : slips(result.outcome.mistakes)}
+                  ? `${toArabicNum(result.outcome.correct)} من ${toArabicNum(result.outcome.total)} إجابات صحيحة${result.passed ? '' : ` · محتاج ${toArabicNum(needed(result.outcome.total, level))} على الأقل`}`
+                  : result.outcome.mistakes === 0 ? 'من غير ولا غلطة'
+                  : result.passed ? slips(result.outcome.mistakes)
+                  : `${slips(result.outcome.mistakes)} · ${LEVEL_NAME[level - 1]} بيسمح بـ${toArabicNum(SLIPS_ALLOWED[level - 1])} بس`}
               </Text>
+              {result.finishedWorld ? (
+                // The world's medal, in the metal of this level.
+                <View style={s.medal}>
+                  <Medal def={MEDALS.find((m) => m.id === world.id)!} tier={level} size={70} />
+                  <Text style={[s.medalTxt, { color: EMBER.text }]}>
+                    كسبت {MEDALS.find((m) => m.id === world.id)!.name} · {TIER_NAME[level]}
+                  </Text>
+                </View>
+              ) : null}
+              {result.finishedWorld && journeyDone(useGames.getState().stars) ? (
+                <Text style={[s.detail, { color: EMBER.text }]}>
+                  {level < MAX_LEVEL
+                    ? `خلّصت ${LEVEL_NAME[level - 1]} كله! ${LEVEL_NAME[level]} أصعب: أسئلة أكتر وأصعب وغلطات أقل، ووسامه ${TIER_NAME[level + 1]}.`
+                    : 'خلّصت أصعب مستوى! تقدر تلعب الرحلة تاني من الأول.'}
+                </Text>
+              ) : null}
               <View style={s.btns}>
+                {result.finishedWorld && journeyDone(useGames.getState().stars) ? (
+                  <EmberButton
+                    label={level < MAX_LEVEL ? `ابدأ ${LEVEL_NAME[level]}` : 'العب الرحلة تاني'}
+                    icon="trophy"
+                    kind="gold"
+                    onPress={() => startNextLevel(level, () => router.replace('/games' as never))}
+                  />
+                ) : null}
                 {result.finishedWorld ? (
                   <EmberButton
                     label="استلم الشهادة"
                     icon="trophy"
-                    kind="gold"
+                    kind={journeyDone(useGames.getState().stars) ? 'white' : 'gold'}
                     onPress={() => router.replace({ pathname: '/games/certificate', params: { world: world.id } } as never)}
                   />
                 ) : result.passed && nextStage ? (
@@ -132,4 +162,6 @@ const s = emberSheet(() => StyleSheet.create({
   verdict: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 22, textAlign: 'center' },
   detail: { fontFamily: 'IBMPlexSansArabic-Regular', fontSize: 14, textAlign: 'center' },
   btns: { alignSelf: 'stretch', gap: 10, marginTop: 10 },
+  medal: { alignItems: 'center', gap: 6, marginTop: 8 },
+  medalTxt: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 16, textAlign: 'center' },
 }))
