@@ -12,7 +12,7 @@ import { useReadingStyle } from '@/store/readingPrefs'
  * The shell for reading pages — the hadith, the Names, the reader's book,
  * Riyad as-Salihin.
  *
- * A sheet of warm aged paper (`backgroundReading.jpg`) held still behind the
+ * A sheet of plain cream paper (`bgReading.jpg`) held still behind the
  * page while the text scrolls over it: Amiri in dark brown, titles in dark
  * red — the page of an old Arabic novel. Only the size is the reader's.
  * Colours, faces and sizes all come from theme/vintage.ts.
@@ -49,7 +49,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 }
 
 /** The paper behind every reading page, and under every shared card. */
-export const READING_PAPER = require('../../assets/backgroundReading.jpg')
+export const READING_PAPER = require('../../assets/bgReading.jpg')
 
 /* ───────────────────────── the printed page ───────────────────────── */
 
@@ -190,7 +190,7 @@ const SCREEN = Dimensions.get('screen')
 
 const s = StyleSheet.create({
   // The paper's own cream, so nothing else flashes while the picture loads.
-  backdrop: { backgroundColor: '#FEE6B6' },
+  backdrop: { backgroundColor: '#F9F1E5' },
   paperImage: {
     position: 'absolute', top: 0, left: 0,
     width: SCREEN.width,
