@@ -1,7 +1,8 @@
 import React from 'react'
-import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
-import { Screen, ScreenHeader, SurfaceCard } from '@/components/ui'
+import { SurfaceCard } from '@/components/ui'
+import { CoverScrollPage } from '@/components/CoverPage'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { showAlert } from '@/components/AppAlert'
@@ -17,6 +18,7 @@ function toArabicNum(n: number) {
 }
 
 const TOTAL = TAJWEED_LESSONS.length
+const TAJWEED_COVER = require('../../assets/tajweed-cover.jpg')
 
 /**
  * «اتعلم التجويد»: the rules as a mind map.
@@ -45,9 +47,16 @@ export default function TajweedMapScreen() {
   }
 
   return (
-    <Screen>
-      <ScreenHeader title="اتعلم التجويد" subtitle="شرح وسماع بصوت الحصري" />
-      <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
+    // The cover look of the other learning pages: the picture across the
+    // top with the title over it, the map scrolling up over its blur.
+    <CoverScrollPage
+      cover={TAJWEED_COVER}
+      title="اتعلم التجويد"
+      meta={done === 0
+        ? `${toArabicNum(TOTAL)} درس · شرح وسماع بصوت الحصري`
+        : `خلّصت ${toArabicNum(done)} من ${toArabicNum(TOTAL)} درس · بصوت الحصري`}
+    >
+      <View style={s.body}>
         {!pack.ready ? <DownloadCard pack={pack} /> : null}
 
         {/* The root: what the whole map is, and how much of it is done. */}
@@ -82,8 +91,8 @@ export default function TajweedMapScreen() {
             />
           ))}
         </View>
-      </ScrollView>
-    </Screen>
+      </View>
+    </CoverScrollPage>
   )
 }
 
@@ -205,7 +214,7 @@ function DownloadCard({ pack }: { pack: ReturnType<typeof usePack> }) {
 const SPINE = 22
 
 const s = StyleSheet.create({
-  body: { paddingHorizontal: 16, paddingBottom: 200, gap: 14 },
+  body: { gap: 14 },
   flex: { flex: 1 },
   rootRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   rootBadge: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },

@@ -18,7 +18,7 @@ import { Screen, ListRow, Stagger } from '@/components/ui'
 import { LinearGradient } from 'expo-linear-gradient'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { useLastListen } from '@/store/lastListen'
-import { useTokens } from '@/theme/ThemeProvider'
+import { ThemeScope, useTokens } from '@/theme/ThemeProvider'
 import { useTabBar } from '@/store/tabBar'
 import { alpha } from '@/theme/tokens'
 import { LIGHT_GLASS } from '@/theme/glass'
@@ -62,7 +62,20 @@ function greeting(): string {
  * The wird is first and is the only section with no card around it, because it
  * is what the app is for. The rest answer one question each.
  */
+/**
+ * The home page wears the dark look in either mode: its photograph, the
+ * prayer times over it and the shelf were drawn for night, and in the light
+ * mode only the other pages turn to paper.
+ */
 export default function HomeScreen() {
+  return (
+    <ThemeScope mode="dark">
+      <HomeContent />
+    </ThemeScope>
+  )
+}
+
+function HomeContent() {
   const router = useRouter()
   const { colors, typography, isDark } = useTokens()
 

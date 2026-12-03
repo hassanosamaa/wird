@@ -296,9 +296,10 @@ const lightColors: ColorTokens = {
   bgTo: '#FDFBF5',
   bgMid: '#FDFBF5',
 
-  surface: '#FFFFFF',
-  surface2: '#F4F0E6',
-  surfaceSolid: '#FFFFFF',
+  // The cards wear the mushaf's yellow paper, a step warmer than the page.
+  surface: '#F7EBCB',
+  surface2: '#EFDFB6',
+  surfaceSolid: '#F7EBCB',
 
   border: '#E5DFD1',
   borderStrong: '#CDC3AB',
@@ -323,7 +324,7 @@ const lightColors: ColorTokens = {
   quranPaperBorder: 'rgba(154,117,38,0.22)',
   quranOrnament: '#9A7526',
 
-  glassBackground: '#FFFFFF',
+  glassBackground: '#F7EBCB',
   glassBorder: '#CDC3AB',
   glassHighlight: 'transparent',
   glassTint: 'light',
@@ -347,7 +348,7 @@ const lightColors: ColorTokens = {
   overlay: 'rgba(36,28,12,0.45)',
   starField: 'transparent',
 
-  surfacePressed: '#EAE4D6',
+  surfacePressed: '#E8D5A4',
   goldWash: 'rgba(133,102,22,0.12)',
   waveTrack: '#DED7C6',
 }

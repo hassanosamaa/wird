@@ -57,14 +57,14 @@ export function glassSurface(colors: Theme['colors'], isDark: boolean): GlassSur
  * «تابع» shelf and the small buttons on the home page.
  */
 export const LIGHT_GLASS = {
-  /** A card's fill. */
-  fill: 'rgba(0,0,0,0.14)',
-  /** A small control's fill, a step darker so it holds as a button. */
-  fillStrong: 'rgba(0,0,0,0.22)',
-  /** The pane's edge. */
-  edge: 'rgba(255,255,255,0.38)',
+  /** A card's fill: the mushaf's yellow paper, nearly opaque over the cover picture. */
+  fill: 'rgba(247,235,203,0.92)',
+  /** A small control's fill, a step firmer so it holds as a button. */
+  fillStrong: 'rgba(247,235,203,0.97)',
+  /** The paper's edge: the mushaf's own gold hairline. */
+  edge: 'rgba(154,117,38,0.30)',
   /** The light along its top. */
-  sheen: 'rgba(255,255,255,0.22)',
+  sheen: 'rgba(255,255,255,0.30)',
   /**
    * The home page's frosted pane, over a sharp photograph: milky, the way
    * the settings cards read over their blurred picture. Android draws no

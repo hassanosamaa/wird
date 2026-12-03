@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Animated, Easing, Image, ScrollView, StyleSheet, Text, View, type ImageSourcePropType,
 } from 'react-native'
@@ -12,6 +12,11 @@ import { useLastListen } from '@/store/lastListen'
 import { useLastReading } from '@/store/lastReading'
 import { useLastAdhkar } from '@/store/lastAdhkar'
 import { useQuranStore } from '@/store/quran'
+import { useLastTajweed } from '@/store/lastTajweed'
+import { useMarks } from '@/store/unlocks'
+import { useMemorize } from '@/store/memorize'
+import { TAJWEED_KEY, TAJWEED_LESSONS, lessonById } from '@/tajweedLessons'
+import { MEMORIZE_COVER, planTree } from '@/memorizeMap'
 import { CAIRO_QURAN_RADIO } from '@/data/liveStations'
 import { useRadioRecorder } from '@/services/radioRecorder'
 import { showAlert } from '@/components/AppAlert'
@@ -28,6 +33,7 @@ const READING_ART = require('../../assets/reading.jpg')
 const ADHKAR_ART = require('../../assets/scenes/sceneFajr.jpg')
 const DUAS_ART = require('../../assets/duas-cover.jpg')
 const MUSHAF_ART = require('../../assets/bgSounds/quranMiniCard.jpg')
+const TAJWEED_ART = require('../../assets/tajweed-cover.jpg')
 
 const CARD_W = 136
 const ART_H = 92
@@ -60,6 +66,22 @@ export function HomeShelf({ timings }: { timings?: PrayerTimings }) {
   const lastListen = useLastListen((s) => s.entry)
   const lastBook = useLastReading((s) => s.entry)
   const lastDhikr = useLastAdhkar((s) => s.entry)
+
+  // ── The tajweed lesson opened last, and how far the lessons have come ──
+  const lastTajweedId = useLastTajweed((s) => s.id)
+  const tajweed = lastTajweedId ? lessonById(lastTajweedId) : null
+  const tajweedMarks = useMarks(TAJWEED_KEY, TAJWEED_LESSONS.length)
+  const tajweedDone = Object.keys(tajweedMarks).length
+
+  // ── The surah being memorized, and its next section not yet marked ──
+  const memPlan = useMemorize((s) => s.plan)
+  const memorized = useMemorize((s) => s.memorized)
+  const memSections = useMemo(
+    () => (memPlan ? planTree(memPlan, 0, 0).flatMap((b) => b.nodes.map((n) => n.section)) : []),
+    [memPlan],
+  )
+  const memNext = memSections.find((sec) => !memorized[sec.id])
+  const memDone = memSections.filter((sec) => memorized[sec.id]).length
 
   // ── The station: Cairo's Quran radio, live ────────────────────────
   const radio = CAIRO_QURAN_RADIO
@@ -192,6 +214,34 @@ export function HomeShelf({ timings }: { timings?: PrayerTimings }) {
           )
         }
       />
+
+      {/* The surah being memorized: its next section, on its mind map. */}
+      {memPlan ? (
+        <ShelfCard
+          art={MEMORIZE_COVER}
+          kicker="كمّل الحفظ"
+          kickerIcon="memorize"
+          title={`سورة ${SURAH_NAMES[memPlan.id] ?? toArabicNum(memPlan.id)}`}
+          meta={memNext
+            ? `${memNext.title} · ${toArabicNum(memDone)}/${toArabicNum(memSections.length)}`
+            : 'حفظت السورة كلها'}
+          progress={memSections.length ? memDone / memSections.length : undefined}
+          onPress={() => router.push('/quran/memorize' as never)}
+        />
+      ) : null}
+
+      {/* The tajweed lesson opened last. */}
+      {tajweed ? (
+        <ShelfCard
+          art={TAJWEED_ART}
+          kicker="كمّل التجويد"
+          kickerIcon="school"
+          title={tajweed.lesson.title}
+          meta={`${tajweed.branch.title} · ${toArabicNum(tajweedDone)}/${toArabicNum(TAJWEED_LESSONS.length)}`}
+          progress={tajweedDone / TAJWEED_LESSONS.length}
+          onPress={() => router.push(`/tajweed/${tajweed.lesson.id}` as never)}
+        />
+      ) : null}
 
       {listening ? (
         <ShelfCard
