@@ -1,15 +1,17 @@
 import React, { useState } from 'react'
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { StyleSheet, Text, TextInput, View } from 'react-native'
 import * as Haptics from 'expo-haptics'
 import { useTasbih } from '@/store/tasbih'
-import { EMBER, EmberScreen, EmberCard, EmberButton, emberSheet } from '@/components/EmberTheme'
+import { EMBER, EmberCard, EmberButton, emberSheet } from '@/components/EmberTheme'
+import { CoverScrollPage } from '@/components/CoverPage'
 import { PressableScale } from '@/components/PressableScale'
-import { Icon } from '@/components/Icons'
 import { TasbihStage, StageButton } from '@/components/TasbihStage'
 import { ThemeScope, useTokens } from '@/theme/ThemeProvider'
 
 /** The counts offered when starting. */
 const COUNTS = [33, 99, 1000]
+
+const TASBIH_COVER = require('../../assets/tasbih-cover.jpg')
 
 function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
@@ -99,17 +101,13 @@ export default function QuickTasbihScreen() {
 
   return (
     <ThemeScope mode={EMBER.dark ? 'dark' : 'light'}>
-    <EmberScreen>
-      <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={s.formBody} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          <View style={s.hero}>
-            <View style={s.heroBadge}>
-              <Icon name="beads" size={30} color={EMBER.text} />
-            </View>
-            <Text style={[s.title, { color: EMBER.text }]}>السبحة</Text>
-            <Text style={[s.lead, { color: EMBER.muted }]}>اكتب هتقول إيه وكام مرة، وابدأ</Text>
-          </View>
-
+      {/* The hero look of the other pages: the beads across the top, the title on them. */}
+      <CoverScrollPage
+        cover={TASBIH_COVER}
+        title="السبحة"
+        meta={adhkar.length ? `اكتب ذكرك أو اختار من أذكارك · ${toArabicNum(adhkar.length)} ذكر` : 'اكتب هتقول إيه وكام مرة، وابدأ'}
+      >
+        <View style={s.formBody}>
           <EmberCard style={s.form}>
             <Text style={[s.fieldLabel, { color: EMBER.gold }]}>هتقول إيه؟</Text>
             <TextInput
@@ -168,9 +166,8 @@ export default function QuickTasbihScreen() {
               </EmberCard>
             </View>
           ) : null}
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </EmberScreen>
+        </View>
+      </CoverScrollPage>
     </ThemeScope>
   )
 }
@@ -187,7 +184,7 @@ const s = emberSheet((E) => StyleSheet.create({
   title: { fontSize: 30, fontWeight: '800' },
   lead: { fontSize: 13.5, marginTop: 6 },
 
-  formBody: { paddingHorizontal: 18, paddingBottom: 120, gap: 16 },
+  formBody: { gap: 16 },
   form: { paddingVertical: 20 },
   fieldLabel: { fontSize: 13.5, fontWeight: '800', textAlign: 'left', marginBottom: 10 },
   input: {

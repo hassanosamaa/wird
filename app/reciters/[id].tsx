@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react'
-import { FlatList, StyleSheet } from 'react-native'
+import { FlatList, StyleSheet, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
@@ -16,6 +16,8 @@ import {
   Screen, ScreenHeader, HeaderAction, ListRow,
   EmptyState, Stagger, IconBadge,
 } from '@/components/ui'
+import { SearchField } from '@/components/ui/SearchField'
+import { normalizeAr } from '@/data'
 import { useTokens } from '@/theme/ThemeProvider'
 
 function toArabicNum(n: number) {
@@ -45,6 +47,8 @@ export default function ReciterDetailScreen() {
    * Now it is asked first.
    */
   const [openMoshaf, setOpenMoshaf] = useState<number | null>(null)
+  /** A surah by name («الكهف», «كهف») or by number («١٨», «18»). */
+  const [query, setQuery] = useState('')
 
   const reciter: Reciter | null = useMemo(() => {
     try { return JSON.parse(params.data) } catch { return null }
@@ -91,6 +95,16 @@ export default function ReciterDetailScreen() {
     sec.data.map((sid) => surahAudioItem(reciter, sec.moshaf, sid))
 
   const chosenQueue = chosen ? queueOf(chosen) : []
+
+  const q = normalizeAr(query).replace(/^سوره\s*/, '')
+  const qNum = q.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+  // The list narrows; the queue stays the whole recitation, so playing on carries past the match.
+  const shown = !chosen || !q
+    ? chosen?.data ?? []
+    : chosen.data.filter((sid) =>
+        /^\d+$/.test(qNum)
+          ? String(sid).startsWith(qNum)
+          : normalizeAr(SURAH_NAMES[sid] ?? '').replace(/^ال/, '').includes(q.replace(/^ال/, '')))
   const listPlaying = !!player.current && chosenQueue.some((q) => q.slug === player.current?.slug)
 
   /** The big button: carry on with what is loaded from here, or start the recitation. */
@@ -129,7 +143,7 @@ export default function ReciterDetailScreen() {
                 title={sec.moshaf.name ?? 'رواية'}
                 subtitle={`${toArabicNum(sec.data.length)} سورة`}
                 leading={<IconBadge icon="book" />}
-                onPress={() => setOpenMoshaf(Number(sec.moshaf.id))}
+                onPress={() => { setQuery(''); setOpenMoshaf(Number(sec.moshaf.id)) }}
               />
             </Stagger>
           )}
@@ -149,12 +163,14 @@ export default function ReciterDetailScreen() {
         cover={SUWAR_COVER}
         title={reciter.name ?? 'قارئ'}
         meta={`${chosen.moshaf.name ?? 'رواية'} · ${toArabicNum(chosen.data.length)} سورة`}
-        data={chosen.data}
+        data={shown}
+        keyboardShouldPersistTaps="handled"
         keyExtractor={(sid) => String(sid)}
         contentContainerStyle={s.list}
         showsVerticalScrollIndicator={false}
         initialNumToRender={14}
         ListHeaderComponent={
+          <View style={s.head}>
           <PlaylistControls
             playing={listPlaying && player.playing}
             onPlay={playAll}
@@ -174,6 +190,8 @@ export default function ReciterDetailScreen() {
               },
             ]}
           />
+          <SearchField value={query} onChangeText={setQuery} placeholder="دوّر على سورة بالاسم أو الرقم" />
+          </View>
         }
         renderItem={({ item: surahId }) => {
           const audioItem = surahAudioItem(reciter, chosen.moshaf, surahId)
@@ -199,7 +217,7 @@ export default function ReciterDetailScreen() {
           )
         }}
         ListEmptyComponent={
-          <EmptyState icon="book" title="لا توجد سور في هذه الرواية" />
+          <EmptyState icon="book" title={q ? 'مفيش سورة بالاسم ده في الرواية دي' : 'لا توجد سور في هذه الرواية'} />
         }
       />
       {/* Floats over the cover, so the picture runs to the top of the screen. */}
@@ -208,7 +226,7 @@ export default function ReciterDetailScreen() {
         title=""
         // Backing out of a recitation returns to the list of them, not off
         // the page — unless there was only ever one to choose from.
-        onBack={!only ? () => setOpenMoshaf(null) : undefined}
+        onBack={!only ? () => { setQuery(''); setOpenMoshaf(null) } : undefined}
       />
     </Screen>
   )
@@ -218,5 +236,6 @@ export default function ReciterDetailScreen() {
 const s = StyleSheet.create({
   moshafList: { paddingHorizontal: 16, paddingBottom: 200, gap: 10 },
   list: { paddingHorizontal: 16, paddingBottom: 200, gap: 2 },
+  head: { gap: 12, marginBottom: 6 },
   floatingBack: { position: 'absolute', left: 0, right: 0, zIndex: 10 },
 })
