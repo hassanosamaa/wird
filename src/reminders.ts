@@ -601,10 +601,24 @@ async function iqamaFile(): Promise<string | null> {
   try {
     /* eslint-disable @typescript-eslint/no-require-imports */
     const { Asset } = require('expo-asset') as typeof import('expo-asset')
+    const { File, Paths } = require('expo-file-system') as typeof import('expo-file-system')
+    /*
+     * Kept in the app's own documents, not the cache expo-asset copies to.
+     * The alarm is booked a week ahead, and Android may empty the cache at
+     * any time in between: the iqama then fired onto a missing file and
+     * stopped without a sound. The documents folder is cleared only when
+     * the app is.
+     */
+    const kept = new File(Paths.document, 'iqama.mp3')
+    if (kept.exists && kept.size > 1024) return kept.uri
     const asset = await Asset.fromModule(require('../assets/sounds/iqama.mp3')).downloadAsync()
     /* eslint-enable @typescript-eslint/no-require-imports */
     const path = asset.localUri ?? null
-    return path && (path.startsWith('file:') || path.startsWith('/')) ? path : null
+    if (!path || !(path.startsWith('file:') || path.startsWith('/'))) return null
+    const copy = new File(path.startsWith('/') ? `file://${path}` : path)
+    if (kept.exists) kept.delete()
+    copy.copy(kept)
+    return kept.exists ? kept.uri : path
   } catch {
     return null
   }
