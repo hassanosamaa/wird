@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { EMBER, EmberButton, EmberCard, EmberChip, EmberScreen, emberSheet } from '@/components/EmberTheme'
+import { G as EMBER, GameButton as EmberButton, GameCard as EmberCard, GameChip as EmberChip, GameScreen as EmberScreen, gameSheet as emberSheet } from '@/components/games/GameTheme'
 import { grade, stageOf, type Outcome, type Round } from '@/games/worlds'
 import { useGames, worldProgress } from '@/store/games'
 import { Scramble } from '@/components/games/Scramble'
@@ -13,6 +13,15 @@ import { MapPin } from '@/components/games/MapPin'
 import { MatchPairs } from '@/components/games/MatchPairs'
 import { Quiz } from '@/components/games/Quiz'
 import { toArabicNum } from '@/components/games/GameKit'
+import { GamePlaque } from '@/components/games/GameTheme'
+
+/** «محاولة واحدة», «محاولتين», «٣ محاولات», «١٩ محاولة»: Arabic counts its nouns. */
+function slips(n: number): string {
+  if (n === 1) return 'محاولة واحدة غلط'
+  if (n === 2) return 'محاولتين غلط'
+  if (n <= 10) return `${toArabicNum(n)} محاولات غلط`
+  return `${toArabicNum(n)} محاولة غلط`
+}
 
 function Game({ round, quran, onDone }: { round: Round; quran: boolean; onDone: (o: Outcome) => void }) {
   switch (round.kind) {
@@ -57,9 +66,14 @@ export default function PlayScreen() {
   return (
     <EmberScreen right={<EmberChip label={`${world.name} · ${toArabicNum(index + 1)}`} tone="gold" />}>
       <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          <Text style={[s.title, { color: EMBER.text }]}>{stage.title}</Text>
-          <Text style={[s.how, { color: EMBER.muted }]}>{stage.how}</Text>
+        <ScrollView
+          contentContainerStyle={s.body}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          // The word search is played by dragging: a scrolling page would take the drag.
+          scrollEnabled={round.kind !== 'wordsearch' || !!result}
+        >
+          <GamePlaque title={stage.title} how={stage.how} />
 
           {result ? (
             <EmberCard style={s.result}>
@@ -72,7 +86,7 @@ export default function PlayScreen() {
               <Text style={[s.detail, { color: EMBER.muted }]}>
                 {stage.kind === 'quiz' || stage.kind === 'fillblank'
                   ? `${toArabicNum(result.outcome.correct)} من ${toArabicNum(result.outcome.total)} إجابات صحيحة${result.passed ? '' : ' · محتاج ٣ على الأقل'}`
-                  : result.outcome.mistakes === 0 ? 'من غير ولا غلطة' : `${toArabicNum(result.outcome.mistakes)} محاولات غلط`}
+                  : result.outcome.mistakes === 0 ? 'من غير ولا غلطة' : slips(result.outcome.mistakes)}
               </Text>
               <View style={s.btns}>
                 {result.finishedWorld ? (
@@ -105,7 +119,7 @@ export default function PlayScreen() {
 
 const s = emberSheet(() => StyleSheet.create({
   flex: { flex: 1 },
-  body: { paddingHorizontal: 16, paddingBottom: 56, gap: 14 },
+  body: { paddingHorizontal: 16, paddingTop: 70, paddingBottom: 56, gap: 16 },
   title: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 24, textAlign: 'left' },
   how: { fontFamily: 'IBMPlexSansArabic-Regular', fontSize: 14, textAlign: 'left', marginTop: -8 },
   result: { padding: 22, alignItems: 'center', gap: 8 },

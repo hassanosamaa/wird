@@ -3,7 +3,7 @@ import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-na
 import * as Haptics from 'expo-haptics'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
-import { EMBER, emberSheet } from '@/components/EmberTheme'
+import { G as EMBER, gameSheet as emberSheet } from './GameTheme'
 import { alpha } from '@/theme/tokens'
 
 /** What a game reports when it is over. */

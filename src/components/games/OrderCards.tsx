@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
-import { EMBER, emberSheet } from '@/components/EmberTheme'
+import { G as EMBER, gameSheet as emberSheet } from './GameTheme'
 import { shuffle, type Outcome } from '@/games/worlds'
 import type { OrderSet } from '@/games/content'
 import { Choice, Note, Steps, buzz, toArabicNum } from './GameKit'

@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg'
-import { EMBER, EmberCard, emberSheet } from '@/components/EmberTheme'
+import { G as EMBER, GameCard as EmberCard, gameSheet as emberSheet } from './GameTheme'
 import type { Outcome } from '@/games/worlds'
 import type { Place, Story } from '@/games/content'
 import { Note, Steps, buzz } from './GameKit'
