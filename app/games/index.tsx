@@ -7,8 +7,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, Path } from 'react-native-svg'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
+import { showAlert } from '@/components/AppAlert'
 import { WORLDS, type WorldId } from '@/games/worlds'
-import { useGames, worldProgress } from '@/store/games'
+import { useGames, worldOpen, worldProgress } from '@/store/games'
 import { toArabicNum } from '@/components/games/GameKit'
 
 const ISLANDS = require('../../assets/games/islands.jpg')
@@ -23,16 +24,27 @@ const SPOT: Record<WorldId, { x: number; y: number }> = {
   hadith: { x: 0.24, y: 0.62 },
   worship: { x: 0.74, y: 0.71 },
 }
+/** The journey's end, past the last world: the trophy on the bridge. */
+const END = { x: 0.46, y: 0.87 }
 
 const GOLD = '#E8C46E'
-const GOLD_DEEP = '#B8892B'
 const CREAM = '#FBF3DC'
 const INK = '#2A2116'
 
+/** A point along a quadratic curve. */
+const along = (a: { x: number; y: number }, c: { x: number; y: number }, b: { x: number; y: number }, t: number) => ({
+  x: (1 - t) * (1 - t) * a.x + 2 * (1 - t) * t * c.x + t * t * b.x,
+  y: (1 - t) * (1 - t) * a.y + 2 * (1 - t) * t * c.y + t * t * b.y,
+})
+
 /**
  * «رحلة في عالم المعرفة»: the five islands across the whole screen, each
- * world a gold medallion on its island — a clear window onto it, its name
- * and three stars — joined in order by a glowing path.
+ * world a gold medallion on its island, opening one after another.
+ *
+ * From each world to the next run eight stepping stones, one for each of its
+ * stages, turning gold as they are passed — so the way to the next island
+ * is paved by finishing this one. The last world's stones lead to the
+ * trophy at the journey's end.
  *
  * The picture is wider than a phone is, so it is drawn as large as it can
  * be with every island still on screen, and the same picture, blurred,
@@ -55,25 +67,41 @@ export default function GamesMapScreen() {
   const ox = Math.min(0, Math.max(SW - iw, SW / 2 - ((minX + maxX) / 2) * iw))
   const oy = Math.max(insets.top + 40, (SH - ih) / 2 + 30)
 
-  const totalStars = WORLDS.reduce((sum, w) => sum + worldProgress(stars, w.id).earned, 0)
-  const maxStars = WORLDS.reduce((sum, w) => sum + worldProgress(stars, w.id).max, 0)
+  const passedAll = WORLDS.reduce((sum, w) => sum + worldProgress(stars, w.id).passed, 0)
+  const totalAll = WORLDS.reduce((sum, w) => sum + worldProgress(stars, w.id).total, 0)
+  const allDone = passedAll === totalAll
 
-  // The path, world to world in their order: a gentle curve from one
-  // medallion's rim to the next, so it never crosses the clear windows.
   // Screen coordinates, left to right, as SVG always lays them out.
   const pts = WORLDS.map((w) => ({ x: ox + SPOT[w.id].x * iw, y: oy + SPOT[w.id].y * ih }))
-  const R = D / 2 + 2
-  const legs = pts.slice(1).map((b, i) => {
+  const end = { x: ox + END.x * iw, y: oy + END.y * ih }
+  const R = D / 2 + 4
+  const TROPHY = 26
+
+  // Each world's road: from its rim to the next one's (the trophy's, for the last), with its stages as stones along it.
+  const roads = WORLDS.map((w, i) => {
     const a = pts[i]
+    const b = i + 1 < pts.length ? pts[i + 1] : end
+    const rb = i + 1 < pts.length ? R : TROPHY + 4
     const len = Math.hypot(b.x - a.x, b.y - a.y) || 1
     const ux = (b.x - a.x) / len
     const uy = (b.y - a.y) / len
     const from = { x: a.x + ux * R, y: a.y + uy * R }
-    const to = { x: b.x - ux * R, y: b.y - uy * R }
-    const bend = i % 2 ? -14 : 14
-    const c = { x: (from.x + to.x) / 2 - uy * bend, y: (from.y + to.y) / 2 + ux * bend }
-    return { d: `M ${from.x} ${from.y} Q ${c.x} ${c.y} ${to.x} ${to.y}`, from, to }
+    const to = { x: b.x - ux * rb, y: b.y - uy * rb }
+    const bend = i % 2 ? -16 : 16
+    const ctl = { x: (from.x + to.x) / 2 - uy * bend, y: (from.y + to.y) / 2 + ux * bend }
+    const n = w.stages.length
+    const stones = w.stages.map((st, k) => ({ ...along(from, ctl, to, (k + 1) / (n + 1)), done: stars[st.id] != null }))
+    return { d: `M ${from.x} ${from.y} Q ${ctl.x} ${ctl.y} ${to.x} ${to.y}`, stones }
   })
+
+  const open = (i: number) => {
+    const w = WORLDS[i]
+    if (!worldOpen(stars, w.id)) {
+      showAlert('الجزيرة دي لسه مقفولة', `خلّص ${WORLDS[i - 1].name} الأول، وبعدها تتفتحلك ${w.name}.`)
+      return
+    }
+    router.push(`/games/${w.id}` as never)
+  }
 
   return (
     <View style={s.screen}>
@@ -99,38 +127,58 @@ export default function GamesMapScreen() {
         style={[s.topShade, { height: insets.top + 130 }]}
       />
 
+      {/* The roads and their stones: gold for a stage passed, cream for one ahead. */}
       <Svg width={SW} height={SH} style={StyleSheet.absoluteFill} pointerEvents="none">
-        {legs.map((l, i) => (
+        {roads.map((road, i) => (
           <React.Fragment key={i}>
-            <Path d={l.d} stroke={GOLD} strokeOpacity={0.35} strokeWidth={10} fill="none" strokeLinecap="round" />
-            <Path d={l.d} stroke="#FFF1C4" strokeWidth={3} fill="none" strokeLinecap="round" />
-            <Circle cx={l.from.x} cy={l.from.y} r={4} fill="#FFF1C4" />
-            <Circle cx={l.to.x} cy={l.to.y} r={4} fill="#FFF1C4" />
+            <Path d={road.d} stroke={GOLD} strokeOpacity={0.3} strokeWidth={8} fill="none" strokeLinecap="round" />
+            <Path d={road.d} stroke="#FFF1C4" strokeOpacity={0.7} strokeWidth={1.5} fill="none" strokeLinecap="round" />
+            {road.stones.map((st, k) => (
+              <Circle
+                key={k}
+                cx={st.x} cy={st.y} r={6}
+                fill={st.done ? GOLD : 'rgba(251,243,220,0.85)'}
+                stroke={st.done ? '#FFF1C4' : 'rgba(154,117,38,0.8)'}
+                strokeWidth={st.done ? 2 : 1.2}
+              />
+            ))}
           </React.Fragment>
         ))}
       </Svg>
 
+      {/* The journey's end. */}
+      <View style={[s.trophy, { width: TROPHY * 2, height: TROPHY * 2, borderRadius: TROPHY, start: SW - end.x - TROPHY, top: end.y - TROPHY, borderColor: allDone ? '#FFF1C4' : GOLD, backgroundColor: allDone ? GOLD : 'rgba(42,33,22,0.55)' }]}>
+        <Icon name="trophy" size={24} color={allDone ? INK : GOLD} />
+      </View>
+
       {WORLDS.map((w, i) => {
         const p = worldProgress(stars, w.id)
-        // Three stars for the world as a whole: a third of its stars lights each one.
-        const lit = p.max ? Math.round((p.earned / p.max) * 3) : 0
+        const unlocked = worldOpen(stars, w.id)
         return (
           <View
             key={w.id}
             style={[s.medal, { width: D, height: D, borderRadius: D / 2, start: SW - pts[i].x - D / 2, top: pts[i].y - D / 2 }]}
           >
-            <PressableScale onPress={() => router.push(`/games/${w.id}` as never)} haptic="Light" scaleTo={0.93} accessibilityLabel={w.name}>
+            <PressableScale onPress={() => open(i)} haptic="Light" scaleTo={0.93} accessibilityLabel={`${w.name}${unlocked ? '' : '، مقفولة'}`}>
               <View style={[s.ring, { width: D, height: D, borderRadius: D / 2, borderColor: p.done ? '#FFF1C4' : GOLD }]}>
-                {/* A clear window: the island itself shows through. */}
-                <View style={s.face} />
+                {/* A clear window onto the island; a lock over it while the world is closed. */}
+                <View style={[s.face, !unlocked && s.faceLocked]}>
+                  {!unlocked ? (
+                    <View style={s.lock}>
+                      <Icon name="lock" size={Math.round(D * 0.18)} color={INK} />
+                    </View>
+                  ) : p.done ? (
+                    <View style={s.lock}>
+                      <Icon name="check" size={Math.round(D * 0.18)} color={INK} />
+                    </View>
+                  ) : null}
+                </View>
                 <View style={s.band}>
                   <Text style={[s.name, { fontSize: Math.max(11, Math.round(D * 0.14)) }]} numberOfLines={1} adjustsFontSizeToFit>
                     {w.name}
                   </Text>
-                  <Text style={[s.stars, { fontSize: Math.max(9, Math.round(D * 0.11)) }]}>
-                    {[0, 1, 2].map((k) => (
-                      <Text key={k} style={{ color: k < lit ? GOLD_DEEP : 'rgba(42,33,22,0.28)' }}>★</Text>
-                    ))}
+                  <Text style={[s.count, { fontSize: Math.max(9, Math.round(D * 0.105)) }]}>
+                    {p.done ? 'تمّت' : `${toArabicNum(p.passed)} من ${toArabicNum(p.total)}`}
                   </Text>
                 </View>
               </View>
@@ -149,8 +197,7 @@ export default function GamesMapScreen() {
           </PressableScale>
           <View style={s.flex} />
           <View style={s.chip}>
-            <Icon name="trophy" size={14} color={GOLD} />
-            <Text style={s.chipTxt}>{toArabicNum(totalStars)}/{toArabicNum(maxStars)}</Text>
+            <Text style={s.chipTxt}>{toArabicNum(passedAll)} من {toArabicNum(totalAll)} مرحلة</Text>
           </View>
         </View>
         <Text style={s.title}>رحلة في عالم المعرفة</Text>
@@ -175,7 +222,7 @@ const s = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.35)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)',
   },
   chip: {
-    flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 34, borderRadius: 17,
+    paddingHorizontal: 12, height: 34, borderRadius: 17, justifyContent: 'center',
     backgroundColor: 'rgba(0,0,0,0.35)', borderWidth: 1, borderColor: 'rgba(232,196,110,0.6)',
   },
   chipTxt: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 13, color: GOLD },
@@ -183,11 +230,17 @@ const s = StyleSheet.create({
     fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 24, color: '#FFFFFF', textAlign: 'left',
     textShadowColor: 'rgba(0,0,0,0.7)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6,
   },
+  trophy: { position: 'absolute', alignItems: 'center', justifyContent: 'center', borderWidth: 2.5 },
   // No shadow: under a clear window Android draws it as a grey smudge.
   medal: { position: 'absolute' },
   ring: { borderWidth: 3, overflow: 'hidden', backgroundColor: 'transparent' },
-  face: { flex: 1.1 },
+  face: { flex: 1.1, alignItems: 'center', justifyContent: 'center' },
+  faceLocked: { backgroundColor: 'rgba(20,14,8,0.5)' },
+  lock: {
+    width: '34%', aspectRatio: 1, borderRadius: 999, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(232,196,110,0.85)',
+  },
   band: { flex: 1, backgroundColor: CREAM, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, borderTopWidth: 1, borderTopColor: GOLD },
   name: { fontFamily: 'IBMPlexSansArabic-SemiBold', color: INK, textAlign: 'center' },
-  stars: { letterSpacing: 1, marginTop: -2 },
+  count: { fontFamily: 'IBMPlexSansArabic-SemiBold', color: '#8A6A1E', marginTop: -2 },
 })

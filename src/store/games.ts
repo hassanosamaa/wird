@@ -37,8 +37,19 @@ export const useGames = create<GamesState>()(
   ),
 )
 
-/** A stage opens once the one before it is passed; the first is always open. */
+/**
+ * A world opens once the one before it is finished: القرآن, then الأنبياء,
+ * then السيرة, الحديث and العبادات. The first is always open.
+ */
+export function worldOpen(stars: Record<string, number>, worldId: WorldId): boolean {
+  const i = WORLDS.findIndex((w) => w.id === worldId)
+  if (i <= 0) return true
+  return worldProgress(stars, WORLDS[i - 1].id).done
+}
+
+/** A stage opens once the one before it is passed, in a world that is open; the first is open with its world. */
 export function isOpen(stars: Record<string, number>, worldId: WorldId, index: number): boolean {
+  if (!worldOpen(stars, worldId)) return false
   if (index === 0) return true
   const world = WORLDS.find((w) => w.id === worldId)
   const prev = world?.stages[index - 1]

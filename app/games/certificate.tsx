@@ -79,8 +79,7 @@ export default function CertificateScreen() {
                 <Text style={s.name}>{name.trim() || '..........'}</Text>
                 <Text style={s.line}>قد أتمّ بنجاح جميع مراحل</Text>
                 <Text style={s.world}>{world.name}</Text>
-                <Text style={s.stars}>{'★'.repeat(Math.round((p.earned / p.max) * 5))}{'☆'.repeat(5 - Math.round((p.earned / p.max) * 5))}</Text>
-                <Text style={s.meta}>{toArabicNum(p.earned)} نجمة من {toArabicNum(p.max)} · {dateText}</Text>
+                <Text style={s.meta}>{toArabicNum(p.total)} مراحل · {dateText}</Text>
                 <Text style={s.dua}>«من سلك طريقًا يلتمس فيه علمًا سهّل الله له به طريقًا إلى الجنة»</Text>
                 <Text style={s.duaRef}>رواه مسلم</Text>
                 <Text style={s.brand}>تطبيق ورد</Text>

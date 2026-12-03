@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react'
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { G as EMBER, GameButton as EmberButton, GameCard as EmberCard, GameChip as EmberChip, GameScreen as EmberScreen, gameSheet as emberSheet } from '@/components/games/GameTheme'
-import { grade, stageOf, type Outcome, type Round } from '@/games/worlds'
+import { WORLDS, grade, stageOf, type Outcome, type Round } from '@/games/worlds'
 import { useGames, worldProgress } from '@/store/games'
 import { Scramble } from '@/components/games/Scramble'
 import { WordSearch } from '@/components/games/WordSearch'
@@ -52,6 +52,7 @@ export default function PlayScreen() {
   if (!found || !round) return <EmberScreen>{null}</EmberScreen>
   const { world, stage, index } = found
   const nextStage = world.stages[index + 1]
+  const nextWorld = WORLDS[WORLDS.findIndex((w) => w.id === world.id) + 1]
 
   const done = (outcome: Outcome) => {
     const g = grade(stage.kind, outcome)
@@ -77,11 +78,12 @@ export default function PlayScreen() {
 
           {result ? (
             <EmberCard style={s.result}>
-              <Text style={[s.big, { color: EMBER.gold }]}>
-                {result.passed ? '★'.repeat(result.stars) + '☆'.repeat(3 - result.stars) : '☆☆☆'}
-              </Text>
+              {/* Passed: a gold seal. Not yet: an empty ring to fill next time. */}
+              <View style={[s.seal, result.passed ? s.sealOn : s.sealOff]}>
+                {result.passed ? <Text style={s.sealTick}>✓</Text> : null}
+              </View>
               <Text style={[s.verdict, { color: EMBER.text }]}>
-                {result.finishedWorld ? `خلّصت ${world.name}!` : result.passed ? 'أحسنت!' : 'قربت، حاول تاني'}
+                {result.finishedWorld ? `خلّصت ${world.name}!${nextWorld ? ` واتفتحت ${nextWorld.name}` : ""}` : result.passed ? 'أحسنت!' : 'قربت، حاول تاني'}
               </Text>
               <Text style={[s.detail, { color: EMBER.muted }]}>
                 {stage.kind === 'quiz' || stage.kind === 'fillblank'
@@ -123,7 +125,10 @@ const s = emberSheet(() => StyleSheet.create({
   title: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 24, textAlign: 'left' },
   how: { fontFamily: 'IBMPlexSansArabic-Regular', fontSize: 14, textAlign: 'left', marginTop: -8 },
   result: { padding: 22, alignItems: 'center', gap: 8 },
-  big: { fontSize: 42, letterSpacing: 4 },
+  seal: { width: 76, height: 76, borderRadius: 38, alignItems: 'center', justifyContent: 'center', borderWidth: 3 },
+  sealOn: { backgroundColor: '#E8C46E', borderColor: '#B8892B' },
+  sealOff: { backgroundColor: 'transparent', borderColor: 'rgba(154,117,38,0.5)', borderStyle: 'dashed' },
+  sealTick: { fontSize: 40, color: '#1F2A1B', fontWeight: '800', marginTop: -2 },
   verdict: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 22, textAlign: 'center' },
   detail: { fontFamily: 'IBMPlexSansArabic-Regular', fontSize: 14, textAlign: 'center' },
   btns: { alignSelf: 'stretch', gap: 10, marginTop: 10 },

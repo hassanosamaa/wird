@@ -8,7 +8,7 @@ import Svg, { Path } from 'react-native-svg'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { worldOf, type GameKind } from '@/games/worlds'
-import { isOpen, useGames, worldProgress } from '@/store/games'
+import { isOpen, useGames, worldOpen, worldProgress } from '@/store/games'
 import { toArabicNum } from '@/components/games/GameKit'
 
 const SCENE = require('../../assets/games/islands.jpg')
@@ -59,6 +59,20 @@ export default function WorldScreen() {
   const world = worldOf(id ?? '')
   const stars = useGames((s) => s.stars)
   if (!world) return <View style={s.screen} />
+  // Reached before the world before it is finished (an old link): back to the map.
+  if (!worldOpen(stars, world.id)) {
+    return (
+      <View style={[s.screen, s.closed]}>
+        <Icon name="lock" size={36} color={GOLD} />
+        <Text style={s.closedTxt}>{world.name} بتتفتح لما تخلّص الجزيرة اللي قبلها</Text>
+        <PressableScale onPress={() => router.back()} haptic="Light" scaleTo={0.95}>
+          <View style={s.cert}>
+            <Text style={s.certTxt}>ارجع للخريطة</Text>
+          </View>
+        </PressableScale>
+      </View>
+    )
+  }
 
   const p = worldProgress(stars, world.id)
   const CW = Math.min(300, SW * 0.72)
@@ -98,8 +112,7 @@ export default function WorldScreen() {
 
         {world.stages.map((stage, i) => {
           const open = isOpen(stars, world.id, i)
-          const got = stars[stage.id]
-          const passed = got != null
+          const passed = stars[stage.id] != null
           const current = open && !passed
           const art = world.id === 'quran' ? ART[i] : i === world.stages.length - 1 ? ART[7] : ART_BY_KIND[stage.kind]
           return (
@@ -123,7 +136,7 @@ export default function WorldScreen() {
                   <View style={s.flex}>
                     <Text style={s.stageTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{stage.title}</Text>
                     <Text style={s.stageKind} numberOfLines={1}>
-                      {passed ? `${'★'.repeat(got)}${'☆'.repeat(3 - got)}` : KIND_LABEL[stage.kind]}
+                      {passed ? 'تمّت ✓' : KIND_LABEL[stage.kind]}
                     </Text>
                   </View>
                   <Image source={art} style={s.art} resizeMode="contain" />
@@ -159,7 +172,7 @@ export default function WorldScreen() {
           </Text>
         </View>
         <View style={s.chip}>
-          <Text style={s.chipTxt}>★ {toArabicNum(p.earned)}/{toArabicNum(p.max)}</Text>
+          <Text style={s.chipTxt}>{toArabicNum(p.passed)}/{toArabicNum(p.total)}</Text>
         </View>
       </View>
     </View>
@@ -169,6 +182,8 @@ export default function WorldScreen() {
 /** Over a photograph, in either theme: fixed paper, ink and gold. */
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#0E0B08' },
+  closed: { alignItems: 'center', justifyContent: 'center', gap: 18, padding: 32 },
+  closedTxt: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 17, color: CREAM, textAlign: 'center', lineHeight: 28 },
   flex: { flex: 1, gap: 1 },
   slot: { position: 'absolute' },
   card: {
