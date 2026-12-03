@@ -631,7 +631,9 @@ async function iqamaFile(): Promise<string | null> {
  */
 async function bookNativeIqama(today: PrayerTimings, place: Place): Promise<void> {
   if (!AdhanAlarm) return
-  const file = await iqamaFile()
+  // From build 23 the iqama is in the app like the adhan, played by name;
+  // the builds before it play it from a file kept in the app's documents.
+  const file = nativeBuildAtLeast(IQAMA_BUNDLED_FROM) ? 'iqama' : await iqamaFile()
   if (!file) return
   const ahead = await timingsAhead(place, AHEAD_DAYS)
   const vol = useReminders.getState().volume
@@ -825,6 +827,19 @@ export type PreviewKind = ReminderKind | 'morning' | 'ayah'
  * versionCode 16; an older APK would take the «@…» as part of the path, fail
  * to open it, and stay silent. Unknown means no.
  */
+/** The first build that carries iqama.mp3 among its own sounds. */
+const IQAMA_BUNDLED_FROM = 23
+
+function nativeBuildAtLeast(n: number): boolean {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const app = require('expo-application') as { nativeBuildVersion?: string | null }
+    return Number(app.nativeBuildVersion ?? 0) >= n
+  } catch {
+    return false
+  }
+}
+
 export function nativeAlarmFiles(): boolean {
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
