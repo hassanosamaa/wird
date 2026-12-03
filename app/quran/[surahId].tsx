@@ -1694,6 +1694,17 @@ function QuranReaderContent() {
                 {surahName}: الآيات {toArabicNum(focus.from)}–{toArabicNum(focus.to)} · الباقي مظلّل
               </Text>
             </View>
+            {/* Straight to the listening sheet, already set to this section. */}
+            <PressableScale
+              onPress={() => setSurahListenOpen(true)}
+              haptic="Light"
+              scaleTo={0.9}
+              accessibilityLabel="اسمع المقطع"
+            >
+              <View style={[s.wirdToastMark, { backgroundColor: alpha(colors.primary, 0.14), borderRadius: radius.md }]}>
+                <Icon name="headphones" size={16} color={colors.primary} />
+              </View>
+            </PressableScale>
             <PressableScale onPress={() => setFocus(null)} haptic="Light" scaleTo={0.9}>
               <View style={[s.wirdToastMark, { backgroundColor: alpha(colors.primary, 0.14), borderRadius: radius.md }]}>
                 <Text style={[s.wirdToastMarkTxt, { color: colors.primary }]}>إظهار الكل</Text>
@@ -1967,6 +1978,7 @@ function QuranReaderContent() {
         surahName={surahName}
         hereAyah={ayahs[Math.min(visibleIdx, Math.max(0, ayahs.length - 1))]?.numberInSurah ?? 1}
         ayahCount={ayahs.length}
+        section={focus}
         ayahTimes={Math.max(1, repeatAyahCount)}
         surahTimes={repeatSurahCount}
         onStart={({ from, to, ayahTimes, surahTimes }) => {

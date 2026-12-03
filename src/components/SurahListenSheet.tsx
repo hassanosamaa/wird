@@ -23,6 +23,11 @@ interface Props {
   hereAyah: number
   /** How many ayat the surah has — the default end of the range. */
   ayahCount: number
+  /**
+   * The section opened from the memorization map, when there is one: the
+   * range starts on it, so the reader does not set it by hand every time.
+   */
+  section?: { from: number; to: number } | null
   ayahTimes: number
   surahTimes: number
   onStart: (opts: { from: number; to: number; ayahTimes: number; surahTimes: number }) => void
@@ -31,7 +36,7 @@ interface Props {
 
 /** Asks how the whole surah should be heard: from where, and how many times over. */
 export function SurahListenSheet({
-  visible, surahName, hereAyah, ayahCount, ayahTimes, surahTimes, onStart, onClose,
+  visible, surahName, hereAyah, ayahCount, section, ayahTimes, surahTimes, onStart, onClose,
 }: Props) {
   const { colors, radius, shadows, typography } = useTokens()
   const voiceName = voiceOf(useAyahAudio((st) => st.voice)).name
@@ -42,14 +47,16 @@ export function SurahListenSheet({
   const [from, setFrom] = useState(1)
   const [to, setTo] = useState(last)
 
-  // Left alone, the range is the whole surah.
+  // The section in focus, where the reader came from one; else the whole surah.
+  const secFrom = section ? Math.max(1, Math.min(last, section.from)) : 0
+  const secTo = section ? Math.max(secFrom, Math.min(last, section.to)) : 0
   useEffect(() => {
     if (!visible) return
     setPerAyah(Math.max(1, ayahTimes))
     setRounds(Math.max(1, surahTimes))
-    setFrom(1)
-    setTo(last)
-  }, [visible, ayahTimes, surahTimes, last])
+    setFrom(secFrom || 1)
+    setTo(secTo || last)
+  }, [visible, ayahTimes, surahTimes, last, secFrom, secTo])
 
   const setFromSafe = (n: number) => {
     const v = Math.max(1, Math.min(last, n))
@@ -92,7 +99,7 @@ export function SurahListenSheet({
           />
             <View style={s.headText}>
               <Text style={[s.title, { color: colors.textPrimary, fontSize: typography.subtitle }]}>
-                اسمع السورة كلها
+                {section ? 'اسمع المقطع' : 'اسمع السورة كلها'}
               </Text>
               <Text style={[s.sub, { color: colors.textSecondary }]}>
                 {surahName} · {voiceName}، آية آية
@@ -125,6 +132,13 @@ export function SurahListenSheet({
             <Step sign="+" onPress={() => setToSafe(to + 1)} disabled={to >= last} />
           </View>
           <View style={s.choices}>
+            {secFrom ? (
+              <Choice
+                label={`المقطع ${toArabicNum(secFrom)}–${toArabicNum(secTo)}`}
+                active={from === secFrom && to === secTo}
+                onPress={() => { setFrom(secFrom); setTo(secTo) }}
+              />
+            ) : null}
             <Choice label="السورة كلها" active={whole} onPress={() => { setFrom(1); setTo(last) }} />
             {hereAyah > 1 ? (
               <Choice
