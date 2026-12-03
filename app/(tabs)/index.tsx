@@ -283,7 +283,7 @@ function HomeContent() {
               trailing={
                 <View style={s.heroBtns}>
                   {/* The knowledge journey: the five islands and the question ladder. */}
-                  <RoundBtn icon="games" onPress={() => router.push('/games' as never)} />
+                  <GamesBtn onPress={() => router.push('/games' as never)} />
                   <RoundBtn icon="settings" onPress={openSettingsDrawer} />
                 </View>
               }
@@ -333,6 +333,61 @@ function Heading({
 }
 
 /** One of the small round controls beside the greeting. */
+/**
+ * The way into the games: gold, and every few seconds it wiggles and a gold
+ * ring breathes out from it, so the eye finds it without it ever shouting.
+ */
+function GamesBtn({ onPress }: { onPress: () => void }) {
+  const { colors, shadows } = useTokens()
+  const wiggle = useRef(new Animated.Value(0)).current
+  const ring = useRef(new Animated.Value(0)).current
+
+  useEffect(() => {
+    const shake = (to: number) => Animated.timing(wiggle, { toValue: to, duration: 90, useNativeDriver: true })
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.parallel([
+          Animated.sequence([shake(1), shake(-1), shake(1), shake(-1), shake(0)]),
+          Animated.sequence([
+            Animated.timing(ring, { toValue: 1, duration: 900, useNativeDriver: true }),
+            Animated.timing(ring, { toValue: 0, duration: 0, useNativeDriver: true }),
+          ]),
+        ]),
+        Animated.delay(2600),
+      ]),
+    )
+    loop.start()
+    return () => loop.stop()
+  }, [wiggle, ring])
+
+  const rotate = wiggle.interpolate({ inputRange: [-1, 1], outputRange: ['-14deg', '14deg'] })
+  const scale = wiggle.interpolate({ inputRange: [-1, 0, 1], outputRange: [1.12, 1, 1.12] })
+
+  return (
+    <PressableScale onPress={onPress} haptic="Light" scaleTo={0.9} accessibilityLabel="الألعاب">
+      <View>
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            s.circleBtn,
+            s.gamesRing,
+            {
+              borderColor: EMBER.gold,
+              opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [0.8, 0] }),
+              transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [1, 1.6] }) }],
+            },
+          ]}
+        />
+        <View style={[s.circleBtn, { backgroundColor: colors.surface, borderColor: alpha(EMBER.gold, 0.7), ...shadows.sm }]}>
+          <Animated.View style={{ transform: [{ rotate }, { scale }] }}>
+            <Icon name="games" size={21} color={EMBER.gold} />
+          </Animated.View>
+        </View>
+      </View>
+    </PressableScale>
+  )
+}
+
 function RoundBtn({ icon, onPress }: { icon: IconName; onPress: () => void }) {
   const { colors, shadows } = useTokens()
   return (
@@ -397,6 +452,7 @@ const s = StyleSheet.create({
   // The beads and the quiz, a matching pair: small dark glass discs with an
   // gold edge, the way both pages look once opened.
   heroBtns: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  gamesRing: { position: 'absolute', top: 0, start: 0, backgroundColor: 'transparent', borderWidth: 2 },
   miniBtn: {
     width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center',
     backgroundColor: 'rgba(20,14,10,0.55)', borderWidth: 1, borderColor: alpha(EMBER.gold, 0.55),
