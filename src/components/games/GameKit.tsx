@@ -1,0 +1,108 @@
+import React from 'react'
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native'
+import * as Haptics from 'expo-haptics'
+import { PressableScale } from '@/components/PressableScale'
+import { Icon } from '@/components/Icons'
+import { EMBER, emberSheet } from '@/components/EmberTheme'
+import { alpha } from '@/theme/tokens'
+
+/** What a game reports when it is over. */
+export type { Outcome } from '@/games/worlds'
+
+export type Mark = 'idle' | 'good' | 'bad' | 'dim' | 'picked'
+
+/** A tap that was right, or wrong: felt as well as seen. */
+export function buzz(ok: boolean) {
+  Haptics.notificationAsync(ok ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error).catch(() => {})
+}
+
+/** A choice: one of the answers, a card to order, a side of a pair. */
+export function Choice({
+  label, onPress, mark = 'idle', sub, disabled, style,
+}: {
+  label: string
+  onPress?: () => void
+  mark?: Mark
+  sub?: string
+  disabled?: boolean
+  style?: StyleProp<ViewStyle>
+}) {
+  const good = mark === 'good'
+  const bad = mark === 'bad'
+  const picked = mark === 'picked'
+  return (
+    <PressableScale onPress={onPress ?? (() => {})} disabled={disabled || !onPress} haptic="Light" scaleTo={0.97} style={style}>
+      <View
+        style={[
+          s.choice,
+          {
+            backgroundColor: good ? alpha(EMBER.good, 0.14) : bad ? alpha(EMBER.bad, 0.14) : picked ? EMBER.goldSoft : EMBER.card,
+            borderColor: good ? EMBER.good : bad ? EMBER.bad : picked ? EMBER.gold : EMBER.border,
+            opacity: mark === 'dim' ? 0.45 : 1,
+          },
+        ]}
+      >
+        {sub ? <Text style={[s.choiceSub, { color: picked ? EMBER.gold : EMBER.muted }]}>{sub}</Text> : null}
+        <Text style={[s.choiceTxt, { color: EMBER.text }]}>{label}</Text>
+        {good ? <Icon name="check" size={15} color={EMBER.good} /> : bad ? <Icon name="x" size={15} color={EMBER.bad} /> : null}
+      </View>
+    </PressableScale>
+  )
+}
+
+/** One letter, to tap. */
+export function Tile({ letter, onPress, used, size = 48 }: { letter: string; onPress?: () => void; used?: boolean; size?: number }) {
+  return (
+    <PressableScale onPress={onPress ?? (() => {})} disabled={used || !onPress} haptic="Light" scaleTo={0.9}>
+      <View
+        style={[
+          s.tile,
+          { width: size, height: size, backgroundColor: used ? EMBER.wash : EMBER.card2, borderColor: used ? EMBER.wash : EMBER.border, opacity: used ? 0.35 : 1 },
+        ]}
+      >
+        <Text style={[s.tileTxt, { color: EMBER.text, fontSize: size * 0.48 }]}>{letter}</Text>
+      </View>
+    </PressableScale>
+  )
+}
+
+/** «٢ من ٥»: where the player is in a game made of several. */
+export function Steps({ at, of }: { at: number; of: number }) {
+  return (
+    <View style={s.steps}>
+      {Array.from({ length: of }, (_, i) => (
+        <View key={i} style={[s.step, { backgroundColor: i < at ? EMBER.gold : i === at ? EMBER.text : EMBER.wash2 }]} />
+      ))}
+    </View>
+  )
+}
+
+/** A short line under the board: what just happened, or what to do. */
+export function Note({ text, tone = 'muted' }: { text: string; tone?: 'muted' | 'good' | 'bad' }) {
+  const color = tone === 'good' ? EMBER.good : tone === 'bad' ? EMBER.bad : EMBER.muted
+  return <Text style={[s.note, { color }]}>{text}</Text>
+}
+
+export function toArabicNum(n: number | string): string {
+  return String(n).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
+}
+
+const s = emberSheet((E) => StyleSheet.create({
+  choice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 52,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  choiceSub: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 13, minWidth: 18, textAlign: 'center' },
+  choiceTxt: { flex: 1, fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 15, textAlign: 'left', lineHeight: 24 },
+  tile: { borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  tileTxt: { fontFamily: 'IBMPlexSansArabic-SemiBold' },
+  steps: { flexDirection: 'row', gap: 6, alignSelf: 'center' },
+  step: { width: 22, height: 5, borderRadius: 3 },
+  note: { fontFamily: 'IBMPlexSansArabic-Regular', fontSize: 13, textAlign: 'center', lineHeight: 22, color: E.muted },
+}))

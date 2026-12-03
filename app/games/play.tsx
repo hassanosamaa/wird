@@ -1,0 +1,116 @@
+import React, { useMemo, useState } from 'react'
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { useLocalSearchParams, useRouter } from 'expo-router'
+import { EMBER, EmberButton, EmberCard, EmberChip, EmberScreen, emberSheet } from '@/components/EmberTheme'
+import { grade, stageOf, type Outcome, type Round } from '@/games/worlds'
+import { useGames, worldProgress } from '@/store/games'
+import { Scramble } from '@/components/games/Scramble'
+import { WordSearch } from '@/components/games/WordSearch'
+import { FillBlank } from '@/components/games/FillBlank'
+import { Crossword } from '@/components/games/Crossword'
+import { OrderCards } from '@/components/games/OrderCards'
+import { MapPin } from '@/components/games/MapPin'
+import { MatchPairs } from '@/components/games/MatchPairs'
+import { Quiz } from '@/components/games/Quiz'
+import { toArabicNum } from '@/components/games/GameKit'
+
+function Game({ round, quran, onDone }: { round: Round; quran: boolean; onDone: (o: Outcome) => void }) {
+  switch (round.kind) {
+    case 'scramble': return <Scramble words={round.words} onDone={onDone} />
+    case 'wordsearch': return <WordSearch words={round.words} onDone={onDone} />
+    case 'fillblank': return <FillBlank items={round.items} quran={quran} onDone={onDone} />
+    case 'crossword': return <Crossword clues={round.clues} onDone={onDone} />
+    case 'order': return <OrderCards sets={round.sets} onDone={onDone} />
+    case 'map': return <MapPin places={round.places} stories={round.stories} onDone={onDone} />
+    case 'match': return <MatchPairs pairs={round.pairs} onDone={onDone} />
+    case 'quiz': return <Quiz items={round.items} onDone={onDone} />
+  }
+}
+
+/** One stage: the game, then its stars and the way on. */
+export default function PlayScreen() {
+  const router = useRouter()
+  const { stage: id } = useLocalSearchParams<{ stage: string }>()
+  const found = stageOf(id ?? '')
+  const record = useGames((s) => s.record)
+  const stars = useGames((s) => s.stars)
+
+  // A new round for each try: «العب تاني» deals fresh words and questions.
+  const [attempt, setAttempt] = useState(0)
+  const round = useMemo(() => found?.stage.build(), [found, attempt])
+  const [result, setResult] = useState<{ stars: number; passed: boolean; outcome: Outcome; finishedWorld: boolean } | null>(null)
+
+  if (!found || !round) return <EmberScreen>{null}</EmberScreen>
+  const { world, stage, index } = found
+  const nextStage = world.stages[index + 1]
+
+  const done = (outcome: Outcome) => {
+    const g = grade(stage.kind, outcome)
+    const before = worldProgress(stars, world.id).done
+    if (g.passed) record(stage.id, g.stars)
+    const after = worldProgress(useGames.getState().stars, world.id).done
+    setResult({ ...g, outcome, finishedWorld: !before && after })
+  }
+
+  const again = () => { setResult(null); setAttempt((a) => a + 1) }
+
+  return (
+    <EmberScreen right={<EmberChip label={`${world.name} · ${toArabicNum(index + 1)}`} tone="gold" />}>
+      <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <Text style={[s.title, { color: EMBER.text }]}>{stage.title}</Text>
+          <Text style={[s.how, { color: EMBER.muted }]}>{stage.how}</Text>
+
+          {result ? (
+            <EmberCard style={s.result}>
+              <Text style={[s.big, { color: EMBER.gold }]}>
+                {result.passed ? '★'.repeat(result.stars) + '☆'.repeat(3 - result.stars) : '☆☆☆'}
+              </Text>
+              <Text style={[s.verdict, { color: EMBER.text }]}>
+                {result.finishedWorld ? `خلّصت ${world.name}!` : result.passed ? 'أحسنت!' : 'قربت، حاول تاني'}
+              </Text>
+              <Text style={[s.detail, { color: EMBER.muted }]}>
+                {stage.kind === 'quiz' || stage.kind === 'fillblank'
+                  ? `${toArabicNum(result.outcome.correct)} من ${toArabicNum(result.outcome.total)} إجابات صحيحة${result.passed ? '' : ' · محتاج ٣ على الأقل'}`
+                  : result.outcome.mistakes === 0 ? 'من غير ولا غلطة' : `${toArabicNum(result.outcome.mistakes)} محاولات غلط`}
+              </Text>
+              <View style={s.btns}>
+                {result.finishedWorld ? (
+                  <EmberButton
+                    label="استلم الشهادة"
+                    icon="trophy"
+                    kind="gold"
+                    onPress={() => router.replace({ pathname: '/games/certificate', params: { world: world.id } } as never)}
+                  />
+                ) : result.passed && nextStage ? (
+                  <EmberButton
+                    label="المرحلة اللي بعدها"
+                    icon="arrowLeft"
+                    kind="white"
+                    onPress={() => router.replace({ pathname: '/games/play', params: { stage: nextStage.id } } as never)}
+                  />
+                ) : null}
+                <EmberButton label="العب تاني" icon="repeat" kind="dark" onPress={again} />
+                <EmberButton label="الجزيرة" icon="map" kind="dark" onPress={() => router.back()} />
+              </View>
+            </EmberCard>
+          ) : (
+            <Game key={attempt} round={round} quran={world.id === 'quran'} onDone={done} />
+          )}
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </EmberScreen>
+  )
+}
+
+const s = emberSheet(() => StyleSheet.create({
+  flex: { flex: 1 },
+  body: { paddingHorizontal: 16, paddingBottom: 56, gap: 14 },
+  title: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 24, textAlign: 'left' },
+  how: { fontFamily: 'IBMPlexSansArabic-Regular', fontSize: 14, textAlign: 'left', marginTop: -8 },
+  result: { padding: 22, alignItems: 'center', gap: 8 },
+  big: { fontSize: 42, letterSpacing: 4 },
+  verdict: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 22, textAlign: 'center' },
+  detail: { fontFamily: 'IBMPlexSansArabic-Regular', fontSize: 14, textAlign: 'center' },
+  btns: { alignSelf: 'stretch', gap: 10, marginTop: 10 },
+}))

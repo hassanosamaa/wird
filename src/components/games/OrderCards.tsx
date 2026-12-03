@@ -1,0 +1,76 @@
+import React, { useMemo, useState } from 'react'
+import { StyleSheet, Text, View } from 'react-native'
+import { EMBER, emberSheet } from '@/components/EmberTheme'
+import { shuffle, type Outcome } from '@/games/worlds'
+import type { OrderSet } from '@/games/content'
+import { Choice, Note, Steps, buzz, toArabicNum } from './GameKit'
+
+/**
+ * Cards to put in order — surahs as in the mushaf, the prophets by their
+ * time, the hijra step by step. Tapped one after another from the first:
+ * the right next card takes its number, a wrong one shakes off and counts a
+ * slip, so every set ends in its true order.
+ */
+export function OrderCards({ sets, onDone }: { sets: OrderSet[]; onDone: (o: Outcome) => void }) {
+  const [at, setAt] = useState(0)
+  const [placed, setPlaced] = useState(0)
+  const [wrong, setWrong] = useState<string | null>(null)
+  const [mistakes, setMistakes] = useState(0)
+
+  const set = sets[at]
+  const cards = useMemo(() => shuffle(set.items), [set])
+
+  const tap = (item: string) => {
+    const pos = set.items.indexOf(item)
+    if (pos < placed) return
+    if (pos === placed) {
+      buzz(true)
+      setWrong(null)
+      const now = placed + 1
+      setPlaced(now)
+      if (now === set.items.length) {
+        setTimeout(() => {
+          if (at + 1 >= sets.length) onDone({ mistakes, correct: sets.length, total: sets.length })
+          else { setAt(at + 1); setPlaced(0) }
+        }, 700)
+      }
+    } else {
+      buzz(false)
+      setWrong(item)
+      setMistakes((m) => m + 1)
+    }
+  }
+
+  return (
+    <View style={s.wrap}>
+      {sets.length > 1 ? <Steps at={at} of={sets.length} /> : null}
+      <Text style={[s.title, { color: EMBER.text }]}>{set.title}</Text>
+      <View style={s.list}>
+        {cards.map((item) => {
+          const pos = set.items.indexOf(item)
+          const done = pos < placed
+          return (
+            <Choice
+              key={item}
+              label={item}
+              sub={done ? toArabicNum(pos + 1) : '·'}
+              onPress={() => tap(item)}
+              disabled={done}
+              mark={done ? 'picked' : wrong === item ? 'bad' : 'idle'}
+            />
+          )
+        })}
+      </View>
+      <Note
+        text={placed === set.items.length ? `المصدر: ${set.source}` : wrong ? 'مش دي اللي عليها الدور' : `اختار رقم ${toArabicNum(placed + 1)}`}
+        tone={wrong && placed < set.items.length ? 'bad' : 'muted'}
+      />
+    </View>
+  )
+}
+
+const s = emberSheet(() => StyleSheet.create({
+  wrap: { gap: 14 },
+  title: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 18, textAlign: 'center' },
+  list: { gap: 10 },
+}))

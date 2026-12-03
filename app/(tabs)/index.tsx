@@ -172,11 +172,6 @@ export default function HomeScreen() {
               <Icon name="adhkarMorning" size={19} color={EMBER.gold} />
             </View>
           </PressableScale>
-          <PressableScale onPress={() => router.push('/trivia' as never)} haptic="Light" scaleTo={0.9} accessibilityLabel="المسابقة">
-            <View style={[s.miniBtn, !isDark && s.miniBtnLight]}>
-              <Icon name="trophy" size={18} color={EMBER.gold} />
-            </View>
-          </PressableScale>
         </>
       }
     />
@@ -272,7 +267,13 @@ export default function HomeScreen() {
               day={day ?? null}
               scrollY={scrollY}
               // The settings panel, the one that also slides in from the edge.
-              trailing={<RoundBtn icon="settings" onPress={openSettingsDrawer} />}
+              trailing={
+                <View style={s.heroBtns}>
+                  {/* The knowledge journey: the five islands and the question ladder. */}
+                  <RoundBtn icon="games" onPress={() => router.push('/games' as never)} />
+                  <RoundBtn icon="settings" onPress={openSettingsDrawer} />
+                </View>
+              }
             />
           </Stagger>
         </Animated.View>
@@ -382,6 +383,7 @@ const s = StyleSheet.create({
   headActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   // The beads and the quiz, a matching pair: small dark glass discs with an
   // gold edge, the way both pages look once opened.
+  heroBtns: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   miniBtn: {
     width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center',
     backgroundColor: 'rgba(20,14,10,0.55)', borderWidth: 1, borderColor: alpha(EMBER.gold, 0.55),
