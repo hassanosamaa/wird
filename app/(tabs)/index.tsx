@@ -5,6 +5,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { getPrayerDay } from '@/api'
 import { useApi } from '@/hooks/useApi'
 import { TIMED, minuteOf, useTimed } from '@/timed'
+import { dailyPlan, pageTitle, refreshDaily, todayKey, useDailyVideo } from '@/dailyVideo'
 import { useQuranStore } from '@/store/quran'
 import { usePrayerSettings } from '@/store/prayer'
 import { useDaily } from '@/store/daily'
@@ -120,6 +121,10 @@ function HomeContent() {
   )
 
   const timings = day?.timings ?? null
+  const dailyFile = useDailyVideo((st) => st.file)
+  const dailySeen = useDailyVideo((st) => st.seen)
+  const dailyToday = useMemo(() => dailyPlan(dailyFile).today, [dailyFile])
+  useEffect(() => { void refreshDaily() }, [])
   const timedOn = useTimed((st) => st.on)
   const timedAt = useTimed((st) => st.at)
   const timedLive = useMemo(() => {
@@ -193,6 +198,15 @@ function HomeContent() {
               <Icon name="beads" size={19} color={EMBER.gold} />
             </View>
           </PressableScale>
+          {/* «فيديو اليوم»: there once the file has a video, lit until today's is opened. */}
+          {dailyToday ? (
+            <PressableScale onPress={() => router.push('/daily-video' as never)} haptic="Light" scaleTo={0.9} accessibilityLabel={pageTitle(dailyToday)}>
+              <View style={[s.miniBtn, !isDark && s.miniBtnLight]}>
+                <Icon name="play" size={17} color={EMBER.gold} />
+                {dailySeen !== todayKey() ? <View style={s.liveDot} /> : null}
+              </View>
+            </PressableScale>
+          ) : null}
           {/* «أوقات الذكر»: lit while one of them is due. */}
           <PressableScale onPress={() => router.push('/timed' as never)} haptic="Light" scaleTo={0.9} accessibilityLabel="أوقات الذكر">
             <View style={[s.miniBtn, !isDark && s.miniBtnLight]}>
