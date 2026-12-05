@@ -188,7 +188,7 @@ function HomeContent() {
           </PressableScale>
           {/* «فيديو اليوم»: there once the file has a video, lit until today's is opened. */}
           {dailyToday ? (
-            <PressableScale onPress={() => router.push('/daily-video' as never)} haptic="Light" scaleTo={0.9} accessibilityLabel={pageTitle(dailyToday)}>
+            <PressableScale onPress={() => router.push('/daily-play' as never)} haptic="Light" scaleTo={0.9} accessibilityLabel={pageTitle(dailyToday)}>
               {/* Gold every new day until today's video is opened, then plain like the rest. */}
               {dailySeen !== todayKey() ? (
                 <View style={[s.miniBtn, s.miniBtnNew]}>
