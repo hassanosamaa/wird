@@ -189,10 +189,16 @@ function HomeContent() {
           {/* «فيديو اليوم»: there once the file has a video, lit until today's is opened. */}
           {dailyToday ? (
             <PressableScale onPress={() => router.push('/daily-video' as never)} haptic="Light" scaleTo={0.9} accessibilityLabel={pageTitle(dailyToday)}>
-              <View style={[s.miniBtn, !isDark && s.miniBtnLight]}>
-                <Icon name="play" size={17} color={EMBER.gold} />
-                {dailySeen !== todayKey() ? <View style={s.liveDot} /> : null}
-              </View>
+              {/* Gold every new day until today's video is opened, then plain like the rest. */}
+              {dailySeen !== todayKey() ? (
+                <View style={[s.miniBtn, s.miniBtnNew]}>
+                  <Icon name="play" size={17} color="#2A2116" />
+                </View>
+              ) : (
+                <View style={[s.miniBtn, !isDark && s.miniBtnLight]}>
+                  <Icon name="play" size={17} color={isDark ? 'rgba(255,255,255,0.75)' : colors.textSecondary} />
+                </View>
+              )}
             </PressableScale>
           ) : null}
         </>
@@ -470,6 +476,6 @@ const s = StyleSheet.create({
     backgroundColor: 'rgba(20,14,10,0.55)', borderWidth: 1, borderColor: alpha(EMBER.gold, 0.55),
   },
   // In light mode: smoked glass with a pale edge.
-  liveDot: { position: 'absolute', top: 6, end: 7, width: 9, height: 9, borderRadius: 5, backgroundColor: EMBER.gold, borderWidth: 1.5, borderColor: '#FFFFFF' },
+  miniBtnNew: { backgroundColor: EMBER.gold, borderColor: '#FFF1C4' },
   miniBtnLight: { backgroundColor: LIGHT_GLASS.frostStrong, borderColor: LIGHT_GLASS.frostEdge },
 })

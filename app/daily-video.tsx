@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react'
-import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import React, { useEffect, useRef, useState } from 'react'
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { useVideoPlayer, VideoView } from 'expo-video'
 import { Screen, ScreenHeader } from '@/components/ui'
 import { PressableScale } from '@/components/PressableScale'
@@ -23,6 +23,12 @@ export default function DailyVideoScreen() {
 
   useEffect(() => { markSeen(); void refreshDaily(true) }, [])
 
+  const view = useRef<VideoView>(null)
+  /** A tap on the picture fills the screen with it, playing. */
+  const full = () => {
+    player.play()
+    view.current?.enterFullscreen().catch(() => {})
+  }
   const player = useVideoPlayer(shown ? { uri: shown.item.video } : null, (p) => { p.loop = false })
   // A new video chosen: load it, and keep the recitation from sounding over it.
   useEffect(() => {
@@ -44,7 +50,9 @@ export default function DailyVideoScreen() {
           <>
             {shown.item.title ? <Text style={[s.title, { color: colors.textPrimary }]}>{shown.item.title}</Text> : null}
             <View style={[s.stage, { width: stageW, height: stageH, borderRadius: radius.lg }]}>
-              <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls fullscreenOptions={{ enable: true }} />
+              <VideoView ref={view} player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls fullscreenOptions={{ enable: true }} />
+              {/* Over the small picture: any tap opens it full screen, where the controls are. */}
+              <Pressable style={StyleSheet.absoluteFill} onPress={full} accessibilityLabel="شغّل الفيديو على الشاشة كلها" />
             </View>
             {shown.item.text ? <Text style={[s.text, { color: colors.textSecondary }]}>{shown.item.text}</Text> : null}
           </>
