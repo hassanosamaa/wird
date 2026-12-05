@@ -16,7 +16,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
  */
 
 /** Where the file lives. Empty: the feature stays hidden. */
-export const DAILY_URL = ''
+export const DAILY_URL = 'https://pub-7dd33f5131f74757a39160e5534d5fae.r2.dev/daily.json'
 
 export interface DailyItem {
   /** «معلومة», «نصيحة» or «قصة»: the page is called «{type} اليوم». */
