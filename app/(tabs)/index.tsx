@@ -4,7 +4,6 @@ import { Animated, StyleSheet, Text, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { getPrayerDay } from '@/api'
 import { useApi } from '@/hooks/useApi'
-import { TIMED, minuteOf, useTimed } from '@/timed'
 import { dailyPlan, pageTitle, refreshDaily, todayKey, useDailyVideo } from '@/dailyVideo'
 import { useQuranStore } from '@/store/quran'
 import { usePrayerSettings } from '@/store/prayer'
@@ -125,17 +124,6 @@ function HomeContent() {
   const dailySeen = useDailyVideo((st) => st.seen)
   const dailyToday = useMemo(() => dailyPlan(dailyFile).today, [dailyFile])
   useEffect(() => { void refreshDaily() }, [])
-  const timedOn = useTimed((st) => st.on)
-  const timedAt = useTimed((st) => st.at)
-  const timedLive = useMemo(() => {
-    const now = new Date()
-    const m = now.getHours() * 60 + now.getMinutes()
-    return TIMED.some((it) => {
-      if (timedOn[it.id] === false || it.ramadan || (it.days && !it.days.includes(now.getDay()))) return false
-      const at = minuteOf(it, timings, timedAt[it.id] ?? it.at)
-      return at != null && m >= at && m < at + it.lasts
-    })
-  }, [timings, timedOn, timedAt])
 
   /**
    * Where the mushaf opens.
@@ -207,13 +195,6 @@ function HomeContent() {
               </View>
             </PressableScale>
           ) : null}
-          {/* «أوقات الذكر»: lit while one of them is due. */}
-          <PressableScale onPress={() => router.push('/timed' as never)} haptic="Light" scaleTo={0.9} accessibilityLabel="أوقات الذكر">
-            <View style={[s.miniBtn, !isDark && s.miniBtnLight]}>
-              <Icon name="bell" size={19} color={EMBER.gold} />
-              {timedLive ? <View style={s.liveDot} /> : null}
-            </View>
-          </PressableScale>
         </>
       }
     />
