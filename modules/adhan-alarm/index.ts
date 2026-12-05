@@ -11,6 +11,13 @@ interface AdhanAlarmNative {
   hidePrayerBar?(): boolean
   /** Build 25 on: a picture straight to one WhatsApp chat. */
   sendToWhatsApp?(fileUrl: string, phone: string): boolean
+  /** Build 25 on: the beads floating over other apps. */
+  canFloat?(): boolean
+  openFloatSettings?(): boolean
+  /** `json`: `{ id, text, count, target, day }`. */
+  showTasbihBubble?(json: string): boolean
+  /** What the bubble counted, as `{ id, count, day }` JSON, and the bubble away; null when none was out. */
+  takeTasbihBubble?(): string | null
 }
 
 /**

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
+import { startTasbihBubble } from '@/tasbihBubble'
 import { AppState, I18nManager, StyleSheet, View } from 'react-native'
 import { Stack, router } from 'expo-router'
 import { DarkTheme, DefaultTheme, ThemeProvider as NavThemeProvider } from '@react-navigation/native'
@@ -91,7 +92,8 @@ function ThemedStack({ ready }: { ready: boolean }) {
     const taps = listenForTaps((route) => setTimeout(() => router.push(route as never), 600))
     void clearPastTimed()
     const app = AppState.addEventListener('change', (st) => { if (st === 'active') void clearPastTimed() })
-    return () => { off(); taps(); app.remove(); if (timer) clearTimeout(timer) }
+    const beads = startTasbihBubble()
+    return () => { off(); taps(); app.remove(); beads(); if (timer) clearTimeout(timer) }
   }, [])
 
   // A new city or a new way of reckoning moves every time: the adhan and the

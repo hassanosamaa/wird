@@ -14,7 +14,7 @@ const tasbihStorage = debouncedStorage()
 const EMPTY_COUNTS: Record<string, number> = {}
 
 /** Local calendar day, which is the day the counting belongs to. */
-function today(): string {
+export function today(): string {
   const d = new Date()
   const m = String(d.getMonth() + 1).padStart(2, '0')
   const day = String(d.getDate()).padStart(2, '0')
@@ -58,6 +58,10 @@ interface TasbihStore {
   counts: Record<string, number>
   /** Whether the phone taps back on every bead. */
   haptics: boolean
+  /** When a bead was last counted, epoch ms. */
+  touchedAt: number
+  /** The beads floating over other apps once the app is left mid-count: not asked yet, on, or off. */
+  float: 'ask' | 'on' | 'off'
 
   todayCounts: () => Record<string, number>
   countOf: (id: string) => number
@@ -65,6 +69,9 @@ interface TasbihStore {
   increment: (id: string) => number
   undo: (id: string) => void
   reset: (id: string) => void
+  /** Today's count set outright: what the floating beads counted. */
+  setCount: (id: string, n: number) => void
+  setFloat: (f: 'ask' | 'on' | 'off') => void
 
   setActive: (id: string) => void
   addDhikr: (text: string, target: number) => void
@@ -90,6 +97,8 @@ export const useTasbih = create<TasbihStore>()(
       day: today(),
       counts: {},
       haptics: true,
+      touchedAt: 0,
+      float: 'ask',
 
       todayCounts: () => (get().day === today() ? get().counts : EMPTY_COUNTS),
       countOf: (id) => (get().day === today() ? (get().counts[id] ?? 0) : 0),
@@ -97,7 +106,7 @@ export const useTasbih = create<TasbihStore>()(
       increment: (id) => {
         const fresh = get().day === today() ? get().counts : {}
         const next = (fresh[id] ?? 0) + 1
-        set({ day: today(), counts: { ...fresh, [id]: next } })
+        set({ day: today(), counts: { ...fresh, [id]: next }, touchedAt: Date.now() })
         return next
       },
 
@@ -115,6 +124,14 @@ export const useTasbih = create<TasbihStore>()(
           const fresh = s.day === today() ? s.counts : {}
           return { day: today(), counts: { ...fresh, [id]: 0 } }
         }),
+
+      setCount: (id, n) =>
+        set((s) => {
+          const fresh = s.day === today() ? s.counts : {}
+          return { day: today(), counts: { ...fresh, [id]: Math.max(0, n) }, touchedAt: Date.now() }
+        }),
+
+      setFloat: (float) => set({ float }),
 
       setActive: (activeId) => set({ activeId }),
 

@@ -13,6 +13,7 @@ import { TasbihStage, StageButton, StageCounts } from '@/components/TasbihStage'
 import { DhikrEditor } from '@/components/DhikrEditor'
 import { useTasbih } from '@/store/tasbih'
 import { useShallow } from 'zustand/react/shallow'
+import { askBubbleOnce, canBubble, turnBubbleOn } from '@/tasbihBubble'
 
 /** The counts a dhikr can be set to, here and on the quick beads. */
 const TARGETS = [33, 99, 1000]
@@ -70,6 +71,9 @@ export default function TasbihScreen() {
   const counts = todayCounts()
 
   const [editing, setEditing] = useState(false)
+  const float = useTasbih((s) => s.float)
+  // Put down mid-count: offered, once, the beads outside the app.
+  useEffect(() => () => askBubbleOnce(), [])
 
   const active = adhkar.find((d) => d.id === activeId) ?? adhkar[0]
   const count = active ? (counts[active.id] ?? 0) : 0
@@ -147,6 +151,15 @@ export default function TasbihScreen() {
                 active={haptics}
                 onPress={() => setHaptics(!haptics)}
               />
+              {/* The beads outside the app once it is left mid-count (build 25 on). */}
+              {canBubble() ? (
+                <StageButton
+                  icon="beads"
+                  label="بره التطبيق"
+                  active={float === 'on'}
+                  onPress={() => (float === 'on' ? useTasbih.getState().setFloat('off') : turnBubbleOn())}
+                />
+              ) : null}
               {/* The other adhkar — not from the wird, which opened this one. */}
               {fromWird ? null : (
                 <StageButton icon="beads" label="أذكارك" onPress={() => setListOpen(true)} />

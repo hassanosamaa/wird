@@ -1,7 +1,8 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { StyleSheet, Text, TextInput, View } from 'react-native'
 import * as Haptics from 'expo-haptics'
 import { useTasbih } from '@/store/tasbih'
+import { askBubbleOnce } from '@/tasbihBubble'
 import { EMBER, EmberCard, emberSheet } from '@/components/EmberTheme'
 import { Icon } from '@/components/Icons'
 import { CoverScrollPage } from '@/components/CoverPage'
@@ -40,6 +41,8 @@ export default function QuickTasbihScreen() {
   const [session, setSession] = useState(0)
 
   const active = adhkar.find((d) => d.id === activeId) ?? null
+  // Put down mid-count: offered, once, the beads outside the app.
+  useEffect(() => () => askBubbleOnce(), [])
   const goal = active?.target ?? 0
   const reached = goal > 0 && session >= goal
 
