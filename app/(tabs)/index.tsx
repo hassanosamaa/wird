@@ -4,6 +4,7 @@ import { Animated, StyleSheet, Text, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { getPrayerDay } from '@/api'
 import { useApi } from '@/hooks/useApi'
+import { TIMED, minuteOf, useTimed } from '@/timed'
 import { useQuranStore } from '@/store/quran'
 import { usePrayerSettings } from '@/store/prayer'
 import { useDaily } from '@/store/daily'
@@ -119,6 +120,17 @@ function HomeContent() {
   )
 
   const timings = day?.timings ?? null
+  const timedOn = useTimed((st) => st.on)
+  const timedAt = useTimed((st) => st.at)
+  const timedLive = useMemo(() => {
+    const now = new Date()
+    const m = now.getHours() * 60 + now.getMinutes()
+    return TIMED.some((it) => {
+      if (timedOn[it.id] === false || it.ramadan || (it.days && !it.days.includes(now.getDay()))) return false
+      const at = minuteOf(it, timings, timedAt[it.id] ?? it.at)
+      return at != null && m >= at && m < at + it.lasts
+    })
+  }, [timings, timedOn, timedAt])
 
   /**
    * Where the mushaf opens.
@@ -181,9 +193,11 @@ function HomeContent() {
               <Icon name="beads" size={19} color={EMBER.gold} />
             </View>
           </PressableScale>
-          <PressableScale onPress={() => router.push('/adhkar-duas' as never)} haptic="Light" scaleTo={0.9} accessibilityLabel="الأذكار والأدعية">
+          {/* «أوقات الذكر»: lit while one of them is due. */}
+          <PressableScale onPress={() => router.push('/timed' as never)} haptic="Light" scaleTo={0.9} accessibilityLabel="أوقات الذكر">
             <View style={[s.miniBtn, !isDark && s.miniBtnLight]}>
-              <Icon name="adhkarMorning" size={19} color={EMBER.gold} />
+              <Icon name="bell" size={19} color={EMBER.gold} />
+              {timedLive ? <View style={s.liveDot} /> : null}
             </View>
           </PressableScale>
         </>
@@ -461,5 +475,6 @@ const s = StyleSheet.create({
     backgroundColor: 'rgba(20,14,10,0.55)', borderWidth: 1, borderColor: alpha(EMBER.gold, 0.55),
   },
   // In light mode: smoked glass with a pale edge.
+  liveDot: { position: 'absolute', top: 6, end: 7, width: 9, height: 9, borderRadius: 5, backgroundColor: EMBER.gold, borderWidth: 1.5, borderColor: '#FFFFFF' },
   miniBtnLight: { backgroundColor: LIGHT_GLASS.frostStrong, borderColor: LIGHT_GLASS.frostEdge },
 })

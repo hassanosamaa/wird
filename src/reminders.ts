@@ -11,6 +11,7 @@ import { THEMED_AYAHS, AYAH_TOPICS, type AyahTopic, type ThemedAyah } from '@/da
 import { ensureAyah } from '@/services/ayahAudio'
 import { useAyahAudio } from '@/store/ayahAudio'
 import { PRAYERS } from '@/prayers'
+import { anyTimedOn, bookTimed, cancelTimed } from '@/timed'
 
 /** expo-notifications itself, once it has been found. */
 type NotificationsApi = NonNullable<ReturnType<typeof loadNotifications>>
@@ -265,7 +266,7 @@ async function bookAll(): Promise<boolean> {
   const anyOn =
     state.salawat.enabled || state.adhan.enabled ||
     state.qiyam.enabled || state.azkar.enabled ||
-    state.ayahEnabled || useMorningRecitation.getState().enabled
+    state.ayahEnabled || useMorningRecitation.getState().enabled || anyTimedOn()
 
   // Clearing ours and booking nothing is the whole job when all are off.
   await cancelAll()
@@ -276,6 +277,9 @@ async function bookAll(): Promise<boolean> {
 
   const allowed = await ensureNotificationPermission()
   if (!allowed) return false
+
+  // The adhkar and duas of their own hours. A failure here must not cost the rest.
+  await bookTimed().catch(() => {})
 
   const daily = async (
     kind: ReminderKind,
@@ -1048,6 +1052,7 @@ function bookNativeDhikr(times: { hour: number; minute: number }[]): void {
 /** Takes back everything this module booked, and nothing else. */
 export async function cancelAll(): Promise<void> {
   try { AdhanAlarm?.cancelAll() } catch { /* nothing booked */ }
+  await cancelTimed().catch(() => {})
 
   const Notifications = loadNotifications()
   if (!Notifications) return

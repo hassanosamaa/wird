@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { I18nManager, StyleSheet, View } from 'react-native'
-import { Stack } from 'expo-router'
+import { AppState, I18nManager, StyleSheet, View } from 'react-native'
+import { Stack, router } from 'expo-router'
 import { DarkTheme, DefaultTheme, ThemeProvider as NavThemeProvider } from '@react-navigation/native'
 import { StatusBar } from 'expo-status-bar'
 import * as SplashScreen from 'expo-splash-screen'
@@ -20,6 +20,7 @@ import { applyUIFont } from '@/theme/applyUIFont'
 import { syncReminders } from '@/reminders'
 import { usePrayerSettings } from '@/store/prayer'
 import { startPointsSync } from '@/store/points'
+import { clearPastTimed, listenForTaps, useTimed } from '@/timed'
 
 SplashScreen.preventAutoHideAsync()
 
@@ -77,6 +78,21 @@ function ThemedStack({ ready }: { ready: boolean }) {
 
   // The points ledger: written as the reader reads, beads, memorizes and plays.
   useEffect(() => startPointsSync(), [])
+
+  // «أوقات الذكر»: booked again when one is turned on or off or moved, a tap
+  // on one opens its place, and the ones whose time is over are taken down.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const off = useTimed.subscribe(() => {
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(() => void syncReminders(), 800)
+    })
+    // A beat first: opened from a notification, the navigator is not up yet.
+    const taps = listenForTaps((route) => setTimeout(() => router.push(route as never), 600))
+    void clearPastTimed()
+    const app = AppState.addEventListener('change', (st) => { if (st === 'active') void clearPastTimed() })
+    return () => { off(); taps(); app.remove(); if (timer) clearTimeout(timer) }
+  }, [])
 
   // A new city or a new way of reckoning moves every time: the adhan and the
   // next-prayer card in the shade are booked again from it.
