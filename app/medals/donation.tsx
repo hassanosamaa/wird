@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react'
-import { Linking, ScrollView, Share, StyleSheet, Text, View, type ViewInstance } from 'react-native'
+import { Linking, ScrollView, StyleSheet, Text, View, type ViewInstance } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
 import { captureRef } from 'react-native-view-shot'
 import { Screen, ScreenHeader } from '@/components/ui'
@@ -10,7 +10,11 @@ import { useAchievements, type Donation } from '@/store/achievements'
 import { categoryOf, fmt, toArabicNum } from '@/achievements/tracks'
 import { dateOf, pounds } from '@/achievements/format'
 import { DONATION_EMAIL, DONATION_WHATSAPP } from '@/achievements/config'
+import { showAlert } from '@/components/AppAlert'
 import { useTokens } from '@/theme/ThemeProvider'
+
+/** The WhatsApp number as an Egyptian reads it: 01213711660. */
+const WA_LOCAL = DONATION_WHATSAPP.replace(/^20/, '0')
 
 function loadSharing(): typeof import('expo-sharing') | null {
   try {
@@ -44,8 +48,8 @@ const GOLD = '#8A6A1E'
 
 /**
  * A donation's proof: the medals given up, how many and what they are worth,
- * under the number of the operation and the phone. Sent by WhatsApp or email,
- * or shared as a picture; sending it marks the donation as sent.
+ * under the number of the operation and the phone. Sent once, as a picture
+ * on WhatsApp or by email; after that it is only shown.
  */
 export default function DonationScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
@@ -57,27 +61,24 @@ export default function DonationScreen() {
 
   if (!d) return <Screen><ScreenHeader title="إثبات التبرّع" /></Screen>
 
-  const whatsapp = async () => {
-    const url = `https://wa.me/${DONATION_WHATSAPP}?text=${encodeURIComponent(summary(d))}`
-    try { await Linking.openURL(url); markSent(d.id, 'whatsapp') } catch {}
-  }
-
   const email = async () => {
+    if (d.sent) return
     const url = `mailto:${DONATION_EMAIL}?subject=${encodeURIComponent(`إثبات تبرّع ${d.id}`)}&body=${encodeURIComponent(summary(d))}`
     try { await Linking.openURL(url); markSent(d.id, 'email') } catch {}
   }
 
-  const sharePicture = async () => {
+  /** The picture of the proof, and nothing else, handed to WhatsApp. */
+  const sendPicture = async () => {
     if (busy || !card.current) return
     setBusy(true)
     try {
       const uri = await captureRef(card, { format: 'png', quality: 1 })
       const Sharing = loadSharing()
-      if (Sharing && (await Sharing.isAvailableAsync())) await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'صورة إثبات التبرّع' })
-      else await Share.share({ message: summary(d) })
-      markSent(d.id, 'share')
+      if (!Sharing || !(await Sharing.isAvailableAsync())) throw new Error('no sharing')
+      await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'ابعت صورة الإثبات على واتساب' })
+      markSent(d.id, 'whatsapp')
     } catch {
-      await Share.share({ message: summary(d) }).catch(() => {})
+      showAlert('مقدرناش نبعت الصورة', 'جرّب تاني بعد شوية.')
     } finally {
       setBusy(false)
     }
@@ -111,15 +112,19 @@ export default function DonationScreen() {
           <Line k="قيمة التبرّع" v={pounds(d.pounds)} strong />
         </View>
 
-        <Text style={[s.note, { color: colors.textSecondary }]}>
-          ابعت الإثبات عشان قيمة الأوسمة تتحوّل للتبرّع. على الواتساب بيتبعت الكلام، وتقدر تبعت الصورة كمان من «شارك الصورة».
-        </Text>
-        <Btn icon="share" label="ابعت على واتساب" primary onPress={whatsapp} />
-        <Btn icon="share" label="شارك صورة الإثبات" onPress={sharePicture} />
-        {DONATION_EMAIL ? <Btn icon="link" label="ابعت بالإيميل من غير رقمك" onPress={email} /> : null}
         {d.sent ? (
-          <Text style={[s.note, { color: colors.success, textAlign: 'center' }]}>اتبعت يوم {dateOf(d.sent.at)}</Text>
-        ) : null}
+          <Text style={[s.note, { color: colors.success, textAlign: 'center' }]}>
+            اتبعت يوم {dateOf(d.sent.at)} — ده للعرض بس.
+          </Text>
+        ) : (
+          <>
+            <Text style={[s.note, { color: colors.textSecondary }]}>
+              دوس «ابعت على واتساب»، اختار واتساب وابعت الصورة على رقم {toArabicNum(WA_LOCAL)}. الإثبات بيتبعت مرة واحدة بس.
+            </Text>
+            <Btn icon="share" label={busy ? 'لحظة…' : 'ابعت على واتساب'} primary onPress={sendPicture} />
+            {DONATION_EMAIL ? <Btn icon="link" label="ابعت بالإيميل من غير رقمك" onPress={email} /> : null}
+          </>
+        )}
       </ScrollView>
     </Screen>
   )
