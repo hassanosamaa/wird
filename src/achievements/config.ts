@@ -34,7 +34,7 @@ export const BEADS_DAY_CAP = 3000
 /** Where the proof of a donation is sent. */
 export const DONATION_WHATSAPP = '201213711660'
 /** The address for those who would rather not share their number. Empty hides the email button. */
-export const DONATION_EMAIL = ''
+export const DONATION_EMAIL = 'almsryh877@gmail.com'
 
 /** Game level medals: bronze, silver, gold. Small, because there are a hundred levels of them. */
 export const LEVEL_POINTS = [2, 3, 5] as const
