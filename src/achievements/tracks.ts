@@ -78,6 +78,8 @@ export interface Track {
   name: string
   /** One line on how it is won. */
   how: string
+  /** Why a medal of it was won, «{n}» standing for the step's number. */
+  did?: string
   unit: string
   measure: Measure
   steps: number[]
@@ -179,11 +181,13 @@ function daily(id: string, cat: CategoryId, name: string, task: string, paid: bo
     {
       id: `${id}-days`, cat, name, unit: 'يوم', measure: 'days', steps: total, endless: true, paid, glyph,
       how: `كل يوم تعلّم فيه «${task}» في وردك بيتحسب، حتى لو مش ورا بعض`,
+      did: `علّمت «${task}» في وردك {n} يوم`,
       value: (c) => c.days(`done:${id}:`),
     },
     {
       id: `${id}-run`, cat, name: `${name} المتصل`, unit: 'يوم ورا بعض', measure: 'run', steps: run, endless: true, paid, glyph,
       how: `علّم «${task}» في وردك أيام ورا بعض من غير ما تقطع`,
+      did: `علّمت «${task}» في وردك {n} يوم ورا بعض`,
       value: (c) => c.run(`done:${id}:`),
     },
   ]
@@ -365,3 +369,53 @@ export const TRACKS: Track[] = [
 ]
 
 export const trackById = (id: string) => TRACKS.find((t) => t.id === id)
+
+// ── why a medal was won ──────────────────────────────────────────────────
+
+const DID: Record<string, string> = {
+  'dhikr-istighfar': 'استغفرت {n} مرة',
+  'dhikr-subhan': 'قلت «سبحان الله» {n} مرة',
+  'dhikr-hamd': 'قلت «الحمد لله» {n} مرة',
+  'dhikr-akbar': 'قلت «الله أكبر» {n} مرة',
+  'dhikr-tahlil': 'قلت «لا إله إلا الله» {n} مرة',
+  'dhikr-hawqala': 'قلت «لا حول ولا قوة إلا بالله» {n} مرة',
+  'dhikr-salawat': 'صلّيت على النبي ﷺ {n} مرة',
+  'istighfar-run': 'استغفرت ١٠٠ مرة كل يوم، {n} يوم ورا بعض',
+  'istighfar-days': 'استغفرت ١٠٠ مرة في {n} يوم',
+  'beads-total': 'سبّحت {n} تسبيحة',
+  'beads-run': 'سبّحت كل يوم، {n} يوم ورا بعض',
+  'fajr-days': 'صلّيت الفجر {n} يوم',
+  'fajr-run': 'صلّيت الفجر {n} يوم ورا بعض',
+  'quran-pages': 'قريت {n} صفحة من المصحف',
+  'quran-juz': 'قريت {n} جزء من القرآن',
+  khatmah: 'ختمت القرآن {n} مرة',
+  'memorize-ayat': 'حفظت {n} آية',
+  'memorize-run': 'حفظت من خطتك {n} يوم ورا بعض',
+  tajweed: 'خلّصت {n} درس تجويد',
+  seerah: 'خلّصت {n} درس من السيرة',
+  'hadith-read': 'قريت {n} حديث',
+  names: 'اتعلّمت {n} اسم من أسماء الله الحسنى',
+  'books-done': 'خلّصت {n} كتاب',
+  'fasting-days': 'صمت {n} يوم',
+  'wird-days': 'كمّلت وردك كله {n} يوم',
+  'wird-run': 'كمّلت وردك كله {n} يوم ورا بعض',
+  levels: 'عدّيت {n} مستوى في طريق المئة',
+  points: 'جمعت {n} نقطة',
+}
+
+const WORLD_NAME: Record<string, string> = { quran: 'عالم القرآن', prophets: 'عالم الأنبياء', seerah: 'عالم السيرة', hadith: 'عالم الحديث', worship: 'عالم العبادات' }
+const LEVEL_WORD = ['الأول', 'التاني', 'التالت']
+
+/** «استغفرت ١٬٠٠٠ مرة»: what was done to win a track's medal at a step. */
+export function reasonOf(trackId: string, step: number): string {
+  const t = trackById(trackId)
+  if (!t) return ''
+  if (trackId.startsWith('level-')) return `خدت ${['البرونزي', 'الفضي', 'الذهبي'][step] ?? ''} في المستوى ${toArabicNum(trackId.slice(6))}`
+  if (trackId.startsWith('world-')) return `خلّصت ${WORLD_NAME[trackId.slice(6)] ?? ''} في المستوى ${LEVEL_WORD[step] ?? ''}`
+  if (trackId === 'journey') return `خلّصت العوالم الخمسة في المستوى ${LEVEL_WORD[step] ?? ''}`
+  const n = fmt(threshold(t, step) ?? 0)
+  const did = t.did ?? DID[trackId] ?? `وصلت لـ{n} ${t.unit}`
+  // «ختمت القرآن ١ مرة» reads better as «ختمت القرآن مرة».
+  return did.replace('{n}', n).replace(/ ١ مرة$/, ' مرة')
+}
+

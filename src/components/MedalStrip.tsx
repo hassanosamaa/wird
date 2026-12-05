@@ -6,7 +6,8 @@ import { Icon } from '@/components/Icons'
 import { Medal } from '@/components/Medal'
 import { TrackMedal } from '@/components/achievements/TrackMedal'
 import { useAchievements, totalsOf, type Award } from '@/store/achievements'
-import { categoryOf, fmt } from '@/achievements/tracks'
+import { fmt, reasonOf } from '@/achievements/tracks'
+import { worthOf } from '@/components/achievements/AwardCard'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 
@@ -77,9 +78,8 @@ function MedalPopover({
             <>
               <TrackMedal track={a.track} cat={a.cat} step={a.step} size={84} />
               <Text style={[s.name, { color: colors.textPrimary }]}>{a.name}</Text>
-              <Text style={[s.tier, { color: colors.primary }]}>
-                {categoryOf(a.cat).name} · {fmt(a.points)} نقطة
-              </Text>
+              <Text style={[s.how, { color: colors.textSecondary }]}>عشان {reasonOf(a.track, a.step)}</Text>
+              <Text style={[s.tier, { color: colors.primary }]}>{worthOf(a)}</Text>
             </>
           ) : (
             <>
@@ -100,10 +100,8 @@ function MedalPopover({
             <View style={[s.rank, { backgroundColor: alpha('#E8C46E', 0.14), borderColor: alpha('#E8C46E', 0.55), borderRadius: radius.lg }]}>
               <Icon name="trophy" size={18} color={colors.primary} />
               <View style={s.flex}>
-                <Text style={[s.rankLabel, { color: colors.textSecondary }]}>أوسمتي وإنجازاتي</Text>
-                <Text style={[s.rankName, { color: colors.textPrimary }]}>
-                  {fmt(medals)} وسام · {fmt(points)} نقطة
-                </Text>
+                <Text style={[s.rankName, { color: colors.textPrimary }]}>أوسمتي والتبرّع</Text>
+                <Text style={[s.rankLabel, { color: colors.textSecondary }]}>معاك {fmt(medals)} وسام</Text>
               </View>
               <Icon name="arrow" size={14} color={colors.textSecondary} />
             </View>

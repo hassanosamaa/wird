@@ -28,7 +28,7 @@ const GROUPS: { heading: string; items: MoreItem[] }[] = [
   {
     heading: 'العبادة',
     items: [
-      { label: 'أوسمتي وإنجازاتي', desc: 'أوسمتك ونقاطك والتبرّع بقيمتها', icon: 'trophy', route: '/medals' },
+      { label: 'أوسمتي', desc: 'أوسمتك والتبرّع بقيمتها', icon: 'trophy', route: '/medals' },
       { label: 'اعمل وردك', desc: 'اختار وردك اليومي من التطبيق أو من عندك', icon: 'check', route: '/wird/build' },
       { label: 'إحصاءاتك', desc: 'ما مضى من أيامك، شهرًا شهرًا', icon: 'school', route: '/stats' },
       { label: 'تأمّل', desc: 'آيةٌ لحالك، وذِكرٌ معها', icon: 'read', route: '/reflect' },

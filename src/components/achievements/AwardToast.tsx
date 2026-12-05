@@ -5,7 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { PressableScale } from '@/components/PressableScale'
 import { TrackMedal } from './TrackMedal'
 import { useAchievements, type Award } from '@/store/achievements'
-import { categoryOf, fmt } from '@/achievements/tracks'
+import { reasonOf } from '@/achievements/tracks'
+import { worthOf } from './AwardCard'
 import { useTokens } from '@/theme/ThemeProvider'
 
 /** How long each new medal stays on screen. */
@@ -48,18 +49,17 @@ export function AwardToast() {
   return (
     <Animated.View pointerEvents="box-none" style={[s.wrap, { top: insets.top + 8, transform: [{ translateY: y }] }]}>
       <PressableScale
-        onPress={() => { hide(shown.id); router.push({ pathname: '/medals/track', params: { id: shown.track } } as never) }}
+        onPress={() => { hide(shown.id); router.push('/medals' as never) }}
         haptic="Light"
         scaleTo={0.98}
       >
         <View style={[s.card, { backgroundColor: colors.surfaceSolid, borderColor: colors.primary, borderRadius: radius.xl, ...shadows.lg }]}>
           <TrackMedal track={shown.track} cat={shown.cat} step={shown.step} size={46} />
           <View style={s.flex}>
-            <Text style={[s.kicker, { color: colors.primary }]}>وسام جديد!</Text>
+            <Text style={[s.kicker, { color: colors.primary }]}>حصلت على وسام جديد!</Text>
             <Text style={[s.name, { color: colors.textPrimary }]} numberOfLines={2}>{shown.name}</Text>
-            <Text style={[s.meta, { color: colors.textSecondary }]}>
-              {categoryOf(shown.cat).name} · +{fmt(shown.points)} نقطة
-            </Text>
+            <Text style={[s.meta, { color: colors.textSecondary }]} numberOfLines={2}>عشان {reasonOf(shown.track, shown.step)}</Text>
+            <Text style={[s.meta, { color: colors.primary, fontWeight: '800' }]}>{worthOf(shown)}</Text>
           </View>
         </View>
       </PressableScale>
