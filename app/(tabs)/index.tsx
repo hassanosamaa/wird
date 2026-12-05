@@ -189,16 +189,7 @@ function HomeContent() {
           {/* «فيديو اليوم»: there once the file has a video, lit until today's is opened. */}
           {dailyToday ? (
             <PressableScale onPress={() => router.push('/daily-play' as never)} haptic="Light" scaleTo={0.9} accessibilityLabel={pageTitle(dailyToday)}>
-              {/* Gold every new day until today's video is opened, then plain like the rest. */}
-              {dailySeen !== todayKey() ? (
-                <View style={[s.miniBtn, s.miniBtnNew]}>
-                  <Icon name="play" size={17} color="#2A2116" />
-                </View>
-              ) : (
-                <View style={[s.miniBtn, !isDark && s.miniBtnLight]}>
-                  <Icon name="play" size={17} color={isDark ? 'rgba(255,255,255,0.75)' : colors.textSecondary} />
-                </View>
-              )}
+              <VideoBtn fresh={dailySeen !== todayKey()} />
             </PressableScale>
           ) : null}
         </>
@@ -406,6 +397,68 @@ function GamesBtn({ onPress }: { onPress: () => void }) {
   )
 }
 
+/**
+ * «فيديو اليوم»: gold and wiggling like the games button, its ring breathing
+ * out, every new day until today's video is opened; then grey and still.
+ */
+function VideoBtn({ fresh }: { fresh: boolean }) {
+  const wiggle = useRef(new Animated.Value(0)).current
+  const ring = useRef(new Animated.Value(0)).current
+
+  useEffect(() => {
+    if (!fresh) { wiggle.setValue(0); ring.setValue(0); return }
+    const shake = (to: number) => Animated.timing(wiggle, { toValue: to, duration: 90, useNativeDriver: true })
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.parallel([
+          Animated.sequence([shake(1), shake(-1), shake(1), shake(-1), shake(0)]),
+          Animated.sequence([
+            Animated.timing(ring, { toValue: 1, duration: 900, useNativeDriver: true }),
+            Animated.timing(ring, { toValue: 0, duration: 0, useNativeDriver: true }),
+          ]),
+        ]),
+        Animated.delay(2600),
+      ]),
+    )
+    loop.start()
+    return () => loop.stop()
+  }, [fresh, wiggle, ring])
+
+  if (!fresh) {
+    return (
+      <View style={[s.miniBtn, s.miniBtnSeen]}>
+        <Icon name="play" size={17} color={VIDEO_GREY} />
+      </View>
+    )
+  }
+  const rotate = wiggle.interpolate({ inputRange: [-1, 1], outputRange: ['-14deg', '14deg'] })
+  const scale = wiggle.interpolate({ inputRange: [-1, 0, 1], outputRange: [1.12, 1, 1.12] })
+  return (
+    <View>
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          s.miniBtn,
+          s.gamesRing,
+          {
+            borderColor: EMBER.gold,
+            opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [0.8, 0] }),
+            transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [1, 1.6] }) }],
+          },
+        ]}
+      />
+      <View style={[s.miniBtn, s.miniBtnNew]}>
+        <Animated.View style={{ transform: [{ rotate }, { scale }] }}>
+          <Icon name="play" size={17} color="#2A2116" />
+        </Animated.View>
+      </View>
+    </View>
+  )
+}
+
+/** The watched video's grey: quiet on the dark hero and the light one alike. */
+const VIDEO_GREY = '#9A9A9A'
+
 function RoundBtn({ icon, onPress }: { icon: IconName; onPress: () => void }) {
   const { colors, shadows } = useTokens()
   return (
@@ -477,5 +530,6 @@ const s = StyleSheet.create({
   },
   // In light mode: smoked glass with a pale edge.
   miniBtnNew: { backgroundColor: EMBER.gold, borderColor: '#FFF1C4' },
+  miniBtnSeen: { backgroundColor: 'rgba(120,120,120,0.35)', borderColor: 'rgba(160,160,160,0.6)' },
   miniBtnLight: { backgroundColor: LIGHT_GLASS.frostStrong, borderColor: LIGHT_GLASS.frostEdge },
 })
