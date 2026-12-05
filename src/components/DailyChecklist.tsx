@@ -42,7 +42,7 @@ const BUILTIN_ROUTE: Record<string, string> = {
   'tafsir-ayah': '/quran/ayah',
   memorize: '/quran/memorize',
   tajweed: '/tajweed',
-  dua: '/sunnah-duas/today',
+  dua: '/sunnah-duas',
   mybook: '/mybook',
 }
 
@@ -127,7 +127,6 @@ export function DailyChecklist({
   // The seerah is open whole: the row counts the chapters marked so far.
   const seerahDone = Object.keys(useMarks(SEERAH_KEY, SEERAH.length)).length
   const tajweedDone = Object.keys(useMarks(TAJWEED_KEY, TAJWEED_LESSONS.length)).length
-  const duaLap = useLap('sunnah-duas', SUNNAH_DUAS.length)
   const mem = useMemorize()
   const myBookId = useMyBook((s) => s.bookId)
   const myBookTitle = myBookId ? bookById(myBookId)?.titleAr : undefined
@@ -506,7 +505,7 @@ export function DailyChecklist({
           : task.builtin === 'tajweed'
             ? `خلّصت ${toArabicNum(tajweedDone)} من ${toArabicNum(TAJWEED_LESSONS.length)} درس`
             : task.builtin === 'dua'
-              ? `دعاء اليوم ${toArabicNum(duaLap.today)} من ${toArabicNum(SUNNAH_DUAS.length)}`
+              ? `${toArabicNum(SUNNAH_DUAS.length)} دعاء من السنة`
               : task.builtin === 'memorize'
                 ? memorizeHint()
               : isRawatib(task)
@@ -569,7 +568,7 @@ export function DailyChecklist({
         router.push('/hadith' as never)
         return
       case 'duas':
-        router.push('/sunnah-duas/today' as never)
+        router.push('/sunnah-duas' as never)
         return
       case 'rawatib':
         router.push('/rawatib' as never)

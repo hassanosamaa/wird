@@ -84,6 +84,7 @@ export function Crossword({ clues, onDone }: { clues: Clue[]; onDone: (o: Outcom
   const [mistakes, setMistakes] = useState(0)
   const [wrongs, setWrongs] = useState(0)
   const [miss, setMiss] = useState(false)
+  const [after, setAfter] = useState<{ word: Laid; next: Laid | null; slips: number } | null>(null)
 
   const cell = Math.floor(Math.min(40, (width - 56) / Math.max(cols, 1)))
 
@@ -108,9 +109,16 @@ export function Crossword({ clues, onDone }: { clues: Clue[]; onDone: (o: Outcom
     setTyped('')
     setWrongs(0)
     setMiss(false)
-    const next = laid.find((l) => !now.includes(l.n)) ?? null
-    setOpen(next)
-    if (!next) setTimeout(() => onDone({ mistakes: slips, correct: laid.length, total: laid.length }), 600)
+    // Stop on the word just found; «التالي» moves on, to the next word or out of the puzzle.
+    setOpen(null)
+    setAfter({ word: laid.find((l) => l.n === n)!, next: laid.find((l) => !now.includes(l.n)) ?? null, slips })
+  }
+
+  const goOn = () => {
+    if (!after) return
+    setAfter(null)
+    if (after.next) setOpen(after.next)
+    else onDone({ mistakes: after.slips, correct: laid.length, total: laid.length })
   }
 
   const check = () => {
@@ -158,6 +166,18 @@ export function Crossword({ clues, onDone }: { clues: Clue[]; onDone: (o: Outcom
         ))}
       </EmberCard>
 
+      {after ? (
+        <EmberCard style={s.ask}>
+          <Text style={[s.clue, { color: EMBER.good }]}>صح: {after.word.shown.join('')}</Text>
+          <EmberButton
+            label={after.next ? 'التالي' : 'إنهاء'}
+            icon={after.next ? undefined : 'check'}
+            kind="white"
+            onPress={goOn}
+          />
+        </EmberCard>
+      ) : null}
+
       {open ? (
         <EmberCard style={s.ask}>
           <Text style={[s.clue, { color: EMBER.text }]}>
@@ -190,7 +210,7 @@ export function Crossword({ clues, onDone }: { clues: Clue[]; onDone: (o: Outcom
             key={l.n}
             label={l.clue.clue}
             sub={toArabicNum(l.n)}
-            onPress={() => { setOpen(l); setTyped(''); setMiss(false); setWrongs(0) }}
+            onPress={() => { setAfter(null); setOpen(l); setTyped(''); setMiss(false); setWrongs(0) }}
             disabled={solved.includes(l.n)}
             mark={solved.includes(l.n) ? 'good' : open?.n === l.n ? 'picked' : 'idle'}
           />

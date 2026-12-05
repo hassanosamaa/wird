@@ -1,11 +1,14 @@
-import React, { useCallback, useRef, useState } from 'react'
+import React, { useCallback, useMemo, useRef, useState } from 'react'
 import {
+  Animated,
   Image,
+  PanResponder,
   Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from 'react-native'
 import { BlurView } from 'expo-blur'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -36,6 +39,13 @@ function clock(seconds: number): string {
   const sec = String(Math.floor(seconds % 60)).padStart(2, '0')
   return toArabicNum(h > 0 ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`)
 }
+
+/**
+ * Where the reader left the card, and whether they put it away: kept for the
+ * session, so it stays where it was put from one page to the next.
+ */
+let keptLift = 0
+let keptHidden = false
 
 export function GlobalPlayer() {
   const player = usePlayer()
@@ -122,6 +132,34 @@ export function GlobalPlayer() {
   const onLoopFinish = useCallback(() => setLoop(null), [setLoop])
   useAyahLoop(surahId, loop, setLoop, onLoopFinish)
 
+  /*
+   * The card can be dragged up and down anywhere on the screen, and put away
+   * into a small round button while the sound goes on playing.
+   */
+  const { height: SH } = useWindowDimensions()
+  const [cardH, setCardH] = useState(112)
+  const [hidden, setHiddenState] = useState(keptHidden)
+  const setHidden = (h: boolean) => { keptHidden = h; setHiddenState(h) }
+  const lift = useRef(new Animated.Value(keptLift)).current
+  const from = useRef(keptLift)
+  // How far up it may go: to just under the status bar.
+  const highest = useRef(0)
+  highest.current = -Math.max(0, SH - insets.top - 12 - cardH - (liftedBy + 6))
+  const clampLift = (v: number) => Math.min(0, Math.max(highest.current, v))
+  const drag = useMemo(() => PanResponder.create({
+    // Up or down, clearly more than sideways: the seek bar keeps its sideways drag.
+    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 8 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5,
+    onPanResponderGrant: () => { lift.stopAnimation((v) => { from.current = v }) },
+    onPanResponderMove: (_, g) => lift.setValue(clampLift(from.current + g.dy)),
+    onPanResponderRelease: (_, g) => {
+      const v = clampLift(from.current + g.dy)
+      keptLift = v
+      lift.setValue(v)
+    },
+    onPanResponderTerminationRequest: () => false,
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [lift])
+
   // Focus mode means the page and nothing else, this bar included. The audio
   // keeps playing; only its bar steps out of the way.
   if (focus) return null
@@ -140,9 +178,28 @@ export function GlobalPlayer() {
   const WHITE = '#FFFFFF'
   const SOFT = 'rgba(255,255,255,0.7)'
 
+  if (hidden) {
+    // Put away: a small round button with the picture, the sound still playing.
+    return (
+      <Animated.View
+        {...drag.panHandlers}
+        style={[s.bubble, { bottom: liftedBy + 6, transform: [{ translateY: lift }], ...shadows.md }]}
+      >
+        <TouchableOpacity onPress={() => setHidden(false)} onLongPress={player.toggle} activeOpacity={0.85} accessibilityLabel="إظهار المشغّل">
+          <Image source={art} style={s.bubbleArt} resizeMode="cover" />
+          <View style={s.bubbleShade}>
+            <Icon name={player.playing ? 'pause' : 'play'} size={18} color={WHITE} />
+          </View>
+        </TouchableOpacity>
+      </Animated.View>
+    )
+  }
+
   return (
     <>
-      <View
+      <Animated.View
+        {...drag.panHandlers}
+        onLayout={(e) => setCardH(Math.round(e.nativeEvent.layout.height))}
         style={[
           s.container,
           {
@@ -150,6 +207,7 @@ export function GlobalPlayer() {
             // which put the thing being listened to below the navigation
             // rather than above it.
             bottom: liftedBy + 6,
+            transform: [{ translateY: lift }],
             borderRadius: radius.xl,
             borderWidth,
             borderColor: 'rgba(255,255,255,0.18)',
@@ -160,6 +218,8 @@ export function GlobalPlayer() {
         {/* Tinted by its own picture, blurred, like a lock-screen player. */}
         <Image source={art} style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={lowEnd ? 12 : 40} />
         <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.42)' }]} />
+        {/* The grip: says the card can be moved. */}
+        <View style={s.grip} />
 
         <View style={s.top}>
           <TouchableOpacity onPress={open} activeOpacity={0.8} style={s.artBox}>
@@ -198,6 +258,16 @@ export function GlobalPlayer() {
                   ) : null}
                 </TouchableOpacity>
               ) : null}
+
+              {/* Put away: the card folds into a small button, the sound goes on. */}
+              <TouchableOpacity
+                onPress={() => setHidden(true)}
+                hitSlop={10}
+                style={[s.chip, { backgroundColor: 'rgba(255,255,255,0.14)' }]}
+                accessibilityLabel="إخفاء المشغّل"
+              >
+                <Icon name="chevron" size={14} color={WHITE} />
+              </TouchableOpacity>
 
               {/* Dismiss: the only way to be rid of the bar short of leaving. */}
               <TouchableOpacity
@@ -245,7 +315,7 @@ export function GlobalPlayer() {
             </View>
           </View>
         ) : null}
-      </View>
+      </Animated.View>
 
       <RepeatSheet
         visible={askRepeat}
@@ -273,6 +343,19 @@ const s = StyleSheet.create({
     paddingBottom: 6,
   },
   top: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  grip: {
+    position: 'absolute', top: 4, alignSelf: 'center', width: 36, height: 4, borderRadius: 2,
+    backgroundColor: 'rgba(255,255,255,0.35)',
+  },
+  bubble: {
+    position: 'absolute', end: 14, zIndex: 30, width: 56, height: 56, borderRadius: 28,
+    overflow: 'hidden', borderWidth: 2, borderColor: 'rgba(255,255,255,0.7)',
+  },
+  bubbleArt: { width: 56, height: 56 },
+  bubbleShade: {
+    position: 'absolute', top: 0, start: 0, end: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.35)',
+    alignItems: 'center', justifyContent: 'center',
+  },
   artBox: { width: 58, height: 58, borderRadius: 10, overflow: 'hidden' },
   artImg: { width: 58, height: 58 },
   liveDot: {
