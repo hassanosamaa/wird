@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { G, GameButton, GameCard, GameChip, GamePlaque, GameScreen } from '@/components/games/GameTheme'
 import { Game } from '@/components/games/RoundView'
 import { Medal } from '@/components/Medal'
-import { ROAD_LENGTH, dealLevel, gradeLevel, levelOpen, roadLevel } from '@/games/road'
+import { GATES, ROAD_LENGTH, dealLevel, gateOf, gradeLevel, levelOpen, roadLevel } from '@/games/road'
 import type { Outcome } from '@/games/worlds'
 import { useGames } from '@/store/games'
 import { syncPoints } from '@/store/points'
@@ -77,7 +77,7 @@ export default function LevelScreen() {
                 </Text>
               ) : null}
               <View style={s.btns}>
-                {result.best > 0 && level < ROAD_LENGTH ? (
+                {result.best > 0 && level < ROAD_LENGTH && gateOf(level + 1) === gateOf(level) ? (
                   <GameButton
                     label="المستوى اللي بعده"
                     icon="arrowLeft"
@@ -86,7 +86,15 @@ export default function LevelScreen() {
                   />
                 ) : null}
                 <GameButton label="العب تاني" icon="repeat" kind="dark" onPress={again} />
-                <GameButton label="طريق المئة" icon="map" kind="dark" onPress={() => router.back()} />
+                {result.best > 0 && level === GATES[gateOf(level)].to && level < ROAD_LENGTH ? (
+                  <GameButton
+                    label={`افتح ${GATES[gateOf(level) + 1].name}`}
+                    icon="arrowLeft"
+                    kind="gold"
+                    onPress={() => router.replace('/games' as never)}
+                  />
+                ) : null}
+                <GameButton label={GATES[gateOf(level)].name} icon="map" kind="dark" onPress={() => router.back()} />
               </View>
             </GameCard>
           ) : (

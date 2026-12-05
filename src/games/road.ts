@@ -1,13 +1,12 @@
 import { WORLDS, type GameKind, type Outcome, type Round, type Stage, type World } from './worlds'
 
 /**
- * «طريق المئة»: a hundred levels, one after another, dealt from the forty
- * games of the five worlds and harder every twenty.
+ * «طريق المئة»: a hundred levels, one after another, harder every twenty,
+ * behind the six gates of the islands map (see GATES).
  *
- * The ordinary levels take the worlds in turn — Quran, the prophets, the
- * seerah, hadith, worship, then Quran again — so no two levels running are
- * the same game. Every tenth is a challenge: the hardest quiz of one world,
- * with more questions and fewer slips than the levels round it.
+ * An island's levels are its own world's games in turn; the bridge's take
+ * every world in turn. Every tenth is a challenge: the hardest quiz of a
+ * world, with more questions and fewer slips than the levels round it.
  */
 
 export interface Band {
@@ -60,18 +59,61 @@ export interface RoadLevel {
   L: number
 }
 
+/**
+ * The six gates of the islands map, the hundred levels shared among them in
+ * order: one island for each world, its levels all of that world's games,
+ * and the bridge last, mixing all five.
+ */
+export interface Gate {
+  /** The world its games come from; none for the bridge, which takes them all in turn. */
+  world: World | null
+  name: string
+  from: number
+  to: number
+}
+
+const world = (id: string) => WORLDS.find((w) => w.id === id) ?? WORLDS[0]
+
+export const GATES: Gate[] = [
+  { world: world('quran'), name: 'جزيرة القرآن', from: 1, to: 17 },
+  { world: world('prophets'), name: 'جزيرة الأنبياء', from: 18, to: 34 },
+  { world: world('seerah'), name: 'جزيرة السيرة', from: 35, to: 51 },
+  { world: world('hadith'), name: 'جزيرة الحديث', from: 52, to: 68 },
+  { world: world('worship'), name: 'جزيرة العبادات', from: 69, to: 85 },
+  { world: null, name: 'جسر التحدّي', from: 86, to: 100 },
+]
+
+export const gateOf = (level: number): number => Math.max(0, GATES.findIndex((g) => level >= g.from && level <= g.to))
+
+/** A gate opens once the last level of the one before it is passed. */
+export const gateOpen = (path: Record<number, number>, g: number) => levelOpen(path, GATES[g].from)
+
+export const gateProgress = (path: Record<number, number>, g: number) => {
+  const { from, to } = GATES[g]
+  let passed = 0
+  for (let n = from; n <= to; n++) if ((path[n] ?? 0) > 0) passed++
+  return { passed, total: to - from + 1, done: passed === to - from + 1 }
+}
+
 export function roadLevel(level: number): RoadLevel {
   const band = bandOf(level)
+  const gate = GATES[gateOf(level)]
   if (isChallenge(level)) {
-    const world = WORLDS[(level / 10 - 1) % WORLDS.length]
+    const w = gate.world ?? WORLDS[(level / 10 - 1) % WORLDS.length]
     return {
-      level, band, challenge: true, world, stage: world.stages[world.stages.length - 1],
+      level, band, challenge: true, world: w, stage: w.stages[w.stages.length - 1],
       questions: band.questions + 3, slips: Math.max(1, band.slips - 1), L: Math.min(3, band.L + 1),
     }
   }
-  const before = level - 1 - Math.floor((level - 1) / 10)
-  const { world, stage } = ORDER[before % ORDER.length]
-  return { level, band, challenge: false, world, stage, questions: band.questions, slips: band.slips, L: band.L }
+  // An island's levels walk through its own world's games; the bridge takes every world in turn.
+  const before = level - gate.from - Math.floor(level / 10) + Math.floor((gate.from - 1) / 10)
+  if (gate.world) {
+    const games = gate.world.stages.slice(0, -1)
+    const stage = games[((before % games.length) + games.length) % games.length]
+    return { level, band, challenge: false, world: gate.world, stage, questions: band.questions, slips: band.slips, L: band.L }
+  }
+  const { world: w, stage } = ORDER[Math.max(0, level - 1 - Math.floor((level - 1) / 10)) % ORDER.length]
+  return { level, band, challenge: false, world: w, stage, questions: band.questions, slips: band.slips, L: band.L }
 }
 
 const answered = (kind: GameKind) => kind === 'quiz' || kind === 'fillblank'
