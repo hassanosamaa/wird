@@ -3,13 +3,15 @@ import { persist, createJSONStorage } from 'zustand/middleware'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 
 /**
- * «فيديو اليوم»: a short video each day — a piece of knowledge, a word of
- * advice or a small story — read from one file kept beside the videos on the
- * server, so a new video is a new line in that file and no update to the app.
+ * «فيديو اليوم»: a short video each day, read from one file kept beside the
+ * videos on the server, so a new video is a new line in that file and no
+ * update to the app.
  *
  * The file:
  *   { "start": "2026-12-07",
- *     "items": [ { "type": "نصيحة", "title": "…", "video": "https://…mp4", "text": "…" } ] }
+ *     "items": [ "https://…/001.mp4", "https://…/002.mp4" ] }
+ *
+ * An item may also be { "video": "…", "title": "…", "text": "…" }.
  *
  * Day one is `start`; each day after takes the next item, the same for
  * everyone, and past the last it goes round again from the first.
@@ -19,14 +21,15 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 export const DAILY_URL = 'https://pub-7dd33f5131f74757a39160e5534d5fae.r2.dev/daily.json'
 
 export interface DailyItem {
-  /** «معلومة», «نصيحة» or «قصة»: the page is called «{type} اليوم». */
-  type: string
-  title: string
   video: string
+  /** Optional: a name over the video, and a line under it. */
+  title?: string
   text?: string
 }
 
 interface DailyFile { start: string; items: DailyItem[] }
+/** As written on the server: each video a bare link, or an object with a title. */
+type RawItem = string | { video?: unknown; title?: unknown; text?: unknown }
 
 interface DailyState {
   file: DailyFile | null
@@ -71,7 +74,16 @@ export async function refreshDaily(force = false): Promise<void> {
     if (!r.ok) return
     const json = await r.json()
     if (!valid(json)) return
-    const items = json.items.filter((i) => i && typeof i.video === 'string' && i.video && typeof i.title === 'string')
+    const items: DailyItem[] = []
+    for (const raw of json.items as RawItem[]) {
+      if (typeof raw === 'string') { if (raw.trim()) items.push({ video: raw.trim() }); continue }
+      if (!raw || typeof raw.video !== 'string' || !raw.video.trim()) continue
+      items.push({
+        video: raw.video.trim(),
+        title: typeof raw.title === 'string' && raw.title.trim() ? raw.title.trim() : undefined,
+        text: typeof raw.text === 'string' && raw.text.trim() ? raw.text.trim() : undefined,
+      })
+    }
     useDailyVideo.getState().setFile({ start: json.start, items })
   } catch { /* no network: the copy on the phone stands */ }
 }
@@ -93,5 +105,4 @@ export function dailyPlan(file: DailyFile | null, today = todayKey()) {
   return { today: at(n), past, dayNo: n + 1 }
 }
 
-/** «نصيحة» → «نصيحة اليوم». */
-export const pageTitle = (item: DailyItem | null) => `${item?.type?.trim() || 'فيديو'} اليوم`
+export const pageTitle = (_item?: DailyItem | null) => 'فيديو اليوم'

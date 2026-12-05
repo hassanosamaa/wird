@@ -1,21 +1,8 @@
 {
   "start": "2026-12-07",
   "items": [
-    {
-      "type": "نصيحة",
-      "title": "ابدأ يومك بالاستغفار",
-      "video": "https://pub-7dd33f5131f74757a39160e5534d5fae.r2.dev/001.mp4",
-      "text": "قال ﷺ: «من لزم الاستغفار جعل الله له من كل ضيق مخرجًا»"
-    },
-    {
-      "type": "قصة",
-      "title": "قصة أصحاب الأخدود",
-      "video": "https://pub-7dd33f5131f74757a39160e5534d5fae.r2.dev/002.mp4"
-    },
-    {
-      "type": "معلومة",
-      "title": "أطول سورة في القرآن",
-      "video": "https://pub-7dd33f5131f74757a39160e5534d5fae.r2.dev/003.mp4"
-    }
+    "https://pub-7dd33f5131f74757a39160e5534d5fae.r2.dev/001.mp4",
+    "https://pub-7dd33f5131f74757a39160e5534d5fae.r2.dev/002.mp4",
+    "https://pub-7dd33f5131f74757a39160e5534d5fae.r2.dev/003.mp4"
   ]
 }

@@ -10,10 +10,7 @@ import { toArabicNum } from '@/achievements/tracks'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 
-/**
- * Today's video — «معلومة اليوم», «نصيحة اليوم» or «قصة اليوم» by what it
- * is — and under it the days already gone, for whoever missed one.
- */
+/** Today's video, and under it the days already gone, for whoever missed one. */
 export default function DailyVideoScreen() {
   const { colors, radius } = useTokens()
   const { width, height } = useWindowDimensions()
@@ -45,7 +42,7 @@ export default function DailyVideoScreen() {
       <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
         {shown ? (
           <>
-            <Text style={[s.title, { color: colors.textPrimary }]}>{shown.item.title}</Text>
+            {shown.item.title ? <Text style={[s.title, { color: colors.textPrimary }]}>{shown.item.title}</Text> : null}
             <View style={[s.stage, { width: stageW, height: stageH, borderRadius: radius.lg }]}>
               <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls fullscreenOptions={{ enable: true }} />
             </View>
@@ -74,8 +71,7 @@ export default function DailyVideoScreen() {
                   <Icon name="play" size={15} color={colors.primary} />
                 </View>
                 <View style={s.flex}>
-                  <Text style={[s.rowTitle, { color: colors.textPrimary }]} numberOfLines={2}>{p.item.title}</Text>
-                  <Text style={[s.rowMeta, { color: colors.textSecondary }]}>{p.item.type} · اليوم {toArabicNum(p.day)}</Text>
+                  <Text style={[s.rowTitle, { color: colors.textPrimary }]} numberOfLines={2}>{p.item.title ?? `فيديو اليوم ${toArabicNum(p.day)}`}</Text>
                 </View>
               </View>
             </PressableScale>
