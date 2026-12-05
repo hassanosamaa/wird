@@ -7,6 +7,9 @@ import { fmt, type CategoryId } from '@/achievements/tracks'
 /**
  * The medals won, and the ones given up for charity.
  *
+ * A donation counts once its proof is sent; one left unsent is undone and
+ * its medals come back.
+ *
  * A medal is kept under the id of its track and step — «dhikr-istighfar#2» —
  * so the same medal can never be written twice, however often the app opens.
  * What it was worth is written with it when it is won: a later change to the
@@ -56,6 +59,8 @@ interface AchievementsState {
   /** Gives the chosen medals up. Null when nothing could be: already given, no value, or past the month's limit. */
   donate: (ids: string[]) => { donation: Donation } | { error: string }
   markSent: (id: string, via: 'whatsapp' | 'email' | 'share') => void
+  /** A donation whose proof was never sent is undone: its medals come back. */
+  cancelUnsent: (id?: string) => void
   dropFresh: (id: string) => void
 }
 
@@ -128,6 +133,17 @@ export const useAchievements = create<AchievementsState>()(
       markSent: (id, via) => set((s) => ({
         donations: s.donations.map((d) => (d.id === id && !d.sent ? { ...d, sent: { via, at: Date.now() } } : d)),
       })),
+
+      cancelUnsent: (id) => set((s) => {
+        const gone = s.donations.filter((d) => !d.sent && (id == null || d.id === id))
+        if (!gone.length) return s
+        const ids = new Set(gone.map((d) => d.id))
+        const awards = { ...s.awards }
+        for (const a of Object.values(awards)) {
+          if (a.donation && ids.has(a.donation)) { const { donation: _, ...back } = a; awards[a.id] = back }
+        }
+        return { awards, donations: s.donations.filter((d) => !ids.has(d.id)) }
+      }),
 
       dropFresh: (id) => set((s) => ({ fresh: s.fresh.filter((x) => x !== id) })),
     }),

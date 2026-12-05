@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Linking, ScrollView, StyleSheet, Text, View, type ViewInstance } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
 import { captureRef } from 'react-native-view-shot'
@@ -60,6 +60,9 @@ export default function DonationScreen() {
   const card = useRef<ViewInstance>(null)
   const [busy, setBusy] = useState(false)
 
+  // Leaving without sending undoes it: only a sent proof is a donation.
+  useEffect(() => () => useAchievements.getState().cancelUnsent(id), [id])
+
   if (!d) return <Screen><ScreenHeader title="إثبات التبرّع" /></Screen>
 
   const email = async () => {
@@ -117,14 +120,14 @@ export default function DonationScreen() {
 
         {d.sent ? (
           <Text style={[s.note, { color: colors.success, textAlign: 'center' }]}>
-            اتبعت يوم {dateOf(d.sent.at)} — ده للعرض بس.
+            اتبرّعت يوم {dateOf(d.sent.at)} — جزاك الله خيرًا.
           </Text>
         ) : (
           <>
             <Text style={[s.note, { color: colors.textSecondary }]}>
               {AdhanAlarm?.sendToWhatsApp
                 ? `دوس «ابعت على واتساب» وهيفتحلك الشات مع ${toArabicNum(WA_LOCAL)} والصورة جاهزة، ابعتها بس.`
-                : `دوس «ابعت على واتساب»، اختار واتساب وابعت الصورة على رقم ${toArabicNum(WA_LOCAL)}.`} الإثبات بيتبعت مرة واحدة بس.
+                : `دوس «ابعت على واتساب»، اختار واتساب وابعت الصورة على رقم ${toArabicNum(WA_LOCAL)}.`} التبرّع بيتحسب لما تبعت بس، ولو رجعت من غير ما تبعت الأوسمة بترجعلك.
             </Text>
             <Btn icon="share" label={busy ? 'لحظة…' : 'ابعت على واتساب'} primary onPress={sendPicture} />
             {DONATION_EMAIL ? <Btn icon="link" label="ابعت بالإيميل من غير رقمك" onPress={email} /> : null}

@@ -8,16 +8,17 @@ import { Icon } from '@/components/Icons'
 import { showAlert } from '@/components/AppAlert'
 import { AwardTile } from '@/components/achievements/AwardTile'
 import { toArabicNum } from '@/achievements/tracks'
-import { dateOf, pounds } from '@/achievements/format'
+import { pounds } from '@/achievements/format'
 import { useAchievements } from '@/store/achievements'
 import { syncPoints } from '@/store/points'
 import { useTokens } from '@/theme/ThemeProvider'
 
-type Tab = 'mine' | 'give'
+type Tab = 'mine' | 'give' | 'given'
 
 const TABS = [
   { value: 'mine', label: 'أوسمتي' },
   { value: 'give', label: 'التبرّع' },
+  { value: 'given', label: 'اتبرّعت بيها' },
 ] as const
 
 const COVER = require('../../assets/sadaqah.jpg')
@@ -39,23 +40,28 @@ function Grid({ items }: { items: React.ReactNode[] }) {
 }
 
 /**
- * Two tabs and no more, under the sadaqah picture: the medals won as glass
- * cards two to a row, each with why and what it is worth; and giving them up
- * for charity, with what was given before under it.
+ * Three tabs, under the sadaqah picture: the medals won as glass
+ * cards two to a row, each with why and what it is worth; giving them up for
+ * charity; and the ones given, with what they came to.
  */
 export default function MedalsScreen() {
   const params = useLocalSearchParams<{ tab?: Tab }>()
-  const [tab, setTab] = useState<Tab>(params.tab === 'give' ? 'give' : 'mine')
+  const [tab, setTab] = useState<Tab>(params.tab === 'give' || params.tab === 'given' ? params.tab : 'mine')
   const { colors, radius } = useTokens()
   const router = useRouter()
-  useEffect(() => { syncPoints() }, [])
+  // A proof left unsent from before is undone, its medals back in hand.
+  useEffect(() => { syncPoints(); useAchievements.getState().cancelUnsent() }, [])
 
   const awards = useAchievements((s) => s.awards)
   const donations = useAchievements((s) => s.donations)
   const donate = useAchievements((s) => s.donate)
   const busy = useRef(false)
-  const mine = useMemo(() => Object.values(awards).sort((a, b) => b.at - a.at), [awards])
-  const givable = useMemo(() => mine.filter((a) => !a.donation && a.pounds > 0), [mine])
+  const all_ = useMemo(() => Object.values(awards).sort((a, b) => b.at - a.at), [awards])
+  const mine = useMemo(() => all_.filter((a) => !a.donation), [all_])
+  const givable = useMemo(() => mine.filter((a) => a.pounds > 0), [mine])
+  const sent = useMemo(() => new Set(donations.filter((d) => d.sent).map((d) => d.id)), [donations])
+  const given = useMemo(() => all_.filter((a) => a.donation && sent.has(a.donation)), [all_, sent])
+  const givenPounds = donations.filter((d) => d.sent).reduce((n, d) => n + d.pounds, 0)
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const chosen = givable.filter((a) => picked.has(a.id))
   const total = chosen.reduce((n, a) => n + a.pounds, 0)
@@ -89,6 +95,21 @@ export default function MedalsScreen() {
         لسه مكسبتش أوسمة.{'\n'}سبّح، اقرا، صلّي وعلّم في وردك، والعب — وكل وسام هتكسبه هيظهر هنا ومعاه السبب.
       </Text>
     )
+  ) : tab === 'given' ? (
+    <View style={s.give}>
+      <View style={[s.sum, { borderColor: colors.primary, borderRadius: radius.xl }]}>
+        <Icon name="heart" size={22} color={colors.primary} />
+        <View style={s.flex}>
+          <Text style={[s.sumBig, { color: colors.primary }]}>{pounds(givenPounds)}</Text>
+          <Text style={[s.sumSmall, { color: colors.textSecondary }]}>مجموع تبرّعك من {toArabicNum(given.length)} وسام</Text>
+        </View>
+      </View>
+      {given.length ? (
+        <Grid items={given.map((a) => <View key={a.id} style={s.flex}><AwardTile a={a} /></View>)} />
+      ) : (
+        <Text style={[s.empty, { color: colors.textSecondary }]}>لسه متبرّعتش بأوسمة.</Text>
+      )}
+    </View>
   ) : (
     <View style={s.give}>
       <Text style={[s.note, { color: colors.textSecondary }]}>
@@ -111,19 +132,6 @@ export default function MedalsScreen() {
           </PressableScale>
         ))}
       />
-      {donations.length ? <Text style={[s.section, { color: colors.textPrimary }]}>تبرّعاتك</Text> : null}
-      {donations.map((d) => (
-        <PressableScale key={d.id} onPress={() => router.push({ pathname: '/medals/donation', params: { id: d.id } } as never)} haptic="Light" scaleTo={0.98}>
-          <View style={[s.don, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.lg }]}>
-            <Icon name="heart" size={18} color={colors.primary} />
-            <View style={s.flex}>
-              <Text style={[s.donTitle, { color: colors.textPrimary }]}>{toArabicNum(d.items.length)} وسام · {pounds(d.pounds)}</Text>
-              <Text style={[s.donMeta, { color: colors.textSecondary }]}>{dateOf(d.at)}</Text>
-            </View>
-            <Text style={[s.donState, { color: d.sent ? colors.success : colors.primary }]}>{d.sent ? 'اتبعت' : 'ابعت الإثبات'}</Text>
-          </View>
-        </PressableScale>
-      ))}
       {chosen.length ? <View style={{ height: 80 }} /> : null}
     </View>
   )
@@ -169,16 +177,14 @@ const s = StyleSheet.create({
   grid: { gap: 10 },
   row: { flexDirection: 'row', gap: 10, alignItems: 'stretch' },
   give: { gap: 10 },
+  sum: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderWidth: 1.5 },
+  sumBig: { fontSize: 24, fontWeight: '900', textAlign: 'left' },
+  sumSmall: { fontSize: 13, marginTop: 2, textAlign: 'left' },
   empty: { fontSize: 14, lineHeight: 24, textAlign: 'center', marginTop: 30, paddingHorizontal: 12 },
   note: { fontSize: 13, lineHeight: 21, textAlign: 'left' },
-  section: { fontSize: 17, fontWeight: '800', textAlign: 'left', marginTop: 12 },
   selAll: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderWidth: 1 },
   selTxt: { fontSize: 14.5, fontWeight: '800' },
   box: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  don: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 12, borderWidth: 1 },
-  donTitle: { fontSize: 14.5, fontWeight: '800', textAlign: 'left' },
-  donMeta: { fontSize: 12, marginTop: 2, textAlign: 'left' },
-  donState: { fontSize: 12.5, fontWeight: '800' },
   dock: { position: 'absolute', start: 12, end: 12, bottom: 110, padding: 10, borderWidth: 1 },
   giveBtn: { height: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 12 },
   giveTxt: { fontSize: 15, fontWeight: '800' },
