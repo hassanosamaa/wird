@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect } from 'react'
 import { askToPinPrayerWidget } from '@/widget/syncWidget'
+import { canBubble, toggleBubble } from '@/tasbihBubble'
 import {
   Animated as RNAnimated, Image, Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View,
 } from 'react-native'
@@ -45,6 +46,8 @@ const LINKS: { label: string; hint: string; icon: IconName; route: string }[] = 
   { label: 'الإشعارات', hint: 'الأذان والأذكار والقيام', icon: 'bell', route: '/notifications' },
   // Not a page: Android's prompt to put the prayer widget on the home screen.
   { label: 'ويدجت المواقيت', hint: 'ضيفه على شاشة الموبايل بضغطة', icon: 'mosque', route: 'widget:pin' },
+  // Not a page either: the beads floating over other apps, on or off (build 25 on).
+  ...(canBubble() ? [{ label: 'السبحة العايمة', hint: 'سبحة صغيرة فوق أي تطبيق', icon: 'beads' as IconName, route: 'float:toggle' }] : []),
 ]
 
 /**
@@ -135,6 +138,10 @@ export function SettingsDrawer() {
     close()
     if (route === 'widget:pin') {
       void askToPinPrayerWidget()
+      return
+    }
+    if (route === 'float:toggle') {
+      toggleBubble()
       return
     }
     router.push(route as never)

@@ -75,3 +75,19 @@ export function askBubbleOnce() {
     { text: 'أيوه', onPress: turnBubbleOn },
   ])
 }
+
+/** From the side menu: says whether the floating beads are on, and turns them the other way. */
+export function toggleBubble() {
+  const on = useTasbih.getState().float === 'on' && !!AdhanAlarm?.canFloat?.()
+  if (on) {
+    showAlert('السبحة العايمة شغّالة', 'لما تخرج من التطبيق وإنت لسه مكمّلتش التسبيح، بتظهرلك سبحة صغيرة فوق أي تطبيق.', [
+      { text: 'سيبها', style: 'cancel' },
+      { text: 'اقفلها', style: 'destructive', onPress: () => useTasbih.getState().setFloat('off') },
+    ])
+    return
+  }
+  showAlert('السبحة العايمة', 'لما تخرج من التطبيق وإنت لسه مكمّلتش التسبيح، تظهرلك سبحة صغيرة فوق أي تطبيق تكمّل عليها العدّ، والعدد بيرجع للتطبيق.', [
+    { text: 'لا', style: 'cancel' },
+    { text: 'شغّلها', onPress: turnBubbleOn },
+  ])
+}
