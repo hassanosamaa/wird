@@ -36,6 +36,8 @@ export default function DailyVideoScreen() {
     void player.replaceAsync({ uri: shown.item.video }).then(() => {
       if (audio.playing) audio.toggle()
       player.play()
+      // Straight onto the whole screen: the video is the page.
+      view.current?.enterFullscreen().catch(() => {})
     }).catch(() => {})
   }, [shown?.item.video])
 
@@ -50,7 +52,15 @@ export default function DailyVideoScreen() {
           <>
             {shown.item.title ? <Text style={[s.title, { color: colors.textPrimary }]}>{shown.item.title}</Text> : null}
             <View style={[s.stage, { width: stageW, height: stageH, borderRadius: radius.lg }]}>
-              <VideoView ref={view} player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls fullscreenOptions={{ enable: true }} />
+              <VideoView ref={view} player={player} style={StyleSheet.absoluteFill}
+                contentFit="contain"
+                nativeControls
+                fullscreenOptions={{ enable: true }}
+                // Only play and the seek bar: no speed or settings button.
+                buttonOptions={{ showSettings: false, showSubtitles: false, showNext: false, showPrevious: false }}
+                // Out of the full screen means done watching: it stops there.
+                onFullscreenExit={() => player.pause()}
+              />
               {/* Over the small picture: any tap opens it full screen, where the controls are. */}
               <Pressable style={StyleSheet.absoluteFill} onPress={full} accessibilityLabel="شغّل الفيديو على الشاشة كلها" />
             </View>
