@@ -10,6 +10,7 @@ import { useAchievements, type Donation } from '@/store/achievements'
 import { categoryOf, fmt, toArabicNum } from '@/achievements/tracks'
 import { dateOf, pounds } from '@/achievements/format'
 import { DONATION_EMAIL, DONATION_WHATSAPP } from '@/achievements/config'
+import { AdhanAlarm } from '../../modules/adhan-alarm'
 import { showAlert } from '@/components/AppAlert'
 import { useTokens } from '@/theme/ThemeProvider'
 
@@ -73,6 +74,8 @@ export default function DonationScreen() {
     setBusy(true)
     try {
       const uri = await captureRef(card, { format: 'png', quality: 1 })
+      // Straight into the chat with the number, where the build can.
+      if (AdhanAlarm?.sendToWhatsApp?.(uri, DONATION_WHATSAPP)) { markSent(d.id, 'whatsapp'); return }
       const Sharing = loadSharing()
       if (!Sharing || !(await Sharing.isAvailableAsync())) throw new Error('no sharing')
       await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'ابعت صورة الإثبات على واتساب' })
@@ -119,7 +122,9 @@ export default function DonationScreen() {
         ) : (
           <>
             <Text style={[s.note, { color: colors.textSecondary }]}>
-              دوس «ابعت على واتساب»، اختار واتساب وابعت الصورة على رقم {toArabicNum(WA_LOCAL)}. الإثبات بيتبعت مرة واحدة بس.
+              {AdhanAlarm?.sendToWhatsApp
+                ? `دوس «ابعت على واتساب» وهيفتحلك الشات مع ${toArabicNum(WA_LOCAL)} والصورة جاهزة، ابعتها بس.`
+                : `دوس «ابعت على واتساب»، اختار واتساب وابعت الصورة على رقم ${toArabicNum(WA_LOCAL)}.`} الإثبات بيتبعت مرة واحدة بس.
             </Text>
             <Btn icon="share" label={busy ? 'لحظة…' : 'ابعت على واتساب'} primary onPress={sendPicture} />
             {DONATION_EMAIL ? <Btn icon="link" label="ابعت بالإيميل من غير رقمك" onPress={email} /> : null}

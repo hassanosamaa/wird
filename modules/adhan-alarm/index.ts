@@ -9,6 +9,8 @@ interface AdhanAlarmNative {
   /** Builds 19 on; absent on an install built before them. */
   showPrayerBar?(entries: string): boolean
   hidePrayerBar?(): boolean
+  /** Build 25 on: a picture straight to one WhatsApp chat. */
+  sendToWhatsApp?(fileUrl: string, phone: string): boolean
 }
 
 /**
