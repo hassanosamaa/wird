@@ -42,7 +42,7 @@ const along = (a: { x: number; y: number }, c: { x: number; y: number }, b: { x:
 })
 
 /**
- * «خريطة الجزر»: the six gates of the hundred levels — the five islands and
+ * «خريطة ورد»: the six gates of the hundred levels — the five islands and
  * the bridge — each a gold medallion on its place in the picture, opening one
  * after another. A gate opens onto its own levels on the map.
  *
@@ -166,7 +166,7 @@ export default function IslandsScreen() {
             <Text style={s.chipTxt}>{toArabicNum(passedAll)} من {toArabicNum(ROAD_LENGTH)} مستوى</Text>
           </View>
         </View>
-        <Text style={s.title}>خريطة الجزر</Text>
+        <Text style={s.title}>خريطة ورد</Text>
         <Text style={s.sub}>٦ أبواب · ١٠٠ مستوى · كل باب بيفتح اللي بعده</Text>
       </View>
     </View>
