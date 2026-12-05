@@ -57,10 +57,10 @@ export function glassSurface(colors: Theme['colors'], isDark: boolean): GlassSur
  * «تابع» shelf and the small buttons on the home page.
  */
 export const LIGHT_GLASS = {
-  /** A card's fill: the mushaf's yellow paper, nearly opaque over the cover picture. */
-  fill: 'rgba(247,235,203,0.92)',
+  /** A card's fill: the reading page's tan, nearly opaque over the cover picture. */
+  fill: 'rgba(243,227,198,0.94)',
   /** A small control's fill, a step firmer so it holds as a button. */
-  fillStrong: 'rgba(247,235,203,0.97)',
+  fillStrong: 'rgba(243,227,198,0.98)',
   /** The paper's edge: the mushaf's own gold hairline. */
   edge: 'rgba(154,117,38,0.30)',
   /** The light along its top. */

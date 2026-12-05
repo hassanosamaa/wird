@@ -292,18 +292,20 @@ const motion: MotionTokens = {
 // ── LIGHT · نهار — warm ivory, gold dark enough to carry text ───────────────
 
 const lightColors: ColorTokens = {
-  bgFrom: '#FDFBF5',
-  bgTo: '#FDFBF5',
-  bgMid: '#FDFBF5',
+  // The reading page's cream paper (assets/bgReading.jpg), under every page.
+  bgFrom: '#F9F1E5',
+  bgTo: '#F9F1E5',
+  bgMid: '#F9F1E5',
 
-  // The cards wear the mushaf's yellow paper, a step warmer than the page.
-  surface: '#F7EBCB',
-  surface2: '#EFDFB6',
-  surfaceSolid: '#F7EBCB',
+  // The cards wear the reading page's tan, made opaque: a step warmer than the paper.
+  surface: '#F3E3C6',
+  surface2: '#EEDAB5',
+  surfaceSolid: '#F3E3C6',
 
-  border: '#E5DFD1',
-  borderStrong: '#CDC3AB',
-  borderControl: '#8D8470',
+  border: '#E6D6B9',
+  borderStrong: '#D3BF98',
+  // Darker than before: it must still clear 3:1 on the deeper cream cards.
+  borderControl: '#857B66',
 
   // Emerald is the action. Gold stayed the accent for a long time and did
   // both jobs; now it keeps only the one it is good at — marking.
@@ -324,14 +326,14 @@ const lightColors: ColorTokens = {
   quranPaperBorder: 'rgba(154,117,38,0.22)',
   quranOrnament: '#9A7526',
 
-  glassBackground: '#F7EBCB',
-  glassBorder: '#CDC3AB',
+  glassBackground: '#F3E3C6',
+  glassBorder: '#D3BF98',
   glassHighlight: 'transparent',
   glassTint: 'light',
   glassBlurIntensity: 0,
 
-  tabBarBg: '#FFFFFF',
-  tabBarBorder: '#CDC3AB',
+  tabBarBg: '#FBF6EC',
+  tabBarBorder: '#D3BF98',
   tabBarPill: '#8A6A1E',
 
   success: '#856616',
@@ -348,7 +350,7 @@ const lightColors: ColorTokens = {
   overlay: 'rgba(36,28,12,0.45)',
   starField: 'transparent',
 
-  surfacePressed: '#E8D5A4',
+  surfacePressed: '#E8D2A6',
   goldWash: 'rgba(133,102,22,0.12)',
   waveTrack: '#DED7C6',
 }

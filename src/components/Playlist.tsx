@@ -17,6 +17,9 @@ export const PLAYLIST_COVER = require('../../assets/bgSounds/2Sound.jpg')
  * The cover's colours bleeding down behind the top of a list page, the way a
  * music app tints a playlist by its artwork. Pass as a Screen `backdrop`.
  */
+/** The shade at the foot of a cover picture: clear, then dark enough for a white title. */
+const HERO_SHADE = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.55)'] as const
+
 export function PlaylistBackdrop({ cover = PLAYLIST_COVER }: { cover?: ImageSourcePropType }) {
   const { colors } = useTokens()
   return (
@@ -72,11 +75,15 @@ export function PlaylistHeader({ title, meta, playing = false, onPlay, cover = P
           {/* Pixel sizes, not fill: on Android a filled image here showed a zoomed slice. */}
           <Image source={cover} style={{ width: win.width, height: heroH }} resizeMode="cover" />
           <LinearGradient
-            colors={['transparent', alpha(colors.bgFrom, 0.55), colors.bgFrom]}
-            locations={[0.35, 0.72, 1]}
+            // No fog over the picture: only a thin shade at its foot, so the white title reads.
+            colors={HERO_SHADE}
+            locations={[0.55, 1]}
             style={StyleSheet.absoluteFill}
           />
-          <View style={s.heroText}>{titleText}</View>
+          <View style={s.heroText}>
+            <Text style={[s.title, s.onPicture, { fontSize: typography.title * 1.15 }]}>{title}</Text>
+            <Text style={[s.meta, s.onPictureMeta]}>{meta}</Text>
+          </View>
         </View>
       ) : (
         <>
@@ -242,15 +249,16 @@ export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, heroRatio
               <Image source={cover} style={{ width: win.width, height: heroH }} resizeMode="cover" />
             </Animated.View>
             <LinearGradient
-              colors={['transparent', alpha(colors.bgFrom, 0.55), colors.bgFrom]}
-              locations={[0.35, 0.72, 1]}
+              // No fog over the picture: only a thin shade at its foot, so the white title reads.
+              colors={HERO_SHADE}
+              locations={[0.55, 1]}
               style={StyleSheet.absoluteFill}
             />
             <View style={s.heroText}>
-              <Text style={[s.title, { color: colors.textPrimary, fontSize: typography.title * 1.15 }]}>
+              <Text style={[s.title, s.onPicture, { fontSize: typography.title * 1.15 }]}>
                 {title}
               </Text>
-              <Text style={[s.meta, { color: colors.textSecondary }]}>{meta}</Text>
+              <Text style={[s.meta, s.onPictureMeta]}>{meta}</Text>
             </View>
           </>
         )}
@@ -367,6 +375,15 @@ const s = StyleSheet.create({
   cover: { width: 210, height: 210, alignSelf: 'center', overflow: 'hidden', marginBottom: 18 },
   coverImg: { width: 210, height: 210 },
   title: { fontWeight: '800', textAlign: 'left' },
+  // The title over the picture: white on the shade, in either theme.
+  onPicture: {
+    color: '#FFFFFF',
+    textShadowColor: 'rgba(0,0,0,0.55)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6,
+  },
+  onPictureMeta: {
+    color: 'rgba(255,255,255,0.88)',
+    textShadowColor: 'rgba(0,0,0,0.55)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4,
+  },
   meta: { fontSize: 13, marginTop: 4, textAlign: 'left' },
   actions: { flexDirection: 'row', alignItems: 'center', marginTop: 12 },
   actionGroup: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4 },

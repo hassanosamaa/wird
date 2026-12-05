@@ -135,21 +135,29 @@ export function SurfaceCard({
     )
   }
 
+  const fill = highlighted ? alpha(tint, 0.1) : colors.surface
   return (
     <View
       style={[
         shell,
-        {
-          backgroundColor: highlighted ? alpha(tint, 0.1) : colors.surface,
-          padding,
-        },
-        flat ? null : shadows.sm,
+        { backgroundColor: fill, padding },
+        // Under a see-through fill Android draws the shadow as a grey box with
+        // a paler one inside it: a card that lets the page through has none.
+        flat || seeThrough(fill) ? null : shadows.sm,
         style,
       ]}
     >
       {children}
     </View>
   )
+}
+
+/** Whether a colour lets what is under it show: rgba below 1, or #RRGGBBAA below ff. */
+function seeThrough(c: string): boolean {
+  const rgba = /^rgba\([^)]*,\s*([\d.]+)\s*\)$/.exec(c)
+  if (rgba) return Number(rgba[1]) < 1
+  if (/^#[0-9a-f]{8}$/i.test(c)) return c.slice(7).toLowerCase() !== 'ff'
+  return c === 'transparent'
 }
 
 const st = StyleSheet.create({
