@@ -1,257 +1,234 @@
-import React from 'react'
-import { startNextLevel } from '@/games/levelUp'
-import { LEVEL_NAME, MAX_LEVEL } from '@/games/worlds'
-import { Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import React, { useEffect, useMemo, useRef } from 'react'
+import { Image, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ScrollViewInstance } from 'react-native'
 import { useRouter } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import Svg, { Circle, Path } from 'react-native-svg'
+import Svg, { Path } from 'react-native-svg'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { showAlert } from '@/components/AppAlert'
-import { WORLDS, type WorldId } from '@/games/worlds'
-import { useGames, worldOpen, worldProgress } from '@/store/games'
-import { toArabicNum } from '@/components/games/GameKit'
+import { BANDS, ROAD_LENGTH, bandOf, isChallenge, levelOpen } from '@/games/road'
+import { useGames } from '@/store/games'
+import { toArabicNum } from '@/achievements/tracks'
 
-const ISLANDS = require('../../assets/games/islands.jpg')
-/** The picture's own proportions (assets/games/islands.jpg). */
-const RATIO = 1152 / 1080
-
-/** Where each world's medallion sits on the picture (0–1 from its top left), on its island. */
-const SPOT: Record<WorldId, { x: number; y: number }> = {
-  quran: { x: 0.3, y: 0.25 },
-  prophets: { x: 0.72, y: 0.27 },
-  seerah: { x: 0.52, y: 0.44 },
-  hadith: { x: 0.24, y: 0.62 },
-  worship: { x: 0.74, y: 0.71 },
-}
-/** The journey's end, past the last world: the trophy on the bridge. */
-const END = { x: 0.46, y: 0.87 }
+const MAP = require('../../assets/games/road-map.jpg')
+/** The picture's own proportions (704 × 1504), less the wooden frame along its foot. */
+const MAP_RATIO = 1504 / 704
+const MAP_KEEP = 0.93
 
 const GOLD = '#E8C46E'
 const CREAM = '#FBF3DC'
 const INK = '#2A2116'
+/** Each disc's colour by its best medal: none, bronze, silver, gold. */
+const METAL = [CREAM, '#C98A55', '#D5DADF', GOLD]
 
-/** A point along a quadratic curve. */
-const along = (a: { x: number; y: number }, c: { x: number; y: number }, b: { x: number; y: number }, t: number) => ({
-  x: (1 - t) * (1 - t) * a.x + 2 * (1 - t) * t * c.x + t * t * b.x,
-  y: (1 - t) * (1 - t) * a.y + 2 * (1 - t) * t * c.y + t * t * b.y,
-})
+/** Four levels to a row, the rows winding back and forth up the map. */
+const PER_ROW = 4
+const ROW_H = 92
+/** The room a band's banner takes before its first row. */
+const BAND_GAP = 74
+const D = 48
+const D_BIG = 58
 
 /**
- * «رحلة في عالم المعرفة»: the five islands across the whole screen, each
- * world a gold medallion on its island, opening one after another.
- *
- * From each world to the next run eight stepping stones, one for each of its
- * stages, turning gold as they are passed — so the way to the next island
- * is paved by finishing this one. The last world's stones lead to the
- * trophy at the journey's end.
- *
- * The picture is wider than a phone is, so it is drawn as large as it can
- * be with every island still on screen, and the same picture, blurred,
- * fills the rest: one scene from edge to edge.
+ * The games, one road: a hundred levels winding up the map from its foot,
+ * level one at the bottom. Every twenty a harder band begins under its own
+ * banner; every tenth level is a challenge, drawn larger. A level opens when
+ * the one before it is passed, and takes the colour of its best medal.
  */
-export default function GamesMapScreen() {
+export default function GamesRoadScreen() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const { width: SW, height: SH } = useWindowDimensions()
-  const stars = useGames((s) => s.stars)
-  const level = useGames((s) => s.level)
+  const path = useGames((s) => s.path) ?? {}
+  const scroll = useRef<ScrollViewInstance>(null)
 
-  const D = Math.round(SW * 0.23)
-  const xs = WORLDS.map((w) => SPOT[w.id].x)
-  const minX = Math.min(...xs)
-  const maxX = Math.max(...xs)
-  // As tall as the screen, unless that would push an island off its side.
-  const iw = Math.max(SW, Math.min(SH / RATIO, (SW - D - 12) / (maxX - minX)))
-  const ih = iw * RATIO
-  // Centred on the islands, never leaving a bare strip at either side.
-  const ox = Math.min(0, Math.max(SW - iw, SW / 2 - ((minX + maxX) / 2) * iw))
-  const oy = Math.max(insets.top + 40, (SH - ih) / 2 + 30)
+  const passed = Object.values(path).filter((t) => t > 0).length
+  const count = (tier: number) => Object.values(path).filter((t) => t === tier).length
+  const current = Math.min(ROAD_LENGTH, Array.from({ length: ROAD_LENGTH }, (_, i) => i + 1).find((n) => !(path[n] > 0)) ?? ROAD_LENGTH)
 
-  const passedAll = WORLDS.reduce((sum, w) => sum + worldProgress(stars, w.id).passed, 0)
-  const totalAll = WORLDS.reduce((sum, w) => sum + worldProgress(stars, w.id).total, 0)
-  const allDone = passedAll === totalAll
+  const topPad = insets.top + 150
+  const bottomPad = insets.bottom + 130
+  const rows = Math.ceil(ROAD_LENGTH / PER_ROW)
+  const total = topPad + rows * ROW_H + BANDS.length * BAND_GAP + bottomPad
 
-  // Screen coordinates, left to right, as SVG always lays them out.
-  const pts = WORLDS.map((w) => ({ x: ox + SPOT[w.id].x * iw, y: oy + SPOT[w.id].y * ih }))
-  const end = { x: ox + END.x * iw, y: oy + END.y * ih }
-  const R = D / 2 + 4
-  const TROPHY = 26
+  // Every level's place, in left-to-right numbers as the SVG draws them.
+  const spots = useMemo(() => {
+    const margin = 52
+    const span = SW - margin * 2
+    return Array.from({ length: ROAD_LENGTH }, (_, i) => {
+      const n = i + 1
+      const row = Math.floor(i / PER_ROW)
+      const col = i % PER_ROW
+      // The first row runs from the right, the reading side; the next comes back.
+      const k = row % 2 === 0 ? PER_ROW - 1 - col : col
+      const bands = BANDS.filter((b) => b.from <= n).length
+      const x = margin + (span * k) / (PER_ROW - 1)
+      const y = total - bottomPad - row * ROW_H - bands * BAND_GAP + BAND_GAP - Math.sin((col / (PER_ROW - 1)) * Math.PI) * 14
+      return { n, x, y }
+    })
+  }, [SW, total, bottomPad])
 
-  // Each world's road: from its rim to the next one's (the trophy's, for the last), with its stages as stones along it.
-  const roads = WORLDS.map((w, i) => {
-    const a = pts[i]
-    const b = i + 1 < pts.length ? pts[i + 1] : end
-    const rb = i + 1 < pts.length ? R : TROPHY + 4
-    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1
-    const ux = (b.x - a.x) / len
-    const uy = (b.y - a.y) / len
-    const from = { x: a.x + ux * R, y: a.y + uy * R }
-    const to = { x: b.x - ux * rb, y: b.y - uy * rb }
-    const bend = i % 2 ? -16 : 16
-    const ctl = { x: (from.x + to.x) / 2 - uy * bend, y: (from.y + to.y) / 2 + ux * bend }
-    const n = w.stages.length
-    const stones = w.stages.map((st, k) => ({ ...along(from, ctl, to, (k + 1) / (n + 1)), done: stars[st.id] != null }))
-    return { d: `M ${from.x} ${from.y} Q ${ctl.x} ${ctl.y} ${to.x} ${to.y}`, stones }
-  })
+  // One smooth line through them all.
+  const line = useMemo(() => {
+    let d = `M ${spots[0].x} ${spots[0].y}`
+    for (let i = 1; i < spots.length; i++) {
+      const p0 = spots[Math.max(0, i - 2)]
+      const p1 = spots[i - 1]
+      const p2 = spots[i]
+      const p3 = spots[Math.min(spots.length - 1, i + 1)]
+      const c1 = { x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6 }
+      const c2 = { x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6 }
+      d += ` C ${c1.x} ${c1.y} ${c2.x} ${c2.y} ${p2.x} ${p2.y}`
+    }
+    return d
+  }, [spots])
 
-  const open = (i: number) => {
-    const w = WORLDS[i]
-    if (!worldOpen(stars, w.id)) {
-      showAlert('الجزيرة دي لسه مقفولة', `خلّص ${WORLDS[i - 1].name} الأول، وبعدها تتفتحلك ${w.name}.`)
+  // The map laid end to end up the road, every other copy turned about.
+  const mapH = SW * MAP_RATIO * MAP_KEEP
+  const copies = Math.ceil(total / mapH)
+
+  // Open on the level to play next.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      scroll.current?.scrollTo({ y: Math.max(0, spots[current - 1].y - SH * 0.55), animated: false })
+    }, 30)
+    return () => clearTimeout(t)
+  }, [])
+
+  const open = (n: number) => {
+    if (!levelOpen(path, n)) {
+      showAlert('المستوى مقفول', `عدّي المستوى ${toArabicNum(n - 1)} الأول`)
       return
     }
-    router.push(`/games/${w.id}` as never)
+    router.push({ pathname: '/games/level', params: { n: String(n) } } as never)
   }
 
   return (
     <View style={s.screen}>
       <StatusBar style="light" />
-
-      {/* The scene: the picture blurred to the screen's edges, the sharp one over it. */}
-      <Image source={ISLANDS} style={{ position: 'absolute', top: 0, start: 0, width: SW, height: SH }} resizeMode="cover" blurRadius={18} />
-      <View style={[StyleSheet.absoluteFill, s.dim]} />
-      {/* Placed from the start edge, the right in this RTL app, so every x is mirrored. */}
-      <Image
-        source={ISLANDS}
-        style={{ position: 'absolute', top: oy, start: SW - ox - iw, width: iw, height: ih }}
-        resizeMode="cover"
-        accessibilityIgnoresInvertColors
-      />
-      {/* Soft seams where the sharp picture meets the blurred one. */}
-      <LinearGradient pointerEvents="none" colors={SEAM} style={[s.seam, { top: oy - 30 }]} />
-      <LinearGradient pointerEvents="none" colors={SEAM} style={[s.seam, { top: oy + ih - 30 }]} />
-      {/* A shade under the header, so it reads over the sky. */}
-      <LinearGradient
-        pointerEvents="none"
-        colors={['rgba(0,0,0,0.55)', 'rgba(0,0,0,0)']}
-        style={[s.topShade, { height: insets.top + 130 }]}
-      />
-
-      {/* The roads and their stones: gold for a stage passed, cream for one ahead. */}
-      <Svg width={SW} height={SH} style={StyleSheet.absoluteFill} pointerEvents="none">
-        {roads.map((road, i) => (
-          <React.Fragment key={i}>
-            <Path d={road.d} stroke={GOLD} strokeOpacity={0.3} strokeWidth={8} fill="none" strokeLinecap="round" />
-            <Path d={road.d} stroke="#FFF1C4" strokeOpacity={0.7} strokeWidth={1.5} fill="none" strokeLinecap="round" />
-            {road.stones.map((st, k) => (
-              <Circle
-                key={k}
-                cx={st.x} cy={st.y} r={6}
-                fill={st.done ? GOLD : 'rgba(251,243,220,0.85)'}
-                stroke={st.done ? '#FFF1C4' : 'rgba(154,117,38,0.8)'}
-                strokeWidth={st.done ? 2 : 1.2}
-              />
-            ))}
-          </React.Fragment>
+      <ScrollView ref={scroll} showsVerticalScrollIndicator={false} contentContainerStyle={{ height: total }}>
+        {Array.from({ length: copies }, (_, i) => (
+          <View key={i} style={[s.mapCopy, { top: total - (i + 1) * mapH, height: mapH, width: SW }]}>
+            <Image
+              source={MAP}
+              style={{ width: SW, height: SW * MAP_RATIO, transform: i % 2 ? [{ scaleX: -1 }] : undefined }}
+              resizeMode="cover"
+            />
+          </View>
         ))}
-      </Svg>
+        {Array.from({ length: copies - 1 }, (_, i) => (
+          <LinearGradient
+            key={i}
+            pointerEvents="none"
+            colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.35)', 'rgba(0,0,0,0)']}
+            style={[s.seam, { top: total - (i + 1) * mapH - 40 }]}
+          />
+        ))}
 
-      {/* The journey's end: once all five are done, the way into the next, harder level. */}
-      <View style={[s.trophyWrap, { start: SW - end.x - TROPHY, top: end.y - TROPHY }]}>
-        <PressableScale
-          onPress={() => allDone
-            ? startNextLevel(level, () => {})
-            : showAlert('آخر الرحلة', `خلّص العوالم الخمسة في ${LEVEL_NAME[level - 1]}، وبعدها يتفتح ${level < MAX_LEVEL ? LEVEL_NAME[level] : 'اللعب من الأول'}.`)}
-          haptic="Medium"
-          scaleTo={0.9}
-          accessibilityLabel="آخر الرحلة"
-        >
-          <View style={[s.trophy, { width: TROPHY * 2, height: TROPHY * 2, borderRadius: TROPHY, borderColor: allDone ? '#FFF1C4' : GOLD, backgroundColor: allDone ? GOLD : 'rgba(42,33,22,0.55)' }]}>
-            <Icon name="trophy" size={24} color={allDone ? INK : GOLD} />
-          </View>
-        </PressableScale>
-      </View>
+        <Svg width={SW} height={total} style={StyleSheet.absoluteFill} pointerEvents="none">
+          <Path d={line} stroke="rgba(42,33,22,0.55)" strokeWidth={12} fill="none" strokeLinecap="round" />
+          <Path d={line} stroke={GOLD} strokeWidth={4} strokeDasharray="10 8" fill="none" strokeLinecap="round" />
+        </Svg>
 
-      {WORLDS.map((w, i) => {
-        const p = worldProgress(stars, w.id)
-        const unlocked = worldOpen(stars, w.id)
-        return (
-          <View
-            key={w.id}
-            style={[s.medal, { width: D, height: D, borderRadius: D / 2, start: SW - pts[i].x - D / 2, top: pts[i].y - D / 2 }]}
-          >
-            <PressableScale onPress={() => open(i)} haptic="Light" scaleTo={0.93} accessibilityLabel={`${w.name}${unlocked ? '' : '، مقفولة'}`}>
-              <View style={[s.ring, { width: D, height: D, borderRadius: D / 2, borderColor: p.done ? '#FFF1C4' : GOLD }]}>
-                {/* A clear window onto the island; a lock over it while the world is closed. */}
-                <View style={[s.face, !unlocked && s.faceLocked]}>
+        {/* Each band's banner, just under its first level: the road climbs. */}
+        {BANDS.map((b) => {
+          const first = spots[b.from - 1]
+          return (
+            <View key={b.name} style={[s.banner, { top: first.y + D_BIG / 2 + 18 }]} pointerEvents="none">
+              <Text style={s.bannerName}>{b.name}</Text>
+              <Text style={s.bannerRule}>
+                {toArabicNum(b.questions)} أسئلة · {toArabicNum(b.slips)} {b.slips > 2 ? 'غلطات' : 'غلطتين'} مسموح
+              </Text>
+            </View>
+          )
+        })}
+
+        {spots.map(({ n, x, y }) => {
+          const tier = path[n] ?? 0
+          const unlocked = levelOpen(path, n)
+          const big = isChallenge(n)
+          const size = big ? D_BIG : D
+          const here = n === current && !tier
+          return (
+            // Placed from the start edge, the right in this RTL app, so every x is mirrored.
+            <View key={n} style={[s.spot, { start: SW - x - size / 2, top: y - size / 2, width: size }]}>
+              <PressableScale onPress={() => open(n)} haptic="Light" scaleTo={0.9} accessibilityLabel={`المستوى ${n}`}>
+                <View
+                  style={[
+                    s.disc,
+                    {
+                      width: size, height: size, borderRadius: size / 2,
+                      backgroundColor: tier ? METAL[tier] : unlocked ? CREAM : 'rgba(20,14,8,0.6)',
+                      borderColor: here ? '#FFFFFF' : big ? GOLD : unlocked ? GOLD : 'rgba(232,196,110,0.4)',
+                      borderWidth: here ? 4 : big ? 3 : 2,
+                    },
+                  ]}
+                >
                   {!unlocked ? (
-                    <View style={s.lock}>
-                      <Icon name="lock" size={Math.round(D * 0.18)} color={INK} />
-                    </View>
-                  ) : p.done ? (
-                    <View style={s.lock}>
-                      <Icon name="check" size={Math.round(D * 0.18)} color={INK} />
-                    </View>
-                  ) : null}
+                    <Icon name="lock" size={15} color="rgba(232,196,110,0.7)" />
+                  ) : big ? (
+                    <Icon name="trophy" size={20} color={INK} />
+                  ) : (
+                    <Text style={s.num}>{toArabicNum(n)}</Text>
+                  )}
                 </View>
-                <View style={s.band}>
-                  <Text style={[s.name, { fontSize: Math.max(11, Math.round(D * 0.14)) }]} numberOfLines={1} adjustsFontSizeToFit>
-                    {w.name}
-                  </Text>
-                  <Text style={[s.count, { fontSize: Math.max(9, Math.round(D * 0.105)) }]}>
-                    {p.done ? 'تمّت' : `${toArabicNum(p.passed)} من ${toArabicNum(p.total)}`}
-                  </Text>
-                </View>
-              </View>
-            </PressableScale>
-          </View>
-        )
-      })}
+              </PressableScale>
+              {big ? <Text style={s.tag}>تحدّي {toArabicNum(n)}</Text> : null}
+              {here ? <Text style={s.tag}>إنت هنا</Text> : null}
+            </View>
+          )
+        })}
+      </ScrollView>
 
-      {/* The header, floating over the scene. */}
-      <View style={[s.header, { paddingTop: insets.top + 6 }]}>
+      {/* The header, over a shade so it reads on the map. */}
+      <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.7)', 'rgba(0,0,0,0)']} style={[s.topShade, { height: insets.top + 150 }]} />
+      <View style={[s.header, { paddingTop: insets.top + 6 }]} pointerEvents="box-none">
         <View style={s.headRow}>
           <PressableScale onPress={() => router.back()} haptic="Light" scaleTo={0.9} accessibilityLabel="رجوع">
-            <View style={s.back}>
-              <Icon name="arrow" size={18} color="#FFFFFF" />
-            </View>
+            <View style={s.back}><Icon name="arrow" size={18} color="#FFFFFF" /></View>
           </PressableScale>
           <View style={s.flex} />
-          <PressableScale onPress={() => router.push('/games/road' as never)} haptic="Light" scaleTo={0.94} accessibilityLabel="طريق المئة">
-            <View style={[s.chip, s.roadChip]}>
-              <Icon name="trophy" size={13} color={INK} />
-              <Text style={[s.chipTxt, { color: INK }]}>طريق المئة</Text>
-            </View>
-          </PressableScale>
           <View style={s.chip}>
-            <Text style={s.chipTxt}>{toArabicNum(passedAll)} من {toArabicNum(totalAll)} مرحلة</Text>
+            <Text style={s.chipTxt}>{toArabicNum(passed)} من {toArabicNum(ROAD_LENGTH)}</Text>
           </View>
         </View>
-        <Text style={s.title}>رحلة في عالم المعرفة</Text>
-        <Text style={s.level}>{LEVEL_NAME[level - 1]}{level > 1 ? ' · أصعب' : ''}</Text>
-      </View>
-
-      {allDone ? (
-        <View style={[s.doneCard, { bottom: insets.bottom + 18 }]}>
-          <Text style={s.doneTxt}>
-            {level < MAX_LEVEL ? `خلّصت ${LEVEL_NAME[level - 1]}! ${LEVEL_NAME[level]} مستنيك بأسئلة أصعب` : 'خلّصت أصعب مستوى!'}
-          </Text>
-          <PressableScale onPress={() => startNextLevel(level, () => {})} haptic="Medium" scaleTo={0.95}>
-            <View style={s.doneBtn}>
-              <Icon name="trophy" size={16} color={INK} />
-              <Text style={s.doneBtnTxt}>{level < MAX_LEVEL ? `ابدأ ${LEVEL_NAME[level]}` : 'العب الرحلة تاني'}</Text>
+        <Text style={s.title}>طريق المئة</Text>
+        <View style={s.metals}>
+          {[['برونزي', 1], ['فضي', 2], ['ذهبي', 3]].map(([name, tier]) => (
+            <View key={name} style={s.metal}>
+              <View style={[s.metalDot, { backgroundColor: METAL[tier as number] }]} />
+              <Text style={s.metalTxt}>{toArabicNum(count(tier as number))} {name}</Text>
             </View>
-          </PressableScale>
+          ))}
+          <Text style={s.metalTxt}>· {bandOf(current).name}</Text>
         </View>
-      ) : null}
+      </View>
     </View>
   )
 }
 
-const SEAM = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.28)', 'rgba(0,0,0,0)'] as const
+const shadow = { textShadowColor: 'rgba(0,0,0,0.75)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 5 }
 
-/** Over a photograph, in either theme: white words on shade, black on the cream bands. */
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#0E0B08', overflow: 'hidden' },
-  dim: { backgroundColor: 'rgba(0,0,0,0.22)' },
-  seam: { position: 'absolute', start: 0, end: 0, height: 60 },
-  topShade: { position: 'absolute', top: 0, start: 0, end: 0 },
-  header: { position: 'absolute', top: 0, start: 0, end: 0, paddingHorizontal: 16, gap: 6 },
-  headRow: { flexDirection: 'row', alignItems: 'center' },
+  screen: { flex: 1, backgroundColor: '#0E0B08' },
   flex: { flex: 1 },
+  mapCopy: { position: 'absolute', start: 0, overflow: 'hidden' },
+  seam: { position: 'absolute', start: 0, end: 0, height: 80 },
+  spot: { position: 'absolute', alignItems: 'center' },
+  disc: { alignItems: 'center', justifyContent: 'center' },
+  num: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 16, color: INK },
+  tag: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 11, color: '#FFFFFF', marginTop: 2, width: 90, textAlign: 'center', ...shadow },
+  banner: {
+    position: 'absolute', alignSelf: 'center', paddingHorizontal: 18, paddingVertical: 6, borderRadius: 16,
+    backgroundColor: 'rgba(251,243,220,0.94)', borderWidth: 2, borderColor: GOLD, alignItems: 'center',
+  },
+  bannerName: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 16, color: INK },
+  bannerRule: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 11, color: '#8A6A1E' },
+  topShade: { position: 'absolute', top: 0, start: 0, end: 0 },
+  header: { position: 'absolute', top: 0, start: 0, end: 0, paddingHorizontal: 16, gap: 4 },
+  headRow: { flexDirection: 'row', alignItems: 'center' },
   back: {
     width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
     backgroundColor: 'rgba(0,0,0,0.35)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)',
@@ -261,37 +238,9 @@ const s = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.35)', borderWidth: 1, borderColor: 'rgba(232,196,110,0.6)',
   },
   chipTxt: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 13, color: GOLD },
-  title: {
-    fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 24, color: '#FFFFFF', textAlign: 'left',
-    textShadowColor: 'rgba(0,0,0,0.7)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6,
-  },
-  trophyWrap: { position: 'absolute' },
-  roadChip: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: GOLD, borderColor: '#FFF1C4' },
-  trophy: { alignItems: 'center', justifyContent: 'center', borderWidth: 2.5 },
-  level: {
-    fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 14, color: GOLD, textAlign: 'left', marginTop: -4,
-    textShadowColor: 'rgba(0,0,0,0.7)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4,
-  },
-  doneCard: {
-    position: 'absolute', start: 16, end: 16, padding: 14, gap: 10, borderRadius: 20, alignItems: 'center',
-    backgroundColor: CREAM, borderWidth: 2, borderColor: GOLD,
-  },
-  doneTxt: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 15, color: INK, textAlign: 'center' },
-  doneBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 22, height: 46, borderRadius: 23,
-    backgroundColor: GOLD, borderWidth: 2, borderColor: '#FFF1C4',
-  },
-  doneBtnTxt: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 16, color: INK },
-  // No shadow: under a clear window Android draws it as a grey smudge.
-  medal: { position: 'absolute' },
-  ring: { borderWidth: 3, overflow: 'hidden', backgroundColor: 'transparent' },
-  face: { flex: 1.1, alignItems: 'center', justifyContent: 'center' },
-  faceLocked: { backgroundColor: 'rgba(20,14,8,0.5)' },
-  lock: {
-    width: '34%', aspectRatio: 1, borderRadius: 999, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'rgba(232,196,110,0.85)',
-  },
-  band: { flex: 1, backgroundColor: CREAM, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, borderTopWidth: 1, borderTopColor: GOLD },
-  name: { fontFamily: 'IBMPlexSansArabic-SemiBold', color: INK, textAlign: 'center' },
-  count: { fontFamily: 'IBMPlexSansArabic-SemiBold', color: '#8A6A1E', marginTop: -2 },
+  title: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 24, color: '#FFFFFF', textAlign: 'left', ...shadow },
+  metals: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  metal: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  metalDot: { width: 12, height: 12, borderRadius: 6, borderWidth: 1, borderColor: GOLD },
+  metalTxt: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 12.5, color: CREAM, ...shadow },
 })
