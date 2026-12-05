@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { Screen, ScreenHeader, SegmentedControl } from '@/components/ui'
+import { SegmentedControl } from '@/components/ui'
+import { CoverScrollPage } from '@/components/CoverPage'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { showAlert } from '@/components/AppAlert'
-import { AwardCard } from '@/components/achievements/AwardCard'
+import { AwardTile } from '@/components/achievements/AwardTile'
 import { toArabicNum } from '@/achievements/tracks'
 import { dateOf, pounds } from '@/achievements/format'
 import { useAchievements } from '@/store/achievements'
@@ -19,61 +20,46 @@ const TABS = [
   { value: 'give', label: 'التبرّع' },
 ] as const
 
+const COVER = require('../../assets/sadaqah.jpg')
+
+/** Two to a row, the last one alone keeping half the width. */
+function Grid({ items }: { items: React.ReactNode[] }) {
+  const rows: React.ReactNode[][] = []
+  for (let i = 0; i < items.length; i += 2) rows.push(items.slice(i, i + 2))
+  return (
+    <View style={s.grid}>
+      {rows.map((r, i) => (
+        <View key={i} style={s.row}>
+          {r[0]}
+          {r[1] ?? <View style={s.flex} />}
+        </View>
+      ))}
+    </View>
+  )
+}
+
 /**
- * Two tabs and no more: the medals won, each with why and what it is worth;
- * and giving them up for charity, with what was given before under it.
+ * Two tabs and no more, under the sadaqah picture: the medals won as glass
+ * cards two to a row, each with why and what it is worth; and giving them up
+ * for charity, with what was given before under it.
  */
 export default function MedalsScreen() {
   const params = useLocalSearchParams<{ tab?: Tab }>()
   const [tab, setTab] = useState<Tab>(params.tab === 'give' ? 'give' : 'mine')
-  useEffect(() => { syncPoints() }, [])
-
-  return (
-    <Screen>
-      <ScreenHeader title="أوسمتي" />
-      <SegmentedControl segments={TABS} selected={tab} onSelect={setTab} style={s.tabs} />
-      {tab === 'mine' ? <Mine /> : <Give />}
-    </Screen>
-  )
-}
-
-// ── أوسمتي ───────────────────────────────────────────────────────────────
-
-function Mine() {
-  const { colors } = useTokens()
-  const awards = useAchievements((s) => s.awards)
-  const list = useMemo(() => Object.values(awards).sort((a, b) => b.at - a.at), [awards])
-
-  return (
-    <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
-      {list.length ? (
-        list.map((a) => <AwardCard key={a.id} a={a} />)
-      ) : (
-        <Text style={[s.empty, { color: colors.textSecondary }]}>
-          لسه مكسبتش أوسمة.{'\n'}سبّح، اقرا، صلّي وعلّم في وردك، والعب — وكل وسام هتكسبه هيظهر هنا ومعاه السبب.
-        </Text>
-      )}
-    </ScrollView>
-  )
-}
-
-// ── التبرّع ──────────────────────────────────────────────────────────────
-
-function Give() {
   const { colors, radius } = useTokens()
   const router = useRouter()
+  useEffect(() => { syncPoints() }, [])
+
   const awards = useAchievements((s) => s.awards)
   const donations = useAchievements((s) => s.donations)
   const donate = useAchievements((s) => s.donate)
   const busy = useRef(false)
-  const list = useMemo(
-    () => Object.values(awards).filter((a) => !a.donation && a.pounds > 0).sort((a, b) => b.at - a.at),
-    [awards],
-  )
+  const mine = useMemo(() => Object.values(awards).sort((a, b) => b.at - a.at), [awards])
+  const givable = useMemo(() => mine.filter((a) => !a.donation && a.pounds > 0), [mine])
   const [picked, setPicked] = useState<Set<string>>(new Set())
-  const chosen = list.filter((a) => picked.has(a.id))
+  const chosen = givable.filter((a) => picked.has(a.id))
   const total = chosen.reduce((n, a) => n + a.pounds, 0)
-  const all = list.length > 0 && chosen.length === list.length
+  const all = givable.length > 0 && chosen.length === givable.length
 
   const toggle = (id: string) => setPicked((p) => {
     const n = new Set(p)
@@ -95,46 +81,65 @@ function Give() {
     setTimeout(() => { busy.current = false }, 800)
   }
 
+  const page = tab === 'mine' ? (
+    mine.length ? (
+      <Grid items={mine.map((a) => <View key={a.id} style={s.flex}><AwardTile a={a} /></View>)} />
+    ) : (
+      <Text style={[s.empty, { color: colors.textSecondary }]}>
+        لسه مكسبتش أوسمة.{'\n'}سبّح، اقرا، صلّي وعلّم في وردك، والعب — وكل وسام هتكسبه هيظهر هنا ومعاه السبب.
+      </Text>
+    )
+  ) : (
+    <View style={s.give}>
+      <Text style={[s.note, { color: colors.textSecondary }]}>
+        اختار الأوسمة اللي عايز تتنازل عنها، وقيمتها تروح لأعمال الخير.
+      </Text>
+      {givable.length ? (
+        <PressableScale onPress={() => setPicked(all ? new Set() : new Set(givable.map((a) => a.id)))} haptic="Light" scaleTo={0.98}>
+          <View style={[s.selAll, { borderColor: colors.borderControl, borderRadius: radius.lg }]}>
+            <Box on={all} />
+            <Text style={[s.selTxt, { color: colors.textPrimary }]}>اختار الكل</Text>
+          </View>
+        </PressableScale>
+      ) : (
+        <Text style={[s.empty, { color: colors.textSecondary }]}>مفيش أوسمة تقدر تتبرّع بقيمتها دلوقتي.</Text>
+      )}
+      <Grid
+        items={givable.map((a) => (
+          <PressableScale key={a.id} onPress={() => toggle(a.id)} haptic="Light" scaleTo={0.97} style={s.flex}>
+            <AwardTile a={a} on={picked.has(a.id)} corner={<Box on={picked.has(a.id)} />} />
+          </PressableScale>
+        ))}
+      />
+      {donations.length ? <Text style={[s.section, { color: colors.textPrimary }]}>تبرّعاتك</Text> : null}
+      {donations.map((d) => (
+        <PressableScale key={d.id} onPress={() => router.push({ pathname: '/medals/donation', params: { id: d.id } } as never)} haptic="Light" scaleTo={0.98}>
+          <View style={[s.don, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.lg }]}>
+            <Icon name="heart" size={18} color={colors.primary} />
+            <View style={s.flex}>
+              <Text style={[s.donTitle, { color: colors.textPrimary }]}>{toArabicNum(d.items.length)} وسام · {pounds(d.pounds)}</Text>
+              <Text style={[s.donMeta, { color: colors.textSecondary }]}>{dateOf(d.at)}</Text>
+            </View>
+            <Text style={[s.donState, { color: d.sent ? colors.success : colors.primary }]}>{d.sent ? 'اتبعت' : 'ابعت الإثبات'}</Text>
+          </View>
+        </PressableScale>
+      ))}
+      {chosen.length ? <View style={{ height: 80 }} /> : null}
+    </View>
+  )
+
   return (
     <View style={s.flex}>
-      <ScrollView contentContainerStyle={[s.body, { paddingBottom: chosen.length ? 220 : 140 }]} showsVerticalScrollIndicator={false}>
-        <Text style={[s.note, { color: colors.textSecondary }]}>
-          اختار الأوسمة اللي عايز تتنازل عنها، وقيمتها تروح لأعمال الخير.
-        </Text>
+      <CoverScrollPage
+        cover={COVER}
+        title="أوسمتي"
+        meta={mine.length ? `معاك ${toArabicNum(mine.length)} وسام` : 'الصدقة تنمّي الرزق'}
+        pinned={<SegmentedControl segments={TABS} selected={tab} onSelect={(v) => { setTab(v); setPicked(new Set()) }} />}
+      >
+        {page}
+      </CoverScrollPage>
 
-        {list.length ? (
-          <PressableScale onPress={() => setPicked(all ? new Set() : new Set(list.map((a) => a.id)))} haptic="Light" scaleTo={0.98}>
-            <View style={[s.selAll, { borderColor: colors.borderControl, borderRadius: radius.lg }]}>
-              <Box on={all} />
-              <Text style={[s.selTxt, { color: colors.textPrimary }]}>اختار الكل</Text>
-            </View>
-          </PressableScale>
-        ) : (
-          <Text style={[s.empty, { color: colors.textSecondary }]}>مفيش أوسمة تقدر تتبرّع بقيمتها دلوقتي.</Text>
-        )}
-
-        {list.map((a) => (
-          <PressableScale key={a.id} onPress={() => toggle(a.id)} haptic="Light" scaleTo={0.98}>
-            <AwardCard a={a} right={<Box on={picked.has(a.id)} />} />
-          </PressableScale>
-        ))}
-
-        {donations.length ? <Text style={[s.section, { color: colors.textPrimary }]}>تبرّعاتك</Text> : null}
-        {donations.map((d) => (
-          <PressableScale key={d.id} onPress={() => router.push({ pathname: '/medals/donation', params: { id: d.id } } as never)} haptic="Light" scaleTo={0.98}>
-            <View style={[s.don, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.lg }]}>
-              <Icon name="heart" size={18} color={colors.primary} />
-              <View style={s.flex}>
-                <Text style={[s.donTitle, { color: colors.textPrimary }]}>{toArabicNum(d.items.length)} وسام · {pounds(d.pounds)}</Text>
-                <Text style={[s.donMeta, { color: colors.textSecondary }]}>{dateOf(d.at)}</Text>
-              </View>
-              <Text style={[s.donState, { color: d.sent ? colors.success : colors.primary }]}>{d.sent ? 'اتبعت' : 'ابعت الإثبات'}</Text>
-            </View>
-          </PressableScale>
-        ))}
-      </ScrollView>
-
-      {chosen.length ? (
+      {tab === 'give' && chosen.length ? (
         <View style={[s.dock, { backgroundColor: colors.surfaceSolid, borderColor: colors.borderStrong, borderRadius: radius.xl }]}>
           <PressableScale onPress={give} haptic="Medium" scaleTo={0.97}>
             <View style={[s.giveBtn, { backgroundColor: colors.primary, borderRadius: radius.lg }]}>
@@ -161,8 +166,9 @@ function Box({ on }: { on: boolean }) {
 
 const s = StyleSheet.create({
   flex: { flex: 1 },
-  tabs: { marginHorizontal: 16, marginBottom: 10 },
-  body: { paddingHorizontal: 16, paddingBottom: 140, gap: 10 },
+  grid: { gap: 10 },
+  row: { flexDirection: 'row', gap: 10, alignItems: 'stretch' },
+  give: { gap: 10 },
   empty: { fontSize: 14, lineHeight: 24, textAlign: 'center', marginTop: 30, paddingHorizontal: 12 },
   note: { fontSize: 13, lineHeight: 21, textAlign: 'left' },
   section: { fontSize: 17, fontWeight: '800', textAlign: 'left', marginTop: 12 },
