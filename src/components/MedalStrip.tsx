@@ -4,7 +4,9 @@ import { useRouter } from 'expo-router'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { Medal } from '@/components/Medal'
-import { MEDALS, TIER_NAME, usePointsSummary, type MedalState } from '@/store/points'
+import { TrackMedal } from '@/components/achievements/TrackMedal'
+import { useAchievements, totalsOf, type Award } from '@/store/achievements'
+import { categoryOf, fmt } from '@/achievements/tracks'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 
@@ -20,28 +22,30 @@ const SHOWN = 3
  * and under its name is the way to the reader's level and all their points.
  */
 export function MedalStrip() {
-  const { earned, rank, tally } = usePointsSummary()
-  const [open, setOpen] = useState<MedalState | 'none' | null>(null)
+  const awards = useAchievements((s) => s.awards)
+  const donations = useAchievements((s) => s.donations)
+  const [open, setOpen] = useState<Award | 'none' | null>(null)
   const { colors } = useTokens()
 
-  // The best first: gold before silver before bronze.
-  const sorted = [...earned].sort((a, b) => b.tier - a.tier)
+  // The highest first, the newest among equals.
+  const sorted = Object.values(awards).sort((a, b) => b.step - a.step || b.at - a.at)
   const shown = sorted.slice(0, SHOWN)
   const rest = sorted.length - shown.length
+  const points = totalsOf(awards, donations).balance
 
   return (
     <>
       <View style={s.strip}>
         {shown.length ? (
-          shown.map((m) => (
-            <PressableScale key={m.def.id} onPress={() => setOpen(m)} haptic="Light" scaleTo={0.88} accessibilityLabel={m.def.name}>
-              <Medal def={m.def} tier={m.tier} size={24} />
+          shown.map((a) => (
+            <PressableScale key={a.id} onPress={() => setOpen(a)} haptic="Light" scaleTo={0.88} accessibilityLabel={a.name}>
+              <TrackMedal track={a.track} cat={a.cat} step={a.step} size={24} />
             </PressableScale>
           ))
         ) : (
-          // None yet: one dim medal, so the way to the level is there from the first day.
+          // None yet: one dim medal, so the way to them is there from the first day.
           <PressableScale onPress={() => setOpen('none')} haptic="Light" scaleTo={0.88} accessibilityLabel="الأوسمة">
-            <Medal def={MEDALS.find((d) => d.id === 'journey')!} tier={0} size={24} />
+            <Medal tier={0} glyph={{ ion: 'star' }} size={24} />
           </PressableScale>
         )}
         {rest > 0 ? (
@@ -53,42 +57,40 @@ export function MedalStrip() {
         ) : null}
       </View>
 
-      <MedalPopover state={open} rankName={rank.name} points={tally.total} onClose={() => setOpen(null)} />
+      <MedalPopover state={open} points={points} medals={sorted.length} onClose={() => setOpen(null)} />
     </>
   )
 }
 
 function MedalPopover({
-  state, rankName, points, onClose,
-}: { state: MedalState | 'none' | null; rankName: string; points: number; onClose: () => void }) {
+  state, points, medals, onClose,
+}: { state: Award | 'none' | null; points: number; medals: number; onClose: () => void }) {
   const router = useRouter()
   const { colors, radius, shadows } = useTokens()
-  const m = state && state !== 'none' ? state : null
+  const a = state && state !== 'none' ? state : null
 
   return (
     <Modal visible={state != null} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={s.backdrop} onPress={onClose}>
         <Pressable style={[s.card, { backgroundColor: colors.surfaceSolid, borderRadius: radius.xl, borderColor: alpha('#E8C46E', 0.5), ...shadows.lg }]}>
-          {m ? (
+          {a ? (
             <>
-              <Medal def={m.def} tier={m.tier} size={84} />
-              <Text style={[s.name, { color: colors.textPrimary }]}>{m.def.name}</Text>
-              <Text style={[s.tier, { color: '#B8892B' }]}>
-                {TIER_NAME[m.tier]} · {toArabicNum(m.points)} نقطة
+              <TrackMedal track={a.track} cat={a.cat} step={a.step} size={84} />
+              <Text style={[s.name, { color: colors.textPrimary }]}>{a.name}</Text>
+              <Text style={[s.tier, { color: colors.primary }]}>
+                {categoryOf(a.cat).name} · {fmt(a.points)} نقطة
               </Text>
-              <Text style={[s.how, { color: colors.textSecondary }]}>{m.def.how}</Text>
             </>
           ) : (
             <>
-              <Medal def={MEDALS.find((d) => d.id === 'journey')!} tier={0} size={84} />
+              <Medal tier={0} glyph={{ ion: 'star' }} size={84} />
               <Text style={[s.name, { color: colors.textPrimary }]}>لسه مكسبتش أوسمة</Text>
               <Text style={[s.how, { color: colors.textSecondary }]}>
-                خلّص عالم في الألعاب، أو اقرا وسبّح واحفظ، وأول وسام هيظهر هنا.
+                سبّح، اقرا، صلّي وعلّم في وردك، والعب، وأول وسام هيظهر هنا.
               </Text>
             </>
           )}
 
-          {/* Under the name: where the reader stands, and the way to all of it. */}
           <PressableScale
             onPress={() => { onClose(); router.push('/medals' as never) }}
             haptic="Light"
@@ -96,11 +98,11 @@ function MedalPopover({
             style={s.stretch}
           >
             <View style={[s.rank, { backgroundColor: alpha('#E8C46E', 0.14), borderColor: alpha('#E8C46E', 0.55), borderRadius: radius.lg }]}>
-              <Icon name="trophy" size={18} color="#B8892B" />
+              <Icon name="trophy" size={18} color={colors.primary} />
               <View style={s.flex}>
-                <Text style={[s.rankLabel, { color: colors.textSecondary }]}>مستوى تقدّمك</Text>
+                <Text style={[s.rankLabel, { color: colors.textSecondary }]}>أوسمتي وإنجازاتي</Text>
                 <Text style={[s.rankName, { color: colors.textPrimary }]}>
-                  {rankName} · {toArabicNum(points)} نقطة
+                  {fmt(medals)} وسام · {fmt(points)} نقطة
                 </Text>
               </View>
               <Icon name="arrow" size={14} color={colors.textSecondary} />

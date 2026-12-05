@@ -17,7 +17,10 @@ interface GamesState {
    * 2 silver, 3 gold. Kept across levels: starting over never takes one away.
    */
   medals: Partial<Record<WorldId, number>>
+  /** The hundred levels' road: the best medal won at each, 1 bronze to 3 gold. */
+  path: Record<number, number>
   record: (stageId: string, stars: number) => void
+  recordLevel: (level: number, tier: number) => void
   setName: (name: string) => void
   /** All five finished: the same stages again, harder, from the first. */
   levelUp: () => void
@@ -31,6 +34,12 @@ export const useGames = create<GamesState>()(
       finishedAt: {},
       level: 1,
       medals: {},
+      path: {},
+      recordLevel: (level, tier) => {
+        const path = get().path ?? {}
+        if (tier <= (path[level] ?? 0)) return
+        set({ path: { ...path, [level]: tier } })
+      },
       record: (stageId, stars) => {
         const best = Math.max(get().stars[stageId] ?? 0, stars)
         const next = { ...get().stars, [stageId]: best }
@@ -54,16 +63,16 @@ export const useGames = create<GamesState>()(
     {
       name: 'wird-games',
       storage: createJSONStorage(() => AsyncStorage),
-      version: 1,
+      version: 2,
       // Before levels: whatever was finished was finished at the first one.
       migrate: (old, version) => {
         const s = (old ?? {}) as Partial<GamesState>
         if (version < 1) {
           const medals: Partial<Record<WorldId, number>> = {}
           for (const w of WORLDS) if (worldProgress(s.stars ?? {}, w.id).done) medals[w.id] = 1
-          return { ...s, level: 1, medals } as GamesState
+          return { ...s, level: 1, medals, path: {} } as GamesState
         }
-        return s as GamesState
+        return { ...s, path: s.path ?? {} } as GamesState
       },
     },
   ),

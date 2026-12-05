@@ -7,15 +7,8 @@ import { journeyDone, useGames, worldProgress } from '@/store/games'
 import { MEDALS, TIER_NAME } from '@/store/points'
 import { Medal } from '@/components/Medal'
 import { startNextLevel } from '@/games/levelUp'
-import { Scramble } from '@/components/games/Scramble'
-import { WordSearch } from '@/components/games/WordSearch'
-import { FillBlank } from '@/components/games/FillBlank'
-import { Crossword } from '@/components/games/Crossword'
-import { OrderCards } from '@/components/games/OrderCards'
-import { MapPin } from '@/components/games/MapPin'
-import { MatchPairs } from '@/components/games/MatchPairs'
-import { Quiz } from '@/components/games/Quiz'
 import { toArabicNum } from '@/components/games/GameKit'
+import { Game } from '@/components/games/RoundView'
 import { GamePlaque } from '@/components/games/GameTheme'
 
 /** «محاولة واحدة», «محاولتين», «٣ محاولات», «١٩ محاولة»: Arabic counts its nouns. */
@@ -24,19 +17,6 @@ function slips(n: number): string {
   if (n === 2) return 'محاولتين غلط'
   if (n <= 10) return `${toArabicNum(n)} محاولات غلط`
   return `${toArabicNum(n)} محاولة غلط`
-}
-
-function Game({ round, quran, onDone }: { round: Round; quran: boolean; onDone: (o: Outcome) => void }) {
-  switch (round.kind) {
-    case 'scramble': return <Scramble words={round.words} onDone={onDone} />
-    case 'wordsearch': return <WordSearch words={round.words} onDone={onDone} />
-    case 'fillblank': return <FillBlank items={round.items} quran={quran} onDone={onDone} />
-    case 'crossword': return <Crossword clues={round.clues} onDone={onDone} />
-    case 'order': return <OrderCards sets={round.sets} onDone={onDone} />
-    case 'map': return <MapPin places={round.places} stories={round.stories} onDone={onDone} />
-    case 'match': return <MatchPairs pairs={round.pairs} onDone={onDone} />
-    case 'quiz': return <Quiz items={round.items} onDone={onDone} />
-  }
 }
 
 /** One stage: the game, then its stars and the way on. */

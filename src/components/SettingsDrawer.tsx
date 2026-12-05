@@ -34,6 +34,7 @@ const OPEN_AT = 0.4
 
 const LINKS: { label: string; hint: string; icon: IconName; route: string }[] = [
   { label: 'كل الإعدادات', hint: 'صوت المصحف، القراءة، الحفظ', icon: 'settings', route: '/settings' },
+  { label: 'أوسمتي وإنجازاتي', hint: 'أوسمتك ونقاطك والتبرّع بقيمتها', icon: 'trophy', route: '/medals' },
   { label: 'فهارس التدبّر', hint: 'المتشابهات · الأدعية · الأنبياء', icon: 'map', route: '/tadabbur' },
   { label: 'الإذاعات', hint: 'أكثر من ١٧٠ إذاعة قرآنية', icon: 'radio', route: '/radio' },
   { label: 'مواقيت الصلاة', hint: 'الصلاة القادمة ومواقيت يومك', icon: 'mosque', route: '/prayer' },

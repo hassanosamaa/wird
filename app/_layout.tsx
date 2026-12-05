@@ -14,6 +14,7 @@ import { WidgetSync } from '@/widget/syncWidget'
 import { StartScreen } from '@/components/StartScreen'
 import { DownloadToast } from '@/components/DownloadToast'
 import { AppAlertHost } from '@/components/AppAlert'
+import { AwardToast } from '@/components/achievements/AwardToast'
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider'
 import { applyUIFont } from '@/theme/applyUIFont'
 import { syncReminders } from '@/reminders'
@@ -151,6 +152,7 @@ function ThemedStack({ ready }: { ready: boolean }) {
       <RouteMemory />
       <WidgetSync />
       <DownloadToast />
+      <AwardToast />
       <AppAlertHost />
       {/* Last, so it draws over the player and anything else on screen. */}
       <SettingsDrawer />

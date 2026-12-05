@@ -210,6 +210,12 @@ export default function GamesMapScreen() {
             </View>
           </PressableScale>
           <View style={s.flex} />
+          <PressableScale onPress={() => router.push('/games/road' as never)} haptic="Light" scaleTo={0.94} accessibilityLabel="طريق المئة">
+            <View style={[s.chip, s.roadChip]}>
+              <Icon name="trophy" size={13} color={INK} />
+              <Text style={[s.chipTxt, { color: INK }]}>طريق المئة</Text>
+            </View>
+          </PressableScale>
           <View style={s.chip}>
             <Text style={s.chipTxt}>{toArabicNum(passedAll)} من {toArabicNum(totalAll)} مرحلة</Text>
           </View>
@@ -260,6 +266,7 @@ const s = StyleSheet.create({
     textShadowColor: 'rgba(0,0,0,0.7)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6,
   },
   trophyWrap: { position: 'absolute' },
+  roadChip: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: GOLD, borderColor: '#FFF1C4' },
   trophy: { alignItems: 'center', justifyContent: 'center', borderWidth: 2.5 },
   level: {
     fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 14, color: GOLD, textAlign: 'left', marginTop: -4,
