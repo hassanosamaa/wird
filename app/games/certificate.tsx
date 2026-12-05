@@ -1,11 +1,18 @@
 import React, { useRef, useState } from 'react'
-import { ScrollView, Share, StyleSheet, Text, TextInput, View, type ViewInstance } from 'react-native'
+import { ImageBackground, ScrollView, Share, StyleSheet, Text, TextInput, View, useWindowDimensions, type ViewInstance } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
 import { captureRef } from 'react-native-view-shot'
 import { G as EMBER, GameButton as EmberButton, GameScreen as EmberScreen, gameSheet as emberSheet } from '@/components/games/GameTheme'
 import { LEVEL_NAME, worldOf } from '@/games/worlds'
 import { useGames, worldProgress } from '@/store/games'
 import { toArabicNum } from '@/components/games/GameKit'
+import { Medal } from '@/components/Medal'
+import { MEDALS } from '@/store/points'
+
+/** The certificate's ground: an arch of cream and gold, a mushaf on its stand, a podium. */
+const CERT_BG = require('../../assets/certificate-bg.jpg')
+/** Its proportions, 1152 × 2048. */
+const CERT_RATIO = 2048 / 1152
 
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر']
 
@@ -30,12 +37,16 @@ export default function CertificateScreen() {
   const name = useGames((s) => s.name)
   const setName = useGames((s) => s.setName)
   const level = useGames((s) => s.level)
+  const medals = useGames((s) => s.medals)
+  const { width: SW } = useWindowDimensions()
   const finishedAt = useGames((s) => (world ? s.finishedAt[world.id] : undefined))
   const card = useRef<ViewInstance>(null)
   const [busy, setBusy] = useState(false)
 
   if (!world) return <EmberScreen>{null}</EmberScreen>
   const p = worldProgress(stars, world.id)
+  const W = Math.min(SW - 32, 440)
+  const H = W * CERT_RATIO
   const day = new Date(finishedAt ?? Date.now())
   const dateText = `${toArabicNum(day.getDate())} ${MONTHS[day.getMonth()]} ${toArabicNum(day.getFullYear())}`
 
@@ -71,20 +82,42 @@ export default function CertificateScreen() {
               maxLength={40}
             />
 
-            {/* The certificate itself: fixed paper colours, so the shared picture looks the same in either theme. */}
-            <View ref={card} collapsable={false} style={s.paper}>
-              <View style={s.frame}>
-                <Text style={s.bismillah}>بسم الله الرحمن الرحيم</Text>
-                <Text style={s.head}>شهادة إنجاز</Text>
-                <Text style={s.line}>تشهد رحلة المعرفة الإسلامية بأن</Text>
-                <Text style={s.name}>{name.trim() || '..........'}</Text>
-                <Text style={s.line}>قد أتمّ بنجاح جميع مراحل</Text>
-                <Text style={s.world}>{world.name}</Text>
-                <Text style={s.meta}>{toArabicNum(p.total)} مراحل · {LEVEL_NAME[level - 1]} · {dateText}</Text>
-                <Text style={s.dua}>«من سلك طريقًا يلتمس فيه علمًا سهّل الله له به طريقًا إلى الجنة»</Text>
-                <Text style={s.duaRef}>رواه مسلم</Text>
-                <Text style={s.brand}>تطبيق ورد</Text>
-              </View>
+            {/* The certificate itself: words set inside the arch, the medal on the podium. Fixed colours: the shared picture looks the same in either theme. */}
+            <View ref={card} collapsable={false} style={[s.cert, { width: W, height: H }]}>
+              <ImageBackground source={CERT_BG} style={StyleSheet.absoluteFill} resizeMode="cover">
+                {/* In the arch's narrow head. */}
+                <View style={[s.block, { top: H * 0.112, start: W * 0.27, end: W * 0.27 }]}>
+                  <Text style={[s.bismillah, { fontSize: W * 0.04 }]}>بسم الله الرحمن الرحيم</Text>
+                  <Text style={[s.head, { fontSize: W * 0.088, lineHeight: W * 0.15 }]}>شهادة إنجاز</Text>
+                </View>
+
+                {/* The body, down the arch's wide middle. */}
+                <View style={[s.block, s.words, { top: H * 0.285, bottom: H * 0.255, start: W * 0.19, end: W * 0.19 }]}>
+                  <Text style={[s.line, { fontSize: W * 0.036 }]}>تشهد رحلة المعرفة الإسلامية بأن</Text>
+                  <Text style={[s.name, { fontSize: W * 0.075, lineHeight: W * 0.12 }]} numberOfLines={2} adjustsFontSizeToFit>
+                    {name.trim() || '..............'}
+                  </Text>
+                  <View style={[s.rule, { width: W * 0.42 }]} />
+                  <Text style={[s.line, { fontSize: W * 0.036 }]}>قد أتمّ بنجاح جميع مراحل</Text>
+                  <Text style={[s.world, { fontSize: W * 0.066, lineHeight: W * 0.11 }]}>{world.name}</Text>
+                  <Text style={[s.meta, { fontSize: W * 0.03 }]}>
+                    {LEVEL_NAME[level - 1]} · {toArabicNum(p.total)} مراحل · {dateText}
+                  </Text>
+                  <Text style={[s.ornament, { fontSize: W * 0.04 }]}>❖ ❖ ❖</Text>
+                  <Text style={[s.dua, { fontSize: W * 0.034, lineHeight: W * 0.06 }]}>
+                    «من سلك طريقًا يلتمس فيه علمًا سهّل الله له به طريقًا إلى الجنة»
+                  </Text>
+                  <Text style={[s.duaRef, { fontSize: W * 0.026 }]}>رواه مسلم</Text>
+                </View>
+
+                {/* The world's medal, standing on the podium. */}
+                <View style={[s.block, { top: H * 0.815 - W * 0.24, start: 0, end: 0 }]}>
+                  <Medal def={MEDALS.find((m) => m.id === world.id)!} tier={medals[world.id] ?? level} size={W * 0.19} />
+                </View>
+                <View style={[s.block, { top: H * 0.83, start: W * 0.3, end: W * 0.3 }]}>
+                  <Text style={[s.brand, { fontSize: W * 0.03 }]}>تطبيق ورد</Text>
+                </View>
+              </ImageBackground>
             </View>
 
             <EmberButton label={busy ? 'لحظة…' : 'شارك الشهادة'} icon="share" kind="gold" onPress={share} />
@@ -95,25 +128,27 @@ export default function CertificateScreen() {
   )
 }
 
-/** Paper and ink, the same in light and dark: this is a picture to keep and send. */
-const PAPER = '#FBF6EA'
-const INK = '#2A2116'
-const GOLD = '#9A7526'
+/** Ink and gold on the cream of the arch, the same in light and dark. */
+const INK = '#3B2A12'
+const GOLD = '#8E6417'
+const GREEN = '#24452F'
 
 const s = emberSheet(() => StyleSheet.create({
-  body: { paddingHorizontal: 16, paddingBottom: 48, gap: 16 },
+  body: { paddingHorizontal: 16, paddingBottom: 48, gap: 16, alignItems: 'center' },
   lead: { fontFamily: 'IBMPlexSansArabic-Regular', fontSize: 15, textAlign: 'center', marginTop: 40 },
-  input: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 16, textAlign: 'right' },
-  paper: { backgroundColor: PAPER, borderRadius: 18, padding: 10 },
-  frame: { borderWidth: 2, borderColor: GOLD, borderRadius: 12, paddingVertical: 26, paddingHorizontal: 18, alignItems: 'center', gap: 8 },
-  bismillah: { fontFamily: 'Amiri-Regular', fontSize: 16, color: INK },
-  head: { fontFamily: 'Amiri-Bold', fontSize: 34, color: GOLD, marginTop: 4 },
-  line: { fontFamily: 'IBMPlexSansArabic-Regular', fontSize: 14, color: INK, textAlign: 'center' },
-  name: { fontFamily: 'Amiri-Bold', fontSize: 28, color: INK, textAlign: 'center', marginVertical: 2 },
-  world: { fontFamily: 'Amiri-Bold', fontSize: 24, color: GOLD, textAlign: 'center' },
-  stars: { fontSize: 22, color: GOLD, letterSpacing: 4, marginTop: 4 },
-  meta: { fontFamily: 'IBMPlexSansArabic-Regular', fontSize: 12, color: INK, opacity: 0.75 },
-  dua: { fontFamily: 'Amiri-Regular', fontSize: 15, color: INK, textAlign: 'center', lineHeight: 28, marginTop: 10 },
-  duaRef: { fontFamily: 'IBMPlexSansArabic-Regular', fontSize: 11, color: INK, opacity: 0.7 },
-  brand: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 12, color: GOLD, marginTop: 6 },
+  input: { alignSelf: 'stretch', borderWidth: 1, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 16, textAlign: 'right' },
+  cert: { borderRadius: 18, overflow: 'hidden', backgroundColor: '#F3E6CB' },
+  block: { position: 'absolute', alignItems: 'center' },
+  words: { justifyContent: 'center', gap: 4 },
+  bismillah: { fontFamily: 'Amiri-Regular', color: INK, textAlign: 'center' },
+  head: { fontFamily: 'Amiri-Bold', color: GOLD, textAlign: 'center', marginTop: 2 },
+  line: { fontFamily: 'IBMPlexSansArabic-Regular', color: INK, textAlign: 'center' },
+  name: { fontFamily: 'Amiri-Bold', color: GREEN, textAlign: 'center', marginTop: 4 },
+  rule: { height: 1.5, backgroundColor: GOLD, opacity: 0.6, marginBottom: 6 },
+  world: { fontFamily: 'Amiri-Bold', color: GOLD, textAlign: 'center' },
+  meta: { fontFamily: 'IBMPlexSansArabic-SemiBold', color: INK, opacity: 0.75, textAlign: 'center' },
+  ornament: { color: GOLD, opacity: 0.8, marginVertical: 4, letterSpacing: 6 },
+  dua: { fontFamily: 'Amiri-Regular', color: INK, textAlign: 'center' },
+  duaRef: { fontFamily: 'IBMPlexSansArabic-Regular', color: INK, opacity: 0.7 },
+  brand: { fontFamily: 'IBMPlexSansArabic-SemiBold', color: GOLD, textAlign: 'center' },
 }))
