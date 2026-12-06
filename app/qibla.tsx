@@ -9,6 +9,7 @@ import * as Haptics from 'expo-haptics'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { usePrayerSettings } from '@/store/prayer'
+import { PRAYER_PLACES, prayerPlacePoint } from '@/api'
 
 type LocationModule = typeof import('expo-location')
 
@@ -95,6 +96,9 @@ export default function QiblaScreen() {
   const insets = useSafeAreaInsets()
   const { width } = useWindowDimensions()
   const city = usePrayerSettings((s) => s.city)
+  const country = usePrayerSettings((s) => s.country)
+  const method = usePrayerSettings((s) => s.method)
+  const savedLabel = usePrayerSettings((s) => s.placeLabel)
 
   const Location = useRef(loadLocation()).current
   const [place, setPlace] = useState<Place | null>(null)
@@ -106,36 +110,32 @@ export default function QiblaScreen() {
   const [dialTurn, setDialTurn] = useState(0)
   const lastHeading = useRef<number | null>(null)
 
-  const fallback = CITY_COORDS[city]
-
-  // The place: the phone's, else the prayer city's.
+  // The place is the one chosen for the prayer times — «موقعي الحالي» or a
+  // city — so the qibla and the times always agree.
+  const placeName = city.startsWith('@')
+    ? (savedLabel ?? 'موقعك')
+    : PRAYER_PLACES.find((p) => p.city === city && p.country === country)?.label ?? city
   useEffect(() => {
     let alive = true
-    const fromCity = () => {
-      if (alive && fallback) setPlace({ lat: fallback.lat, lng: fallback.lng, label: fallback.name })
-    }
-    if (!Location) { fromCity(); return }
-    ;(async () => {
-      try {
-        const { status } = await Location.requestForegroundPermissionsAsync()
-        if (status !== 'granted') { setDenied(true); fromCity(); return }
-        const last = await Location.getLastKnownPositionAsync()
-        if (last && alive) setPlace({ lat: last.coords.latitude, lng: last.coords.longitude, label: 'من موقعك' })
-        const now = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced })
-        if (alive) setPlace({ lat: now.coords.latitude, lng: now.coords.longitude, label: 'من موقعك' })
-      } catch {
-        fromCity()
-      }
-    })()
+    const known = CITY_COORDS[city]
+    if (known) setPlace({ lat: known.lat, lng: known.lng, label: placeName })
+    prayerPlacePoint(city, country, method)
+      .then((pt) => { if (alive && pt) setPlace({ lat: pt.lat, lng: pt.lng, label: placeName }) })
+      .catch(() => {})
     return () => { alive = false }
-  }, [Location, fallback])
+  }, [city, country, method, placeName])
 
   // The heading, as the phone turns.
   useEffect(() => {
     if (!Location) return
     let sub: { remove: () => void } | null = null
     let alive = true
-    Location.watchHeadingAsync((h) => {
+    // The compass reads true north through the location service, so it asks
+    // for it — only for the heading; the place is the prayer times' own.
+    Location.requestForegroundPermissionsAsync()
+      .then(({ status }) => { if (status !== 'granted') setDenied(true) })
+      .catch(() => {})
+      .then(() => Location.watchHeadingAsync((h) => {
       const value = h.trueHeading >= 0 ? h.trueHeading : h.magHeading
       setHeading(value)
       setAccuracy(h.accuracy)
@@ -143,7 +143,7 @@ export default function QiblaScreen() {
       lastHeading.current = value
       // The dial turns against the phone, by the short way from where it was.
       setDialTurn((t) => (prev == null ? -value : t - turnBy(prev, value)))
-    })
+    }))
       .then((s) => { if (alive) sub = s; else s.remove() })
       .catch(() => {})
     return () => { alive = false; sub?.remove() }

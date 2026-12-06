@@ -235,6 +235,9 @@ export interface PrayerDay {
   /** The calculation authority these times came from. */
   method: string
   timezone: string
+  /** Where the API placed the city, for the qibla. */
+  lat?: number
+  lng?: number
 }
 
 /**
@@ -695,7 +698,7 @@ interface AladhanDay {
     readable?: string
     hijri?: { date?: string; month?: { ar?: string }; year?: string }
   }
-  meta?: { timezone?: string; method?: { name?: string } }
+  meta?: { timezone?: string; method?: { name?: string }; latitude?: number; longitude?: number }
 }
 
 /** "DD-MM-YYYY", the shape Aladhan keys its days by. */
@@ -713,7 +716,19 @@ function toPrayerDay(d: AladhanDay | undefined): PrayerDay | null {
     gregorian: d.date?.readable ?? '',
     method: d.meta?.method?.name ?? '',
     timezone: d.meta?.timezone ?? '',
+    lat: typeof d.meta?.latitude === 'number' ? d.meta.latitude : undefined,
+    lng: typeof d.meta?.longitude === 'number' ? d.meta.longitude : undefined,
   }
+}
+
+/** The prayer place as a point, for the qibla: the position itself, or where the API put the city. */
+export async function prayerPlacePoint(city: string, country: string, method: number): Promise<{ lat: number; lng: number } | null> {
+  if (city.startsWith('@')) {
+    const [lat, lng] = city.slice(1).split(',').map(Number)
+    return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null
+  }
+  const day = await getPrayerDay(city, country, method)
+  return day?.lat != null && day?.lng != null ? { lat: day.lat, lng: day.lng } : null
 }
 
 // ── Prayer times that survive a day without a connection ─────────────────────
