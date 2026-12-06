@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useMemo } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { Stack, useRouter } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useVideoPlayer, VideoView } from 'expo-video'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
+import { NoNetOverlay, useNoNet } from '@/components/NoNet'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { dailyPlan, useDailyVideo } from '@/dailyVideo'
 
@@ -22,10 +23,13 @@ export default function DailyPlayScreen() {
   const plan = dailyPlan(file)
   const shown = plan.today ? { item: plan.today, day: plan.dayNo } : null
 
-  const player = useVideoPlayer(shown ? { uri: shown.item.video } : null, (p) => {
+  const video = shown?.item.video
+  const source = useMemo(() => (video ? { uri: video } : null), [video])
+  const player = useVideoPlayer(source, (p) => {
     p.loop = false
     p.play()
   })
+  const net = useNoNet(player, source)
 
   useEffect(() => {
     markSeen()
@@ -51,6 +55,7 @@ export default function DailyPlayScreen() {
       ) : (
         <Text style={s.empty}>مفيش فيديو النهارده</Text>
       )}
+      {net.offline ? <NoNetOverlay onRetry={net.retry} /> : null}
 
       {/* Out, small in the corner over the picture. */}
       <View style={[s.top, { top: insets.top + 8 }]} pointerEvents="box-none">

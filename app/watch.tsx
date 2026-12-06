@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import {
   ActivityIndicator, Image, StyleSheet, Text, View, useWindowDimensions,
 } from 'react-native'
@@ -7,6 +7,7 @@ import { useVideoPlayer, VideoView } from 'expo-video'
 import { useEvent } from 'expo'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { Icon } from '@/components/Icons'
+import { NoNetOverlay, useNoNet } from '@/components/NoNet'
 import { Screen, ScreenHeader, SurfaceCard, EmptyState } from '@/components/ui'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
@@ -30,7 +31,8 @@ export default function WatchScreen() {
   const isLive = live === '1'
   const [stalled, setStalled] = useState(false)
 
-  const player = useVideoPlayer(url ? { uri: url } : null, (p) => {
+  const source = useMemo(() => (url ? { uri: url } : null), [url])
+  const player = useVideoPlayer(source, (p) => {
     p.loop = false
     // Keep playing when the user backgrounds the app, like the radio does,
     // with its controls in the notification shade.
@@ -45,6 +47,8 @@ export default function WatchScreen() {
     // Only on mount: pausing again later would fight the user.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  const net = useNoNet(player, source)
 
   // useEvent seeds from the initial value, so this is never null.
   const { status, error } = useEvent(player, 'statusChange', {
@@ -112,7 +116,7 @@ export default function WatchScreen() {
         ) : null}
 
         {/* Buffering / error overlays sit above the native controls' backdrop */}
-        {status === 'loading' ? (
+        {net.offline ? <NoNetOverlay onRetry={net.retry} /> : status === 'loading' ? (
           <View style={[s.overlay, { backgroundColor: alpha('#000000', 0.45) }]}>
             <ActivityIndicator size="large" color="#FFFFFF" />
             <Text style={s.overlayText}>
@@ -121,7 +125,7 @@ export default function WatchScreen() {
           </View>
         ) : null}
 
-        {status === 'error' ? (
+        {status === 'error' && !net.offline ? (
           <View style={[s.overlay, { backgroundColor: alpha('#000000', 0.7) }]}>
             <Icon name="x" size={32} color={colors.error} />
             <Text style={s.overlayText}>تعذّر تشغيل هذا المقطع</Text>

@@ -8,6 +8,7 @@ import { usePlayer } from '@/contexts/PlayerContext'
 import { SkeletonList, ErrorState, EmptyState, Stagger } from '@/components/ui'
 import { CoverListPage, GlassRow } from '@/components/CoverPage'
 import { Icon } from '@/components/Icons'
+import { NoNetOverlay, useNoNet } from '@/components/NoNet'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 
@@ -55,6 +56,7 @@ export default function LiveTVScreen() {
     p.showNowPlayingNotification = true
   })
   const { status } = useEvent(video, 'statusChange', { status: video.status })
+  const net = useNoNet(video, current?.url ? { uri: current.url, metadata: { title: current.name ?? 'بث مباشر', artist: 'بث مباشر' } } : null)
 
   const watch = (ch: ApiLiveTV) => {
     if (!ch.url) return
@@ -85,7 +87,7 @@ export default function LiveTVScreen() {
         fullscreenOptions={{ enable: true }}
         allowsPictureInPicture
       />
-      {status === 'loading' ? (
+      {net.offline ? <NoNetOverlay onRetry={net.retry} /> : status === 'loading' ? (
         <View style={s.loading} pointerEvents="none">
           <ActivityIndicator color="#FFFFFF" size="large" />
         </View>
