@@ -161,30 +161,25 @@ export default function GateScreen() {
           const here = n === current && !tier
           return (
             // Placed from the start edge, the right in this RTL app, so every x is mirrored.
-            <View key={n} style={[s.spot, { start: SW - x - size / 2, top: y - size / 2, width: size }]}>
+            <View key={n} style={[s.spot, { start: SW - x - size / 2 - 6, top: y - size / 2 - 6, width: size + 12 }]}>
               <PressableScale onPress={() => open(n)} haptic="Light" scaleTo={0.9} accessibilityLabel={`المستوى ${n}`}>
-                <View
-                  style={[
-                    s.disc,
-                    {
-                      width: size, height: size, borderRadius: size / 2,
-                      backgroundColor: tier ? METAL[tier] : unlocked ? CREAM : 'rgba(20,14,8,0.6)',
-                      borderColor: here ? '#FFFFFF' : big ? GOLD : unlocked ? GOLD : 'rgba(232,196,110,0.4)',
-                      borderWidth: here ? 4 : big ? 3 : 2,
-                    },
-                  ]}
-                >
-                  {!unlocked ? (
-                    <Icon name="lock" size={15} color="rgba(232,196,110,0.7)" />
-                  ) : big ? (
-                    <Icon name="trophy" size={20} color={INK} />
-                  ) : (
-                    <Text style={s.num}>{toArabicNum(n)}</Text>
-                  )}
+                {/* Every level a gold medal: a ring round a face, dimmed while locked, a white halo on the one to play. */}
+                <View style={[s.halo, { width: size + 12, height: size + 12, borderRadius: (size + 12) / 2, borderColor: here ? '#FFFFFF' : 'transparent' }]}>
+                  <View style={[s.medal, { width: size, height: size, borderRadius: size / 2, opacity: unlocked ? 1 : 0.55 }]}>
+                    <View style={[s.face, { width: size - 10, height: size - 10, borderRadius: (size - 10) / 2 }]}>
+                      {!unlocked ? (
+                        <Icon name="lock" size={15} color={INK} />
+                      ) : big ? (
+                        <Icon name="trophy" size={20} color={INK} />
+                      ) : (
+                        <Text style={s.num}>{toArabicNum(n - FROM + 1)}</Text>
+                      )}
+                    </View>
+                  </View>
                 </View>
               </PressableScale>
-              {big ? <Text style={s.tag}>تحدّي {toArabicNum(n)}</Text> : null}
-              {here ? <Text style={s.tag}>إنت هنا</Text> : null}
+              {/* The medal won here, as stars: one bronze, two silver, three gold. */}
+              {tier ? <Text style={s.stars}>{'★'.repeat(tier)}</Text> : null}
             </View>
           )
         })}
@@ -227,7 +222,10 @@ const s = StyleSheet.create({
   spot: { position: 'absolute', alignItems: 'center' },
   disc: { alignItems: 'center', justifyContent: 'center' },
   num: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 16, color: INK },
-  tag: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 11, color: '#FFFFFF', marginTop: 2, width: 90, textAlign: 'center', ...shadow },
+  halo: { alignItems: 'center', justifyContent: 'center', borderWidth: 3 },
+  medal: { alignItems: 'center', justifyContent: 'center', backgroundColor: GOLD, borderWidth: 2, borderColor: '#9A7526' },
+  face: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#F3D98E', borderWidth: 1.5, borderColor: '#B8892B' },
+  stars: { fontSize: 11, color: '#FFE08A', marginTop: -4, letterSpacing: 1, ...shadow },
   banner: {
     position: 'absolute', alignSelf: 'center', paddingHorizontal: 18, paddingVertical: 6, borderRadius: 16,
     backgroundColor: 'rgba(251,243,220,0.94)', borderWidth: 2, borderColor: GOLD, alignItems: 'center',
