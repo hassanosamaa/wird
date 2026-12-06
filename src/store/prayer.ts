@@ -8,7 +8,9 @@ interface PrayerStore {
   country: string
   /** The calculation authority, by the API's own id. */
   method: number
-  setPlace: (city: string, country: string) => void
+  /** How the place is shown, when it is the phone's own position («@lat,lng» in `city`). */
+  placeLabel?: string
+  setPlace: (city: string, country: string, placeLabel?: string) => void
   setMethod: (method: number) => void
 }
 
@@ -26,7 +28,7 @@ export const usePrayerSettings = create<PrayerStore>()(
       country: 'EG',
       method: 5,
 
-      setPlace: (city, country) => set({ city, country }),
+      setPlace: (city, country, placeLabel) => set({ city, country, placeLabel }),
       setMethod: (method) => set({ method }),
     }),
     {

@@ -237,6 +237,32 @@ export interface PrayerDay {
   timezone: string
 }
 
+/**
+ * A place given by the phone's own position rather than a city: kept in the
+ * `city` field as «@lat,lng», so every caller that passes a city passes it
+ * unchanged, and only the addresses below need know.
+ */
+export const atCoords = (lat: number, lng: number) => `@${lat.toFixed(4)},${lng.toFixed(4)}`
+function coordsOf(city: string): [string, string] | null {
+  if (!city.startsWith('@')) return null
+  const [lat, lng] = city.slice(1).split(',')
+  return lat && lng ? [lat, lng] : null
+}
+/** The address of a day's times, by city or by position. */
+function dayUrl(date: string, city: string, country: string, method: number) {
+  const c = coordsOf(city)
+  return c
+    ? `${ALADHAN}/timings/${date}?latitude=${c[0]}&longitude=${c[1]}&method=${method}`
+    : `${ALADHAN}/timingsByCity/${date}?city=${encodeURIComponent(city)}&country=${encodeURIComponent(country)}&method=${method}`
+}
+/** The address of a month's times, by city or by position. */
+function monthUrl(year: number, month: number, city: string, country: string, method: number) {
+  const c = coordsOf(city)
+  return c
+    ? `${ALADHAN}/calendar/${year}/${month}?latitude=${c[0]}&longitude=${c[1]}&method=${method}`
+    : `${ALADHAN}/calendarByCity/${year}/${month}?city=${encodeURIComponent(city)}&country=${encodeURIComponent(country)}&method=${method}`
+}
+
 /** Where the times are reckoned for. */
 export interface PrayerPlace {
   city: string
@@ -245,23 +271,47 @@ export interface PrayerPlace {
 }
 
 /**
- * The places on offer.
- *
- * A fixed list rather than the device location: reading the location needs
- * a native module the app does not carry, and adding one means every reader
- * reinstalling. A city is close enough — prayer times move by a minute or
- * two across a city, not across a list.
+ * The cities on offer, for a reader who would rather pick one than give the
+ * phone's position (which the prayer page also offers, «موقعي الحالي»).
  */
 export const PRAYER_PLACES: PrayerPlace[] = [
   { city: 'Cairo', country: 'EG', label: 'القاهرة' },
   { city: 'Alexandria', country: 'EG', label: 'الإسكندرية' },
   { city: 'Giza', country: 'EG', label: 'الجيزة' },
+  { city: 'Shubra El Kheima', country: 'EG', label: 'القليوبية · شبرا الخيمة' },
+  { city: 'Tanta', country: 'EG', label: 'الغربية · طنطا' },
+  { city: 'Mansoura', country: 'EG', label: 'الدقهلية · المنصورة' },
+  { city: 'Zagazig', country: 'EG', label: 'الشرقية · الزقازيق' },
+  { city: 'Damanhur', country: 'EG', label: 'البحيرة · دمنهور' },
+  { city: 'Kafr El Sheikh', country: 'EG', label: 'كفر الشيخ' },
+  { city: 'Shibin El Kom', country: 'EG', label: 'المنوفية · شبين الكوم' },
+  { city: 'Damietta', country: 'EG', label: 'دمياط' },
+  { city: 'Port Said', country: 'EG', label: 'بورسعيد' },
+  { city: 'Ismailia', country: 'EG', label: 'الإسماعيلية' },
+  { city: 'Suez', country: 'EG', label: 'السويس' },
+  { city: 'Faiyum', country: 'EG', label: 'الفيوم' },
+  { city: 'Beni Suef', country: 'EG', label: 'بني سويف' },
+  { city: 'Minya', country: 'EG', label: 'المنيا' },
+  { city: 'Asyut', country: 'EG', label: 'أسيوط' },
+  { city: 'Sohag', country: 'EG', label: 'سوهاج' },
+  { city: 'Qena', country: 'EG', label: 'قنا' },
+  { city: 'Luxor', country: 'EG', label: 'الأقصر' },
+  { city: 'Aswan', country: 'EG', label: 'أسوان' },
+  { city: 'Hurghada', country: 'EG', label: 'البحر الأحمر · الغردقة' },
+  { city: 'Marsa Matruh', country: 'EG', label: 'مطروح' },
+  { city: 'Arish', country: 'EG', label: 'شمال سيناء · العريش' },
+  { city: 'Sharm El Sheikh', country: 'EG', label: 'جنوب سيناء · شرم الشيخ' },
   { city: 'Mecca', country: 'SA', label: 'مكة المكرمة' },
   { city: 'Medina', country: 'SA', label: 'المدينة المنورة' },
   { city: 'Riyadh', country: 'SA', label: 'الرياض' },
   { city: 'Jeddah', country: 'SA', label: 'جدة' },
+  { city: 'Dammam', country: 'SA', label: 'الدمام' },
+  { city: 'Taif', country: 'SA', label: 'الطائف' },
+  { city: 'Tabuk', country: 'SA', label: 'تبوك' },
+  { city: 'Abha', country: 'SA', label: 'أبها' },
   { city: 'Dubai', country: 'AE', label: 'دبي' },
   { city: 'Abu Dhabi', country: 'AE', label: 'أبو ظبي' },
+  { city: 'Sharjah', country: 'AE', label: 'الشارقة' },
   { city: 'Doha', country: 'QA', label: 'الدوحة' },
   { city: 'Kuwait City', country: 'KW', label: 'الكويت' },
   { city: 'Manama', country: 'BH', label: 'المنامة' },
@@ -271,31 +321,87 @@ export const PRAYER_PLACES: PrayerPlace[] = [
   { city: 'Gaza', country: 'PS', label: 'غزة' },
   { city: 'Beirut', country: 'LB', label: 'بيروت' },
   { city: 'Damascus', country: 'SY', label: 'دمشق' },
+  { city: 'Aleppo', country: 'SY', label: 'حلب' },
   { city: 'Baghdad', country: 'IQ', label: 'بغداد' },
+  { city: 'Basra', country: 'IQ', label: 'البصرة' },
+  { city: 'Erbil', country: 'IQ', label: 'أربيل' },
   { city: 'Sanaa', country: 'YE', label: 'صنعاء' },
+  { city: 'Aden', country: 'YE', label: 'عدن' },
   { city: 'Khartoum', country: 'SD', label: 'الخرطوم' },
+  { city: 'Nouakchott', country: 'MR', label: 'نواكشوط' },
+  { city: 'Mogadishu', country: 'SO', label: 'مقديشو' },
+  { city: 'Djibouti', country: 'DJ', label: 'جيبوتي' },
   { city: 'Tripoli', country: 'LY', label: 'طرابلس' },
   { city: 'Tunis', country: 'TN', label: 'تونس' },
   { city: 'Algiers', country: 'DZ', label: 'الجزائر' },
   { city: 'Casablanca', country: 'MA', label: 'الدار البيضاء' },
   { city: 'Rabat', country: 'MA', label: 'الرباط' },
+  { city: 'Marrakesh', country: 'MA', label: 'مراكش' },
   { city: 'Istanbul', country: 'TR', label: 'إسطنبول' },
+  { city: 'Ankara', country: 'TR', label: 'أنقرة' },
+  { city: 'Tehran', country: 'IR', label: 'طهران' },
+  { city: 'Karachi', country: 'PK', label: 'كراتشي' },
+  { city: 'Lahore', country: 'PK', label: 'لاهور' },
+  { city: 'Islamabad', country: 'PK', label: 'إسلام آباد' },
+  { city: 'Dhaka', country: 'BD', label: 'دكا' },
+  { city: 'Delhi', country: 'IN', label: 'دلهي' },
+  { city: 'Kuala Lumpur', country: 'MY', label: 'كوالالمبور' },
+  { city: 'Jakarta', country: 'ID', label: 'جاكرتا' },
+  { city: 'Lagos', country: 'NG', label: 'لاغوس' },
+  { city: 'Dakar', country: 'SN', label: 'داكار' },
+  { city: 'Nairobi', country: 'KE', label: 'نيروبي' },
+  { city: 'Johannesburg', country: 'ZA', label: 'جوهانسبرغ' },
+  { city: 'Moscow', country: 'RU', label: 'موسكو' },
   { city: 'London', country: 'GB', label: 'لندن' },
   { city: 'Paris', country: 'FR', label: 'باريس' },
   { city: 'Berlin', country: 'DE', label: 'برلين' },
+  { city: 'Amsterdam', country: 'NL', label: 'أمستردام' },
+  { city: 'Brussels', country: 'BE', label: 'بروكسل' },
+  { city: 'Stockholm', country: 'SE', label: 'ستوكهولم' },
+  { city: 'Rome', country: 'IT', label: 'روما' },
+  { city: 'Madrid', country: 'ES', label: 'مدريد' },
   { city: 'New York', country: 'US', label: 'نيويورك' },
+  { city: 'Chicago', country: 'US', label: 'شيكاغو' },
+  { city: 'Los Angeles', country: 'US', label: 'لوس أنجلوس' },
+  { city: 'Houston', country: 'US', label: 'هيوستن' },
   { city: 'Toronto', country: 'CA', label: 'تورنتو' },
+  { city: 'Montreal', country: 'CA', label: 'مونتريال' },
+  { city: 'Sydney', country: 'AU', label: 'سيدني' },
+  { city: 'Melbourne', country: 'AU', label: 'ملبورن' },
 ]
+
+/**
+ * The authority most mosques in a country follow, so picking a place also
+ * picks how its times are reckoned; the reader can still change it after.
+ */
+export function methodFor(country: string): number {
+  const by: Record<string, number> = {
+    EG: 5, SD: 5, LY: 5, SY: 5, LB: 5, IQ: 3, PS: 5,
+    SA: 4, YE: 4,
+    AE: 8, KW: 8, QA: 8, BH: 8, OM: 8,
+    JO: 23, MA: 21, TN: 18, DZ: 19, TR: 13, MY: 17, ID: 20, FR: 12, RU: 14,
+    US: 2, CA: 2, PK: 1, IN: 1, BD: 1,
+  }
+  return by[country] ?? 3
+}
 
 /** The calculation authorities worth offering, by the API's own ids. */
 export const PRAYER_METHODS: { id: number; label: string }[] = [
   { id: 5, label: 'الهيئة المصرية العامة للمساحة' },
   { id: 4, label: 'أم القرى، مكة المكرمة' },
   { id: 3, label: 'رابطة العالم الإسلامي' },
-  { id: 8, label: 'جامعة العلوم الإسلامية، كراتشي' },
+  { id: 8, label: 'منطقة الخليج' },
   { id: 2, label: 'الجمعية الإسلامية لأمريكا الشمالية' },
   { id: 13, label: 'ديانة، تركيا' },
-  { id: 1, label: 'جامعة العلوم الإسلامية، كراتشي (حنفي)' },
+  { id: 1, label: 'جامعة العلوم الإسلامية، كراتشي' },
+  { id: 23, label: 'وزارة الأوقاف الأردنية' },
+  { id: 21, label: 'وزارة الأوقاف المغربية' },
+  { id: 18, label: 'تونس' },
+  { id: 19, label: 'الجزائر' },
+  { id: 17, label: 'ماليزيا' },
+  { id: 20, label: 'إندونيسيا' },
+  { id: 12, label: 'اتحاد المنظمات الإسلامية في فرنسا' },
+  { id: 14, label: 'روسيا' },
 ]
 
 // hisnmuslim.com returns SCREAMING_CASE keys, and wraps both payloads in a
@@ -644,8 +750,7 @@ async function keepMonthsAhead(city: string, country: string, method: number) {
     monthsAhead.add(key)
     try {
       const res = await fetch(
-        `${ALADHAN}/calendarByCity/${year}/${month}?city=${encodeURIComponent(city)}`
-        + `&country=${encodeURIComponent(country)}&method=${method}`,
+        monthUrl(year, month, city, country, method),
       )
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const body = (await res.json()) as { data?: AladhanDay[] }
@@ -696,8 +801,7 @@ export async function getPrayerDay(
     // The date is in the path so each day is its own cache entry — without
     // it, yesterday's times could be served past midnight.
     const r = await get<{ data?: AladhanDay }>(
-      `${ALADHAN}/timingsByCity/${aladhanDate(new Date())}?city=${encodeURIComponent(city)}`
-      + `&country=${encodeURIComponent(country)}&method=${method}`,
+      dayUrl(aladhanDate(new Date()), city, country, method),
       60 * 60_000,
     )
     const day = toPrayerDay(r?.data)
@@ -724,8 +828,7 @@ export async function getPrayerMonth(
 ): Promise<Record<string, PrayerTimings>> {
   try {
     const r = await get<{ data?: AladhanDay[] }>(
-      `${ALADHAN}/calendarByCity/${year}/${month}?city=${encodeURIComponent(city)}`
-      + `&country=${encodeURIComponent(country)}&method=${method}`,
+      monthUrl(year, month, city, country, method),
       6 * 60 * 60_000,
     )
     const out: Record<string, PrayerTimings> = {}
@@ -751,8 +854,7 @@ export async function getPrayerMonthDays(
 ): Promise<Record<string, { timings: PrayerTimings; hijri: string; hijriMonth: string }>> {
   try {
     const r = await get<{ data?: AladhanDay[] }>(
-      `${ALADHAN}/calendarByCity/${year}/${month}?city=${encodeURIComponent(city)}`
-      + `&country=${encodeURIComponent(country)}&method=${method}`,
+      monthUrl(year, month, city, country, method),
       6 * 60 * 60_000,
     )
     const out: Record<string, { timings: PrayerTimings; hijri: string; hijriMonth: string }> = {}

@@ -2,13 +2,14 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import Svg, { Circle } from 'react-native-svg'
 import {
-  getPrayerDay, PRAYER_PLACES, PRAYER_METHODS,
+  atCoords, getPrayerDay, methodFor, PRAYER_PLACES, PRAYER_METHODS,
   type PrayerDay, type PrayerTimings,
 } from '@/api'
 import { usePrayerSettings } from '@/store/prayer'
 import { Icon, type IconName } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
-import { SkeletonList, EmptyState } from '@/components/ui'
+import { SkeletonList, EmptyState, SearchField } from '@/components/ui'
+import { showAlert } from '@/components/AppAlert'
 import { SettingsPage, SettingsGroup, SettingsRow, useSettingsCard } from '@/components/SettingsGroup'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
@@ -116,7 +117,43 @@ function CountdownRing({
 export default function PrayerTimesScreen() {
   const { colors, typography } = useTokens()
   const glassCard = useSettingsCard()
-  const { city, country, method, setPlace, setMethod } = usePrayerSettings()
+  const { city, country, method, placeLabel: savedLabel, setPlace, setMethod } = usePrayerSettings()
+  const [locating, setLocating] = useState(false)
+
+  // A city picked: its times, by the authority its mosques follow.
+  const pickCity = (c: string, cc: string) => { setPlace(c, cc); setMethod(methodFor(cc)) }
+
+  /** «موقعي الحالي»: the phone's own position, named by the nearest town. */
+  const locate = async () => {
+    let Location: typeof import('expo-location')
+    try { Location = require('expo-location') } catch {
+      showAlert('مش متاح', 'تحديد الموقع محتاج نسخة أحدث من التطبيق. اختار مدينتك من القايمة.')
+      return
+    }
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync()
+      if (status !== 'granted') {
+        showAlert('محتاجين إذن الموقع', 'اسمح للتطبيق يعرف موقعك عشان المواعيد تبقى مظبوطة لمكانك، أو اختار مدينتك من القايمة.')
+        return
+      }
+      setLocating(true)
+      const pos = (await Location.getLastKnownPositionAsync())
+        ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }))
+      const { latitude, longitude } = pos.coords
+      let name = 'موقعي الحالي'
+      let cc = ''
+      try {
+        const [g] = await Location.reverseGeocodeAsync({ latitude, longitude })
+        if (g) { name = g.city || g.subregion || g.region || name; cc = g.isoCountryCode ?? '' }
+      } catch { /* the name is only for show */ }
+      setPlace(atCoords(latitude, longitude), cc, name)
+      if (cc) setMethod(methodFor(cc))
+    } catch {
+      showAlert('معرفناش نحدد موقعك', 'اتأكد إن الـ GPS شغّال وجرّب تاني، أو اختار مدينتك من القايمة.')
+    } finally {
+      setLocating(false)
+    }
+  }
 
   const [day, setDay] = useState<PrayerDay | null>(null)
   const [loading, setLoading] = useState(true)
@@ -140,8 +177,9 @@ export default function PrayerTimesScreen() {
     return () => { live = false }
   }, [city, country, method])
 
-  const placeLabel =
-    PRAYER_PLACES.find((p) => p.city === city && p.country === country)?.label ?? city
+  const placeLabel = city.startsWith('@')
+    ? `📍 ${savedLabel ?? 'موقعي الحالي'}`
+    : PRAYER_PLACES.find((p) => p.city === city && p.country === country)?.label ?? city
   const methodLabel =
     PRAYER_METHODS.find((m) => m.id === method)?.label ?? ''
 
@@ -312,7 +350,7 @@ export default function PrayerTimesScreen() {
             <SettingsRow
               icon="mosque"
               label="المدينة"
-              value={placeLabel}
+              value={locating ? 'بيحدد موقعك…' : placeLabel}
               onPress={() => setPickPlace(true)}
             />
             <SettingsRow
@@ -328,12 +366,22 @@ export default function PrayerTimesScreen() {
       <PickSheet
         visible={pickPlace}
         title="المدينة"
-        options={PRAYER_PLACES.map((p) => ({
-          key: `${p.city}-${p.country}`,
-          label: p.label,
-          active: p.city === city && p.country === country,
-          onPick: () => setPlace(p.city, p.country),
-        }))}
+        searchable
+        options={[
+          {
+            key: 'here',
+            label: city.startsWith('@') ? `📍 موقعي الحالي · ${savedLabel ?? ''}` : '📍 موقعي الحالي',
+            active: city.startsWith('@'),
+            onPick: () => { void locate() },
+            pinned: true,
+          },
+          ...PRAYER_PLACES.map((p) => ({
+            key: `${p.city}-${p.country}`,
+            label: p.label,
+            active: p.city === city && p.country === country,
+            onPick: () => pickCity(p.city, p.country),
+          })),
+        ]}
         onClose={() => setPickPlace(false)}
       />
 
@@ -354,14 +402,21 @@ export default function PrayerTimesScreen() {
 
 /** One list, used for both the city and the method. */
 function PickSheet({
-  visible, title, options, onClose,
+  visible, title, options, onClose, searchable = false,
 }: {
   visible: boolean
   title: string
-  options: { key: string; label: string; active: boolean; onPick: () => void }[]
+  /** `pinned`: stays whatever is searched for («موقعي الحالي»). */
+  options: { key: string; label: string; active: boolean; onPick: () => void; pinned?: boolean }[]
   onClose: () => void
+  searchable?: boolean
 }) {
   const { colors, radius, shadows, typography } = useTokens()
+  const [q, setQ] = useState('')
+  const plain = (x: string) => x.replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').toLowerCase()
+  const shown = q.trim()
+    ? options.filter((o) => o.pinned || plain(o.label).includes(plain(q.trim())) || plain(o.key).includes(plain(q.trim())))
+    : options
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable
@@ -388,8 +443,9 @@ function PickSheet({
             {title}
           </Text>
 
-          <ScrollView showsVerticalScrollIndicator={false}>
-            {options.map((o) => (
+          {searchable ? <SearchField value={q} onChangeText={setQ} placeholder="ابحث عن مدينة…" /> : null}
+          <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+            {shown.map((o) => (
               <PressableScale
                 key={o.key}
                 onPress={() => { o.onPick(); onClose() }}
