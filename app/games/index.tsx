@@ -19,7 +19,8 @@ const RATIO = 1295 / 1214
 /**
  * Where each gate sits on the picture (0–1 from its top left): the five
  * islands by what stands on them — the open mushaf, the ark, the Kaaba, the
- * books, the mosque — and the bridge at the foot, last.
+ * books, the mosque — the bridge at the foot, and the boat by it for
+ * tajweed, last.
  */
 const SPOT = [
   { x: 0.3, y: 0.25 },
@@ -28,6 +29,7 @@ const SPOT = [
   { x: 0.27, y: 0.66 },
   { x: 0.77, y: 0.7 },
   { x: 0.52, y: 0.88 },
+  { x: 0.87, y: 0.9 },
 ]
 
 const GOLD = '#E8C46E'
@@ -42,8 +44,8 @@ const along = (a: { x: number; y: number }, c: { x: number; y: number }, b: { x:
 })
 
 /**
- * «خريطة ورد»: the six gates of the hundred levels — the five islands and
- * the bridge — each a gold medallion on its place in the picture, opening one
+ * «خريطة ورد»: the seven gates of the levels — the five islands, the
+ * bridge and the tajweed boat — each a gold medallion on its place in the picture, opening one
  * after another. A gate opens onto its own levels on the map.
  *
  * The stones between two gates turn gold as the first one's levels are
@@ -55,7 +57,7 @@ export default function IslandsScreen() {
   const { width: SW, height: SH } = useWindowDimensions()
   const path = useGames((s) => s.path) ?? {}
 
-  const D = Math.round(SW * 0.22)
+  const D = Math.round(SW * 0.2)
   const xs = SPOT.map((p) => p.x)
   const minX = Math.min(...xs)
   const maxX = Math.max(...xs)
@@ -167,7 +169,7 @@ export default function IslandsScreen() {
           </View>
         </View>
         <Text style={s.title}>خريطة ورد</Text>
-        <Text style={s.sub}>٦ أبواب · ١٠٠ مستوى · كل باب بيفتح اللي بعده</Text>
+        <Text style={s.sub}>٧ أبواب · {toArabicNum(ROAD_LENGTH)} مستوى · كل باب بيفتح اللي بعده</Text>
       </View>
     </View>
   )

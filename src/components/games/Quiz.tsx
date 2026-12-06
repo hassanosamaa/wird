@@ -2,16 +2,18 @@ import React, { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { G as EMBER, GameButton as EmberButton, GameCard as EmberCard, gameSheet as emberSheet } from './GameTheme'
 import type { Outcome, QuizItem } from '@/games/worlds'
-import { Choice, Steps, buzz } from './GameKit'
+import { Choice, QuestionClock, Steps, buzz, useCountdown } from './GameKit'
 
 /** Five questions from the app's question bank, each with its explanation after the answer. */
-export function Quiz({ items, onDone }: { items: QuizItem[]; onDone: (o: Outcome) => void }) {
+export function Quiz({ items, onDone, perQ }: { items: QuizItem[]; onDone: (o: Outcome) => void; perQ?: number | null }) {
   const [at, setAt] = useState(0)
   const [chosen, setChosen] = useState<number | null>(null)
   const [correct, setCorrect] = useState(0)
 
   const item = items[at]
   const answered = chosen != null
+  // Out of time counts as a wrong answer: the right one is shown, and on.
+  const left = useCountdown(perQ, !answered, at, () => { setChosen(-1); buzz(false) })
 
   const choose = (i: number) => {
     if (answered) return
@@ -29,6 +31,7 @@ export function Quiz({ items, onDone }: { items: QuizItem[]; onDone: (o: Outcome
   return (
     <View style={s.wrap}>
       <Steps at={at} of={items.length} />
+      {left != null && perQ ? <QuestionClock left={left} of={perQ} /> : null}
       <EmberCard style={s.card}>
         <Text style={[s.q, { color: EMBER.text }]}>{item.question}</Text>
       </EmberCard>
@@ -43,6 +46,7 @@ export function Quiz({ items, onDone }: { items: QuizItem[]; onDone: (o: Outcome
           />
         ))}
       </View>
+      {chosen === -1 ? <Text style={[s.why, { color: EMBER.bad }]}>الوقت خلص</Text> : null}
       {answered && item.explanation ? (
         <Text style={[s.why, { color: EMBER.muted }]}>{item.explanation}</Text>
       ) : null}

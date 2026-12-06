@@ -8,7 +8,7 @@ import {
   WORSHIP_CLUES, WORSHIP_ORDERS, WORSHIP_TIME_PAIRS, WORSHIP_WORDS,
   type Clue, type OrderSet, type Pair, type Passage, type Place, type Story,
 } from './content'
-import { NAWAWI_PAIRS, NAWAWI_PASSAGES, SEERAH_PASSAGES, nawawiQuiz, seerahOrder, seerahQuiz, tajweedQuiz, whichSurah } from './bank'
+import { NAWAWI_PAIRS, NAWAWI_PASSAGES, SEERAH_PASSAGES, TAJWEED_PAIRS, TAJWEED_WORDS, nawawiQuiz, seerahOrder, seerahQuiz, tajweedQuiz, whichSurah } from './bank'
 
 // ── the shapes of a round ─────────────────────────────────────────────────
 
@@ -200,12 +200,12 @@ export const WORLDS: World[] = [
     stages: [
       S('quran-1', 'scramble', 'الحروف المتناثرة', 'رتّب الحروف لتكوّن اسم السورة', (L) => ({ kind: 'scramble', words: letters(ONE_WORD_SURAHS.filter(fits), L) })),
       S('quran-2', 'fillblank', 'أكمل الآية', 'اختر الكلمة الناقصة من الآية', (L, n) => ({ kind: 'fillblank', items: blanks(AYAT, n ?? more(5, L)) })),
-      S('quran-3', 'quiz', 'أحكام التجويد', 'من دروس التجويد في التطبيق', (L, n) => ({ kind: 'quiz', items: tajweedQuiz(n ?? more(5, L)) })),
+      S('quran-3', 'wordsearch', 'صائد السور', 'ابحث عن أسماء السور في الشبكة', (L) => ({ kind: 'wordsearch', words: pick(ONE_WORD_SURAHS.filter(fits), more(5, L)) })),
       S('quran-4', 'order', 'خريطة السور', 'رتّب السور كما في المصحف', (L) => ({ kind: 'order', sets: [surahOrder(L), surahOrder(L)] })),
       S('quran-5', 'quiz', 'من أي سورة؟', 'اعرف الآية من أنهي سورة', (L, n) => ({ kind: 'quiz', items: whichSurah(n ?? more(5, L)) })),
-      S('quran-6', 'quiz', 'التجويد ٢', 'أمثلة من المصحف: الحكم إيه؟', (L, n) => ({ kind: 'quiz', items: tajweedQuiz(n ?? more(5, L), true) })),
+      S('quran-6', 'quiz', 'أسئلة القرآن', 'أجب عن الأسئلة', (L, n) => ({ kind: 'quiz', items: quiz(['quran'], [1, 2], L, 5, n) })),
       S('quran-7', 'fillblank', 'أكمل الآية ٢', 'اختر الكلمة الناقصة من الآية', (L, n) => ({ kind: 'fillblank', items: blanks(AYAT, n ?? more(6, L)) })),
-      S('quran-8', 'quiz', 'التحدي الأخير', 'القرآن والتجويد', (L, n) => ({ kind: 'quiz', items: mix(n ?? more(5, L), (k) => whichSurah(k), (k) => tajweedQuiz(k, true)) })),
+      S('quran-8', 'quiz', 'التحدي الأخير', 'أسئلة أصعب في القرآن', (L, n) => ({ kind: 'quiz', items: mix(n ?? more(5, L), (k) => whichSurah(k), (k) => quiz(['quran'], [2, 3], L, 5, k)) })),
     ],
   },
   {
@@ -311,6 +311,22 @@ export const SLIPS_ALLOWED = [Infinity, 6, 3]
 /** Level names, as the reader sees them. */
 export const LEVEL_NAME = ['المستوى الأول', 'المستوى الثاني', 'المستوى الثالث']
 export const MAX_LEVEL = 3
+
+/**
+ * «باب التجويد»: its own gate on the map, every game made from the tajweed
+ * lessons in the app. Not one of the five worlds of the old journey, so it
+ * is kept apart from WORLDS and the medals those carry.
+ */
+export const TAJWEED_STAGES: Stage[] = [
+  S('tajweed-1', 'quiz', 'اسم الحكم', 'اقرا تعريف الحكم واختار اسمه', (L, n) => ({ kind: 'quiz', items: tajweedQuiz(n ?? more(5, L), false, 'what') })),
+  S('tajweed-2', 'match', 'الحكم وتعريفه', 'صِل كل تعريف بحكمه', (L) => ({ kind: 'match', pairs: distinctPairs(TAJWEED_PAIRS, more(4, L)) })),
+  S('tajweed-3', 'quiz', 'من المصحف', 'الكلمة دي فيها حكم إيه؟', (L, n) => ({ kind: 'quiz', items: tajweedQuiz(n ?? more(5, L), false, 'example') })),
+  S('tajweed-4', 'wordsearch', 'صائد الأحكام', 'ابحث عن أسماء الأحكام في الشبكة', (L) => ({ kind: 'wordsearch', words: pick(TAJWEED_WORDS.filter(fits), more(5, L)) })),
+  S('tajweed-5', 'quiz', 'حروف الأحكام', 'الحرف ده من حروف أنهي حكم؟', (L, n) => ({ kind: 'quiz', items: tajweedQuiz(n ?? more(5, L), false, 'letter') })),
+  S('tajweed-6', 'scramble', 'الحروف المتناثرة', 'رتّب الحروف لتكوّن اسم الحكم', (L) => ({ kind: 'scramble', words: letters(TAJWEED_WORDS.filter(fits), L) })),
+  S('tajweed-7', 'quiz', 'التجويد كله', 'أسئلة من كل الدروس', (L, n) => ({ kind: 'quiz', items: tajweedQuiz(n ?? more(5, L)) })),
+  S('tajweed-8', 'quiz', 'التحدي الأخير', 'أصعب أسئلة التجويد', (L, n) => ({ kind: 'quiz', items: tajweedQuiz(n ?? more(5, L), true) })),
+]
 
 /** Kept for the screens that name a question's category. */
 export const QUESTION_CATEGORIES = CATEGORIES

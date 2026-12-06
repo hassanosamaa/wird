@@ -1,6 +1,6 @@
 import type { Ionicons } from '@expo/vector-icons'
 import type { IconName } from '@/components/Icons'
-import { LEVEL_POINTS, POINTS_PER_POUND, TIER_POINTS } from './config'
+import { POINTS_PER_POUND, TIER_POINTS, levelPoints } from './config'
 
 /**
  * Every medal in the app, as data.
@@ -199,7 +199,7 @@ const POINT_NAMES = [
   'وسام أسطورة ورد', 'وسام أسطورة ورد المتقدم', 'وسام أسطورة ورد الأبدي',
 ]
 
-export const LEVEL_COUNT = 100
+export const LEVEL_COUNT = 210
 
 export const TRACKS: Track[] = [
   // الأذكار والتسبيح
@@ -347,13 +347,13 @@ export const TRACKS: Track[] = [
     glyph: { ion: 'star' }, how: 'خلّص العوالم الخمسة كلها في نفس المستوى', value: (c) => c.games.journey,
   },
   {
-    id: 'levels', cat: 'games', name: 'وسام طريق المئة', unit: 'مستوى', measure: 'count', steps: [10, 25, 50, 75, 100], paid: true,
-    names: ['وسام العشرة مستويات', 'وسام ٢٥ مستوى', 'وسام نصف الطريق', 'وسام ٧٥ مستوى', 'وسام المئة مستوى'], points: [10, 20, 30, 50, 100],
-    glyph: { app: 'trophy' }, how: 'اعدِّي مستويات طريق المئة', value: (c) => c.games.passed,
+    id: 'levels', cat: 'games', name: 'وسام خريطة ورد', unit: 'مستوى', measure: 'count', steps: [10, 30, 60, 100, 150, 210], paid: true,
+    names: ['وسام العشرة مستويات', 'وسام الباب الأول', 'وسام ٦٠ مستوى', 'وسام ١٠٠ مستوى', 'وسام ١٥٠ مستوى', 'وسام الأبواب السبعة'], points: [10, 20, 30, 50, 80, 120],
+    glyph: { app: 'trophy' }, how: 'اعدِّي مستويات خريطة ورد', value: (c) => c.games.passed,
   },
   ...Array.from({ length: LEVEL_COUNT }, (_, i): Track => ({
     id: `level-${i + 1}`, cat: 'games', name: `وسام المستوى ${toArabicNum(i + 1)}`, unit: 'درجة', measure: 'tier', steps: [1, 2, 3],
-    points: [...LEVEL_POINTS], paid: true, hidden: true, glyph: { app: 'games' },
+    points: [...levelPoints(i + 1)], paid: true, hidden: true, glyph: { app: 'games' },
     how: 'برونزي لو عدّيت، فضي لو ٨٠٪ أو غلطة واحدة، ذهبي من غير ولا غلطة',
     value: (c) => c.games.levels[i + 1] ?? 0,
   })),
@@ -399,7 +399,7 @@ const DID: Record<string, string> = {
   'fasting-days': 'صمت {n} يوم',
   'wird-days': 'كمّلت وردك كله {n} يوم',
   'wird-run': 'كمّلت وردك كله {n} يوم ورا بعض',
-  levels: 'عدّيت {n} مستوى في طريق المئة',
+  levels: 'عدّيت {n} مستوى في خريطة ورد',
   points: 'جمعت {n} نقطة',
 }
 

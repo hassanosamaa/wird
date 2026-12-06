@@ -2,14 +2,14 @@ import React, { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { G as EMBER, GameButton as EmberButton, GameCard as EmberCard, gameSheet as emberSheet } from './GameTheme'
 import type { BlankItem, Outcome } from '@/games/worlds'
-import { Choice, Steps, buzz } from './GameKit'
+import { Choice, QuestionClock, Steps, buzz, useCountdown } from './GameKit'
 
 /**
  * «أكمل الفراغ»: an ayah or a hadith with one word taken out, and four to
  * choose from. One answer each; the whole text is shown after it, right or
  * wrong, so the reading is never left with a gap in it.
  */
-export function FillBlank({ items, quran, onDone }: { items: BlankItem[]; quran: boolean; onDone: (o: Outcome) => void }) {
+export function FillBlank({ items, quran, onDone, perQ }: { items: BlankItem[]; quran: boolean; onDone: (o: Outcome) => void; perQ?: number | null }) {
   const [at, setAt] = useState(0)
   const [chosen, setChosen] = useState<string | null>(null)
   const [correct, setCorrect] = useState(0)
@@ -17,6 +17,8 @@ export function FillBlank({ items, quran, onDone }: { items: BlankItem[]; quran:
   const item = items[at]
   const answered = chosen != null
   const right = chosen === item.answer
+  // Out of time counts as a wrong answer: the word is shown, and on.
+  const left = useCountdown(perQ, !answered, at, () => { setChosen(''); buzz(false) })
 
   const choose = (opt: string) => {
     if (answered) return
@@ -36,6 +38,7 @@ export function FillBlank({ items, quran, onDone }: { items: BlankItem[]; quran:
   return (
     <View style={s.wrap}>
       <Steps at={at} of={items.length} />
+      {left != null && perQ ? <QuestionClock left={left} of={perQ} /> : null}
       <EmberCard style={s.card}>
         <Text style={[face, { color: EMBER.text }]}>
           {item.before ? item.before + ' ' : ''}
@@ -57,6 +60,7 @@ export function FillBlank({ items, quran, onDone }: { items: BlankItem[]; quran:
           />
         ))}
       </View>
+      {chosen === '' ? <Text style={[s.ref, { color: EMBER.bad, fontSize: 15 }]}>الوقت خلص</Text> : null}
       {answered ? <EmberButton label={at + 1 >= items.length ? 'النتيجة' : 'التالي'} icon="arrowLeft" kind="white" onPress={next} /> : null}
     </View>
   )

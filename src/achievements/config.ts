@@ -36,5 +36,16 @@ export const DONATION_WHATSAPP = '201213711660'
 /** The address for those who would rather not share their number. Empty hides the email button. */
 export const DONATION_EMAIL = 'almsryh877@gmail.com'
 
-/** Game level medals: bronze, silver, gold. Small, because there are a hundred levels of them. */
-export const LEVEL_POINTS = [2, 3, 5] as const
+/**
+ * Game level medals — bronze, silver, gold — by the step of ten a level is in
+ * within its gate: more for the levels against the clock. Small, because
+ * there are two hundred and ten levels of them.
+ */
+export const LEVEL_POINTS = [
+  [1, 2, 3],
+  [2, 3, 5],
+  [3, 5, 8],
+] as const
+
+/** The points a level's three medals carry. Gates are thirty levels, in steps of ten (see games/road). */
+export const levelPoints = (level: number): readonly number[] => LEVEL_POINTS[Math.min(2, Math.floor(((level - 1) % 30) / 10))]

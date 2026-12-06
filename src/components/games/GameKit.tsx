@@ -106,3 +106,49 @@ const s = emberSheet((E) => StyleSheet.create({
   step: { width: 22, height: 5, borderRadius: 3 },
   note: { fontFamily: 'IBMPlexSansArabic-Regular', fontSize: 13, textAlign: 'center', lineHeight: 22, color: E.muted },
 }))
+
+/** «١:٠٥» from seconds. */
+export function clockOf(sec: number): string {
+  const s = Math.max(0, Math.floor(sec))
+  return toArabicNum(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`)
+}
+
+/**
+ * A countdown: the seconds left, ticking while `running`, and `onEnd` once
+ * when they run out. Starts again whenever `restart` changes.
+ */
+export function useCountdown(seconds: number | null | undefined, running: boolean, restart: unknown, onEnd: () => void): number | null {
+  const [left, setLeft] = React.useState(seconds ?? 0)
+  const end = React.useRef(onEnd)
+  end.current = onEnd
+  React.useEffect(() => { setLeft(seconds ?? 0) }, [restart, seconds])
+  React.useEffect(() => {
+    if (!seconds || !running) return
+    const t = setInterval(() => setLeft((l) => {
+      if (l <= 1) { clearInterval(t); setTimeout(() => end.current(), 0); return 0 }
+      return l - 1
+    }), 1000)
+    return () => clearInterval(t)
+  }, [restart, seconds, running])
+  return seconds ? left : null
+}
+
+/** The seconds left on a question, as a draining bar with the number beside it; red in the last five. */
+export function QuestionClock({ left, of }: { left: number; of: number }) {
+  const low = left <= 5
+  return (
+    <View style={k.clock}>
+      <View style={[k.track, { backgroundColor: EMBER.wash2 }]}>
+        <View style={[k.fill, { width: `${Math.max(0, Math.min(100, (left / of) * 100))}%`, backgroundColor: low ? EMBER.bad : EMBER.gold }]} />
+      </View>
+      <Text style={[k.clockTxt, { color: low ? EMBER.bad : EMBER.text }]}>{toArabicNum(left)} ث</Text>
+    </View>
+  )
+}
+
+const k = StyleSheet.create({
+  clock: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  track: { flex: 1, height: 8, borderRadius: 4, overflow: 'hidden' },
+  fill: { height: 8, borderRadius: 4 },
+  clockTxt: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 14, minWidth: 40, textAlign: 'center' },
+})

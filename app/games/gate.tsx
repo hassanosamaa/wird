@@ -8,7 +8,7 @@ import Svg, { Path } from 'react-native-svg'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { showAlert } from '@/components/AppAlert'
-import { BANDS, GATES, bandOf, isChallenge, levelOpen } from '@/games/road'
+import { GATES, TIERS, isChallenge, levelOpen, tierOf } from '@/games/road'
 import { useGames } from '@/store/games'
 import { toArabicNum } from '@/achievements/tracks'
 
@@ -48,9 +48,8 @@ export default function GateScreen() {
   const gate = GATES[Math.max(0, Math.min(GATES.length - 1, Number(g) || 0))]
   const FROM = gate.from
   const COUNT = gate.to - gate.from + 1
-  const bands = BANDS.filter((b) => b.from === FROM || (b.from > FROM && b.from <= gate.to)).map((b) => ({ ...b, at: Math.max(b.from, FROM) }))
-  // The band the gate opens in counts, even when it began in the gate before.
-  if (!bands.length || bands[0].at !== FROM) bands.unshift({ ...bandOf(FROM), at: FROM })
+  // The gate's three steps of ten, each under its own banner.
+  const bands = TIERS.map((tier, i) => ({ ...tier, at: FROM + i * 10 })).filter((b) => b.at <= gate.to)
 
   const mine = Array.from({ length: COUNT }, (_, i) => path[FROM + i] ?? 0)
   const passed = mine.filter((t) => t > 0).length
@@ -146,9 +145,9 @@ export default function GateScreen() {
           const first = spots[b.at - FROM]
           return (
             <View key={b.name} style={[s.banner, { top: first.y + D_BIG / 2 + 18 }]} pointerEvents="none">
-              <Text style={s.bannerName}>{b.name}</Text>
+              <Text style={s.bannerName}>المستويات {toArabicNum(b.at - FROM + 1)}–{toArabicNum(b.at - FROM + 10)}</Text>
               <Text style={s.bannerRule}>
-                {toArabicNum(b.questions)} أسئلة · {toArabicNum(b.slips)} {b.slips > 2 ? 'غلطات' : 'غلطتين'} مسموح
+                {b.name} · {toArabicNum(b.slips)} {b.slips > 2 ? 'غلطات' : 'غلطتين'} مسموح
               </Text>
             </View>
           )
@@ -211,7 +210,7 @@ export default function GateScreen() {
               <Text style={s.metalTxt}>{toArabicNum(count(tier as number))} {name}</Text>
             </View>
           ))}
-          <Text style={s.metalTxt}>· {bandOf(current).name}</Text>
+          <Text style={s.metalTxt}>· {TIERS[tierOf(current)].name}</Text>
         </View>
       </View>
     </View>

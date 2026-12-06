@@ -186,10 +186,10 @@ export function whichSurah(n: number): QuizItem[] {
 const TITLES = TAJWEED_LESSONS.map((l) => l.title)
 
 /** From the lessons: a rule told by what it is, an example from the mushaf, or a letter after the noon or meem. */
-export function tajweedQuiz(n: number, hard = false): QuizItem[] {
+export function tajweedQuiz(n: number, hard = false, only?: 'what' | 'example' | 'letter'): QuizItem[] {
   return many(n, () => {
-    const r = Math.random()
-    if (r < (hard ? 0.25 : 0.45)) {
+    const r = only === 'what' ? 0 : only === 'example' ? 0.5 : only === 'letter' ? 0.9 : Math.random()
+    if (r < (only ? 0.45 : hard ? 0.25 : 0.45)) {
       const l = TAJWEED_LESSONS[Math.floor(Math.random() * TAJWEED_LESSONS.length)]
       return ask(`«${l.what}» — الحكم ده اسمه إيه؟`, l.title, TITLES, `${l.title}: ${l.how}`)
     }
@@ -210,3 +210,9 @@ export function tajweedQuiz(n: number, hard = false): QuizItem[] {
     return ask(`${b.title}: لو بعدها حرف «${letter}»، يبقى الحكم إيه؟`, l.title, b.lessons.map((x) => x.title), `«${letter}» من حروف ${l.title}${l.rhyme ? ` (${l.rhyme})` : ''}.`)
   })
 }
+
+/** A rule beside what it is, for «صِل الحكم بتعريفه». */
+export const TAJWEED_PAIRS: Pair[] = TAJWEED_LESSONS.map((l) => ({ clue: l.what, answer: l.title, source: 'دروس التجويد في التطبيق' }))
+
+/** The rules' one-word names, for the letter games. */
+export const TAJWEED_WORDS = ['الإظهار', 'الإدغام', 'الإقلاب', 'الإخفاء', 'القلقلة', 'الغنة', 'المد', 'التفخيم', 'الترقيق', 'السكون', 'التنوين', 'الشدة']

@@ -1,89 +1,69 @@
-import { WORLDS, type GameKind, type Outcome, type Round, type Stage, type World } from './worlds'
+import { TAJWEED_STAGES, WORLDS, type GameKind, type Outcome, type Round, type Stage } from './worlds'
 
 /**
- * «طريق المئة»: a hundred levels, one after another, harder every twenty,
- * behind the six gates of the islands map (see GATES).
+ * The games' road: seven gates on the map, thirty levels behind each.
  *
- * An island's levels are its own world's games in turn; the bridge's take
- * every world in turn. Every tenth is a challenge: the hardest quiz of a
- * world, with more questions and fewer slips than the levels round it.
+ * Every gate climbs the same three steps of ten:
+ * - levels 1–10: five slips allowed and no clock, only the time shown going by;
+ * - levels 11–20: three slips, and thirty seconds for each question;
+ * - levels 21–30: two slips, and twenty seconds for each question.
+ * The questions grow in number as the levels climb while the time for each
+ * stays the same. Every tenth level is a challenge: the gate's hardest game,
+ * with two questions more.
+ *
+ * Each gate's levels are its own games in turn; the bridge's take every
+ * gate's in turn.
  */
 
-export interface Band {
+export interface Tier {
   name: string
-  /** The first level of the band. */
-  from: number
-  /** Questions in a quiz or a fill-the-blank. */
-  questions: number
-  /** Wrong answers or slips allowed before the level is tried again. */
+  /** Wrong answers allowed before the level is tried again. */
   slips: number
-  /** The difficulty the games are dealt at: longer words, harder questions. */
-  L: number
+  /** Seconds for each question; null for no clock. */
+  perQ: number | null
 }
 
-/** The five bands. Change the numbers here to make the road easier or harder. */
-export const BANDS: Band[] = [
-  { name: 'مبتدئ', from: 1, questions: 5, slips: 5, L: 1 },
-  { name: 'سهل', from: 21, questions: 7, slips: 4, L: 1 },
-  { name: 'متوسط', from: 41, questions: 10, slips: 3, L: 2 },
-  { name: 'صعب', from: 61, questions: 12, slips: 2, L: 3 },
-  { name: 'خبير', from: 81, questions: 15, slips: 2, L: 3 },
+/** The three steps of every gate. Change the numbers here to make them easier or harder. */
+export const TIERS: Tier[] = [
+  { name: 'وقت مفتوح', slips: 5, perQ: null },
+  { name: '٣٠ ثانية للسؤال', slips: 3, perQ: 30 },
+  { name: '٢٠ ثانية للسؤال', slips: 2, perQ: 20 },
 ]
 
-export const ROAD_LENGTH = 100
+export const GATE_SIZE = 30
+const TIER_SIZE = 10
 
-export const bandOf = (level: number): Band => [...BANDS].reverse().find((b) => level >= b.from) ?? BANDS[0]
-export const isChallenge = (level: number) => level % 10 === 0
-
-/** The ordinary games, the worlds taken in turn: each world's first, then each world's second, and on. */
-const ORDER: { world: World; stage: Stage }[] = (() => {
-  const out: { world: World; stage: Stage }[] = []
-  const deepest = Math.max(...WORLDS.map((w) => w.stages.length - 1))
-  for (let i = 0; i < deepest; i++) {
-    for (const world of WORLDS) {
-      // The last stage of each world is its challenge, kept for the tenth levels.
-      if (i < world.stages.length - 1) out.push({ world, stage: world.stages[i] })
-    }
-  }
-  return out
-})()
-
-export interface RoadLevel {
-  level: number
-  band: Band
-  challenge: boolean
-  world: World
-  stage: Stage
-  questions: number
-  slips: number
-  L: number
-}
-
-/**
- * The six gates of the islands map, the hundred levels shared among them in
- * order: one island for each world, its levels all of that world's games,
- * and the bridge last, mixing all five.
- */
 export interface Gate {
-  /** The world its games come from; none for the bridge, which takes them all in turn. */
-  world: World | null
   name: string
   from: number
   to: number
+  /** Its games, the last its challenge; none for the bridge, which takes every gate's in turn. */
+  stages: Stage[] | null
+  /** Whether its texts are ayat, set in the mushaf's face. */
+  quran: boolean
 }
 
-const world = (id: string) => WORLDS.find((w) => w.id === id) ?? WORLDS[0]
+const worldStages = (id: string) => (WORLDS.find((w) => w.id === id) ?? WORLDS[0]).stages
 
-export const GATES: Gate[] = [
-  { world: world('quran'), name: 'جزيرة القرآن', from: 1, to: 17 },
-  { world: world('prophets'), name: 'جزيرة الأنبياء', from: 18, to: 34 },
-  { world: world('seerah'), name: 'جزيرة السيرة', from: 35, to: 51 },
-  { world: world('hadith'), name: 'جزيرة الحديث', from: 52, to: 68 },
-  { world: world('worship'), name: 'جزيرة العبادات', from: 69, to: 85 },
-  { world: null, name: 'جسر التحدّي', from: 86, to: 100 },
+const GATE_LIST: Omit<Gate, 'from' | 'to'>[] = [
+  { name: 'جزيرة القرآن', stages: worldStages('quran'), quran: true },
+  { name: 'جزيرة الأنبياء', stages: worldStages('prophets'), quran: false },
+  { name: 'جزيرة السيرة', stages: worldStages('seerah'), quran: false },
+  { name: 'جزيرة الحديث', stages: worldStages('hadith'), quran: false },
+  { name: 'جزيرة العبادات', stages: worldStages('worship'), quran: false },
+  { name: 'جسر التحدّي', stages: null, quran: false },
+  { name: 'باب التجويد', stages: TAJWEED_STAGES, quran: false },
 ]
 
-export const gateOf = (level: number): number => Math.max(0, GATES.findIndex((g) => level >= g.from && level <= g.to))
+export const GATES: Gate[] = GATE_LIST.map((g, i) => ({ ...g, from: i * GATE_SIZE + 1, to: (i + 1) * GATE_SIZE }))
+
+export const ROAD_LENGTH = GATES.length * GATE_SIZE
+
+export const gateOf = (level: number): number => Math.min(GATES.length - 1, Math.max(0, Math.floor((level - 1) / GATE_SIZE)))
+/** The level's place in its gate, 1–30. */
+export const stepOf = (level: number) => level - GATES[gateOf(level)].from + 1
+export const tierOf = (level: number): number => Math.min(TIERS.length - 1, Math.floor((stepOf(level) - 1) / TIER_SIZE))
+export const isChallenge = (level: number) => stepOf(level) % TIER_SIZE === 0
 
 /** A gate opens once the last level of the one before it is passed. */
 export const gateOpen = (path: Record<number, number>, g: number) => levelOpen(path, GATES[g].from)
@@ -95,25 +75,58 @@ export const gateProgress = (path: Record<number, number>, g: number) => {
   return { passed, total: to - from + 1, done: passed === to - from + 1 }
 }
 
+/** Every gate's ordinary games, taken in turn, for the bridge. */
+const MIXED: { stage: Stage; quran: boolean }[] = (() => {
+  const out: { stage: Stage; quran: boolean }[] = []
+  const own = GATES.filter((g) => g.stages)
+  const deepest = Math.max(...own.map((g) => g.stages!.length - 1))
+  for (let i = 0; i < deepest; i++) {
+    for (const g of own) if (i < g.stages!.length - 1) out.push({ stage: g.stages![i], quran: g.quran })
+  }
+  return out
+})()
+
+export interface RoadLevel {
+  level: number
+  gate: number
+  /** Its place in the gate, 1–30. */
+  step: number
+  tier: Tier
+  challenge: boolean
+  stage: Stage
+  quran: boolean
+  questions: number
+  slips: number
+  perQ: number | null
+  /** The difficulty the games are dealt at. */
+  L: number
+}
+
 export function roadLevel(level: number): RoadLevel {
-  const band = bandOf(level)
-  const gate = GATES[gateOf(level)]
-  if (isChallenge(level)) {
-    const w = gate.world ?? WORLDS[(level / 10 - 1) % WORLDS.length]
-    return {
-      level, band, challenge: true, world: w, stage: w.stages[w.stages.length - 1],
-      questions: band.questions + 3, slips: Math.max(1, band.slips - 1), L: Math.min(3, band.L + 1),
-    }
+  const gi = gateOf(level)
+  const gate = GATES[gi]
+  const step = stepOf(level)
+  const ti = tierOf(level)
+  const tier = TIERS[ti]
+  const challenge = isChallenge(level)
+  // More questions as the levels climb; the time for each stays the same.
+  const questions = 5 + Math.floor((step - 1) / 4) + (challenge ? 2 : 0)
+  const base = { level, gate: gi, step, tier, challenge, questions, slips: tier.slips, perQ: tier.perQ, L: Math.min(3, ti + 1 + (challenge ? 1 : 0)) }
+  if (gate.stages) {
+    if (challenge) return { ...base, stage: gate.stages[gate.stages.length - 1], quran: gate.quran }
+    const games = gate.stages.slice(0, -1)
+    // The ordinary levels before this one in the gate, the challenges left out.
+    const before = step - 1 - Math.floor((step - 1) / TIER_SIZE)
+    return { ...base, stage: games[before % games.length], quran: gate.quran }
   }
-  // An island's levels walk through its own world's games; the bridge takes every world in turn.
-  const before = level - gate.from - Math.floor(level / 10) + Math.floor((gate.from - 1) / 10)
-  if (gate.world) {
-    const games = gate.world.stages.slice(0, -1)
-    const stage = games[((before % games.length) + games.length) % games.length]
-    return { level, band, challenge: false, world: gate.world, stage, questions: band.questions, slips: band.slips, L: band.L }
+  if (challenge) {
+    const own = GATES.filter((g) => g.stages)
+    const g = own[(step / TIER_SIZE - 1) % own.length]
+    return { ...base, stage: g.stages![g.stages!.length - 1], quran: g.quran }
   }
-  const { world: w, stage } = ORDER[Math.max(0, level - 1 - Math.floor((level - 1) / 10)) % ORDER.length]
-  return { level, band, challenge: false, world: w, stage, questions: band.questions, slips: band.slips, L: band.L }
+  const before = step - 1 - Math.floor((step - 1) / TIER_SIZE)
+  const m = MIXED[before % MIXED.length]
+  return { ...base, stage: m.stage, quran: m.quran }
 }
 
 const answered = (kind: GameKind) => kind === 'quiz' || kind === 'fillblank'
@@ -126,7 +139,7 @@ export function dealLevel(r: RoadLevel): Round {
  * The medal a try won: 0 none, 1 bronze, 2 silver, 3 gold.
  *
  * Questions are judged by the share right: three in five at least, and no
- * more wrong than the band allows. The games played to their end are always
+ * more wrong than the tier allows. The games played to their end are always
  * solved, so they are judged by the slips on the way.
  */
 export function gradeLevel(r: RoadLevel, o: Outcome): { tier: 0 | 1 | 2 | 3; wrong: number } {
