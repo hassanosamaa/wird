@@ -13,7 +13,15 @@ import { MAP_FOOT, MAP_H, MAP_LEVELS, MAP_W } from '@/games/mapPlaces'
 import { useGames } from '@/store/games'
 import { toArabicNum } from '@/achievements/tracks'
 
-const MAP = require('../../assets/games/game-map.jpg')
+/** The map in six strips from top to bottom: one picture this tall is past what Android draws. */
+const MAP = [
+  require('../../assets/games/game-map-1.jpg'),
+  require('../../assets/games/game-map-2.jpg'),
+  require('../../assets/games/game-map-3.jpg'),
+  require('../../assets/games/game-map-4.jpg'),
+  require('../../assets/games/game-map-5.jpg'),
+  require('../../assets/games/game-map-6.jpg'),
+]
 
 const GOLD = '#E8C46E'
 const INK = '#2A2116'
@@ -72,7 +80,14 @@ export default function GamesMapScreen() {
       <ScrollView ref={scroll} showsVerticalScrollIndicator={false} overScrollMode="never" contentContainerStyle={{ paddingBottom: FOOT, backgroundColor: MAP_FOOT }}>
         {/* Laid out left to right like the picture itself: the app's RTL would mirror every level. */}
         <View style={[s.ltr, { width: SW, height: H }]}>
-          <Image source={MAP} style={{ position: 'absolute', left: 0, top: 0, width: SW, height: H }} resizeMode="cover" />
+          {MAP.map((src, i) => {
+            const top = Math.round((i * H) / MAP.length)
+            const next = Math.round(((i + 1) * H) / MAP.length)
+            // A point of overlap so no hairline shows between the strips.
+            return (
+              <Image key={i} source={src} style={{ position: 'absolute', left: 0, top, width: SW, height: next - top + (i < MAP.length - 1 ? 1 : 0) }} resizeMode="stretch" />
+            )
+          })}
 
           <Svg width={SW} height={H} style={{ position: 'absolute', left: 0, top: 0 }} pointerEvents="none">
             <Path d={line} stroke="rgba(42,33,22,0.45)" strokeWidth={6} fill="none" strokeLinecap="round" strokeLinejoin="round" />
