@@ -1,4 +1,5 @@
 import { SURAH_NAMES } from '@/api'
+import { forDisplay } from '@/quranDisplay'
 import { TAJWEED_BRANCHES, TAJWEED_LESSONS } from '@/tajweedLessons'
 import seerahBook from '../../assets/seerah.json'
 import { AYAT, toArabicNum, type OrderSet, type Pair, type Passage } from './content'
@@ -187,7 +188,15 @@ const TITLES = TAJWEED_LESSONS.map((l) => l.title)
 
 /** From the lessons: a rule told by what it is, an example from the mushaf, or a letter after the noon or meem. */
 export function tajweedQuiz(n: number, hard = false, only?: 'what' | 'example' | 'letter'): QuizItem[] {
-  return many(n, () => {
+  return many(n, () => shown(tajweedAsk(hard, only)))
+}
+
+/** A question with the round marks of the rasm taken out, as the mushaf screen shows its text. */
+const shown = (q: QuizItem | null): QuizItem | null =>
+  q && { ...q, question: forDisplay(q.question), options: q.options.map(forDisplay), explanation: q.explanation && forDisplay(q.explanation) }
+
+function tajweedAsk(hard: boolean, only?: 'what' | 'example' | 'letter'): QuizItem | null {
+  {
     const r = only === 'what' ? 0 : only === 'example' ? 0.5 : only === 'letter' ? 0.9 : Math.random()
     if (r < (only ? 0.45 : hard ? 0.25 : 0.45)) {
       const l = TAJWEED_LESSONS[Math.floor(Math.random() * TAJWEED_LESSONS.length)]
@@ -196,9 +205,10 @@ export function tajweedQuiz(n: number, hard = false, only?: 'what' | 'example' |
     if (r < 0.75) {
       const l = TAJWEED_LESSONS.filter((x) => x.examples.length)[Math.floor(Math.random() * TAJWEED_LESSONS.filter((x) => x.examples.length).length)]
       const e = l?.examples[Math.floor(Math.random() * l.examples.length)]
-      const word = e?.note.split(':')[0]?.trim()
+      const note = e ? forDisplay(e.note) : ''
+      const word = note.split(':')[0]?.trim()
       if (!l || !e || !word) return null
-      return ask(`في ${word} من سورة ${SURAH_NAMES[e.s] ?? ''}، فيه حكم إيه؟`, l.title, TITLES, e.note)
+      return ask(`في ${word} من سورة ${SURAH_NAMES[e.s] ?? ''}، فيه حكم إيه؟`, l.title, TITLES, note)
     }
     // A letter that belongs to one rule only within its branch.
     const b = TAJWEED_BRANCHES[Math.floor(Math.random() * TAJWEED_BRANCHES.length)]
@@ -208,11 +218,11 @@ export function tajweedQuiz(n: number, hard = false, only?: 'what' | 'example' |
     const letter = l.letters![Math.floor(Math.random() * l.letters!.length)]
     if (withLetters.some((x) => x !== l && x.letters!.includes(letter))) return null
     return ask(`${b.title}: لو بعدها حرف «${letter}»، يبقى الحكم إيه؟`, l.title, b.lessons.map((x) => x.title), `«${letter}» من حروف ${l.title}${l.rhyme ? ` (${l.rhyme})` : ''}.`)
-  })
+  }
 }
 
 /** A rule beside what it is, for «صِل الحكم بتعريفه». */
-export const TAJWEED_PAIRS: Pair[] = TAJWEED_LESSONS.map((l) => ({ clue: l.what, answer: l.title, source: 'دروس التجويد في التطبيق' }))
+export const TAJWEED_PAIRS: Pair[] = TAJWEED_LESSONS.map((l) => ({ clue: forDisplay(l.what), answer: l.title, source: 'دروس التجويد في التطبيق' }))
 
 /** The rules' one-word names, for the letter games. */
 export const TAJWEED_WORDS = ['الإظهار', 'الإدغام', 'الإقلاب', 'الإخفاء', 'القلقلة', 'الغنة', 'المد', 'التفخيم', 'الترقيق', 'السكون', 'التنوين', 'الشدة']

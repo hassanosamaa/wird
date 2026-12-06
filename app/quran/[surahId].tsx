@@ -51,6 +51,7 @@ import { useFocus } from '@/store/focus'
 import { useTokens, ThemeScope } from '@/theme/ThemeProvider'
 import { alpha, type Theme } from '@/theme/tokens'
 import { StatusBar } from 'expo-status-bar'
+import { forDisplay } from '@/quranDisplay'
 
 function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
@@ -65,24 +66,6 @@ function toArabicNum(n: number) {
  * blob followed by a number. The brackets (U+FD3F/FD3E) are absent from that
  * font but present in the UI face, so the marker is set in the UI face.
  */
-
-/**
- * The round marks of the Uthmani rasm, dropped for display only.
- *
- *   U+06DE  rub el hizb       — a navigation ornament, not part of the words
- *   U+06DF  small high rounded zero — marks a letter written but not voiced
- *   U+06E0  small high rectangular zero — same, for a letter voiced when paused
- *   U+06EC  rounded high stop with filled centre — a recitation stop
- *
- * They read as heavy dark circles on screen. The stored text keeps them, so
- * sharing, search and the audio timing still see the full rasm; only what is
- * painted on the page is thinned.
- */
-const ROUND_MARKS = /[\u06DE\u06DF\u06E0\u06EC]/gu
-
-function forDisplay(text: string): string {
-  return text.replace(ROUND_MARKS, '')
-}
 
 /** The API counts hizb quarters (1-240); a hizb is four of them. */
 function hizbOf(hizbQuarter: number) {

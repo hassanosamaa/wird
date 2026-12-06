@@ -16,6 +16,7 @@
  */
 import { SURAH_NAMES } from '@/api'
 import { THEMED_AYAHS } from '@/data/themedAyahs'
+import { forDisplay } from '@/quranDisplay'
 import tajweedAyat from '../../assets/tajweed-ayat.json'
 import seerahVerses from '../../assets/seerah-verses.json'
 import nawawi from '../../assets/40-hadith-nawawi.json'
@@ -262,7 +263,7 @@ export const AYAT: Passage[] = (() => {
     const words = text.trim().split(/\s+/)
     if (words.length < 3 || words.length > 16) return
     seen.add(key)
-    out.push({ text: text.trim(), ref: `${SURAH_NAMES[s] ?? ''} ${toArabicNum(a)}` })
+    out.push({ text: forDisplay(text.trim()), ref: `${SURAH_NAMES[s] ?? ''} ${toArabicNum(a)}` })
   }
   for (const [key, text] of Object.entries(tajweedAyat as Record<string, string>)) {
     const [s, a] = key.split(':').map(Number)
