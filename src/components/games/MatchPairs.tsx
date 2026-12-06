@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
-import { gameSheet as emberSheet } from './GameTheme'
+import { StyleSheet, Text, View } from 'react-native'
+import { G as EMBER, GameCard as EmberCard, gameSheet as emberSheet } from './GameTheme'
 import { shuffle, type Outcome } from '@/games/worlds'
 import type { Pair } from '@/games/content'
-import { Choice, Note, buzz, useSlip } from './GameKit'
+import { CHOICE_MARKS, Choice, Note, buzz, toArabicNum, useSlip } from './GameKit'
 
 /**
  * «صاحب القصة»: a fact on one side, its owner on the other. Tap a fact,
@@ -37,11 +37,20 @@ export function MatchPairs({ pairs, onDone }: { pairs: Pair[]; onDone: (o: Outco
 
   return (
     <View style={s.wrap}>
+      {/* How many are joined, and what to do next. */}
+      <EmberCard style={s.board}>
+        <Text style={[s.count, { color: EMBER.text }]}>وصّلت {toArabicNum(joined.length)} من {toArabicNum(pairs.length)}</Text>
+        <Note
+          text={bad ? 'مش هو، جرّب تاني' : last ? `${last.answer} · ${last.source}` : clue ? 'دلوقتي اختار صاحبها من تحت' : 'اختار وصف من فوق'}
+          tone={bad ? 'bad' : last && !clue ? 'good' : 'muted'}
+        />
+      </EmberCard>
       <View style={s.list}>
-        {clues.map((p) => (
+        {clues.map((p, i) => (
           <Choice
             key={p.clue}
             label={p.clue}
+            sub={CHOICE_MARKS[i] ?? toArabicNum(i + 1)}
             onPress={() => { setClue(p); setBad(null) }}
             disabled={joined.includes(p.clue)}
             mark={joined.includes(p.clue) ? 'good' : clue?.clue === p.clue ? 'picked' : 'idle'}
@@ -60,17 +69,15 @@ export function MatchPairs({ pairs, onDone }: { pairs: Pair[]; onDone: (o: Outco
           />
         ))}
       </View>
-      <Note
-        text={bad ? 'مش هو، جرّب تاني' : last ? `${last.answer} · ${last.source}` : clue ? 'دلوقتي اختار صاحبها من تحت' : 'اختار وصف من فوق'}
-        tone={bad ? 'bad' : last && !clue ? 'good' : 'muted'}
-      />
     </View>
   )
 }
 
 const s = emberSheet(() => StyleSheet.create({
   wrap: { gap: 16 },
-  list: { gap: 8 },
-  answers: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  board: { paddingVertical: 18, paddingHorizontal: 16, gap: 8 },
+  count: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 17, textAlign: 'center' },
+  list: { gap: 10 },
+  answers: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   answer: { flexGrow: 1, flexBasis: '45%' },
 }))

@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { G as EMBER, GameButton as EmberButton, GameCard as EmberCard, gameSheet as emberSheet } from './GameTheme'
 import type { BlankItem, Outcome } from '@/games/worlds'
-import { Choice, QuestionClock, Steps, buzz, useCountdown, useSlip } from './GameKit'
+import { CHOICE_MARKS, Choice, Note, QuestionClock, Steps, buzz, useCountdown, useSlip } from './GameKit'
 
 /**
  * «أكمل الفراغ»: an ayah or a hadith with one word taken out, and four to
@@ -50,19 +50,23 @@ export function FillBlank({ items, quran, onDone, perQ }: { items: BlankItem[]; 
           {item.after ? ' ' + item.after : ''}
         </Text>
         <Text style={[s.ref, { color: EMBER.muted }]}>{quran ? `﴿ ${item.ref} ﴾` : item.ref}</Text>
+        <Note
+          text={chosen === '' ? 'الوقت خلص' : !answered ? 'اختار الكلمة الناقصة' : right ? 'إجابة صح' : 'مش هي'}
+          tone={!answered ? 'muted' : right ? 'good' : 'bad'}
+        />
       </EmberCard>
       <View style={s.options}>
-        {item.options.map((opt) => (
+        {item.options.map((opt, i) => (
           <Choice
             key={opt}
             label={opt}
+            sub={CHOICE_MARKS[i]}
             onPress={() => choose(opt)}
             disabled={answered}
             mark={!answered ? 'idle' : opt === item.answer ? 'good' : opt === chosen ? 'bad' : 'dim'}
           />
         ))}
       </View>
-      {chosen === '' ? <Text style={[s.ref, { color: EMBER.bad, fontSize: 15 }]}>الوقت خلص</Text> : null}
       {answered ? <EmberButton label={at + 1 >= items.length ? 'النتيجة' : 'التالي'} icon="arrowLeft" kind="white" onPress={next} /> : null}
     </View>
   )
@@ -70,7 +74,7 @@ export function FillBlank({ items, quran, onDone, perQ }: { items: BlankItem[]; 
 
 const s = emberSheet(() => StyleSheet.create({
   wrap: { gap: 16 },
-  card: { paddingVertical: 22, paddingHorizontal: 18, gap: 12 },
+  card: { paddingVertical: 24, paddingHorizontal: 18, gap: 12 },
   quran: { fontFamily: 'UthmanicHafs', fontSize: 25, lineHeight: 50, textAlign: 'center' },
   saying: { fontFamily: 'Amiri-Regular', fontSize: 22, lineHeight: 42, textAlign: 'center' },
   ref: { fontFamily: 'IBMPlexSansArabic-Regular', fontSize: 13, textAlign: 'center' },

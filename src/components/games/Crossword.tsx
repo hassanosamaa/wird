@@ -139,6 +139,11 @@ export function Crossword({ clues, onDone }: { clues: Clue[]; onDone: (o: Outcom
 
   return (
     <View style={s.wrap}>
+      {/* How many are solved, and what to do. */}
+      <EmberCard style={s.status}>
+        <Text style={[s.count, { color: EMBER.text }]}>حليت {toArabicNum(solved.length)} من {toArabicNum(laid.length)}</Text>
+        <Note text={open ? 'اكتب الكلمة وتحقق' : 'اختار تعريف من تحت عشان تحله'} />
+      </EmberCard>
       <EmberCard style={s.board}>
         {Array.from({ length: rows }, (_, r) => (
           <View key={r} style={s.row}>
@@ -154,8 +159,9 @@ export function Crossword({ clues, onDone }: { clues: Clue[]; onDone: (o: Outcom
                     s.sq,
                     {
                       width: cell - 2, height: cell - 2, margin: 1,
-                      backgroundColor: active ? EMBER.goldSoft : EMBER.card2,
-                      borderColor: active ? EMBER.gold : EMBER.border,
+                      backgroundColor: active ? EMBER.goldSoft : shown ? '#FFFFFF' : EMBER.wash2,
+                      borderColor: active ? EMBER.gold : 'rgba(150,120,70,0.3)',
+                      borderStyle: shown || active ? 'solid' : 'dashed',
                     },
                   ]}
                 >
@@ -173,7 +179,7 @@ export function Crossword({ clues, onDone }: { clues: Clue[]; onDone: (o: Outcom
           <Text style={[s.clue, { color: EMBER.good }]}>صح: {after.word.shown.join('')}</Text>
           <EmberButton
             label={after.next ? 'التالي' : 'إنهاء'}
-            icon={after.next ? undefined : 'check'}
+            icon={after.next ? 'arrowLeft' : 'check'}
             kind="white"
             onPress={goOn}
           />
@@ -194,13 +200,13 @@ export function Crossword({ clues, onDone }: { clues: Clue[]; onDone: (o: Outcom
             onSubmitEditing={check}
             placeholder="اكتب الإجابة"
             placeholderTextColor={EMBER.faint}
-            style={[s.input, { color: EMBER.text, borderColor: miss ? EMBER.bad : EMBER.border, backgroundColor: EMBER.field }]}
+            style={[s.input, { color: EMBER.text, borderColor: miss ? EMBER.bad : 'rgba(150,120,70,0.4)', backgroundColor: EMBER.card2 }]}
             autoCorrect={false}
             returnKeyType="done"
           />
           <View style={s.btns}>
             <EmberButton label="تحقق" icon="check" kind="white" onPress={check} style={s.flex} />
-            {wrongs >= 2 ? <EmberButton label="اعرض الإجابة" kind="dark" onPress={reveal} style={s.flex} /> : null}
+            {wrongs >= 2 ? <EmberButton label="اعرض الإجابة" icon="bulb" kind="dark" onPress={reveal} style={s.flex} /> : null}
           </View>
           {miss ? <Note text="مش هي، جرّب تاني" tone="bad" /> : null}
         </EmberCard>
@@ -224,7 +230,9 @@ export function Crossword({ clues, onDone }: { clues: Clue[]; onDone: (o: Outcom
 
 const s = emberSheet(() => StyleSheet.create({
   wrap: { gap: 14 },
-  board: { alignSelf: 'center', padding: 8 },
+  status: { alignItems: 'center', gap: 6, paddingVertical: 14, paddingHorizontal: 14 },
+  count: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 17, textAlign: 'center' },
+  board: { alignSelf: 'center', padding: 10 },
   row: { flexDirection: 'row' },
   sq: { borderRadius: 6, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   num: { position: 'absolute', top: 1, start: 3, fontSize: 8, fontFamily: 'IBMPlexSansArabic-SemiBold' },
@@ -232,7 +240,7 @@ const s = emberSheet(() => StyleSheet.create({
   ask: { padding: 16, gap: 10 },
   clue: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 16, lineHeight: 26, textAlign: 'left' },
   len: { fontFamily: 'IBMPlexSansArabic-Regular', fontSize: 12, textAlign: 'left' },
-  input: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 18, textAlign: 'right' },
+  input: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 18, textAlign: 'right' },
   btns: { flexDirection: 'row', gap: 10 },
   flex: { flex: 1 },
   clues: { gap: 8 },

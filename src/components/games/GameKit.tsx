@@ -23,7 +23,11 @@ export function buzz(ok: boolean) {
   Haptics.notificationAsync(ok ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error).catch(() => {})
 }
 
-/** A choice: one of the answers, a card to order, a side of a pair. */
+/**
+ * A choice: one of the answers, a card to order, a side of a pair — a white
+ * key standing up off the page, its letter or number in a beige round at
+ * the start; gold while picked, green when right, red when wrong.
+ */
 export function Choice({
   label, onPress, mark = 'idle', sub, disabled, style,
 }: {
@@ -37,25 +41,35 @@ export function Choice({
   const good = mark === 'good'
   const bad = mark === 'bad'
   const picked = mark === 'picked'
+  const edge = good ? EMBER.good : bad ? EMBER.bad : picked ? EMBER.gold : 'rgba(150,120,70,0.3)'
+  const foot = good ? alpha(EMBER.good, 0.55) : bad ? alpha(EMBER.bad, 0.55) : picked ? EMBER.gold : '#E2D3B5'
   return (
     <PressableScale onPress={onPress ?? (() => {})} disabled={disabled || !onPress} haptic="Light" scaleTo={0.97} style={style}>
       <View
         style={[
           s.choice,
           {
-            backgroundColor: good ? alpha(EMBER.good, 0.14) : bad ? alpha(EMBER.bad, 0.14) : picked ? EMBER.goldSoft : EMBER.card,
-            borderColor: good ? EMBER.good : bad ? EMBER.bad : picked ? EMBER.gold : EMBER.border,
+            backgroundColor: good ? alpha(EMBER.good, 0.08) : bad ? alpha(EMBER.bad, 0.07) : picked ? EMBER.goldSoft : EMBER.card,
+            borderColor: edge,
+            borderBottomColor: foot,
             opacity: mark === 'dim' ? 0.45 : 1,
           },
         ]}
       >
-        {sub ? <Text style={[s.choiceSub, { color: picked ? EMBER.gold : EMBER.muted }]}>{sub}</Text> : null}
+        {sub ? (
+          <View style={[s.badge, { backgroundColor: good ? EMBER.good : bad ? EMBER.bad : picked ? EMBER.gold : EMBER.wash2 }]}>
+            <Text style={[s.badgeTxt, { color: good || bad || picked ? '#FFFFFF' : '#7A5E22' }]}>{sub}</Text>
+          </View>
+        ) : null}
         <Text style={[s.choiceTxt, { color: EMBER.text }]}>{label}</Text>
-        {good ? <Icon name="check" size={15} color={EMBER.good} /> : bad ? <Icon name="x" size={15} color={EMBER.bad} /> : null}
+        {good ? <Icon name="check" size={16} color={EMBER.good} /> : bad ? <Icon name="x" size={16} color={EMBER.bad} /> : null}
       </View>
     </PressableScale>
   )
 }
+
+/** The letters a choice is called by, in order. */
+export const CHOICE_MARKS = ['أ', 'ب', 'ج', 'د', 'هـ', 'و']
 
 /** One letter, to tap. */
 export function Tile({ letter, onPress, used, size = 48 }: { letter: string; onPress?: () => void; used?: boolean; size?: number }) {
@@ -110,14 +124,16 @@ const s = emberSheet((E) => StyleSheet.create({
   choice: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    minHeight: 52,
+    gap: 12,
+    minHeight: 56,
     paddingVertical: 12,
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     borderRadius: 16,
     borderWidth: 1,
+    borderBottomWidth: 4,
   },
-  choiceSub: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 13, minWidth: 18, textAlign: 'center' },
+  badge: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  badgeTxt: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 13, includeFontPadding: false },
   choiceTxt: { flex: 1, fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 15, textAlign: 'left', lineHeight: 24 },
   // A key: a hairline round it and a thicker foot, so it stands up off the page.
   tile: { borderRadius: 14, borderWidth: 1, borderColor: 'rgba(150,120,70,0.3)', borderBottomWidth: 4, borderBottomColor: '#E2D3B5', alignItems: 'center', justifyContent: 'center' },

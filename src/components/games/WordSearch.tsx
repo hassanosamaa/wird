@@ -155,6 +155,7 @@ export function WordSearch({ words, onDone }: { words: string[]; onDone: (o: Out
     if (!left.length) return
     setHintUsed(true)
     setMistakes((m) => m + 1)
+    slip()
     setHint(left[Math.floor(Math.random() * left.length)].cells[0])
   }
 
@@ -167,16 +168,23 @@ export function WordSearch({ words, onDone }: { words: string[]; onDone: (o: Out
 
   return (
     <View style={s.wrap}>
-      <View style={s.status}>
+      {/* How many are found, each found word as a chip in its colour, and what to do. */}
+      <EmberCard style={s.status}>
         <Text style={s.count}>لقيت {toArabicNum(found.length)} من {toArabicNum(placed.length)}</Text>
-        <View style={s.found}>
-          {found.map((w, i) => (
-            <View key={w} style={[s.foundChip, { backgroundColor: FOUND[i % FOUND.length] }]}>
-              <Text style={s.foundTxt}>{w}</Text>
-            </View>
-          ))}
-        </View>
-      </View>
+        {found.length ? (
+          <View style={s.found}>
+            {found.map((w, i) => (
+              <View key={w} style={[s.foundChip, { backgroundColor: FOUND[i % FOUND.length] }]}>
+                <Text style={s.foundTxt}>{w}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+        <Note
+          text={miss ? 'مش كلمة من الكلمات المستخبية، جرّب تاني' : 'اسحب صباعك على حروف الكلمة: أفقي أو رأسي أو مايل'}
+          tone={miss ? 'bad' : 'muted'}
+        />
+      </EmberCard>
 
       <EmberCard style={s.board}>
         <View {...pan.panHandlers} style={{ padding: PAD }}>
@@ -194,8 +202,9 @@ export function WordSearch({ words, onDone }: { words: string[]; onDone: (o: Out
                         style={[
                           s.cell,
                           {
-                            backgroundColor: on ? EMBER.gold : hinted ? 'rgba(184,137,43,0.45)' : tint.get(k) ?? '#FFFDF6',
-                            borderColor: on || hinted ? EMBER.gold : 'rgba(154,117,38,0.28)',
+                            backgroundColor: on ? EMBER.gold : hinted ? 'rgba(201,162,76,0.45)' : tint.get(k) ?? '#FFFDF8',
+                            borderColor: on || hinted ? EMBER.gold : 'rgba(150,120,70,0.25)',
+                            borderBottomColor: on || hinted ? EMBER.goldDeep : '#E2D3B5',
                           },
                         ]}
                       >
@@ -210,14 +219,11 @@ export function WordSearch({ words, onDone }: { words: string[]; onDone: (o: Out
         </View>
       </EmberCard>
 
-      <Note
-        text={miss ? 'مش كلمة من الكلمات المستخبية، جرّب تاني' : 'اسحب صباعك على حروف الكلمة: أفقي أو رأسي أو مايل'}
-        tone={miss ? 'bad' : 'muted'}
-      />
       <GameButton
-        label={hintUsed ? 'استخدمت التلميح' : 'تلميح · مرة واحدة'}
-        icon="search"
-        kind="dark"
+        label="تلميح"
+        icon="bulb"
+        kind="white"
+        badge={hintUsed ? '٠' : '١'}
         onPress={giveHint}
         style={hintUsed ? s.spent : undefined}
       />
@@ -227,14 +233,14 @@ export function WordSearch({ words, onDone }: { words: string[]; onDone: (o: Out
 
 const s = emberSheet((E) => StyleSheet.create({
   wrap: { gap: 14 },
-  status: { alignItems: 'center', gap: 8 },
-  count: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 15, color: E.text },
+  status: { alignItems: 'center', gap: 10, paddingVertical: 16, paddingHorizontal: 14 },
+  count: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 17, color: E.text },
   found: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' },
-  foundChip: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 12 },
+  foundChip: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 14 },
   foundTxt: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 13, color: E.text },
   board: { alignSelf: 'center' },
   row: { flexDirection: 'row' },
-  cell: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 8, borderWidth: 1 },
+  cell: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 8, borderWidth: 1, borderBottomWidth: 3 },
   cellTxt: { fontFamily: 'IBMPlexSansArabic-SemiBold' },
   spent: { opacity: 0.4 },
 }))

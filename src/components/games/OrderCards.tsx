@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
-import { G as EMBER, gameSheet as emberSheet } from './GameTheme'
+import { G as EMBER, GameCard as EmberCard, gameSheet as emberSheet } from './GameTheme'
 import { shuffle, type Outcome } from '@/games/worlds'
 import type { OrderSet } from '@/games/content'
 import { Choice, Note, Steps, buzz, toArabicNum, useSlip } from './GameKit'
@@ -46,7 +46,14 @@ export function OrderCards({ sets, onDone }: { sets: OrderSet[]; onDone: (o: Out
   return (
     <View style={s.wrap}>
       {sets.length > 1 ? <Steps at={at} of={sets.length} /> : null}
-      <Text style={[s.title, { color: EMBER.text }]}>{set.title}</Text>
+      {/* What to put in order, and the next number wanted — or the source once done. */}
+      <EmberCard style={s.board}>
+        <Text style={[s.title, { color: EMBER.text }]}>{set.title}</Text>
+        <Note
+          text={placed === set.items.length ? `المصدر: ${set.source}` : wrong ? 'مش دي اللي عليها الدور' : `اختار رقم ${toArabicNum(placed + 1)}`}
+          tone={placed === set.items.length ? 'good' : wrong ? 'bad' : 'muted'}
+        />
+      </EmberCard>
       <View style={s.list}>
         {cards.map((item) => {
           const pos = set.items.indexOf(item)
@@ -55,7 +62,7 @@ export function OrderCards({ sets, onDone }: { sets: OrderSet[]; onDone: (o: Out
             <Choice
               key={item}
               label={item}
-              sub={done ? toArabicNum(pos + 1) : '·'}
+              sub={done ? toArabicNum(pos + 1) : '؟'}
               onPress={() => tap(item)}
               disabled={done}
               mark={done ? 'picked' : wrong === item ? 'bad' : 'idle'}
@@ -63,16 +70,13 @@ export function OrderCards({ sets, onDone }: { sets: OrderSet[]; onDone: (o: Out
           )
         })}
       </View>
-      <Note
-        text={placed === set.items.length ? `المصدر: ${set.source}` : wrong ? 'مش دي اللي عليها الدور' : `اختار رقم ${toArabicNum(placed + 1)}`}
-        tone={wrong && placed < set.items.length ? 'bad' : 'muted'}
-      />
     </View>
   )
 }
 
 const s = emberSheet(() => StyleSheet.create({
-  wrap: { gap: 14 },
-  title: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 18, textAlign: 'center' },
+  wrap: { gap: 16 },
+  board: { paddingVertical: 20, paddingHorizontal: 16, gap: 10 },
+  title: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 19, lineHeight: 30, textAlign: 'center' },
   list: { gap: 10 },
 }))

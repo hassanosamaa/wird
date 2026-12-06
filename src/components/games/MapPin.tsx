@@ -67,10 +67,11 @@ export function MapPin({ places, stories, onDone }: { places: Place[]; stories: 
       <EmberCard style={s.story}>
         <Text style={[s.storyTxt, { color: EMBER.text }]}>{story.text}</Text>
         {good ? <Text style={[s.src, { color: EMBER.good }]}>{story.source}</Text> : null}
+        <Note text={bad ? 'مش هنا، جرّب مكان تاني' : good ? 'صح' : 'اضغط على المكان اللي حصلت فيه القصة'} tone={bad ? 'bad' : good ? 'good' : 'muted'} />
       </EmberCard>
 
       {/* Laid out left to right like the painting itself: the app's RTL would mirror every spot. */}
-      <View style={[s.mapBox, { width: W, height: H, borderColor: EMBER.gold }]}>
+      <View style={[s.mapBox, { width: W, height: H }]}>
         <Image source={MAP} style={{ width: W, height: H }} resizeMode="cover" />
         {places.map((p) => {
           const spot = SPOT[p.id]
@@ -103,23 +104,23 @@ export function MapPin({ places, stories, onDone }: { places: Place[]; stories: 
           )
         })}
       </View>
-      <Note text={bad ? 'مش هنا، جرّب مكان تاني' : 'اضغط على المكان اللي حصلت فيه القصة'} tone={bad ? 'bad' : 'muted'} />
     </View>
   )
 }
 
 const s = emberSheet(() => StyleSheet.create({
   wrap: { gap: 14, alignItems: 'center' },
-  story: { alignSelf: 'stretch', paddingVertical: 18, paddingHorizontal: 16, gap: 6 },
-  storyTxt: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 17, lineHeight: 28, textAlign: 'center' },
+  story: { alignSelf: 'stretch', paddingVertical: 20, paddingHorizontal: 16, gap: 8 },
+  storyTxt: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 18, lineHeight: 30, textAlign: 'center' },
   src: { fontFamily: 'IBMPlexSansArabic-Regular', fontSize: 12, textAlign: 'center' },
-  mapBox: { borderRadius: 20, overflow: 'hidden', borderWidth: 2, direction: 'ltr' },
+  // The painting as a white-edged card, like every board here.
+  mapBox: { borderRadius: 22, overflow: 'hidden', direction: 'ltr', backgroundColor: '#FFFFFF', shadowColor: '#5A4520', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
   label: { position: 'absolute' },
   pill: {
     paddingHorizontal: 8, paddingVertical: 1, borderRadius: 10,
-    backgroundColor: 'rgba(251,244,226,0.92)', borderWidth: 1, borderColor: 'rgba(184,137,43,0.7)',
+    backgroundColor: 'rgba(255,255,255,0.94)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(150,120,70,0.4)',
   },
-  pillTxt: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 12.5, color: '#1F2A1B' },
+  pillTxt: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 12.5, color: EMBER.text },
   hit: { position: 'absolute', width: HIT, height: HIT, alignItems: 'center', justifyContent: 'center' },
   dot: {
     width: DOT, height: DOT, borderRadius: DOT / 2, borderWidth: 2.5, borderColor: '#FFFFFF',
