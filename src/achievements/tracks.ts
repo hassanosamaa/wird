@@ -1,6 +1,6 @@
 import type { Ionicons } from '@expo/vector-icons'
 import type { IconName } from '@/components/Icons'
-import { POINTS_PER_POUND, TIER_POINTS, levelPoints } from './config'
+import { POINTS_PER_POUND, TIER_POINTS } from './config'
 
 /**
  * Every medal in the app, as data.
@@ -145,7 +145,9 @@ export function medalName(t: Track, k: number): string {
 }
 
 export function pointsOf(t: Track, k: number): number {
-  return t.points?.[k] ?? TIER_POINTS[Math.min(k, TIER_POINTS.length - 1)]
+  const p = t.points?.[k] ?? TIER_POINTS[Math.min(k, TIER_POINTS.length - 1)]
+  // A medal for charity is never worth less than a pound.
+  return t.paid ? Math.max(POINTS_PER_POUND, p) : p
 }
 
 /** Pounds a step is worth to charity: nothing for the tracks that are not paid. */
@@ -200,6 +202,8 @@ const POINT_NAMES = [
 ]
 
 export const LEVEL_COUNT = 210
+/** The map's gates in order (games/road), named here to keep the medals free of the games. */
+const MAP_GATES = ['جزيرة القرآن', 'باب التجويد', 'الأنبياء', 'السيرة', 'الحديث', 'العبادات', 'التحدّي الأخير']
 
 export const TRACKS: Track[] = [
   // الأذكار والتسبيح
@@ -347,16 +351,13 @@ export const TRACKS: Track[] = [
     glyph: { ion: 'star' }, how: 'خلّص العوالم الخمسة كلها في نفس المستوى', value: (c) => c.games.journey,
   },
   {
-    id: 'levels', cat: 'games', name: 'وسام خريطة ورد', unit: 'مستوى', measure: 'count', steps: [10, 30, 60, 100, 150, 210], paid: true,
-    names: ['وسام العشرة مستويات', 'وسام الباب الأول', 'وسام ٦٠ مستوى', 'وسام ١٠٠ مستوى', 'وسام ١٥٠ مستوى', 'وسام الأبواب السبعة'], points: [10, 20, 30, 50, 80, 120],
-    glyph: { app: 'trophy' }, how: 'اعدِّي مستويات خريطة ورد', value: (c) => c.games.passed,
+    // A medal for every ten levels, never one for a single level: each is worth at least a pound.
+    id: 'levels', cat: 'games', name: 'وسام خريطة ورد', unit: 'مستوى', measure: 'count',
+    steps: Array.from({ length: MAP_GATES.length * 3 }, (_, k) => (k + 1) * 10), paid: true,
+    names: Array.from({ length: MAP_GATES.length * 3 }, (_, k) => (k % 3 === 2 ? `وسام ${MAP_GATES[Math.floor(k / 3)]}` : `وسام ${toArabicNum((k + 1) * 10)} مستوى`)),
+    points: Array.from({ length: MAP_GATES.length * 3 }, (_, k) => [10, 15, 25][k % 3]),
+    glyph: { app: 'trophy' }, how: 'كل ١٠ مستويات في خريطة ورد بوسام، وآخر كل باب بوسام الباب', value: (c) => c.games.passed,
   },
-  ...Array.from({ length: LEVEL_COUNT }, (_, i): Track => ({
-    id: `level-${i + 1}`, cat: 'games', name: `وسام المستوى ${toArabicNum(i + 1)}`, unit: 'درجة', measure: 'tier', steps: [1, 2, 3],
-    points: [...levelPoints(i + 1)], paid: true, hidden: true, glyph: { app: 'games' },
-    how: 'برونزي لو عدّيت، فضي لو ٨٠٪ أو غلطة واحدة، ذهبي من غير ولا غلطة',
-    value: (c) => c.games.levels[i + 1] ?? 0,
-  })),
 
   // جامع النقاط: من كل الأوسمة غيره، طول العمر، حتى لو اتنازلت عن أوسمة.
   {
@@ -410,7 +411,6 @@ const LEVEL_WORD = ['الأول', 'التاني', 'التالت']
 export function reasonOf(trackId: string, step: number): string {
   const t = trackById(trackId)
   if (!t) return ''
-  if (trackId.startsWith('level-')) return `خدت ${['البرونزي', 'الفضي', 'الذهبي'][step] ?? ''} في المستوى ${toArabicNum(trackId.slice(6))}`
   if (trackId.startsWith('world-')) return `خلّصت ${WORLD_NAME[trackId.slice(6)] ?? ''} في المستوى ${LEVEL_WORD[step] ?? ''}`
   if (trackId === 'journey') return `خلّصت العوالم الخمسة في المستوى ${LEVEL_WORD[step] ?? ''}`
   const n = fmt(threshold(t, step) ?? 0)

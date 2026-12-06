@@ -9,7 +9,6 @@ import { GATES, ROAD_LENGTH, dealLevel, gateOf, gradeLevel, levelOpen, roadLevel
 import type { Outcome, Round } from '@/games/worlds'
 import { useGames } from '@/store/games'
 import { syncPoints } from '@/store/points'
-import { levelPoints } from '@/achievements/config'
 import { toArabicNum } from '@/achievements/tracks'
 
 const TIER = ['', 'برونزي', 'فضي', 'ذهبي']
@@ -116,7 +115,7 @@ export default function LevelScreen() {
                   {ask
                     ? `${toArabicNum(result.outcome.correct)} من ${toArabicNum(result.outcome.total)} صح`
                     : result.wrong === 0 ? 'من غير ولا غلطة' : `${toArabicNum(result.wrong)} غلطة`}
-                  {result.tier ? ` · ${toArabicNum(levelPoints(level)[result.tier - 1])} نقطة` : ` · المسموح ${slipsWord(r.slips)} بس ومحتاج ٦٠٪`}
+                  {result.tier ? '' : ` · المسموح ${slipsWord(r.slips)} بس ومحتاج ٦٠٪`}
                 </Text>
               )}
               <Text style={s.detail}>الوقت: {clockOf(result.secs)}</Text>

@@ -150,7 +150,15 @@ export const useAchievements = create<AchievementsState>()(
     {
       name: 'wird-achievements',
       storage: createJSONStorage(() => AsyncStorage),
-      version: 1,
+      version: 2,
+      // The single-level medals of the games are gone, worth less than a pound each: those kept go, those given stay.
+      migrate: (old, version) => {
+        const s = (old ?? {}) as Partial<AchievementsState>
+        if (version < 2 && s.awards) {
+          s.awards = Object.fromEntries(Object.entries(s.awards).filter(([, a]) => !a.track.startsWith('level-') || a.donation))
+        }
+        return s as AchievementsState
+      },
       partialize: (s) => ({ awards: s.awards, donations: s.donations, deviceId: s.deviceId, seeded: s.seeded, fresh: s.fresh }),
     },
   ),
