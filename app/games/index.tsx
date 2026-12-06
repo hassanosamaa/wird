@@ -24,14 +24,13 @@ const MAP = [
 ]
 
 const GOLD = '#E8C46E'
-const INK = '#2A2116'
 
 /**
  * «خريطة ورد»: the one long picture the width of the phone, scrolled up and
  * down, every level on its winding road — from the stepping stones by the
  * Quran island at its foot to the Haram at its top. The levels passed and
- * the one to play are gold with their number, every tenth a cup; those
- * ahead are locked, each opening when the one before it is passed.
+ * the one to play are black glass with a gold number, every tenth a medal;
+ * those ahead are locked, each opening when the one before it is passed.
  */
 export default function GamesMapScreen() {
   const router = useRouter()
@@ -99,15 +98,18 @@ export default function GamesMapScreen() {
             const tier = path[n] ?? 0
             const unlocked = levelOpen(path, n)
             const here = n === current && !tier
+            // Every tenth level ends with a medal: gold once won.
+            const medal = isChallenge(n)
+            const size = medal ? D + 6 : D
             return (
               <View key={n} style={[s.spot, { left: x * k - BOX / 2, top: y * k - BOX / 2, width: BOX, height: BOX }]}>
                 <PressableScale onPress={() => open(n)} haptic="Light" scaleTo={0.88} accessibilityLabel={`المستوى ${n}${unlocked ? '' : '، مقفول'}`}>
                   <View style={[s.halo, { width: BOX, height: BOX, borderRadius: BOX / 2, borderColor: here ? '#FFFFFF' : 'transparent' }]}>
-                    <View style={[s.medal, { width: D, height: D, borderRadius: D / 2 }, !unlocked && s.locked]}>
-                      {!unlocked ? (
-                        <Icon name="lock" size={Math.round(D * 0.45)} color="#FFFFFF" />
-                      ) : isChallenge(n) ? (
-                        <Icon name="trophy" size={Math.round(D * 0.55)} color={INK} />
+                    <View style={[s.glass, { width: size, height: size, borderRadius: size / 2 }, unlocked ? s.open : s.locked, medal && s.medalRing]}>
+                      {medal ? (
+                        <Icon name="medal" size={Math.round(size * 0.58)} color={tier ? GOLD : 'rgba(255,255,255,0.55)'} />
+                      ) : !unlocked ? (
+                        <Icon name="lock" size={Math.round(D * 0.42)} color="rgba(255,255,255,0.8)" />
                       ) : (
                         <Text style={[s.num, { fontSize: Math.round(D * 0.42) }]} numberOfLines={1} adjustsFontSizeToFit>{toArabicNum(n)}</Text>
                       )}
@@ -161,12 +163,15 @@ const s = StyleSheet.create({
   title: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 24, color: '#FFFFFF', textAlign: 'left', ...shadow },
   spot: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
   halo: { borderWidth: 2.5, alignItems: 'center', justifyContent: 'center' },
-  medal: {
-    backgroundColor: GOLD, borderWidth: 2, borderColor: '#FFF1C4',
+  // Black glass: the picture showing dimly through a dark pane.
+  glass: {
+    backgroundColor: 'rgba(8,6,4,0.55)', borderWidth: 1.5,
     alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2,
   },
-  // Glass: the picture showing through a pale pane, a bright rim, a white lock.
-  locked: { backgroundColor: 'rgba(255,255,255,0.28)', borderColor: 'rgba(255,255,255,0.85)', borderWidth: 1.5 },
-  num: { fontFamily: 'IBMPlexSansArabic-SemiBold', color: INK, includeFontPadding: false },
+  // Open: a gold rim and a gold number. Closed: a faint white rim and a lock.
+  open: { borderColor: GOLD },
+  locked: { backgroundColor: 'rgba(8,6,4,0.4)', borderColor: 'rgba(255,255,255,0.4)' },
+  medalRing: { borderWidth: 2.5, borderColor: GOLD },
+  num: { fontFamily: 'IBMPlexSansArabic-SemiBold', color: GOLD, includeFontPadding: false },
   stars: { position: 'absolute', bottom: -5, fontSize: 8, color: '#FFE08A', letterSpacing: -1, ...shadow },
 })

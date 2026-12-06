@@ -17,7 +17,7 @@ export type IconName =
   | 'mosque' | 'share' | 'settings' | 'live' | 'sun'
   | 'options' | 'textSize' | 'school' | 'expand' | 'palette' | 'scroll'
   | 'bookmarkFilled' | 'plus' | 'edit' | 'more' | 'shuffle'
-  | 'eyeOff' | 'fast' | 'flame' | 'alarm' | 'trophy' | 'lock' | 'link' | 'map' | 'games'
+  | 'eyeOff' | 'fast' | 'flame' | 'alarm' | 'trophy' | 'medal' | 'lock' | 'link' | 'map' | 'games'
   // Drawn for this app, and named for what they mean in it rather than for
   // the shape they happen to be.
   | 'prayers' | 'quranWird' | 'jamaah' | 'fajr' | 'mushaf' | 'tafsir'
@@ -121,6 +121,7 @@ const MAP: Partial<Record<IconName, keyof typeof Ionicons.glyphMap>> = {
   flame: 'flame',
   alarm: 'alarm-outline',
   trophy: 'trophy-outline',
+  medal: 'medal',
   lock: 'lock-closed-outline',
   /** A section's ties to the same theme elsewhere in the mushaf. */
   link: 'git-network-outline',
