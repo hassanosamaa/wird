@@ -8,6 +8,7 @@ import {
   WORSHIP_CLUES, WORSHIP_ORDERS, WORSHIP_TIME_PAIRS, WORSHIP_WORDS,
   type Clue, type OrderSet, type Pair, type Passage, type Place, type Story,
 } from './content'
+import { NAWAWI_PAIRS, NAWAWI_PASSAGES, SEERAH_PASSAGES, nawawiQuiz, seerahOrder, seerahQuiz, tajweedQuiz, whichSurah } from './bank'
 
 // ── the shapes of a round ─────────────────────────────────────────────────
 
@@ -162,6 +163,12 @@ function quiz(categories: string[], levels: number[], L = 1, n = 5, exact?: numb
   }))
 }
 
+/** Two makers' questions shuffled together, half from each. */
+function mix(n: number, a: (k: number) => QuizItem[], b: (k: number) => QuizItem[]): QuizItem[] {
+  const half = Math.ceil(n / 2)
+  return shuffle([...a(half), ...b(n - half)])
+}
+
 /** Surahs to set in the mushaf's order: five, spread over the whole book. */
 function surahOrder(L = 1): OrderSet {
   const ids = pick(Array.from({ length: 114 }, (_, i) => i + 1), 4 + L).sort((a, b) => a - b)
@@ -193,12 +200,12 @@ export const WORLDS: World[] = [
     stages: [
       S('quran-1', 'scramble', 'الحروف المتناثرة', 'رتّب الحروف لتكوّن اسم السورة', (L) => ({ kind: 'scramble', words: letters(ONE_WORD_SURAHS.filter(fits), L) })),
       S('quran-2', 'fillblank', 'أكمل الآية', 'اختر الكلمة الناقصة من الآية', (L, n) => ({ kind: 'fillblank', items: blanks(AYAT, n ?? more(5, L)) })),
-      S('quran-3', 'wordsearch', 'صائد السور', 'ابحث عن أسماء السور في الشبكة', (L) => ({ kind: 'wordsearch', words: pick(ONE_WORD_SURAHS.filter(fits), more(5, L)) })),
+      S('quran-3', 'quiz', 'أحكام التجويد', 'من دروس التجويد في التطبيق', (L, n) => ({ kind: 'quiz', items: tajweedQuiz(n ?? more(5, L)) })),
       S('quran-4', 'order', 'خريطة السور', 'رتّب السور كما في المصحف', (L) => ({ kind: 'order', sets: [surahOrder(L), surahOrder(L)] })),
-      S('quran-5', 'quiz', 'أسئلة القرآن', 'أجب عن الأسئلة', (L, n) => ({ kind: 'quiz', items: quiz(['quran'], [1, 2], L, 5, n) })),
-      S('quran-6', 'crossword', 'الكلمات المتقاطعة', 'اضغط على التلميح واكتب الإجابة', (L) => ({ kind: 'crossword', clues: pick(QURAN_CLUES, more(6, L)) })),
+      S('quran-5', 'quiz', 'من أي سورة؟', 'اعرف الآية من أنهي سورة', (L, n) => ({ kind: 'quiz', items: whichSurah(n ?? more(5, L)) })),
+      S('quran-6', 'quiz', 'التجويد ٢', 'أمثلة من المصحف: الحكم إيه؟', (L, n) => ({ kind: 'quiz', items: tajweedQuiz(n ?? more(5, L), true) })),
       S('quran-7', 'fillblank', 'أكمل الآية ٢', 'اختر الكلمة الناقصة من الآية', (L, n) => ({ kind: 'fillblank', items: blanks(AYAT, n ?? more(6, L)) })),
-      S('quran-8', 'quiz', 'التحدي الأخير', 'أسئلة أصعب في القرآن', (L, n) => ({ kind: 'quiz', items: quiz(['quran'], [2, 3], L, 5, n) })),
+      S('quran-8', 'quiz', 'التحدي الأخير', 'القرآن والتجويد', (L, n) => ({ kind: 'quiz', items: mix(n ?? more(5, L), (k) => whichSurah(k), (k) => tajweedQuiz(k, true)) })),
     ],
   },
   {
@@ -221,14 +228,14 @@ export const WORLDS: World[] = [
     name: 'عالم السيرة',
     at: { x: 0.54, y: 0.41 },
     stages: [
-      S('seerah-1', 'order', 'محطات السيرة', 'رتّب الأحداث حسب وقوعها', (L) => ({ kind: 'order', sets: [SEERAH_ORDERS[0]] })),
+      S('seerah-1', 'order', 'محطات السيرة', 'رتّب الأحداث زي ما جت في السيرة', (L) => ({ kind: 'order', sets: [seerahOrder(L)] })),
       S('seerah-2', 'map', 'أين وقعت القصة؟', 'اضغط على المكان الصحيح في الخريطة', (L) => ({ kind: 'map', places: PLACES, stories: pick(SEERAH_STORIES, more(5, L)) })),
       S('seerah-3', 'match', 'صاحب القصة', 'صِل كل وصف بالصحابي صاحبه', (L) => ({ kind: 'match', pairs: distinctPairs(COMPANION_PAIRS, more(5, L)) })),
-      S('seerah-4', 'quiz', 'أسئلة السيرة', 'أجب عن الأسئلة', (L, n) => ({ kind: 'quiz', items: quiz(['seerah'], [1, 2], L, 5, n) })),
+      S('seerah-4', 'quiz', 'أسئلة السيرة', 'من كتاب السيرة النبوية في التطبيق', (L, n) => ({ kind: 'quiz', items: seerahQuiz(n ?? more(5, L)) })),
       S('seerah-5', 'order', 'بطاقات الهجرة', 'رتّب أحداث الهجرة النبوية', (L) => ({ kind: 'order', sets: [HIJRA_ORDER] })),
       S('seerah-6', 'crossword', 'الكلمات المتقاطعة', 'اضغط على التلميح واكتب الإجابة', (L) => ({ kind: 'crossword', clues: pick(SEERAH_CLUES, more(6, L)) })),
-      S('seerah-7', 'order', 'الغزوات', 'رتّب الأحداث حسب وقوعها', (L) => ({ kind: 'order', sets: [SEERAH_ORDERS[1]] })),
-      S('seerah-8', 'quiz', 'التحدي الأخير', 'أسئلة في الغزوات والصحابة', (L, n) => ({ kind: 'quiz', items: quiz(['battles', 'companions'], [1, 2, 3], L, 5, n) })),
+      S('seerah-7', 'fillblank', 'أكمل من السيرة', 'اختر الكلمة الناقصة من كتاب السيرة', (L, n) => ({ kind: 'fillblank', items: blanks(SEERAH_PASSAGES, n ?? more(5, L)) })),
+      S('seerah-8', 'quiz', 'التحدي الأخير', 'ترتيب أحداث السيرة', (L, n) => ({ kind: 'quiz', items: seerahQuiz(n ?? more(5, L), true) })),
     ],
   },
   {
@@ -236,14 +243,14 @@ export const WORLDS: World[] = [
     name: 'عالم الحديث',
     at: { x: 0.28, y: 0.7 },
     stages: [
-      S('hadith-1', 'match', 'صاحب الحديث', 'صِل كل حديث براويه', (L) => ({ kind: 'match', pairs: distinctPairs(NARRATOR_PAIRS, more(5, L)) })),
-      S('hadith-2', 'fillblank', 'أكمل الحديث', 'اختر الكلمة الناقصة من الحديث', (L, n) => ({ kind: 'fillblank', items: blanks(HADITH_SAYINGS, n ?? more(5, L)) })),
+      S('hadith-1', 'match', 'صاحب الحديث', 'صِل كل حديث من الأربعين براويه', (L) => ({ kind: 'match', pairs: distinctPairs(NAWAWI_PAIRS, more(5, L)) })),
+      S('hadith-2', 'fillblank', 'أكمل الحديث', 'اختر الكلمة الناقصة من الأربعين النووية', (L, n) => ({ kind: 'fillblank', items: blanks(NAWAWI_PASSAGES, n ?? more(5, L)) })),
       S('hadith-3', 'wordsearch', 'صائد الكلمات', 'ابحث عن الكلمات في الشبكة', (L) => ({ kind: 'wordsearch', words: pick(HADITH_WORDS.filter(fits), more(5, L)) })),
       S('hadith-4', 'scramble', 'الحروف المتناثرة', 'رتّب الحروف لتكوّن الكلمة', (L) => ({ kind: 'scramble', words: letters(HADITH_WORDS.filter(fits), L) })),
       S('hadith-5', 'crossword', 'الكلمات المتقاطعة', 'اضغط على التلميح واكتب الإجابة', (L) => ({ kind: 'crossword', clues: pick(HADITH_CLUES, more(6, L)) })),
-      S('hadith-6', 'match', 'صاحب الحديث ٢', 'صِل كل حديث براويه', (L) => ({ kind: 'match', pairs: distinctPairs(NARRATOR_PAIRS, more(5, L)) })),
-      S('hadith-7', 'fillblank', 'أكمل الحديث ٢', 'اختر الكلمة الناقصة من الحديث', (L, n) => ({ kind: 'fillblank', items: blanks(HADITH_SAYINGS, n ?? more(6, L)) })),
-      S('hadith-8', 'quiz', 'التحدي الأخير', 'أسئلة في المعلومات الدينية', (L, n) => ({ kind: 'quiz', items: quiz(['general'], [1, 2], L, 5, n) })),
+      S('hadith-6', 'quiz', 'راوي الحديث', 'مين روى الحديث ده من الأربعين؟', (L, n) => ({ kind: 'quiz', items: nawawiQuiz(n ?? more(5, L)) })),
+      S('hadith-7', 'fillblank', 'أكمل الحديث ٢', 'اختر الكلمة الناقصة من الأربعين النووية', (L, n) => ({ kind: 'fillblank', items: blanks(NAWAWI_PASSAGES, n ?? more(6, L)) })),
+      S('hadith-8', 'quiz', 'التحدي الأخير', 'الأربعون النووية: الراوي والرقم', (L, n) => ({ kind: 'quiz', items: nawawiQuiz(n ?? more(5, L), true) })),
     ],
   },
   {
