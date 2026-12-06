@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import { G as EMBER, gameSheet as emberSheet } from './GameTheme'
 import { shuffle, type Outcome } from '@/games/worlds'
 import type { OrderSet } from '@/games/content'
-import { Choice, Note, Steps, buzz, toArabicNum } from './GameKit'
+import { Choice, Note, Steps, buzz, toArabicNum, useSlip } from './GameKit'
 
 /**
  * Cards to put in order — surahs as in the mushaf, the prophets by their
@@ -16,6 +16,7 @@ export function OrderCards({ sets, onDone }: { sets: OrderSet[]; onDone: (o: Out
   const [placed, setPlaced] = useState(0)
   const [wrong, setWrong] = useState<string | null>(null)
   const [mistakes, setMistakes] = useState(0)
+  const slip = useSlip()
 
   const set = sets[at]
   const cards = useMemo(() => shuffle(set.items), [set])
@@ -38,6 +39,7 @@ export function OrderCards({ sets, onDone }: { sets: OrderSet[]; onDone: (o: Out
       buzz(false)
       setWrong(item)
       setMistakes((m) => m + 1)
+      slip()
     }
   }
 

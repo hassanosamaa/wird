@@ -4,7 +4,7 @@ import { TAJWEED_STAGES, WORLDS, type GameKind, type Outcome, type Round, type S
  * The games' road: seven gates on the map, thirty levels behind each.
  *
  * Every gate climbs the same three steps of ten:
- * - levels 1–10: five slips allowed and no clock, only the time shown going by;
+ * - levels 1–10: five slips allowed, and forty-five seconds for each question;
  * - levels 11–20: three slips, and thirty seconds for each question;
  * - levels 21–30: two slips, and twenty seconds for each question.
  * The questions grow in number as the levels climb while the time for each
@@ -25,7 +25,7 @@ export interface Tier {
 
 /** The three steps of every gate. Change the numbers here to make them easier or harder. */
 export const TIERS: Tier[] = [
-  { name: 'وقت مفتوح', slips: 5, perQ: null },
+  { name: '٤٥ ثانية للسؤال', slips: 5, perQ: 45 },
   { name: '٣٠ ثانية للسؤال', slips: 3, perQ: 30 },
   { name: '٢٠ ثانية للسؤال', slips: 2, perQ: 20 },
 ]

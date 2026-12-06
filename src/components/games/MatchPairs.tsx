@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native'
 import { gameSheet as emberSheet } from './GameTheme'
 import { shuffle, type Outcome } from '@/games/worlds'
 import type { Pair } from '@/games/content'
-import { Choice, Note, buzz } from './GameKit'
+import { Choice, Note, buzz, useSlip } from './GameKit'
 
 /**
  * «صاحب القصة»: a fact on one side, its owner on the other. Tap a fact,
@@ -17,13 +17,14 @@ export function MatchPairs({ pairs, onDone }: { pairs: Pair[]; onDone: (o: Outco
   const [joined, setJoined] = useState<string[]>([])
   const [bad, setBad] = useState<string | null>(null)
   const [mistakes, setMistakes] = useState(0)
+  const slip = useSlip()
   const [last, setLast] = useState<Pair | null>(null)
 
   const pickAnswer = (a: string) => {
     if (!clue) return
     const ok = clue.answer === a
     buzz(ok)
-    if (!ok) { setBad(a); setMistakes((m) => m + 1); return }
+    if (!ok) { setBad(a); setMistakes((m) => m + 1); slip(); return }
     setBad(null)
     setLast(clue)
     const now = [...joined, clue.clue]

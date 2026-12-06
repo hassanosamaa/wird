@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { G as EMBER, GameButton as EmberButton, GameCard as EmberCard, gameSheet as emberSheet } from './GameTheme'
 import type { BlankItem, Outcome } from '@/games/worlds'
-import { Choice, QuestionClock, Steps, buzz, useCountdown } from './GameKit'
+import { Choice, QuestionClock, Steps, buzz, useCountdown, useSlip } from './GameKit'
 
 /**
  * «أكمل الفراغ»: an ayah or a hadith with one word taken out, and four to
@@ -13,12 +13,13 @@ export function FillBlank({ items, quran, onDone, perQ }: { items: BlankItem[]; 
   const [at, setAt] = useState(0)
   const [chosen, setChosen] = useState<string | null>(null)
   const [correct, setCorrect] = useState(0)
+  const slip = useSlip()
 
   const item = items[at]
   const answered = chosen != null
   const right = chosen === item.answer
   // Out of time counts as a wrong answer: the word is shown, and on.
-  const left = useCountdown(perQ, !answered, at, () => { setChosen(''); buzz(false) })
+  const left = useCountdown(perQ, !answered, at, () => { setChosen(''); buzz(false); slip() })
 
   const choose = (opt: string) => {
     if (answered) return
@@ -26,6 +27,7 @@ export function FillBlank({ items, quran, onDone, perQ }: { items: BlankItem[]; 
     const ok = opt === item.answer
     buzz(ok)
     if (ok) setCorrect((c) => c + 1)
+    else slip()
   }
 
   const next = () => {

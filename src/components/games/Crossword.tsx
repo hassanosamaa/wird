@@ -3,7 +3,7 @@ import { StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-na
 import { G as EMBER, GameButton as EmberButton, GameCard as EmberCard, gameSheet as emberSheet } from './GameTheme'
 import { plain, type Outcome } from '@/games/worlds'
 import type { Clue } from '@/games/content'
-import { Choice, Note, buzz, toArabicNum } from './GameKit'
+import { Choice, Note, buzz, toArabicNum, useSlip } from './GameKit'
 
 interface Laid { clue: Clue; letters: string[]; shown: string[]; r: number; c: number; down: boolean; n: number }
 
@@ -82,6 +82,7 @@ export function Crossword({ clues, onDone }: { clues: Clue[]; onDone: (o: Outcom
   const [open, setOpen] = useState<Laid | null>(laid[0] ?? null)
   const [typed, setTyped] = useState('')
   const [mistakes, setMistakes] = useState(0)
+  const slip = useSlip()
   const [wrongs, setWrongs] = useState(0)
   const [miss, setMiss] = useState(false)
   const [after, setAfter] = useState<{ word: Laid; next: Laid | null; slips: number } | null>(null)
@@ -126,12 +127,13 @@ export function Crossword({ clues, onDone }: { clues: Clue[]; onDone: (o: Outcom
     const ok = plain(typed).replace(/\s/g, '') === open.letters.join('')
     buzz(ok)
     if (ok) finish(open.n, mistakes)
-    else { setMistakes((m) => m + 1); setWrongs((w) => w + 1); setMiss(true) }
+    else { setMistakes((m) => m + 1); slip(); setWrongs((w) => w + 1); setMiss(true) }
   }
 
   const reveal = () => {
     if (!open) return
     setMistakes((m) => m + 2)
+    slip(2)
     finish(open.n, mistakes + 2)
   }
 

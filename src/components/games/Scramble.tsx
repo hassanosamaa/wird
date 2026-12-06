@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { G as EMBER, GameButton as EmberButton, GameCard as EmberCard, gameSheet as emberSheet } from './GameTheme'
 import { shuffle, type Outcome } from '@/games/worlds'
-import { Note, Steps, Tile, buzz } from './GameKit'
+import { Note, Steps, Tile, buzz, useSlip } from './GameKit'
 
 /**
  * «الحروف المتناثرة»: a word's letters, scattered; tapped in order they
@@ -14,6 +14,7 @@ export function Scramble({ words, onDone }: { words: string[]; onDone: (o: Outco
   const [at, setAt] = useState(0)
   const [picked, setPicked] = useState<number[]>([])
   const [mistakes, setMistakes] = useState(0)
+  const slip = useSlip()
   const [wrong, setWrong] = useState(false)
   const [hintUsed, setHintUsed] = useState(false)
 
@@ -41,7 +42,7 @@ export function Scramble({ words, onDone }: { words: string[]; onDone: (o: Outco
       const ok = now.map((k) => letters[k]).join('') === word
       buzz(ok)
       if (ok) setTimeout(() => next(mistakes), 450)
-      else { setMistakes((m) => m + 1); setWrong(true); setTimeout(() => setPicked([]), 500) }
+      else { setMistakes((m) => m + 1); slip(); setWrong(true); setTimeout(() => setPicked([]), 500) }
     }
   }
 
@@ -56,6 +57,7 @@ export function Scramble({ words, onDone }: { words: string[]; onDone: (o: Outco
     if (idx < 0) return
     setHintUsed(true)
     setMistakes((m) => m + 1)
+    slip()
     const now = [...base, idx]
     setPicked(now)
     if (now.length === letters.length) { buzz(true); setTimeout(() => next(mistakes + 1), 450) }

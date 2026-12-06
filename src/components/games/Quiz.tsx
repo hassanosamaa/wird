@@ -2,18 +2,19 @@ import React, { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { G as EMBER, GameButton as EmberButton, GameCard as EmberCard, gameSheet as emberSheet } from './GameTheme'
 import type { Outcome, QuizItem } from '@/games/worlds'
-import { Choice, QuestionClock, Steps, buzz, useCountdown } from './GameKit'
+import { Choice, QuestionClock, Steps, buzz, useCountdown, useSlip } from './GameKit'
 
 /** Five questions from the app's question bank, each with its explanation after the answer. */
 export function Quiz({ items, onDone, perQ }: { items: QuizItem[]; onDone: (o: Outcome) => void; perQ?: number | null }) {
   const [at, setAt] = useState(0)
   const [chosen, setChosen] = useState<number | null>(null)
   const [correct, setCorrect] = useState(0)
+  const slip = useSlip()
 
   const item = items[at]
   const answered = chosen != null
   // Out of time counts as a wrong answer: the right one is shown, and on.
-  const left = useCountdown(perQ, !answered, at, () => { setChosen(-1); buzz(false) })
+  const left = useCountdown(perQ, !answered, at, () => { setChosen(-1); buzz(false); slip() })
 
   const choose = (i: number) => {
     if (answered) return
@@ -21,6 +22,7 @@ export function Quiz({ items, onDone, perQ }: { items: QuizItem[]; onDone: (o: O
     const ok = i === item.correct
     buzz(ok)
     if (ok) setCorrect((c) => c + 1)
+    else slip()
   }
 
   const next = () => {

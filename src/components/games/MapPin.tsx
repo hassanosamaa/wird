@@ -3,7 +3,7 @@ import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'r
 import { G as EMBER, GameCard as EmberCard, gameSheet as emberSheet } from './GameTheme'
 import type { Outcome } from '@/games/worlds'
 import type { Place, Story } from '@/games/content'
-import { Note, Steps, buzz } from './GameKit'
+import { Note, Steps, buzz, useSlip } from './GameKit'
 
 /** The painted map: from Jerusalem and Egypt down the Red Sea to Abyssinia. */
 const MAP = require('../../../assets/games/map.jpg')
@@ -43,6 +43,7 @@ export function MapPin({ places, stories, onDone }: { places: Place[]; stories: 
   const [bad, setBad] = useState<string | null>(null)
   const [good, setGood] = useState<string | null>(null)
   const [mistakes, setMistakes] = useState(0)
+  const slip = useSlip()
 
   const story = stories[at]
 
@@ -50,7 +51,7 @@ export function MapPin({ places, stories, onDone }: { places: Place[]; stories: 
     if (good) return
     const ok = id === story.place
     buzz(ok)
-    if (!ok) { setBad(id); setMistakes((m) => m + 1); return }
+    if (!ok) { setBad(id); setMistakes((m) => m + 1); slip(); return }
     setBad(null)
     setGood(id)
     setTimeout(() => {

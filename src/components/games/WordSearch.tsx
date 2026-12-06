@@ -2,7 +2,7 @@ import React, { useMemo, useRef, useState } from 'react'
 import { I18nManager, PanResponder, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { G as EMBER, GameButton, GameCard as EmberCard, gameSheet as emberSheet } from './GameTheme'
 import { shuffle, type Outcome } from '@/games/worlds'
-import { Note, buzz, toArabicNum } from './GameKit'
+import { Note, buzz, toArabicNum, useSlip } from './GameKit'
 
 const SIZE = 8
 const FILL = 'ابتثجحخدذرزسشصضطظعغفقكلمنهوي'
@@ -82,6 +82,7 @@ export function WordSearch({ words, onDone }: { words: string[]; onDone: (o: Out
   const [found, setFound] = useState<string[]>([])
   const [drag, setDrag] = useState<Cell[]>([])
   const [mistakes, setMistakes] = useState(0)
+  const slip = useSlip()
   const [miss, setMiss] = useState(false)
   const [hint, setHint] = useState<Cell | null>(null)
   const [hintUsed, setHintUsed] = useState(false)
@@ -113,7 +114,7 @@ export function WordSearch({ words, onDone }: { words: string[]; onDone: (o: Out
       p.cells.every((x, i) => same(x, sel[i])) || p.cells.every((x, i) => same(x, sel[sel.length - 1 - i]))
     ))
     buzz(!!hit)
-    if (!hit) { setMistakes(m + 1); setMiss(true); return }
+    if (!hit) { setMistakes(m + 1); slip(); setMiss(true); return }
     const now = [...f, hit.word]
     setFound(now)
     setHint(null)

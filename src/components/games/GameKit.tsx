@@ -11,6 +11,13 @@ export type { Outcome } from '@/games/worlds'
 
 export type Mark = 'idle' | 'good' | 'bad' | 'dim' | 'picked'
 
+/**
+ * Told of every slip as it happens — a wrong answer, a question left to run
+ * out, a hint — so the level can take a try off at once. `n`: how many it costs.
+ */
+export const SlipContext = React.createContext<(n?: number) => void>(() => {})
+export const useSlip = () => React.useContext(SlipContext)
+
 /** A tap that was right, or wrong: felt as well as seen. */
 export function buzz(ok: boolean) {
   Haptics.notificationAsync(ok ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error).catch(() => {})
