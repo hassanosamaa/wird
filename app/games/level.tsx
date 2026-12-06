@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { G, GameButton, GameCard, GameChip, GamePlaque, GameScreen } from '@/components/games/GameTheme'
+import { BEIGE, G, GOLD, GOLD_LIGHT, GameButton, GameCard, GameChip, GameHeader, GameScreen, INK } from '@/components/games/GameTheme'
+import { LinearGradient } from 'expo-linear-gradient'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Game } from '@/components/games/RoundView'
-import { QuestionClock, SlipContext, clockOf, useCountdown } from '@/components/games/GameKit'
+import { ClockReport, SlipContext, StepReport, clockOf, useCountdown } from '@/components/games/GameKit'
 import { Icon } from '@/components/Icons'
 import { Medal } from '@/components/Medal'
 import { GATES, ROAD_LENGTH, dealLevel, gateOf, gradeLevel, levelOpen, roadLevel } from '@/games/road'
@@ -61,6 +63,12 @@ export default function LevelScreen() {
   const maxWrong = ask ? Math.min(r.slips, Math.floor(total * 0.4 + 1e-9)) : r.slips
   const tries = maxWrong + 1
   const [used, setUsed] = useState(0)
+  // Where the game is and its clock, told by the game, shown in the header and the row under it.
+  const [step, setStep] = useState<{ at: number; of: number } | null>(null)
+  const [qClock, setQClock] = useState<{ left: number; of: number } | null>(null)
+  const reportStep = useCallback((at: number, of: number) => setStep((p) => (p?.at === at && p?.of === of ? p : { at, of })), [])
+  const reportClock = useCallback((left: number, of: number) => setQClock({ left, of }), [])
+  const insets = useSafeAreaInsets()
   const usedRef = useRef(0)
 
   // The time going by, from the start of each try.
@@ -73,7 +81,7 @@ export default function LevelScreen() {
   useEffect(() => { if (locked) router.back() }, [locked])
 
   const finished = useRef(false)
-  useEffect(() => { finished.current = false; usedRef.current = 0; setUsed(0) }, [attempt])
+  useEffect(() => { finished.current = false; usedRef.current = 0; setUsed(0); setStep(null); setQClock(null) }, [attempt])
 
   // Out of tries or out of time: say so, then deal the round again.
   const restart = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -114,19 +122,23 @@ export default function LevelScreen() {
   const gate = GATES[r.gate]
   const lastOfGate = level === gate.to
   const left = Math.max(0, tries - used)
+  // The clock in the row: the question's own, or the whole game's.
+  const clockNow = wholeSecs && wholeLeft != null ? { left: wholeLeft, of: wholeSecs } : qClock
 
   return (
-    <GameScreen right={<GameChip label={`${gate.name} · ${toArabicNum(r.step)}`} icon={r.challenge ? 'trophy' : undefined} />}>
+    <GameScreen right={<GameChip label={`${gate.name} ${toArabicNum(level)}`} icon="pin" />}>
       <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
-          contentContainerStyle={s.body}
+          contentContainerStyle={[s.body, { paddingTop: insets.top + 118 }]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           scrollEnabled={round.kind !== 'wordsearch' || !playing}
         >
-          <GamePlaque
-            title={`${r.challenge ? 'تحدّي ' : ''}المستوى ${toArabicNum(r.step)} · ${r.stage.title}`}
-            how={`${r.stage.how} · ${triesWord(tries)} · ${r.perQ ? `${toArabicNum(r.perQ)} ثانية ${ask ? 'للسؤال' : 'لكل حاجة'}` : 'وقت مفتوح'}`}
+          <GameHeader
+            badge={`${r.challenge ? 'تحدّي · ' : ''}المستوى ${toArabicNum(r.step)}`}
+            title={r.stage.title}
+            how={r.stage.how}
+            step={playing ? step : null}
           />
 
           {result ? (
@@ -173,19 +185,38 @@ export default function LevelScreen() {
             </GameCard>
           ) : (
             <>
-              {/* The tries left, as hearts; one goes grey with every slip. */}
+              {/* The tries left as hearts, one going grey with every slip; the seconds left beside them. */}
               <View style={s.triesRow}>
-                <Text style={s.triesTxt}>المحاولات {toArabicNum(left)} من {toArabicNum(tries)}</Text>
+                <Text style={s.triesTxt}>المحاولات</Text>
                 <View style={s.hearts}>
                   {Array.from({ length: tries }, (_, i) => (
-                    <Icon key={i} name="heart" size={tries > 6 ? 14 : 17} color={i < left ? G.bad : G.faint} />
+                    <Icon key={i} name="heart" size={tries > 6 ? 15 : 18} color={i < left ? G.bad : G.faint} />
                   ))}
                 </View>
+                <View style={s.flex} />
+                {clockNow ? (
+                  <View style={[s.timer, clockNow.left <= 5 && { borderColor: G.bad }]}>
+                    <Icon name="timer" size={15} color={clockNow.left <= 5 ? G.bad : INK} />
+                    <Text style={[s.timerTxt, clockNow.left <= 5 && { color: G.bad }]}>{toArabicNum(clockNow.left)} ث</Text>
+                  </View>
+                ) : null}
               </View>
-              {/* The seconds left for a game timed whole; a quiz shows each question's own. */}
-              {wholeSecs && wholeLeft != null ? <QuestionClock left={wholeLeft} of={wholeSecs} /> : null}
+              {clockNow ? (
+                <View style={s.track}>
+                  <LinearGradient
+                    colors={clockNow.left <= 5 ? [G.bad, G.bad] : [GOLD_LIGHT, GOLD]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={[s.trackFill, { width: `${Math.max(0, Math.min(100, (clockNow.left / clockNow.of) * 100))}%` }]}
+                  />
+                </View>
+              ) : null}
               <SlipContext.Provider value={slip}>
-                <Game key={attempt} round={round} quran={r.quran} perQ={ask ? r.perQ : null} onDone={(o) => done(o)} />
+                <StepReport.Provider value={reportStep}>
+                  <ClockReport.Provider value={reportClock}>
+                    <Game key={attempt} round={round} quran={r.quran} perQ={ask ? r.perQ : null} onDone={(o) => done(o)} />
+                  </ClockReport.Provider>
+                </StepReport.Provider>
               </SlipContext.Provider>
             </>
           )}
@@ -197,12 +228,19 @@ export default function LevelScreen() {
 
 const s = StyleSheet.create({
   flex: { flex: 1 },
-  body: { paddingHorizontal: 16, paddingTop: 70, paddingBottom: 56, gap: 16 },
+  body: { paddingHorizontal: 16, paddingBottom: 56, gap: 16 },
   result: { padding: 22, alignItems: 'center', gap: 8 },
   verdict: { fontSize: 22, fontWeight: '900', color: G.text, textAlign: 'center' },
   detail: { fontSize: 13.5, color: G.muted, textAlign: 'center' },
-  triesRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  triesTxt: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 13.5, color: G.text },
-  hearts: { flexDirection: 'row', gap: 3, flexWrap: 'wrap', justifyContent: 'flex-end', flexShrink: 1 },
+  triesRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 2 },
+  triesTxt: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 14, color: G.text },
+  hearts: { flexDirection: 'row', gap: 4, flexWrap: 'wrap', flexShrink: 1 },
+  timer: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 14, borderRadius: 18,
+    backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: 'rgba(150,120,70,0.3)',
+  },
+  timerTxt: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 14, color: INK },
+  track: { height: 6, borderRadius: 3, backgroundColor: BEIGE, overflow: 'hidden', marginTop: -4 },
+  trackFill: { height: 6, borderRadius: 3 },
   btns: { alignSelf: 'stretch', gap: 10, marginTop: 8 },
 })

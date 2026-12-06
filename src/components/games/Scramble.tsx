@@ -67,28 +67,42 @@ export function Scramble({ words, onDone }: { words: string[]; onDone: (o: Outco
     <View style={s.wrap}>
       <Steps at={at} of={words.length} />
       <EmberCard style={s.board}>
+        {/* A dashed box for each letter, filled as the letters are tapped. */}
         <View style={s.slots}>
-          {[...word].map((_, i) => (
-            <View key={i} style={[s.slot, { borderColor: wrong ? EMBER.bad : i < built.length ? EMBER.gold : EMBER.border }]} />
-          ))}
+          {[...word].map((_, i) => {
+            const ch = built[i]
+            return (
+              <View
+                key={i}
+                style={[
+                  s.slot,
+                  ch
+                    ? { borderStyle: 'solid', borderColor: wrong ? EMBER.bad : EMBER.gold, backgroundColor: '#FFFFFF' }
+                    : { borderStyle: 'dashed', borderColor: wrong ? EMBER.bad : 'rgba(150,120,70,0.4)', backgroundColor: EMBER.wash2 },
+                ]}
+              >
+                <Text style={[s.slotTxt, { color: wrong ? EMBER.bad : EMBER.text }]}>{ch ?? ''}</Text>
+              </View>
+            )
+          })}
         </View>
-        <Text style={[s.built, { color: wrong ? EMBER.bad : EMBER.text }]}>{built || ' '}</Text>
+        <Note text={wrong ? 'مش هي، جرّب تاني' : 'اضغط الحروف بالترتيب'} tone={wrong ? 'bad' : 'muted'} />
       </EmberCard>
       <View style={s.tiles}>
         {letters.map((l, i) => (
-          <Tile key={`${word}-${i}`} letter={l} used={picked.includes(i)} onPress={() => tap(i)} />
+          <Tile key={`${word}-${i}`} letter={l} used={picked.includes(i)} onPress={() => tap(i)} size={54} />
         ))}
       </View>
-      <Note text={wrong ? 'مش هي، جرّب تاني' : 'اضغط الحروف بالترتيب'} tone={wrong ? 'bad' : 'muted'} />
       <View style={s.row}>
-        <EmberButton label="امسح" icon="x" kind="dark" onPress={() => setPicked([])} style={s.flex} />
         <EmberButton
-          label={hintUsed ? 'استخدمت المساعدة' : 'حرف مساعد · مرة واحدة'}
-          icon="search"
-          kind="dark"
+          label="حرف مساعد"
+          icon="bulb"
+          kind="white"
+          badge={hintUsed ? '٠' : '١'}
           onPress={hint}
           style={[s.flex, hintUsed && s.spent]}
         />
+        <EmberButton label="امسح" icon="erase" kind="dark" onPress={() => setPicked([])} style={s.flex} />
       </View>
     </View>
   )
@@ -96,12 +110,12 @@ export function Scramble({ words, onDone }: { words: string[]; onDone: (o: Outco
 
 const s = emberSheet(() => StyleSheet.create({
   wrap: { gap: 18 },
-  board: { alignItems: 'center', paddingVertical: 22, gap: 14 },
-  slots: { flexDirection: 'row', gap: 6 },
-  slot: { width: 26, height: 4, borderRadius: 2, borderWidth: 2 },
-  built: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 34, minHeight: 52, textAlign: 'center' },
+  board: { alignItems: 'center', paddingVertical: 22, paddingHorizontal: 14, gap: 14 },
+  slots: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
+  slot: { width: 48, height: 54, borderRadius: 12, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  slotTxt: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 26, includeFontPadding: false },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center' },
   row: { flexDirection: 'row', gap: 10 },
   flex: { flex: 1 },
-  spent: { opacity: 0.4 },
+  spent: { opacity: 0.45 },
 }))

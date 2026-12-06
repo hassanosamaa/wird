@@ -64,7 +64,7 @@ export function Tile({ letter, onPress, used, size = 48 }: { letter: string; onP
       <View
         style={[
           s.tile,
-          { width: size, height: size, backgroundColor: used ? EMBER.wash : EMBER.card2, borderColor: used ? EMBER.wash : EMBER.border, opacity: used ? 0.35 : 1 },
+          { width: size, height: size + 4, backgroundColor: EMBER.card2, opacity: used ? 0.3 : 1 },
         ]}
       >
         <Text style={[s.tileTxt, { color: EMBER.text, fontSize: size * 0.48 }]}>{letter}</Text>
@@ -73,8 +73,20 @@ export function Tile({ letter, onPress, used, size = 48 }: { letter: string; onP
   )
 }
 
+/**
+ * Where the level shows a game's place and its clock, when it does: in its
+ * own header card rather than inside the game. A game says where it is with
+ * <Steps> and its seconds with <QuestionClock>; inside a level those report
+ * here and draw nothing.
+ */
+export const StepReport = React.createContext<((at: number, of: number) => void) | null>(null)
+export const ClockReport = React.createContext<((left: number, of: number) => void) | null>(null)
+
 /** «٢ من ٥»: where the player is in a game made of several. */
 export function Steps({ at, of }: { at: number; of: number }) {
+  const report = React.useContext(StepReport)
+  React.useEffect(() => { report?.(at, of) }, [report, at, of])
+  if (report) return null
   return (
     <View style={s.steps}>
       {Array.from({ length: of }, (_, i) => (
@@ -107,7 +119,8 @@ const s = emberSheet((E) => StyleSheet.create({
   },
   choiceSub: { fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 13, minWidth: 18, textAlign: 'center' },
   choiceTxt: { flex: 1, fontFamily: 'IBMPlexSansArabic-SemiBold', fontSize: 15, textAlign: 'left', lineHeight: 24 },
-  tile: { borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  // A key: a hairline round it and a thicker foot, so it stands up off the page.
+  tile: { borderRadius: 14, borderWidth: 1, borderColor: 'rgba(150,120,70,0.3)', borderBottomWidth: 4, borderBottomColor: '#E2D3B5', alignItems: 'center', justifyContent: 'center' },
   tileTxt: { fontFamily: 'IBMPlexSansArabic-SemiBold' },
   steps: { flexDirection: 'row', gap: 6, alignSelf: 'center' },
   step: { width: 22, height: 5, borderRadius: 3 },
@@ -142,7 +155,10 @@ export function useCountdown(seconds: number | null | undefined, running: boolea
 
 /** The seconds left on a question, as a draining bar with the number beside it; red in the last five. */
 export function QuestionClock({ left, of }: { left: number; of: number }) {
+  const report = React.useContext(ClockReport)
+  React.useEffect(() => { report?.(left, of) }, [report, left, of])
   const low = left <= 5
+  if (report) return null
   return (
     <View style={k.clock}>
       <View style={[k.track, { backgroundColor: EMBER.wash2 }]}>
