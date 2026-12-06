@@ -9,10 +9,12 @@ import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { showAlert } from '@/components/AppAlert'
 import { GATES, TIERS, isChallenge, levelOpen, tierOf } from '@/games/road'
+import { MAP_PLACES, MAP_W } from '@/games/mapPlaces'
 import { useGames } from '@/store/games'
 import { toArabicNum } from '@/achievements/tracks'
 
 const MAP = require('../../assets/games/road-map.jpg')
+const PLACES = require('../../assets/games/game-map.jpg')
 /** The picture's own proportions (704 × 1504), less the wooden frame along its foot. */
 const MAP_RATIO = 1504 / 704
 const MAP_KEEP = 0.93
@@ -45,7 +47,13 @@ export default function GateScreen() {
   const path = useGames((s) => s.path) ?? {}
   const scroll = useRef<ScrollViewInstance>(null)
   const { g } = useLocalSearchParams<{ g: string }>()
-  const gate = GATES[Math.max(0, Math.min(GATES.length - 1, Number(g) || 0))]
+  const gi = Math.max(0, Math.min(GATES.length - 1, Number(g) || 0))
+  const gate = GATES[gi]
+  // The gate's own place on «خريطة ورد», enlarged to fill the screen behind its levels.
+  const place = MAP_PLACES[gi].band
+  const zoom = place ? Math.max(SH / (place.bottom - place.top), SW / MAP_W) : 1
+  const zoomLeft = place ? Math.min(0, Math.max(SW - MAP_W * zoom, SW / 2 - place.cx * zoom)) : 0
+  const zoomTop = place ? -place.top * zoom + (SH - (place.bottom - place.top) * zoom) / 2 : 0
   const FROM = gate.from
   const COUNT = gate.to - gate.from + 1
   // The gate's three steps of ten, each under its own banner.
@@ -116,8 +124,19 @@ export default function GateScreen() {
   return (
     <View style={s.screen}>
       <StatusBar style="light" />
+      {place ? (
+        <>
+          {/* Placed from the start edge, the right in this RTL app, so x is mirrored. */}
+          <Image
+            source={PLACES}
+            style={{ position: 'absolute', top: zoomTop, start: SW - zoomLeft - MAP_W * zoom, width: MAP_W * zoom, height: MAP_W * zoom * (1520 / 704) }}
+            resizeMode="cover"
+          />
+          <View style={[StyleSheet.absoluteFill, s.placeDim]} pointerEvents="none" />
+        </>
+      ) : null}
       <ScrollView ref={scroll} showsVerticalScrollIndicator={false} contentContainerStyle={{ height: total }}>
-        {Array.from({ length: copies }, (_, i) => (
+        {!place && Array.from({ length: copies }, (_, i) => (
           <View key={i} style={[s.mapCopy, { top: total - (i + 1) * mapH, height: mapH, width: SW }]}>
             <Image
               source={MAP}
@@ -126,7 +145,7 @@ export default function GateScreen() {
             />
           </View>
         ))}
-        {Array.from({ length: copies - 1 }, (_, i) => (
+        {!place && Array.from({ length: copies - 1 }, (_, i) => (
           <LinearGradient
             key={i}
             pointerEvents="none"
@@ -215,6 +234,7 @@ export default function GateScreen() {
 const shadow = { textShadowColor: 'rgba(0,0,0,0.75)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 5 }
 
 const s = StyleSheet.create({
+  placeDim: { backgroundColor: 'rgba(0,0,0,0.18)' },
   screen: { flex: 1, backgroundColor: '#0E0B08' },
   flex: { flex: 1 },
   mapCopy: { position: 'absolute', start: 0, overflow: 'hidden' },

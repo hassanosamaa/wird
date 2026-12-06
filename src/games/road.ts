@@ -51,7 +51,7 @@ const GATE_LIST: Omit<Gate, 'from' | 'to'>[] = [
   { name: 'جزيرة السيرة', stages: worldStages('seerah'), quran: false },
   { name: 'جزيرة الحديث', stages: worldStages('hadith'), quran: false },
   { name: 'جزيرة العبادات', stages: worldStages('worship'), quran: false },
-  { name: 'جسر التحدّي', stages: null, quran: false },
+  { name: 'التحدّي الأخير', stages: null, quran: false },
   { name: 'باب التجويد', stages: TAJWEED_STAGES, quran: false },
 ]
 
