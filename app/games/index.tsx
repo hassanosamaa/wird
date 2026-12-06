@@ -37,7 +37,7 @@ export default function GamesMapScreen() {
   // Room under the picture, so the first level clears the phone's own buttons.
   const FOOT = insets.bottom + 72
   // As large as the room between levels on the road lets them be.
-  const D = Math.round(24 * k)
+  const D = Math.round(22 * k)
   const BOX = D + 10
 
   const passedAll = Object.values(path).filter((t) => t > 0).length
@@ -90,7 +90,7 @@ export default function GamesMapScreen() {
                   <View style={[s.halo, { width: BOX, height: BOX, borderRadius: BOX / 2, borderColor: here ? '#FFFFFF' : 'transparent' }]}>
                     <View style={[s.medal, { width: D, height: D, borderRadius: D / 2 }, !unlocked && s.locked]}>
                       {!unlocked ? (
-                        <Icon name="lock" size={Math.round(D * 0.45)} color="rgba(42,33,22,0.7)" />
+                        <Icon name="lock" size={Math.round(D * 0.45)} color="#FFFFFF" />
                       ) : isChallenge(n) ? (
                         <Icon name="trophy" size={Math.round(D * 0.55)} color={INK} />
                       ) : (
@@ -150,7 +150,8 @@ const s = StyleSheet.create({
     backgroundColor: GOLD, borderWidth: 2, borderColor: '#FFF1C4',
     alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2,
   },
-  locked: { backgroundColor: 'rgba(251,243,220,0.9)', borderColor: 'rgba(120,88,28,0.9)' },
+  // Glass: the picture showing through a pale pane, a bright rim, a white lock.
+  locked: { backgroundColor: 'rgba(255,255,255,0.28)', borderColor: 'rgba(255,255,255,0.85)', borderWidth: 1.5 },
   num: { fontFamily: 'IBMPlexSansArabic-SemiBold', color: INK, includeFontPadding: false },
   stars: { position: 'absolute', bottom: -5, fontSize: 8, color: '#FFE08A', letterSpacing: -1, ...shadow },
 })
