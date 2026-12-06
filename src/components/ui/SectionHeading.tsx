@@ -4,6 +4,7 @@ import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { useTokens } from '@/theme/ThemeProvider'
 import { useGlassScope } from './GlassScope'
+import { ON_FOG, useFogScope } from './FogScope'
 import { useSettingsScope } from './SettingsScope'
 
 interface SectionHeadingProps {
@@ -25,6 +26,7 @@ export function SectionHeading({
   const { colors, typography } = useTokens()
   // A cover page already pads its content; the heading lines up with the cards.
   const inset = useGlassScope()
+  const fog = useFogScope()
   const settings = useSettingsScope()
 
   return (
@@ -39,10 +41,11 @@ export function SectionHeading({
       ) : null}
       <View style={s.spacer} />
       {meta ? (
-        <Text style={[s.meta, { color: colors.textSecondary }]}>{meta}</Text>
+        <Text style={[s.meta, { color: fog ? ON_FOG.muted : colors.textSecondary }]}>{meta}</Text>
       ) : null}
       <Text
-        style={[s.title, { color: colors.textPrimary, fontSize: typography.subtitle }, settings && s.settingsTitle]}
+        // On a cover page it sits on the picture's black fog, in either theme: white.
+        style={[s.title, { color: fog ? ON_FOG.text : colors.textPrimary, fontSize: typography.subtitle }, settings && s.settingsTitle]}
       >
         {title}
       </Text>

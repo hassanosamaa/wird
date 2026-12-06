@@ -6,6 +6,7 @@ import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 import { useRouter } from 'expo-router'
 import { useOnline } from '@/hooks/useOnline'
+import { ON_FOG, useFogScope } from './FogScope'
 
 interface EmptyStateProps {
   icon?: IconName
@@ -28,6 +29,7 @@ export function EmptyState({
   tone = 'neutral',
 }: EmptyStateProps) {
   const { colors, radius, shadows } = useTokens()
+  const fog = useFogScope()
   const tint = tone === 'error' ? colors.error : colors.primary
 
   return (
@@ -40,9 +42,9 @@ export function EmptyState({
       >
         <Icon name={icon} size={34} color={tint} />
       </View>
-      <Text style={[s.title, { color: colors.textPrimary }]}>{title}</Text>
+      <Text style={[s.title, { color: fog ? ON_FOG.text : colors.textPrimary }]}>{title}</Text>
       {hint ? (
-        <Text style={[s.hint, { color: colors.textSecondary }]}>{hint}</Text>
+        <Text style={[s.hint, { color: fog ? ON_FOG.muted : colors.textSecondary }]}>{hint}</Text>
       ) : null}
       {actionLabel && onAction ? (
         <PressableScale onPress={onAction} haptic="Medium" scaleTo={0.95}>
@@ -92,6 +94,7 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
  */
 export function OfflineState({ onRetry, compact = false }: { onRetry?: () => void; compact?: boolean }) {
   const { colors, radius } = useTokens()
+  const fog = useFogScope()
   const router = useRouter()
   useOnline(onRetry)
   const tint = colors.secondary
@@ -103,14 +106,14 @@ export function OfflineState({ onRetry, compact = false }: { onRetry?: () => voi
           <Icon name="offline" size={38} color={tint} />
         </View>
       </View>
-      <Text style={[s.title, { color: colors.textPrimary }]}>مفيش اتصال بالإنترنت</Text>
-      <Text style={[s.hint, { color: colors.textSecondary }]}>
+      <Text style={[s.title, { color: fog ? ON_FOG.text : colors.textPrimary }]}>مفيش اتصال بالإنترنت</Text>
+      <Text style={[s.hint, { color: fog ? ON_FOG.muted : colors.textSecondary }]}>
         الصفحة دي محتاجة نت. أول ما النت يرجع هتفتح لوحدها.
       </Text>
 
       <View style={[s.worksCard, { backgroundColor: alpha(tint, 0.07), borderColor: alpha(tint, 0.2), borderRadius: radius.md }]}>
-        <Text style={[s.worksTitle, { color: colors.textPrimary }]}>شغّال من غير نت:</Text>
-        <Text style={[s.worksLine, { color: colors.textSecondary }]}>
+        <Text style={[s.worksTitle, { color: fog ? ON_FOG.text : colors.textPrimary }]}>شغّال من غير نت:</Text>
+        <Text style={[s.worksLine, { color: fog ? ON_FOG.muted : colors.textSecondary }]}>
           {'• المصحف والتفسير والبحث (بعد تحميل المصحف)\n'}
           {'• الأذكار والأحاديث والكتب وأسماء الله\n'}
           {'• التلاوات اللي حمّلتها'}

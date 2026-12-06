@@ -6,10 +6,10 @@ import {
 } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { PlaylistPage } from '@/components/Playlist'
+import { COVER_BLUR, COVER_FOG, PlaylistPage } from '@/components/Playlist'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
-import { GlassScope, Screen, ScreenHeader } from '@/components/ui'
+import { FogScope, GlassScope, Screen, ScreenHeader } from '@/components/ui'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 import { glassSurface } from '@/theme/glass'
@@ -34,7 +34,6 @@ export const READING_COVER = require('../../assets/reading.jpg')
 const SCREEN = Dimensions.get('screen')
 
 export function CoverBackdrop({ cover }: { cover: ImageSourcePropType }) {
-  const { colors, isDark } = useTokens()
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       {/* Sized to the whole screen in numbers: on Android a picture set to
@@ -44,18 +43,10 @@ export function CoverBackdrop({ cover }: { cover: ImageSourcePropType }) {
         source={cover}
         style={{ position: 'absolute', top: 0, left: 0, width: SCREEN.width, height: SCREEN.height }}
         resizeMode="cover"
-        blurRadius={28}
+        blurRadius={COVER_BLUR}
       />
-      <LinearGradient
-        colors={[
-          colors.bgFrom,
-          alpha(colors.bgFrom, 0.88),
-          alpha(colors.bgFrom, isDark ? 0.55 : 0.5),
-          alpha(colors.bgFrom, isDark ? 0.7 : 0.65),
-        ]}
-        locations={[0, 0.32, 0.62, 1]}
-        style={StyleSheet.absoluteFill}
-      />
+      {/* A black fog in both themes: the picture shows through it everywhere. */}
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: COVER_FOG }]} />
     </View>
   )
 }
@@ -204,6 +195,7 @@ export function CoverListPage<T>({
 }: CoverListPageProps<T>) {
   const insets = useSafeAreaInsets()
   return (
+    <FogScope.Provider value>
     <Screen pattern={false} safeTop={false} backdrop={<CoverBackdrop cover={cover} />}>
       <PlaylistPage
         ListHeaderComponent={<View style={s.gap} />}
@@ -212,6 +204,7 @@ export function CoverListPage<T>({
         title={title}
         meta={meta}
         fadeTail={56}
+        fog
         pinned={pinned}
         heroMedia={heroMedia}
         contentContainerStyle={[s.list, contentContainerStyle]}
@@ -219,6 +212,7 @@ export function CoverListPage<T>({
       />
       <ScreenHeader style={[s.floating, { top: insets.top }]} title="" right={right} />
     </Screen>
+    </FogScope.Provider>
   )
 }
 

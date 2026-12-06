@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react'
 import {
-  Animated, FlatList, Image, type FlatListProps, type ImageSourcePropType,
+  Animated, Dimensions, FlatList, Image, type FlatListProps, type ImageSourcePropType,
   StyleSheet, Text, View, useWindowDimensions,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -19,6 +19,13 @@ export const PLAYLIST_COVER = require('../../assets/bgSounds/2Sound.jpg')
  */
 /** The shade at the foot of a cover picture: clear, then dark enough for a white title. */
 const HERO_SHADE = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.55)'] as const
+
+/**
+ * The black fog over a cover page's blurred picture, in both themes: the
+ * picture shows through it all the way up, never a white or black page.
+ */
+export const COVER_FOG = 'rgba(10,8,6,0.5)'
+export const COVER_BLUR = 28
 
 export function PlaylistBackdrop({ cover = PLAYLIST_COVER }: { cover?: ImageSourcePropType }) {
   const { colors } = useTokens()
@@ -166,6 +173,11 @@ type PageProps<T> = Omit<FlatListProps<T>, 'onScroll'> & {
    * and the title over it. It slides with the cover but does not drift.
    */
   heroMedia?: React.ReactNode
+  /**
+   * The cover pages' look: the blurred picture under a black fog behind the
+   * pinned bar and the fade too, instead of the page colour.
+   */
+  fog?: boolean
 }
 
 /** How tall a PlaylistPage's cover is, and so how far its list is padded down. */
@@ -183,7 +195,7 @@ export function playlistHeroHeight(width: number, insetTop: number, heroRatio = 
  * the title still showing. The list pads its top by the cover's height so its
  * first row starts just under it. Use on a Screen with safeTop={false}.
  */
-export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, heroRatio = 0.78, onScrollY, listRef, fadeTail = 0, pinned, heroMedia, contentContainerStyle, ...list }: PageProps<T>) {
+export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, heroRatio = 0.78, onScrollY, listRef, fadeTail = 0, pinned, heroMedia, fog = false, contentContainerStyle, ...list }: PageProps<T>) {
   const { colors, typography } = useTokens()
   const win = useWindowDimensions()
   const insets = useSafeAreaInsets()
@@ -270,9 +282,22 @@ export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, heroRatio
           onLayout={(e) => setPinnedH(Math.round(e.nativeEvent.layout.height))}
           style={[
             s.pinned,
-            { top: heroH, backgroundColor: colors.bgFrom, transform: [{ translateY: slide }] },
+            { top: heroH, backgroundColor: fog ? undefined : colors.bgFrom, transform: [{ translateY: slide }] },
+            fog && s.clip,
           ]}
         >
+          {fog ? (
+            <>
+              {/* The same blurred picture as the backdrop, held still as the bar slides, so the bar is a window onto it. */}
+              <Animated.Image
+                source={cover}
+                blurRadius={COVER_BLUR}
+                resizeMode="cover"
+                style={{ position: 'absolute', top: -heroH, left: 0, width: win.width, height: Dimensions.get('screen').height, transform: [{ translateY: Animated.multiply(slide, -1) }] }}
+              />
+              <View style={[StyleSheet.absoluteFill, { backgroundColor: COVER_FOG }]} />
+            </>
+          ) : null}
           {pinned}
         </Animated.View>
       ) : null}
@@ -287,7 +312,7 @@ export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, heroRatio
           ]}
         >
           <LinearGradient
-            colors={[colors.bgFrom, alpha(colors.bgFrom, 0.6), alpha(colors.bgFrom, 0)]}
+            colors={fog ? ['rgba(10,8,6,0.45)', 'rgba(10,8,6,0.2)', 'rgba(10,8,6,0)'] : [colors.bgFrom, alpha(colors.bgFrom, 0.6), alpha(colors.bgFrom, 0)]}
             locations={[0, 0.4, 1]}
             style={StyleSheet.absoluteFill}
           />
@@ -369,6 +394,7 @@ const s = StyleSheet.create({
   page: { flex: 1 },
   fixedHero: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden', zIndex: 5 },
   fadeTail: { position: 'absolute', left: 0, right: 0, zIndex: 4 },
+  clip: { overflow: 'hidden' },
   pinned: { position: 'absolute', left: 0, right: 0, zIndex: 6, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 },
   hero: { marginHorizontal: -16, overflow: 'hidden' },
   heroText: { position: 'absolute', left: 16, right: 16, bottom: 14 },
