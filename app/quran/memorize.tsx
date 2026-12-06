@@ -10,7 +10,7 @@ import { showAlert } from '@/components/AppAlert'
 import { SectionMindMap } from '@/components/SectionMindMap'
 import { FogScreen } from '@/components/CoverPage'
 import { PlaylistPage } from '@/components/Playlist'
-import { Screen, ScreenHeader, HeaderAction, EmptyState, ON_FOG } from '@/components/ui'
+import { Screen, ScreenHeader, HeaderAction, EmptyState, ON_FOG, FOG_GLASS } from '@/components/ui'
 import { useTokens } from '@/theme/ThemeProvider'
 import { MEMORIZE_COVER, planTree, toArabicNum, type MemSection } from '@/memorizeMap'
 
@@ -131,10 +131,10 @@ function PrimaryButton({ label, onPress }: { label: string; onPress: () => void 
       <View
         style={[
           s.primaryBtn,
-          { backgroundColor: colors.primary, borderRadius: radius.md, ...shadows.primary },
+          { backgroundColor: FOG_GLASS.onFill, borderColor: FOG_GLASS.onRim, borderWidth: 1, borderRadius: radius.md },
         ]}
       >
-        <Text style={[s.primaryTxt, { color: colors.textOnPrimary }]}>{label}</Text>
+        <Text style={[s.primaryTxt, { color: ON_FOG.text }]}>{label}</Text>
       </View>
     </PressableScale>
   )

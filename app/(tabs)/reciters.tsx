@@ -11,8 +11,7 @@ import { useFavorites } from '@/store/favorites'
 import { Icon } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
 import {
-  Screen, SearchField, SkeletonList, ErrorState, EmptyState, Stagger,
-} from '@/components/ui'
+  Screen, SearchField, SkeletonList, ErrorState, EmptyState, Stagger, FOG_GLASS, ON_FOG } from '@/components/ui'
 import { FogScreen } from '@/components/CoverPage'
 import { PlaylistPage, TrackRow } from '@/components/Playlist'
 import { useTokens } from '@/theme/ThemeProvider'
@@ -109,15 +108,15 @@ export default function RecitersScreen() {
                   s.riwayaBtn,
                   {
                     borderRadius: radius.lg,
-                    borderWidth,
-                    borderColor: colors.border,
-                    backgroundColor: colors.surface,
+                    borderWidth: 1,
+                    borderColor: FOG_GLASS.rim,
+                    backgroundColor: FOG_GLASS.fill,
                   },
                 ]}
               >
-                <Icon name="chevron" size={16} color={colors.textSecondary} />
+                <Icon name="chevron" size={16} color={ON_FOG.muted} />
                 <Text
-                  style={[s.riwayaText, { color: colors.textPrimary }]}
+                  style={[s.riwayaText, { color: ON_FOG.text }]}
                 >
                   {chosen?.name ?? 'القراءة'}
                 </Text>

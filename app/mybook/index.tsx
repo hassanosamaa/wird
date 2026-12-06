@@ -6,7 +6,7 @@ import { useMyBook } from '@/store/myBook'
 import { useUnlocks, useMarks } from '@/store/unlocks'
 import { DoneTick } from '@/components/DoneTick'
 import { BookDoneCard, useMyBookFinished } from '@/components/BookDoneCard'
-import { EmptyState, HeaderAction, Stagger } from '@/components/ui'
+import { EmptyState, FOG_GLASS, HeaderAction, ON_FOG, Stagger } from '@/components/ui'
 import { PressableScale } from '@/components/PressableScale'
 import { CoverListPage, GlassNum, GlassRow } from '@/components/CoverPage'
 import { BOOKS_ART } from '@/libraryArt'
@@ -59,10 +59,10 @@ export default function MyBookScreen() {
               <View
                 style={[
                   s.pickBtn,
-                  { backgroundColor: colors.primary, borderRadius: radius.md, ...shadows.primary },
+                  { backgroundColor: FOG_GLASS.onFill, borderColor: FOG_GLASS.onRim, borderWidth: 1, borderRadius: radius.md },
                 ]}
               >
-                <Text style={[s.pickBtnTxt, { color: colors.textOnPrimary }]}>اختر كتابًا</Text>
+                <Text style={[s.pickBtnTxt, { color: ON_FOG.text }]}>اختر كتابًا</Text>
               </View>
             </PressableScale>
           </View>

@@ -18,8 +18,7 @@ import { Icon } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
 import {
   HeaderAction, SkeletonList, ErrorState,
-  EmptyState, Stagger,
-} from '@/components/ui'
+  EmptyState, Stagger, FOG_GLASS, ON_FOG } from '@/components/ui'
 import { CoverListPage, useGlass } from '@/components/CoverPage'
 import { playlistHeroHeight } from '@/components/Playlist'
 
@@ -257,8 +256,8 @@ export default function AzkarDetailScreen() {
           scaleTo={0.9}
           accessibilityLabel={isFullPlaying ? 'إيقاف التلاوة' : 'استماع للأذكار كلها'}
         >
-          <View style={[s.playAll, { backgroundColor: colors.primary }]}>
-            <Icon name={isFullPlaying ? 'pause' : 'play'} size={18} color={colors.textOnPrimary} />
+          <View style={[s.playAll, { backgroundColor: FOG_GLASS.onFill, borderColor: FOG_GLASS.onRim, borderWidth: 1 }]}>
+            <Icon name={isFullPlaying ? 'pause' : 'play'} size={18} color={colors.primary} />
           </View>
         </PressableScale>
       ) : null}

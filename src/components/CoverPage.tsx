@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { COVER_BLUR, COVER_FOG, PlaylistPage } from '@/components/Playlist'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
-import { FogScope, GlassScope, Screen, ScreenHeader } from '@/components/ui'
+import { FogScope, GlassScope, HeaderButtonToneContext, Screen, ScreenHeader, type HeaderButtonTone } from '@/components/ui'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 import { glassSurface } from '@/theme/glass'
@@ -32,6 +32,9 @@ export const READING_COVER = require('../../assets/reading.jpg')
  * own fade ends, then opening up. Pass as a Screen `backdrop`.
  */
 const SCREEN = Dimensions.get('screen')
+
+/** Back and the other header buttons over the cover: dark glass, a pale rim, a white glyph. */
+export const FOG_BUTTONS: HeaderButtonTone = { bg: 'rgba(10,8,6,0.38)', fg: '#FFFFFF', border: 'rgba(255,255,255,0.35)' }
 
 export function CoverBackdrop({ cover }: { cover: ImageSourcePropType }) {
   return (
@@ -63,9 +66,11 @@ export function FogScreen({
   return (
     <GlassScope.Provider value>
       <FogScope.Provider value>
-        <Screen pattern={false} safeTop={false} backdrop={backdrop ?? <CoverBackdrop cover={cover} />}>
-          {children}
-        </Screen>
+        <HeaderButtonToneContext.Provider value={FOG_BUTTONS}>
+          <Screen pattern={false} safeTop={false} backdrop={backdrop ?? <CoverBackdrop cover={cover} />}>
+            {children}
+          </Screen>
+        </HeaderButtonToneContext.Provider>
       </FogScope.Provider>
     </GlassScope.Provider>
   )
@@ -216,6 +221,7 @@ export function CoverListPage<T>({
   const insets = useSafeAreaInsets()
   return (
     <FogScope.Provider value>
+    <HeaderButtonToneContext.Provider value={FOG_BUTTONS}>
     <Screen pattern={false} safeTop={false} backdrop={<CoverBackdrop cover={cover} />}>
       <PlaylistPage
         ListHeaderComponent={<View style={s.gap} />}
@@ -232,6 +238,7 @@ export function CoverListPage<T>({
       />
       <ScreenHeader style={[s.floating, { top: insets.top }]} title="" right={right} />
     </Screen>
+    </HeaderButtonToneContext.Provider>
     </FogScope.Provider>
   )
 }

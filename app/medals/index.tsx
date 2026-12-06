@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { SegmentedControl } from '@/components/ui'
+import { SegmentedControl, FOG_GLASS, ON_FOG } from '@/components/ui'
 import { CoverScrollPage } from '@/components/CoverPage'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
@@ -148,11 +148,11 @@ export default function MedalsScreen() {
       </CoverScrollPage>
 
       {tab === 'give' && chosen.length ? (
-        <View style={[s.dock, { backgroundColor: colors.surfaceSolid, borderColor: colors.borderStrong, borderRadius: radius.xl }]}>
+        <View style={[s.dock, { backgroundColor: 'rgba(10,8,6,0.62)', borderColor: FOG_GLASS.rim, borderRadius: radius.xl }]}>
           <PressableScale onPress={give} haptic="Medium" scaleTo={0.97}>
-            <View style={[s.giveBtn, { backgroundColor: colors.primary, borderRadius: radius.lg }]}>
-              <Icon name="heart" size={17} color={colors.textOnPrimary} />
-              <Text style={[s.giveTxt, { color: colors.textOnPrimary }]}>
+            <View style={[s.giveBtn, { backgroundColor: FOG_GLASS.onFill, borderColor: FOG_GLASS.onRim, borderWidth: 1, borderRadius: radius.lg }]}>
+              <Icon name="heart" size={17} color={colors.primary} />
+              <Text style={[s.giveTxt, { color: ON_FOG.text }]}>
                 تبرّع بـ{pounds(total)} ({toArabicNum(chosen.length)} وسام)
               </Text>
             </View>

@@ -20,6 +20,12 @@ export const PLAYLIST_COVER = require('../../assets/bgSounds/2Sound.jpg')
  */
 /** The shade at the foot of a cover picture: clear, then dark enough for a white title. */
 const HERO_SHADE = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.55)'] as const
+/**
+ * On a fog page the picture's foot melts into the fog: it darkens to the
+ * same deep tone the bar under it starts from, so no edge shows between them.
+ */
+const MELT = 'rgba(10,8,6,0.82)'
+const HERO_MELT = ['rgba(10,8,6,0)', 'rgba(10,8,6,0.35)', MELT] as const
 
 /**
  * The black fog over a cover page's blurred picture, in both themes: the
@@ -264,8 +270,8 @@ export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, heroRatio
             </Animated.View>
             <LinearGradient
               // No fog over the picture: only a thin shade at its foot, so the white title reads.
-              colors={HERO_SHADE}
-              locations={[0.55, 1]}
+              colors={fog ? HERO_MELT : HERO_SHADE}
+              locations={fog ? [0.4, 0.72, 1] : [0.55, 1]}
               style={StyleSheet.absoluteFill}
             />
             <View style={s.heroText}>
@@ -298,6 +304,11 @@ export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, heroRatio
                 style={{ position: 'absolute', top: -heroH, left: 0, width: win.width, height: Dimensions.get('screen').height, transform: [{ translateY: Animated.multiply(slide, -1) }] }}
               />
               <View style={[StyleSheet.absoluteFill, { backgroundColor: COVER_FOG }]} />
+              {/* Carries on the picture's dark foot, then clears onto the fog. */}
+              <LinearGradient
+                colors={[MELT, 'rgba(10,8,6,0.3)']}
+                style={StyleSheet.absoluteFill}
+              />
             </>
           ) : null}
           {pinned}
@@ -314,7 +325,7 @@ export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, heroRatio
           ]}
         >
           <LinearGradient
-            colors={fog ? ['rgba(10,8,6,0.45)', 'rgba(10,8,6,0.2)', 'rgba(10,8,6,0)'] : [colors.bgFrom, alpha(colors.bgFrom, 0.6), alpha(colors.bgFrom, 0)]}
+            colors={fog ? [pinned ? 'rgba(10,8,6,0.3)' : MELT, 'rgba(10,8,6,0.15)', 'rgba(10,8,6,0)'] : [colors.bgFrom, alpha(colors.bgFrom, 0.6), alpha(colors.bgFrom, 0)]}
             locations={[0, 0.4, 1]}
             style={StyleSheet.absoluteFill}
           />

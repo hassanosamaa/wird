@@ -9,10 +9,10 @@ import type { IconName } from '@/components/Icons'
 import { useQuranStore } from '@/store/quran'
 import { Icon } from '@/components/Icons'
 import {
-  Screen, SearchField, SurfaceCard, SkeletonList, ErrorState, EmptyState, Stagger, IconBadge,
+  FOG_GLASS, ON_FOG, Screen, SearchField, SurfaceCard, SkeletonList, ErrorState, EmptyState, Stagger, IconBadge,
 } from '@/components/ui'
 import { PressableScale } from '@/components/PressableScale'
-import { FogScreen } from '@/components/CoverPage'
+import { FOG_BUTTONS, FogScreen } from '@/components/CoverPage'
 import { PlaylistControls, PlaylistPage, TrackRow } from '@/components/Playlist'
 import { useTokens } from '@/theme/ThemeProvider'
 
@@ -117,9 +117,9 @@ export default function SurahsScreen() {
               haptic="Light"
               scaleTo={0.92}
             >
-              <View style={[s.ayahSearch, { backgroundColor: colors.primary, borderRadius: radius.lg }]}>
-                <Icon name="search" size={18} color={colors.textOnPrimary} />
-                <Text style={[s.ayahSearchTxt, { color: colors.textOnPrimary }]}>في الآيات</Text>
+              <View style={[s.ayahSearch, { backgroundColor: FOG_GLASS.onFill, borderColor: FOG_GLASS.onRim, borderRadius: radius.lg }]}>
+                <Icon name="search" size={18} color={colors.primary} />
+                <Text style={[s.ayahSearchTxt, { color: ON_FOG.text }]}>في الآيات</Text>
               </View>
             </PressableScale>
           </View>
@@ -190,9 +190,9 @@ function TopPill({ icon, label, a11y, onPress }: { icon: IconName; label: string
   const { colors, radius } = useTokens()
   return (
     <PressableScale onPress={onPress} haptic="Light" scaleTo={0.93} accessibilityLabel={a11y ?? label}>
-      <View style={[s.pill, { backgroundColor: colors.surfaceSolid, borderColor: colors.borderControl, borderRadius: radius.full }]}>
+      <View style={[s.pill, { backgroundColor: FOG_BUTTONS.bg, borderColor: FOG_BUTTONS.border, borderRadius: radius.full }]}>
         <Icon name={icon} size={16} color={colors.primary} />
-        <Text style={[s.pillTxt, { color: colors.textPrimary }]}>{label}</Text>
+        <Text style={[s.pillTxt, { color: ON_FOG.text }]}>{label}</Text>
       </View>
     </PressableScale>
   )
@@ -207,7 +207,7 @@ const s = StyleSheet.create({
   list: { paddingHorizontal: 16, paddingBottom: 200, gap: 2 },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   ayahSearch: {
-    height: 50, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 6,
+    height: 50, paddingHorizontal: 14, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 6,
   },
   ayahSearchTxt: { fontSize: 13, fontWeight: '700' },
   topActions: { position: 'absolute', start: 16, end: 16, flexDirection: 'row', justifyContent: 'flex-end', gap: 8, zIndex: 10 },

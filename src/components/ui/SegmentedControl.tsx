@@ -10,6 +10,7 @@ import {
 import { Icon, type IconName } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
 import { useTokens } from '@/theme/ThemeProvider'
+import { FOG_GLASS, ON_FOG, useFogScope } from './FogScope'
 
 export interface Segment<T extends string | number> {
   value: T
@@ -36,6 +37,8 @@ export function SegmentedControl<T extends string | number>({
 }: SegmentedControlProps<T>) {
   const { colors, radius, shadows } = useTokens()
   const borderWidth = Platform.OS === 'android' ? StyleSheet.hairlineWidth : 1
+  // On a cover page's fog every tab is glass; the chosen one gold-tinted.
+  const fog = useFogScope()
 
   return (
     <View style={[s.wrap, style]}>
@@ -55,24 +58,28 @@ export function SegmentedControl<T extends string | number>({
                 compact ? s.segmentCompact : null,
                 {
                   borderRadius: radius.md,
-                  borderWidth,
-                  backgroundColor: isActive ? colors.primary : colors.surface,
-                  borderColor: isActive ? colors.primary : colors.border,
+                  borderWidth: fog ? 1 : borderWidth,
+                  backgroundColor: fog
+                    ? (isActive ? FOG_GLASS.onFill : FOG_GLASS.fill)
+                    : isActive ? colors.primary : colors.surface,
+                  borderColor: fog
+                    ? (isActive ? FOG_GLASS.onRim : FOG_GLASS.rim)
+                    : isActive ? colors.primary : colors.border,
                 },
-                isActive ? shadows.primary : null,
+                isActive && !fog ? shadows.primary : null,
               ]}
             >
               {seg.icon ? (
                 <Icon
                   name={seg.icon}
                   size={15}
-                  color={isActive ? colors.textOnPrimary : colors.textSecondary}
+                  color={fog ? (isActive ? colors.primary : ON_FOG.muted) : isActive ? colors.textOnPrimary : colors.textSecondary}
                 />
               ) : null}
               <Text
                 style={[
                   s.label,
-                  { color: isActive ? colors.textOnPrimary : colors.textSecondary },
+                  { color: fog ? (isActive ? ON_FOG.text : ON_FOG.muted) : isActive ? colors.textOnPrimary : colors.textSecondary },
                 ]}
               >
                 {seg.label}

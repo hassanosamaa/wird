@@ -2,7 +2,7 @@ import React from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { SurfaceCard } from '@/components/ui'
-import { CoverScrollPage } from '@/components/CoverPage'
+import { CoverScrollPage, GlassLayers, useGlass } from '@/components/CoverPage'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { showAlert } from '@/components/AppAlert'
@@ -109,16 +109,18 @@ function Branch({
   const ink = tajweedColor(branch.code, isDark) ?? colors.primary
   const numberOf = (id: string) => TAJWEED_LESSONS.findIndex((l) => l.id === id) + 1
   const doneHere = branch.lessons.filter((l) => marks[numberOf(l.id)] != null).length
+  const glass = useGlass()
 
   return (
     <View style={s.branch}>
       {/* The spine on the start side, a dot in the branch's colour where it hangs. */}
       <View style={s.spineCol}>
-        <View style={[s.spine, { backgroundColor: colors.borderStrong, bottom: last ? '70%' : 0 }]} />
+        <View style={[s.spine, { backgroundColor: 'rgba(255,255,255,0.35)', bottom: last ? '70%' : 0 }]} />
         <View style={[s.knot, { backgroundColor: ink, borderColor: colors.bgFrom }]} />
       </View>
 
-      <View style={[s.branchCard, { backgroundColor: colors.surface, borderColor: colors.borderStrong, borderRadius: radius.card }]}>
+      <View style={[s.branchCard, { borderColor: glass.border, borderRadius: radius.card, overflow: 'hidden' }]}>
+        <GlassLayers fill={glass.fill} shine={glass.shine} r={radius.card} />
         <View style={s.branchHead}>
           <Text style={[s.branchTitle, { color: colors.textPrimary, fontSize: typography.body }]}>{branch.title}</Text>
           <Text style={[s.branchCount, { color: doneHere === branch.lessons.length ? colors.success : colors.textSecondary }]}>

@@ -10,6 +10,7 @@ import {
 import { Icon } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
 import { useTokens } from '@/theme/ThemeProvider'
+import { FOG_GLASS, ON_FOG, useFogScope } from './FogScope'
 
 interface SearchFieldProps {
   value: string
@@ -31,6 +32,10 @@ export function SearchField({
 }: SearchFieldProps) {
   const { colors, radius, shadows, typography } = useTokens()
   const borderWidth = Platform.OS === 'android' ? StyleSheet.hairlineWidth : 1
+  // On a cover page's fog: glass, with white words.
+  const fog = useFogScope()
+  const ink = fog ? ON_FOG.text : colors.textPrimary
+  const quiet = fog ? ON_FOG.muted : colors.iconInactive
 
   return (
     <View
@@ -38,26 +43,26 @@ export function SearchField({
         s.wrap,
         {
           borderRadius: radius.lg,
-          borderWidth,
-          borderColor: colors.border,
-          backgroundColor: colors.surface,
-          ...shadows.sm,
+          borderWidth: fog ? 1 : borderWidth,
+          borderColor: fog ? FOG_GLASS.rim : colors.border,
+          backgroundColor: fog ? FOG_GLASS.fill : colors.surface,
+          ...(fog ? null : shadows.sm),
         },
         style,
       ]}
     >
-      <Icon name="search" size={18} color={colors.iconInactive} />
+      <Icon name="search" size={18} color={quiet} />
       <TextInput
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor={colors.textSecondary}
+        placeholderTextColor={fog ? ON_FOG.muted : colors.textSecondary}
         onSubmitEditing={onSubmit}
         returnKeyType={onSubmit ? 'search' : 'done'}
         autoFocus={autoFocus}
         style={[
           s.input,
-          { color: colors.textPrimary, fontSize: typography.body },
+          { color: ink, fontSize: typography.body },
           // A web input draws the browser's focus ring, a hard dark outline
           // that has nothing to do with the rest of the field. The field
           // already shows focus through the caret and the keyboard.
@@ -72,7 +77,7 @@ export function SearchField({
       />
       {value.length > 0 ? (
         <PressableScale onPress={() => onChangeText('')} haptic="Light" scaleTo={0.85}>
-          <Icon name="x" size={16} color={colors.iconInactive} />
+          <Icon name="x" size={16} color={quiet} />
         </PressableScale>
       ) : null}
     </View>
