@@ -20,12 +20,51 @@ export const PLAYLIST_COVER = require('../../assets/bgSounds/2Sound.jpg')
  */
 /** The shade at the foot of a cover picture: clear, then dark enough for a white title. */
 const HERO_SHADE = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.55)'] as const
+
 /**
- * On a fog page the picture's foot melts into the fog: it darkens to the
- * same deep tone the bar under it starts from, so no edge shows between them.
+ * The page's own backdrop — the cover blurred under the fog — laid over a
+ * band in thin strips, each a little more (or less) see-through than the
+ * last: a fade from one picture to the other with no mask to hand. Over the
+ * cover's foot it dissolves the sharp picture into the blur behind the page,
+ * so the cover ends on exactly what is under it and no edge shows; under the
+ * cover it lets the rows fade into the page as they slide up.
+ *
+ * `y` is where the band sits on the screen before any sliding; `counter`
+ * undoes the slide, so the blur inside stays put against the backdrop.
  */
-const MELT = 'rgba(10,8,6,0.82)'
-const HERO_MELT = ['rgba(10,8,6,0)', 'rgba(10,8,6,0.35)', MELT] as const
+const FADE_STRIPS = 12
+function BackdropFade({
+  cover, y, height, rising, counter,
+}: {
+  cover: ImageSourcePropType
+  y: number
+  height: number
+  rising: boolean
+  counter: ReturnType<typeof Animated.multiply>
+}) {
+  const win = useWindowDimensions()
+  const screenH = Dimensions.get('screen').height
+  const h = height / FADE_STRIPS
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height }}>
+      {Array.from({ length: FADE_STRIPS }, (_, i) => {
+        const at = i * h
+        const opacity = rising ? (i + 1) / FADE_STRIPS : 1 - i / FADE_STRIPS
+        return (
+          <View key={i} style={{ position: 'absolute', left: 0, right: 0, top: at, height: h + 1, overflow: 'hidden', opacity }}>
+            <Animated.Image
+              source={cover}
+              blurRadius={COVER_BLUR}
+              resizeMode="cover"
+              style={{ position: 'absolute', left: 0, top: -(y + at), width: win.width, height: screenH, transform: [{ translateY: counter }] }}
+            />
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: COVER_FOG }]} />
+          </View>
+        )
+      })}
+    </View>
+  )
+}
 
 /**
  * The black fog over a cover page's blurred picture, in both themes: the
@@ -234,6 +273,11 @@ export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, heroRatio
     extrapolateRight: 'clamp',
   })
 
+  // The slide undone, for the blur that must stay still against the backdrop.
+  const unslide = Animated.multiply(slide, -1)
+  // How much of the cover's foot dissolves into the page.
+  const meltH = Math.round(heroH * 0.42)
+
   const AnimatedList = Animated.FlatList as unknown as typeof FlatList
   // The pinned bar's height, once laid out: the list starts below it.
   const [pinnedH, setPinnedH] = useState(0)
@@ -270,10 +314,16 @@ export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, heroRatio
             </Animated.View>
             <LinearGradient
               // No fog over the picture: only a thin shade at its foot, so the white title reads.
-              colors={fog ? HERO_MELT : HERO_SHADE}
-              locations={fog ? [0.4, 0.72, 1] : [0.55, 1]}
+              colors={HERO_SHADE}
+              locations={[0.55, 1]}
               style={StyleSheet.absoluteFill}
             />
+            {fog ? (
+              // The picture's lower part dissolves into the page behind it.
+              <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: heroH - meltH, height: meltH }}>
+                <BackdropFade cover={cover} y={heroH - meltH} height={meltH} rising counter={unslide} />
+              </View>
+            ) : null}
             <View style={s.heroText}>
               <Text style={[s.title, s.onPicture, { fontSize: typography.title * 1.15 }]}>
                 {title}
@@ -301,14 +351,9 @@ export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, heroRatio
                 source={cover}
                 blurRadius={COVER_BLUR}
                 resizeMode="cover"
-                style={{ position: 'absolute', top: -heroH, left: 0, width: win.width, height: Dimensions.get('screen').height, transform: [{ translateY: Animated.multiply(slide, -1) }] }}
+                style={{ position: 'absolute', top: -heroH, left: 0, width: win.width, height: Dimensions.get('screen').height, transform: [{ translateY: unslide }] }}
               />
               <View style={[StyleSheet.absoluteFill, { backgroundColor: COVER_FOG }]} />
-              {/* Carries on the picture's dark foot, then clears onto the fog. */}
-              <LinearGradient
-                colors={[MELT, 'rgba(10,8,6,0.3)']}
-                style={StyleSheet.absoluteFill}
-              />
             </>
           ) : null}
           {pinned}
@@ -324,11 +369,16 @@ export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, heroRatio
             { top, height: fadeTail, transform: [{ translateY: slide }] },
           ]}
         >
-          <LinearGradient
-            colors={fog ? [pinned ? 'rgba(10,8,6,0.3)' : MELT, 'rgba(10,8,6,0.15)', 'rgba(10,8,6,0)'] : [colors.bgFrom, alpha(colors.bgFrom, 0.6), alpha(colors.bgFrom, 0)]}
-            locations={[0, 0.4, 1]}
-            style={StyleSheet.absoluteFill}
-          />
+          {fog ? (
+            // The rows fade into the page itself, not under a dark band.
+            <BackdropFade cover={cover} y={top} height={fadeTail} rising={false} counter={unslide} />
+          ) : (
+            <LinearGradient
+              colors={[colors.bgFrom, alpha(colors.bgFrom, 0.6), alpha(colors.bgFrom, 0)]}
+              locations={[0, 0.4, 1]}
+              style={StyleSheet.absoluteFill}
+            />
+          )}
         </Animated.View>
       ) : null}
     </View>

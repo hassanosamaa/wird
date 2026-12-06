@@ -4,6 +4,14 @@ import { create } from 'zustand'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 import { PressableScale } from '@/components/PressableScale'
+import { LinearGradient } from 'expo-linear-gradient'
+import { FOG_GLASS, ON_FOG } from '@/components/ui/FogScope'
+
+/** A dialog's glass, the same in both themes: a dark pane, a pale rim, a sheen along its top. */
+const PANE = 'rgba(22,18,14,0.82)'
+const RIM = 'rgba(255,255,255,0.22)'
+/** «احذف» and the like: red-tinted glass. */
+const DANGER = { fill: 'rgba(179,38,30,0.28)', rim: 'rgba(255,138,128,0.85)' }
 
 export interface AlertButton {
   text: string
@@ -63,25 +71,32 @@ export function AppAlertHost() {
             style={[
               s.card,
               {
-                backgroundColor: colors.surfaceSolid,
-                borderColor: colors.border,
-                borderWidth,
+                backgroundColor: PANE,
+                borderColor: RIM,
+                borderWidth: 1,
                 borderRadius: radius.xl,
-                ...shadows.lg,
+                overflow: 'hidden',
               },
             ]}
           >
-            <Text style={[s.title, { color: colors.textPrimary }]}>{open.title}</Text>
+            <LinearGradient
+              colors={['rgba(255,255,255,0.1)', 'rgba(255,255,255,0)']}
+              style={[StyleSheet.absoluteFill, { height: 70 }]}
+              pointerEvents="none"
+            />
+            <Text style={[s.title, { color: ON_FOG.text }]}>{open.title}</Text>
             {open.message ? (
-              <Text style={[s.message, { color: colors.textSecondary }]}>{open.message}</Text>
+              <Text style={[s.message, { color: ON_FOG.muted }]}>{open.message}</Text>
             ) : null}
 
             <View style={s.buttons}>
               {open.buttons.map((b) => {
                 const destructive = b.style === 'destructive'
                 const quiet = b.style === 'cancel'
-                const bg = quiet ? 'transparent' : destructive ? colors.error : colors.primary
-                const fg = quiet ? colors.textPrimary : destructive ? '#FFFFFF' : colors.textOnPrimary
+                // Glass buttons, as on «أوسمتي»: the main one gold-tinted, «إلغاء» clear, a deletion red.
+                const bg = quiet ? FOG_GLASS.fill : destructive ? DANGER.fill : FOG_GLASS.onFill
+                const rim = quiet ? FOG_GLASS.rim : destructive ? DANGER.rim : FOG_GLASS.onRim
+                const fg = ON_FOG.text
                 return (
                   <PressableScale
                     key={b.text}
@@ -96,8 +111,8 @@ export function AppAlertHost() {
                         {
                           borderRadius: radius.lg,
                           backgroundColor: bg,
-                          borderWidth: quiet ? borderWidth : 0,
-                          borderColor: quiet ? colors.border : 'transparent',
+                          borderWidth: 1,
+                          borderColor: rim,
                         },
                       ]}
                     >

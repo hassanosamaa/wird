@@ -1,7 +1,9 @@
 import React from 'react'
-import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native'
+import { StyleSheet, Switch, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
-import { Screen, ScreenHeader } from '@/components/ui'
+import { ON_FOG } from '@/components/ui'
+import { SettingsPage } from '@/components/SettingsGroup'
+import { GlassLayers, useGlass } from '@/components/CoverPage'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { getPrayerDay } from '@/api'
@@ -36,6 +38,9 @@ export default function TimedScreen() {
   const timings = day?.timings ?? null
   const now = new Date()
   const nowMin = now.getHours() * 60 + now.getMinutes()
+  // Every card glass over the blurred picture, like «إحصاءاتك».
+  const glass = useGlass()
+  const glassLive = useGlass(colors.primary)
 
   const row = (t: TimedItem) => {
     // A group (the adhkar after each prayer) is one row: what is set on it is set on all of it.
@@ -57,7 +62,8 @@ export default function TimedScreen() {
     const rel = fixed ? '' : offset === 0 ? 'مع الأذان' : offset > 0 ? `بعد الأذان بـ${toArabicNum(offset)} دقيقة` : `قبل الأذان بـ${toArabicNum(-offset)} دقيقة`
 
     return (
-      <View key={t.id} style={[s.card, { backgroundColor: live ? alpha(colors.primary, 0.12) : colors.surface, borderColor: live ? colors.primary : colors.border, borderRadius: radius.lg }]}>
+      <View key={t.id} style={[s.card, { borderColor: live ? colors.primary : glass.border, borderRadius: radius.lg }]}>
+        <GlassLayers fill={live ? glassLive.fill : glass.fill} shine={glass.shine} r={radius.lg} />
         <PressableScale onPress={() => router.push(t.route as never)} haptic="Light" scaleTo={0.98}>
           <View style={s.head}>
             <View style={[s.icon, { backgroundColor: alpha(colors.primary, 0.14), borderRadius: radius.full }]}>
@@ -94,22 +100,21 @@ export default function TimedScreen() {
   }
 
   return (
-    <Screen>
-      <ScreenHeader title="أوقات الذكر" subtitle="إشعار ثابت لما ييجي وقته" />
-      <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
+    <SettingsPage title="أوقات الذكر" subtitle="إشعار ثابت لما ييجي وقته">
+      <View style={s.body}>
         {TIMED.filter((t) => !t.group || TIMED.find((x) => x.group?.id === t.group!.id) === t).map(row)}
-        <Text style={[s.note, { color: colors.textSecondary }]}>
+        <Text style={[s.note, { color: ON_FOG.muted }]}>
           الإشعار بيفضل ظاهر لحد ما تضغط عليه وتفتحه، أو لحد ما وقته يعدّي. الكهف يوم الجمعة بس، ودعاء الإفطار في رمضان بس.
         </Text>
-      </ScrollView>
-    </Screen>
+      </View>
+    </SettingsPage>
   )
 }
 
 const s = StyleSheet.create({
   flex: { flex: 1 },
-  body: { paddingHorizontal: 16, paddingBottom: 140, gap: 10 },
-  card: { padding: 12, borderWidth: 1, gap: 8 },
+  body: { gap: 10 },
+  card: { padding: 12, borderWidth: 1, gap: 8, overflow: 'hidden' },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   icon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 15.5, fontWeight: '800', textAlign: 'left' },
