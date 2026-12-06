@@ -3,10 +3,11 @@ import { I18nManager, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import Svg, { Circle, Line } from 'react-native-svg'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { FogScreen } from '@/components/CoverPage'
 import { PlaylistPage } from '@/components/Playlist'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
-import { Screen, ScreenHeader, ListRow, NumberTile, SearchField, EmptyState } from '@/components/ui'
+import { Screen, ScreenHeader, ListRow, NumberTile, SearchField, EmptyState, ON_FOG } from '@/components/ui'
 import { useTokens } from '@/theme/ThemeProvider'
 import { useMemorize } from '@/store/memorize'
 import { alpha } from '@/theme/tokens'
@@ -45,10 +46,11 @@ export default function RelatedMapScreen() {
     : `${toArabicNum(themeSections(theme!).length)} مواضع في المصحف`
 
   return (
-    <Screen pattern={false} safeTop={false}>
+    <FogScreen cover={MEMORIZE_COVER}>
       <PlaylistPage
         cover={MEMORIZE_COVER}
-        fadeTail={56}
+        fog
+        fadeTail={72}
         title={title}
         meta={meta}
         data={themes.length ? [0] : []}
@@ -61,7 +63,7 @@ export default function RelatedMapScreen() {
         showsVerticalScrollIndicator={false}
       />
       <ScreenHeader style={[s.floating, { top: insets.top }]} title="" />
-    </Screen>
+    </FogScreen>
   )
 }
 
@@ -102,7 +104,7 @@ function ThemeMaps({ themes, current }: { themes: string[]; current?: MemSection
         </ScrollView>
       ) : null}
 
-      <Text style={[s.hint, { color: colors.textSecondary }]}>
+      <Text style={[s.hint, { color: ON_FOG.muted }]}>
         اضغط على أي موضع لتفتحه في المصحف
       </Text>
 
@@ -146,7 +148,7 @@ function ThemeMap({ theme, currentId }: { theme: string; currentId?: string }) {
   const open = (sec: MemSection) =>
     router.push(`/quran/${sec.surah}?ayah=${sec.from}&focusFrom=${sec.from}&focusTo=${sec.to}` as never)
 
-  const line = alpha(colors.textSecondary, 0.55)
+  const line = alpha(ON_FOG.text, 0.45)
   const ready = width > 0 && center && Object.keys(rows).length === top.length + bottom.length
 
   const renderRow = (row: MemSection[], key: string) => (
@@ -320,10 +322,11 @@ function ThemeIndex() {
   const shown = q.trim() ? themes.filter((t) => t.name.includes(q.trim())) : themes
 
   return (
-    <Screen pattern={false} safeTop={false}>
+    <FogScreen cover={MEMORIZE_COVER}>
       <PlaylistPage
         cover={MEMORIZE_COVER}
-        fadeTail={56}
+        fog
+        fadeTail={72}
         title="خرائط الارتباط"
         meta={`${toArabicNum(themes.length)} موضوعًا · الموضوع الواحد في سور القرآن`}
         data={shown}
@@ -346,7 +349,7 @@ function ThemeIndex() {
         )}
       />
       <ScreenHeader style={[s.floating, { top: insets.top }]} title="" />
-    </Screen>
+    </FogScreen>
   )
 }
 

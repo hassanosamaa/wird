@@ -7,9 +7,10 @@ import AYAH_COUNTS from '@/data/ayahCounts.json'
 import { useMemorize } from '@/store/memorize'
 import { PressableScale } from '@/components/PressableScale'
 import { showAlert } from '@/components/AppAlert'
-import { MemorizeBackdrop, SectionMindMap } from '@/components/SectionMindMap'
+import { SectionMindMap } from '@/components/SectionMindMap'
+import { FogScreen } from '@/components/CoverPage'
 import { PlaylistPage } from '@/components/Playlist'
-import { Screen, ScreenHeader, HeaderAction, EmptyState } from '@/components/ui'
+import { Screen, ScreenHeader, HeaderAction, EmptyState, ON_FOG } from '@/components/ui'
 import { useTokens } from '@/theme/ThemeProvider'
 import { MEMORIZE_COVER, planTree, toArabicNum, type MemSection } from '@/memorizeMap'
 
@@ -67,7 +68,7 @@ export default function MemorizeScreen() {
     : 'اختر السورة اللي هتحفظها'
 
   const header = plan ? (
-    <Text style={[s.hint, { color: colors.textSecondary }]}>
+    <Text style={[s.hint, { color: ON_FOG.muted }]}>
       اضغط على المقطع ليفتح في المصحف، وعلى ✓ لتعلّمه محفوظًا
     </Text>
   ) : (
@@ -82,10 +83,11 @@ export default function MemorizeScreen() {
   )
 
   return (
-    <Screen pattern={false} safeTop={false} backdrop={plan ? <MemorizeBackdrop /> : undefined}>
+    <FogScreen cover={MEMORIZE_COVER}>
       <PlaylistPage
         cover={MEMORIZE_COVER}
-        fadeTail={56}
+        fog
+        fadeTail={72}
         title={title}
         meta={meta}
         data={plan ? [0] : []}
@@ -118,7 +120,7 @@ export default function MemorizeScreen() {
           </View>
         }
       />
-    </Screen>
+    </FogScreen>
   )
 }
 

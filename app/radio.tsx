@@ -8,6 +8,7 @@ import { usePlayer } from '@/contexts/PlayerContext'
 import {
   Screen, ScreenHeader, SearchField, SkeletonList, ErrorState, EmptyState, Stagger,
 } from '@/components/ui'
+import { FogScreen } from '@/components/CoverPage'
 import { PlaylistPage, TrackRow } from '@/components/Playlist'
 
 const RADIO_COVER = require('../assets/bgSounds/RadioBg.jpg')
@@ -59,9 +60,11 @@ export default function RadioScreen() {
   }
 
   return (
-    <Screen pattern={false} safeTop={false}>
+    <FogScreen cover={RADIO_COVER}>
       <PlaylistPage
         cover={RADIO_COVER}
+        fog
+        fadeTail={72}
         title="الإذاعات"
         meta={[
           stations ? `${toArabicNum(filtered.length)} محطة` : null,
@@ -94,7 +97,7 @@ export default function RadioScreen() {
       />
       {/* Back floats over the cover now that the stations are a page off the side panel. */}
       <ScreenHeader style={[s.floating, { top: insets.top }]} title="" />
-    </Screen>
+    </FogScreen>
   )
 }
 

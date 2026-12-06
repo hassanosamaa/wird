@@ -12,6 +12,7 @@ import {
   Screen, SearchField, SurfaceCard, SkeletonList, ErrorState, EmptyState, Stagger, IconBadge,
 } from '@/components/ui'
 import { PressableScale } from '@/components/PressableScale'
+import { FogScreen } from '@/components/CoverPage'
 import { PlaylistControls, PlaylistPage, TrackRow } from '@/components/Playlist'
 import { useTokens } from '@/theme/ThemeProvider'
 
@@ -86,9 +87,11 @@ export default function SurahsScreen() {
   }
 
   return (
-    <Screen pattern={false} safeTop={false}>
+    <FogScreen cover={QURAN_COVER}>
       <PlaylistPage
         cover={QURAN_COVER}
+        fog
+        fadeTail={72}
         title="القرآن الكريم"
         meta="١١٤ سورة · قراءة"
         data={loading || error ? [] : filtered}
@@ -179,7 +182,7 @@ export default function SurahsScreen() {
           onPress={() => router.push((memPlan ? '/quran/memorize' : '/quran/memorize-setup') as never)}
         />
       </View>
-    </Screen>
+    </FogScreen>
   )
 }
 

@@ -51,6 +51,26 @@ export function CoverBackdrop({ cover }: { cover: ImageSourcePropType }) {
   )
 }
 
+/**
+ * A page's Screen in the cover look, for a PlaylistPage laid on it by hand:
+ * the cover blurred under the fog behind everything, cards turned to glass,
+ * and words laid straight on the fog turned white. Give the PlaylistPage
+ * inside `fog` and a `fadeTail`.
+ */
+export function FogScreen({
+  cover, backdrop, children,
+}: { cover: ImageSourcePropType; backdrop?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <GlassScope.Provider value>
+      <FogScope.Provider value>
+        <Screen pattern={false} safeTop={false} backdrop={backdrop ?? <CoverBackdrop cover={cover} />}>
+          {children}
+        </Screen>
+      </FogScope.Provider>
+    </GlassScope.Provider>
+  )
+}
+
 /* ─────────────────────────────── glass ─────────────────────────────── */
 
 /** A card's glass: a see-through fill, a pale edge, and a shine along the top. */

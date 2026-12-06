@@ -10,6 +10,7 @@ import { usePlayer } from '@/contexts/PlayerContext'
 import { surahAudioItem } from '@/recitation'
 import { rememberAudio } from '@/audioRegistry'
 import { useFavorites } from '@/store/favorites'
+import { FogScreen } from '@/components/CoverPage'
 import { PlaylistControls, PlaylistPage, TrackRow } from '@/components/Playlist'
 const SUWAR_COVER = require('../../assets/bgSounds/SuwarBg.jpg')
 import {
@@ -158,9 +159,11 @@ export default function ReciterDetailScreen() {
   // One recitation, laid out as a playlist: the cover, the name, the big
   // play button, then every surah as a track under it.
   return (
-    <Screen pattern={false} safeTop={false}>
+    <FogScreen cover={SUWAR_COVER}>
       <PlaylistPage
         cover={SUWAR_COVER}
+        fog
+        fadeTail={72}
         title={reciter.name ?? 'قارئ'}
         meta={`${chosen.moshaf.name ?? 'رواية'} · ${toArabicNum(chosen.data.length)} سورة`}
         data={shown}
@@ -228,7 +231,7 @@ export default function ReciterDetailScreen() {
         // the page — unless there was only ever one to choose from.
         onBack={!only ? () => { setQuery(''); setOpenMoshaf(null) } : undefined}
       />
-    </Screen>
+    </FogScreen>
   )
 }
 

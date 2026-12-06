@@ -6,6 +6,7 @@ import { SURAH_NAMES } from '@/api'
 import AYAH_COUNTS from '@/data/ayahCounts.json'
 import { useMemorize } from '@/store/memorize'
 import { Icon } from '@/components/Icons'
+import { FogScreen } from '@/components/CoverPage'
 import { PlaylistPage } from '@/components/Playlist'
 import {
   Screen, ScreenHeader, ListRow, NumberTile, SearchField,
@@ -48,10 +49,11 @@ export default function MemorizeSetupScreen() {
   )
 
   return (
-    <Screen pattern={false} safeTop={false}>
+    <FogScreen cover={MEMORIZE_COVER}>
       <PlaylistPage
         cover={MEMORIZE_COVER}
-        fadeTail={56}
+        fog
+        fadeTail={72}
         title="اختر السورة"
         meta="اختار السورة وهنرسم لك خريطتها الذهنية"
         data={items}
@@ -88,7 +90,7 @@ export default function MemorizeSetupScreen() {
         }}
       />
       <ScreenHeader style={[s.floating, { top: insets.top }]} title="" />
-    </Screen>
+    </FogScreen>
   )
 }
 

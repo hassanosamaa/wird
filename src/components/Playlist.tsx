@@ -9,6 +9,7 @@ import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon, type IconName } from '@/components/Icons'
+import { ON_FOG, useFogScope } from '@/components/ui/FogScope'
 
 /** The picture every list of recitations wears, on its cover and on each row. */
 export const PLAYLIST_COVER = require('../../assets/bgSounds/2Sound.jpg')
@@ -115,6 +116,7 @@ type ControlsProps = Pick<HeaderProps, 'playing' | 'onPlay' | 'actions' | 'child
  */
 export function PlaylistControls({ playing = false, onPlay, actions = [], children }: ControlsProps) {
   const { colors, shadows } = useTokens()
+  const fog = useFogScope()
   return (
     <View style={s.controls}>
       {actions.length > 0 || onPlay ? (
@@ -126,7 +128,7 @@ export function PlaylistControls({ playing = false, onPlay, actions = [], childr
                 <Icon
                   name={a.icon}
                   size={22}
-                  color={a.tint ?? (a.on ? colors.primary : colors.textSecondary)}
+                  color={a.tint ?? (a.on ? colors.primary : fog ? ON_FOG.muted : colors.textSecondary)}
                 />
               </View>
             </PressableScale>
@@ -341,6 +343,10 @@ interface RowProps {
 /** One track: its picture, its name, who and how long, and one control at the end. */
 export function TrackRow({ title, subtitle, active, playing, onPress, end, cover = PLAYLIST_COVER, titleLines }: RowProps) {
   const { colors, radius } = useTokens()
+  // On a cover page's fog the words go white, in either theme.
+  const fog = useFogScope()
+  const ink = fog ? ON_FOG.text : colors.textPrimary
+  const quiet = fog ? ON_FOG.muted : colors.textSecondary
   return (
     <PressableScale onPress={onPress} haptic="Light" scaleTo={0.98}>
       <View style={[s.row, active && { backgroundColor: alpha(colors.primary, 0.08), borderRadius: radius.md }]}>
@@ -354,13 +360,13 @@ export function TrackRow({ title, subtitle, active, playing, onPress, end, cover
         </View>
         <View style={s.rowText}>
           <Text
-            style={[s.rowTitle, { color: active ? colors.primary : colors.textPrimary }]}
+            style={[s.rowTitle, { color: active ? colors.primary : ink }]}
             numberOfLines={titleLines}
           >
             {title}
           </Text>
           {subtitle ? (
-            <Text style={[s.rowSub, { color: colors.textSecondary }]}>{subtitle}</Text>
+            <Text style={[s.rowSub, { color: quiet }]}>{subtitle}</Text>
           ) : null}
         </View>
         {end ? (
@@ -369,13 +375,13 @@ export function TrackRow({ title, subtitle, active, playing, onPress, end, cover
               // A quiet round chip rather than a bare glyph: for actions like
               // delete that should be there without shouting.
               <View style={s.endBtn}>
-                <View style={[s.softChip, { backgroundColor: alpha(colors.textSecondary, 0.12) }]}>
-                  <Icon name={end.icon} size={15} color={end.tint ?? colors.textSecondary} />
+                <View style={[s.softChip, { backgroundColor: alpha(quiet, 0.16) }]}>
+                  <Icon name={end.icon} size={15} color={end.tint ?? quiet} />
                 </View>
               </View>
             ) : (
               <View style={s.endBtn}>
-                <Icon name={end.icon} size={20} color={end.tint ?? colors.textSecondary} />
+                <Icon name={end.icon} size={20} color={end.tint ?? quiet} />
               </View>
             )}
           </PressableScale>

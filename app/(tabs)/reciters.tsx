@@ -13,6 +13,7 @@ import { PressableScale } from '@/components/PressableScale'
 import {
   Screen, SearchField, SkeletonList, ErrorState, EmptyState, Stagger,
 } from '@/components/ui'
+import { FogScreen } from '@/components/CoverPage'
 import { PlaylistPage, TrackRow } from '@/components/Playlist'
 import { useTokens } from '@/theme/ThemeProvider'
 
@@ -131,9 +132,11 @@ export default function RecitersScreen() {
   )
 
   return (
-    <Screen pattern={false} safeTop={false}>
+    <FogScreen cover={LISTEN_COVER}>
       <PlaylistPage
         cover={LISTEN_COVER}
+        fog
+        fadeTail={72}
         title="الاستماع"
         meta={[
           reciters ? `${toArabicNum(filtered.length)} قارئ` : null,
@@ -168,7 +171,7 @@ export default function RecitersScreen() {
         onPick={setRewayaId}
         onClose={() => setRiwayaOpen(false)}
       />
-    </Screen>
+    </FogScreen>
   )
 }
 

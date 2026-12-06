@@ -7,9 +7,9 @@ import { HADITHS } from '@/hadithNawawi'
 import { NAMES } from '@/namesOfAllah'
 import { TAZKIYAH_BOOKS } from '@/tazkiyahBooks'
 import { BOOKS_ART, HADITH_ART, LIBRARY_COVER, NAMES_ART, SEERAH_ART } from '@/libraryArt'
-import { GlassScope, Screen, Stagger } from '@/components/ui'
+import { Stagger } from '@/components/ui'
 import { PlaylistPage } from '@/components/Playlist'
-import { CoverBackdrop } from '@/components/CoverPage'
+import { FogScreen } from '@/components/CoverPage'
 import { PressableScale } from '@/components/PressableScale'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
@@ -45,17 +45,17 @@ export default function LibraryScreen() {
   ]
 
   return (
-    <GlassScope.Provider value>
-      <Screen pattern={false} safeTop={false} backdrop={<CoverBackdrop cover={LIBRARY_COVER} />}>
+    <FogScreen cover={LIBRARY_COVER}>
         <PlaylistPage
           cover={LIBRARY_COVER}
+          fog
           title="المكتبة"
           meta="السيرة · أسماء الله · الأحاديث · الكتب"
           data={rows}
           keyExtractor={(r) => r.key}
           numColumns={2}
           columnWrapperStyle={s.columns}
-          fadeTail={56}
+          fadeTail={72}
           contentContainerStyle={s.list}
           showsVerticalScrollIndicator={false}
           ListHeaderComponent={<View style={s.gap} />}
@@ -66,8 +66,7 @@ export default function LibraryScreen() {
             </Stagger>
           )}
         />
-      </Screen>
-    </GlassScope.Provider>
+    </FogScreen>
   )
 }
 

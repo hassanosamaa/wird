@@ -5,6 +5,7 @@ import { useDownloads, type DownloadedItem } from '@/store/downloads'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { clearAll } from '@/services/offlineAudio'
 import { Screen, ScreenHeader, EmptyState, Stagger } from '@/components/ui'
+import { FogScreen } from '@/components/CoverPage'
 import { PlaylistControls, PlaylistPage, TrackRow } from '@/components/Playlist'
 import { useTokens } from '@/theme/ThemeProvider'
 import type { AudioItem } from '@/data'
@@ -110,9 +111,11 @@ export default function DownloadsScreen() {
   }
 
   return (
-    <Screen pattern={false} safeTop={false}>
+    <FogScreen cover={DOWNLOAD_COVER}>
       <PlaylistPage
         cover={DOWNLOAD_COVER}
+        fog
+        fadeTail={72}
         title="التحميلات"
         meta={`${toArabicNum(items.length)} مقطع · تعمل بدون إنترنت`}
         data={items}
@@ -131,7 +134,7 @@ export default function DownloadsScreen() {
         }
         renderItem={renderItem}
       />
-    </Screen>
+    </FogScreen>
   )
 }
 
