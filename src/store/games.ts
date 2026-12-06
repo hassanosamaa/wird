@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { MAX_LEVEL, WORLDS, type WorldId } from '@/games/worlds'
+import { GATE_MOVED_V3, GATE_SIZE } from '@/games/road'
 
 interface GamesState {
   /** Best stars per stage id, at the current level; a stage with an entry has been passed. */
@@ -63,7 +64,7 @@ export const useGames = create<GamesState>()(
     {
       name: 'wird-games',
       storage: createJSONStorage(() => AsyncStorage),
-      version: 2,
+      version: 3,
       // Before levels: whatever was finished was finished at the first one.
       migrate: (old, version) => {
         const s = (old ?? {}) as Partial<GamesState>
@@ -72,7 +73,19 @@ export const useGames = create<GamesState>()(
           for (const w of WORLDS) if (worldProgress(s.stars ?? {}, w.id).done) medals[w.id] = 1
           return { ...s, level: 1, medals, path: {} } as GamesState
         }
-        return { ...s, path: s.path ?? {} } as GamesState
+        let path = s.path ?? {}
+        if (version < 3) {
+          // Tajweed moved from the last gate to the second: carry every level with its gate.
+          const moved: Record<number, number> = {}
+          for (const [k, t] of Object.entries(path)) {
+            const n = Number(k)
+            const g = Math.floor((n - 1) / GATE_SIZE)
+            const to = GATE_MOVED_V3[g]
+            moved[to === undefined ? n : n + (to - g) * GATE_SIZE] = t
+          }
+          path = moved
+        }
+        return { ...s, path } as GamesState
       },
     },
   ),

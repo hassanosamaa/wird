@@ -9,7 +9,7 @@ import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { showAlert } from '@/components/AppAlert'
 import { GATES, TIERS, isChallenge, levelOpen, tierOf } from '@/games/road'
-import { MAP_PLACES, MAP_W } from '@/games/mapPlaces'
+import { MAP_H, MAP_PLACES, MAP_W } from '@/games/mapPlaces'
 import { useGames } from '@/store/games'
 import { toArabicNum } from '@/achievements/tracks'
 
@@ -129,7 +129,7 @@ export default function GateScreen() {
           {/* Placed from the start edge, the right in this RTL app, so x is mirrored. */}
           <Image
             source={PLACES}
-            style={{ position: 'absolute', top: zoomTop, start: SW - zoomLeft - MAP_W * zoom, width: MAP_W * zoom, height: MAP_W * zoom * (1520 / 704) }}
+            style={{ position: 'absolute', top: zoomTop, start: SW - zoomLeft - MAP_W * zoom, width: MAP_W * zoom, height: MAP_W * zoom * (MAP_H / MAP_W) }}
             resizeMode="cover"
           />
           <View style={[StyleSheet.absoluteFill, s.placeDim]} pointerEvents="none" />

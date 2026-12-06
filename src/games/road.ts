@@ -47,13 +47,19 @@ const worldStages = (id: string) => (WORLDS.find((w) => w.id === id) ?? WORLDS[0
 
 const GATE_LIST: Omit<Gate, 'from' | 'to'>[] = [
   { name: 'جزيرة القرآن', stages: worldStages('quran'), quran: true },
-  { name: 'جزيرة الأنبياء', stages: worldStages('prophets'), quran: false },
-  { name: 'جزيرة السيرة', stages: worldStages('seerah'), quran: false },
-  { name: 'جزيرة الحديث', stages: worldStages('hadith'), quran: false },
-  { name: 'جزيرة العبادات', stages: worldStages('worship'), quran: false },
-  { name: 'التحدّي الأخير', stages: null, quran: false },
   { name: 'باب التجويد', stages: TAJWEED_STAGES, quran: false },
+  { name: 'الأنبياء', stages: worldStages('prophets'), quran: false },
+  { name: 'السيرة', stages: worldStages('seerah'), quran: false },
+  { name: 'الحديث', stages: worldStages('hadith'), quran: false },
+  { name: 'العبادات', stages: worldStages('worship'), quran: false },
+  { name: 'التحدّي الأخير', stages: null, quran: false },
 ]
+
+/**
+ * Where each gate of the old order (tajweed last) stands now, so levels
+ * passed before the map put tajweed second keep their place.
+ */
+export const GATE_MOVED_V3 = [0, 2, 3, 4, 5, 6, 1]
 
 export const GATES: Gate[] = GATE_LIST.map((g, i) => ({ ...g, from: i * GATE_SIZE + 1, to: (i + 1) * GATE_SIZE }))
 
