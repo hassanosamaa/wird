@@ -9,7 +9,7 @@ import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { showAlert } from '@/components/AppAlert'
 import { ROAD_LENGTH, isChallenge, levelOpen } from '@/games/road'
-import { MAP_H, MAP_LEVELS, MAP_W } from '@/games/mapPlaces'
+import { MAP_FOOT, MAP_H, MAP_LEVELS, MAP_W } from '@/games/mapPlaces'
 import { useGames } from '@/store/games'
 import { toArabicNum } from '@/achievements/tracks'
 
@@ -34,8 +34,10 @@ export default function GamesMapScreen() {
 
   const k = SW / MAP_W
   const H = MAP_H * k
+  // Room under the picture, so the first level clears the phone's own buttons.
+  const FOOT = insets.bottom + 72
   // As large as the room between levels on the road lets them be.
-  const D = Math.round(22 * k)
+  const D = Math.round(24 * k)
   const BOX = D + 10
 
   const passedAll = Object.values(path).filter((t) => t > 0).length
@@ -51,7 +53,7 @@ export default function GamesMapScreen() {
   useEffect(() => {
     const y = MAP_LEVELS[current - 1][1] * k
     const t = setTimeout(() => {
-      scroll.current?.scrollTo({ y: Math.max(0, Math.min(H - SH, y - SH * 0.55)), animated: false })
+      scroll.current?.scrollTo({ y: Math.max(0, Math.min(H + FOOT - SH, y - SH * 0.55)), animated: false })
     }, 40)
     return () => clearTimeout(t)
   }, [])
@@ -67,7 +69,7 @@ export default function GamesMapScreen() {
   return (
     <View style={s.screen}>
       <StatusBar style="light" />
-      <ScrollView ref={scroll} showsVerticalScrollIndicator={false} overScrollMode="never">
+      <ScrollView ref={scroll} showsVerticalScrollIndicator={false} overScrollMode="never" contentContainerStyle={{ paddingBottom: FOOT, backgroundColor: MAP_FOOT }}>
         {/* Laid out left to right like the picture itself: the app's RTL would mirror every level. */}
         <View style={[s.ltr, { width: SW, height: H }]}>
           <Image source={MAP} style={{ position: 'absolute', left: 0, top: 0, width: SW, height: H }} resizeMode="cover" />
