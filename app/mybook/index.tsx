@@ -6,7 +6,9 @@ import { useMyBook } from '@/store/myBook'
 import { useUnlocks, useMarks } from '@/store/unlocks'
 import { DoneTick } from '@/components/DoneTick'
 import { BookDoneCard, useMyBookFinished } from '@/components/BookDoneCard'
-import { EmptyState, FOG_GLASS, HeaderAction, ON_FOG, Stagger } from '@/components/ui'
+import {
+  EmptyState, HeaderAction, Stagger, useFogPalette,
+} from '@/components/ui'
 import { PressableScale } from '@/components/PressableScale'
 import { CoverListPage, GlassNum, GlassRow } from '@/components/CoverPage'
 import { BOOKS_ART } from '@/libraryArt'
@@ -23,6 +25,7 @@ function toArabicNum(n: number) {
  * choosing instead of one fixed in advance.
  */
 export default function MyBookScreen() {
+  const { FOG_GLASS, ON_FOG } = useFogPalette()
   const router = useRouter()
   const { colors, radius, shadows } = useTokens()
   const bookId = useMyBook((s) => s.bookId)

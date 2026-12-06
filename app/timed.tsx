@@ -1,7 +1,9 @@
 import React from 'react'
 import { StyleSheet, Switch, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
-import { ON_FOG } from '@/components/ui'
+import {
+  useFogPalette,
+} from '@/components/ui'
 import { SettingsPage } from '@/components/SettingsGroup'
 import { GlassLayers, useGlass } from '@/components/CoverPage'
 import { PressableScale } from '@/components/PressableScale'
@@ -27,6 +29,7 @@ function clock(minute: number): string {
  * and moved; the one whose time it is now is lit, and a tap opens it.
  */
 export default function TimedScreen() {
+  const { ON_FOG } = useFogPalette()
   const router = useRouter()
   const { colors, radius } = useTokens()
   const { city, country, method } = usePrayerSettings()

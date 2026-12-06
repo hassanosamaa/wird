@@ -115,7 +115,7 @@ function Branch({
     <View style={s.branch}>
       {/* The spine on the start side, a dot in the branch's colour where it hangs. */}
       <View style={s.spineCol}>
-        <View style={[s.spine, { backgroundColor: 'rgba(255,255,255,0.35)', bottom: last ? '70%' : 0 }]} />
+        <View style={[s.spine, { backgroundColor: isDark ? 'rgba(255,255,255,0.35)' : colors.borderStrong, bottom: last ? '70%' : 0 }]} />
         <View style={[s.knot, { backgroundColor: ink, borderColor: colors.bgFrom }]} />
       </View>
 

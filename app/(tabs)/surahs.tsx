@@ -9,10 +9,10 @@ import type { IconName } from '@/components/Icons'
 import { useQuranStore } from '@/store/quran'
 import { Icon } from '@/components/Icons'
 import {
-  FOG_GLASS, ON_FOG, Screen, SearchField, SurfaceCard, SkeletonList, ErrorState, EmptyState, Stagger, IconBadge,
+  Screen, SearchField, SurfaceCard, SkeletonList, ErrorState, EmptyState, Stagger, IconBadge, useFogPalette,
 } from '@/components/ui'
 import { PressableScale } from '@/components/PressableScale'
-import { FOG_BUTTONS, FogScreen } from '@/components/CoverPage'
+import { FogScreen } from '@/components/CoverPage'
 import { PlaylistControls, PlaylistPage, TrackRow } from '@/components/Playlist'
 import { useTokens } from '@/theme/ThemeProvider'
 
@@ -29,6 +29,7 @@ function toArabicNum(n: number | string) {
  * mushaf. Laid out like the other list pages, with the cover pinned on top.
  */
 export default function SurahsScreen() {
+  const { FOG_GLASS, ON_FOG } = useFogPalette()
   const router = useRouter()
   const { colors, typography, radius } = useTokens()
   const { lastRead } = useQuranStore()
@@ -187,6 +188,7 @@ export default function SurahsScreen() {
 }
 
 function TopPill({ icon, label, a11y, onPress }: { icon: IconName; label: string; a11y?: string; onPress: () => void }) {
+  const { ON_FOG, FOG_BUTTONS } = useFogPalette()
   const { colors, radius } = useTokens()
   return (
     <PressableScale onPress={onPress} haptic="Light" scaleTo={0.93} accessibilityLabel={a11y ?? label}>

@@ -7,7 +7,9 @@ import { FogScreen } from '@/components/CoverPage'
 import { PlaylistPage } from '@/components/Playlist'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
-import { Screen, ScreenHeader, ListRow, NumberTile, SearchField, EmptyState, ON_FOG } from '@/components/ui'
+import {
+  Screen, ScreenHeader, ListRow, NumberTile, SearchField, EmptyState, useFogPalette,
+} from '@/components/ui'
 import { useTokens } from '@/theme/ThemeProvider'
 import { useMemorize } from '@/store/memorize'
 import { alpha } from '@/theme/tokens'
@@ -68,6 +70,7 @@ export default function RelatedMapScreen() {
 }
 
 function ThemeMaps({ themes, current }: { themes: string[]; current?: MemSection }) {
+  const { ON_FOG } = useFogPalette()
   const { colors, radius } = useTokens()
   const [active, setActive] = useState(themes[0])
   const shown = themes.includes(active) ? active : themes[0]
@@ -118,6 +121,7 @@ function ThemeMaps({ themes, current }: { themes: string[]; current?: MemSection
 type RowBox = { y: number; h: number }
 
 function ThemeMap({ theme, currentId }: { theme: string; currentId?: string }) {
+  const { ON_FOG } = useFogPalette()
   const router = useRouter()
   const { colors, radius } = useTokens()
   const sections = useMemo(() => themeSections(theme), [theme])

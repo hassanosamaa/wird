@@ -10,7 +10,9 @@ import { showAlert } from '@/components/AppAlert'
 import { SectionMindMap } from '@/components/SectionMindMap'
 import { FogScreen } from '@/components/CoverPage'
 import { PlaylistPage } from '@/components/Playlist'
-import { Screen, ScreenHeader, HeaderAction, EmptyState, ON_FOG, FOG_GLASS } from '@/components/ui'
+import {
+  Screen, ScreenHeader, HeaderAction, EmptyState, useFogPalette,
+} from '@/components/ui'
 import { useTokens } from '@/theme/ThemeProvider'
 import { MEMORIZE_COVER, planTree, toArabicNum, type MemSection } from '@/memorizeMap'
 
@@ -24,6 +26,7 @@ import { MEMORIZE_COVER, planTree, toArabicNum, type MemSection } from '@/memori
  * thematic links of `related_map.json` (`/quran/related`).
  */
 export default function MemorizeScreen() {
+  const { ON_FOG } = useFogPalette()
   const router = useRouter()
   const { colors } = useTokens()
   const insets = useSafeAreaInsets()
@@ -125,6 +128,7 @@ export default function MemorizeScreen() {
 }
 
 function PrimaryButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const { FOG_GLASS, ON_FOG } = useFogPalette()
   const { colors, radius, shadows } = useTokens()
   return (
     <PressableScale onPress={onPress} haptic="Medium" scaleTo={0.97}>

@@ -5,13 +5,14 @@ import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 import { PressableScale } from '@/components/PressableScale'
 import { LinearGradient } from 'expo-linear-gradient'
-import { FOG_GLASS, ON_FOG } from '@/components/ui/FogScope'
+import { useFogPalette } from '@/components/ui/FogScope'
 
 /** A dialog's glass, the same in both themes: a dark pane, a pale rim, a sheen along its top. */
 const PANE = 'rgba(22,18,14,0.82)'
 const RIM = 'rgba(255,255,255,0.22)'
 /** «احذف» and the like: red-tinted glass. */
 const DANGER = { fill: 'rgba(179,38,30,0.28)', rim: 'rgba(255,138,128,0.85)' }
+const DANGER_LIGHT = { fill: 'rgba(179,38,30,0.1)', rim: '#B3261E' }
 
 export interface AlertButton {
   text: string
@@ -44,7 +45,11 @@ export function showAlert(title: string, message?: string, buttons?: AlertButton
 
 export function AppAlertHost() {
   const { open, close } = useAlert()
-  const { colors, radius, shadows } = useTokens()
+  const { colors, radius, shadows, isDark } = useTokens()
+  // Dark glass in the dark theme; a white card in the light one.
+  const { FOG_GLASS, ON_FOG } = useFogPalette()
+  const pane = isDark ? PANE : colors.surfaceSolid
+  const paneRim = isDark ? RIM : colors.border
   const borderWidth = Platform.OS === 'android' ? StyleSheet.hairlineWidth : 1
 
   const cancel = open?.buttons.find((b) => b.style === 'cancel')
@@ -71,8 +76,9 @@ export function AppAlertHost() {
             style={[
               s.card,
               {
-                backgroundColor: PANE,
-                borderColor: RIM,
+                backgroundColor: pane,
+                borderColor: paneRim,
+                ...(isDark ? null : shadows.lg),
                 borderWidth: 1,
                 borderRadius: radius.xl,
                 overflow: 'hidden',
@@ -80,7 +86,7 @@ export function AppAlertHost() {
             ]}
           >
             <LinearGradient
-              colors={['rgba(255,255,255,0.1)', 'rgba(255,255,255,0)']}
+              colors={isDark ? ['rgba(255,255,255,0.1)', 'rgba(255,255,255,0)'] : ['rgba(255,255,255,0)', 'rgba(255,255,255,0)']}
               style={[StyleSheet.absoluteFill, { height: 70 }]}
               pointerEvents="none"
             />
@@ -94,8 +100,9 @@ export function AppAlertHost() {
                 const destructive = b.style === 'destructive'
                 const quiet = b.style === 'cancel'
                 // Glass buttons, as on «أوسمتي»: the main one gold-tinted, «إلغاء» clear, a deletion red.
-                const bg = quiet ? FOG_GLASS.fill : destructive ? DANGER.fill : FOG_GLASS.onFill
-                const rim = quiet ? FOG_GLASS.rim : destructive ? DANGER.rim : FOG_GLASS.onRim
+                const danger = isDark ? DANGER : DANGER_LIGHT
+                const bg = quiet ? FOG_GLASS.fill : destructive ? danger.fill : FOG_GLASS.onFill
+                const rim = quiet ? FOG_GLASS.rim : destructive ? danger.rim : FOG_GLASS.onRim
                 const fg = ON_FOG.text
                 return (
                   <PressableScale

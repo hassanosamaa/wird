@@ -52,6 +52,9 @@ function MeltingCover({ cover, width, height }: { cover: ImageSourcePropType; wi
 /** The page's backdrop seen through a band that slides: the blur held still behind it. */
 function BackdropWindow({ cover, y, counter }: { cover: ImageSourcePropType; y: number; counter: ReturnType<typeof Animated.multiply> }) {
   const win = useWindowDimensions()
+  const { colors, isDark } = useTokens()
+  // In the light theme the page behind is plain cream, and so is its window.
+  if (!isDark) return <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bgFrom }]} />
   return (
     <>
       <Animated.Image
@@ -242,7 +245,8 @@ export function playlistHeroHeight(width: number, insetTop: number, heroRatio = 
  * first row starts just under it. Use on a Screen with safeTop={false}.
  */
 export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, heroRatio = 0.78, onScrollY, listRef, fadeTail = 0, pinned, heroMedia, fog = false, contentContainerStyle, ...list }: PageProps<T>) {
-  const { colors, typography } = useTokens()
+  const { colors, typography, isDark } = useTokens()
+  const lightMelt = fog && !isDark
   const win = useWindowDimensions()
   const insets = useSafeAreaInsets()
   const heroH = playlistHeroHeight(win.width, insets.top, heroRatio)
@@ -326,10 +330,11 @@ export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, heroRatio
               </>
             )}
             <View style={s.heroText}>
-              <Text style={[s.title, s.onPicture, { fontSize: typography.title * 1.15 }]}>
+              {/* In the light theme the picture has faded to cream under the title: dark words there. */}
+              <Text style={[s.title, lightMelt ? { color: colors.textPrimary } : s.onPicture, { fontSize: typography.title * 1.15 }]}>
                 {title}
               </Text>
-              <Text style={[s.meta, s.onPictureMeta]}>{meta}</Text>
+              <Text style={[s.meta, lightMelt ? { color: colors.textSecondary } : s.onPictureMeta]}>{meta}</Text>
             </View>
           </>
         )}

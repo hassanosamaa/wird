@@ -11,7 +11,8 @@ import { useFavorites } from '@/store/favorites'
 import { Icon } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
 import {
-  Screen, SearchField, SkeletonList, ErrorState, EmptyState, Stagger, FOG_GLASS, ON_FOG } from '@/components/ui'
+  Screen, SearchField, SkeletonList, ErrorState, EmptyState, Stagger, useFogPalette,
+} from '@/components/ui'
 import { FogScreen } from '@/components/CoverPage'
 import { PlaylistPage, TrackRow } from '@/components/Playlist'
 import { useTokens } from '@/theme/ThemeProvider'
@@ -23,6 +24,7 @@ function toArabicNum(n: number) {
 }
 
 export default function RecitersScreen() {
+  const { FOG_GLASS, ON_FOG } = useFogPalette()
   const router = useRouter()
   const { colors, radius } = useTokens()
   const { hasReciter, addReciter, removeReciter } = useFavorites()

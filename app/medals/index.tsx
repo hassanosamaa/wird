@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { SegmentedControl, FOG_GLASS, ON_FOG } from '@/components/ui'
+import {
+  SegmentedControl, useFogPalette,
+} from '@/components/ui'
 import { CoverScrollPage } from '@/components/CoverPage'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
@@ -45,6 +47,7 @@ function Grid({ items }: { items: React.ReactNode[] }) {
  * charity; and the ones given, with what they came to.
  */
 export default function MedalsScreen() {
+  const { FOG_GLASS, ON_FOG, dock } = useFogPalette()
   const params = useLocalSearchParams<{ tab?: Tab }>()
   const [tab, setTab] = useState<Tab>(params.tab === 'give' || params.tab === 'given' ? params.tab : 'mine')
   const { colors, radius } = useTokens()
@@ -148,7 +151,7 @@ export default function MedalsScreen() {
       </CoverScrollPage>
 
       {tab === 'give' && chosen.length ? (
-        <View style={[s.dock, { backgroundColor: 'rgba(10,8,6,0.62)', borderColor: FOG_GLASS.rim, borderRadius: radius.xl }]}>
+        <View style={[s.dock, { backgroundColor: dock, borderColor: FOG_GLASS.rim, borderRadius: radius.xl }]}>
           <PressableScale onPress={give} haptic="Medium" scaleTo={0.97}>
             <View style={[s.giveBtn, { backgroundColor: FOG_GLASS.onFill, borderColor: FOG_GLASS.onRim, borderWidth: 1, borderRadius: radius.lg }]}>
               <Icon name="heart" size={17} color={colors.primary} />

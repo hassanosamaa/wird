@@ -17,8 +17,8 @@ import { usePlayer } from '@/contexts/PlayerContext'
 import { Icon } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
 import {
-  HeaderAction, SkeletonList, ErrorState,
-  EmptyState, Stagger, FOG_GLASS, ON_FOG } from '@/components/ui'
+  HeaderAction, SkeletonList, ErrorState, EmptyState, Stagger, useFogPalette,
+} from '@/components/ui'
 import { CoverListPage, useGlass } from '@/components/CoverPage'
 import { playlistHeroHeight } from '@/components/Playlist'
 
@@ -45,6 +45,7 @@ const FULL_RECITATION: Partial<Record<number, number>> = {
 }
 
 export default function AzkarDetailScreen() {
+  const { FOG_GLASS } = useFogPalette()
   const { id, title, at } = useLocalSearchParams<{ id: string; title: string; at?: string }>()
   const player = usePlayer()
   const { colors } = useTokens()

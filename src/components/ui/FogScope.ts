@@ -1,4 +1,6 @@
 import { createContext, useContext } from 'react'
+import { useTokens } from '@/theme/ThemeProvider'
+import { alpha } from '@/theme/tokens'
 
 /**
  * True inside a cover page, whose content sits on the picture's black fog
@@ -24,3 +26,34 @@ export const FOG_GLASS = {
   onFill: 'rgba(232,196,110,0.24)',
   onRim: 'rgba(232,196,110,0.85)',
 } as const
+
+/**
+ * The fog's colours for the theme in use. The fog is the dark theme's: in
+ * the light theme a cover page is the plain cream page — the picture fading
+ * into it, white cards, dark words — so everything drawn "on the fog" takes
+ * the page's own colours there instead.
+ */
+export function useFogPalette() {
+  const { colors, isDark } = useTokens()
+  if (isDark) {
+    return {
+      dark: true,
+      ON_FOG,
+      FOG_GLASS,
+      FOG_BUTTONS: { bg: 'rgba(10,8,6,0.38)', fg: '#FFFFFF', border: 'rgba(255,255,255,0.35)' },
+      dock: 'rgba(10,8,6,0.62)',
+    }
+  }
+  return {
+    dark: false,
+    ON_FOG: { text: colors.textPrimary, muted: colors.textSecondary },
+    FOG_GLASS: {
+      fill: colors.surfaceSolid,
+      rim: colors.borderControl,
+      onFill: alpha(colors.primary, 0.16),
+      onRim: colors.primary,
+    },
+    FOG_BUTTONS: { bg: colors.surfaceSolid, fg: colors.textPrimary, border: colors.borderControl },
+    dock: colors.surfaceSolid,
+  }
+}
