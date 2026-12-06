@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Linking, ScrollView, StyleSheet, Text, View, type ViewInstance } from 'react-native'
+import { ScrollView, StyleSheet, Text, View, type ViewInstance } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
 import { captureRef } from 'react-native-view-shot'
 import { Screen, ScreenHeader } from '@/components/ui'
@@ -65,10 +65,31 @@ export default function DonationScreen() {
 
   if (!d) return <Screen><ScreenHeader title="إثبات التبرّع" /></Screen>
 
+  /** The picture of the proof by email, with its words under it. */
   const email = async () => {
-    if (d.sent) return
-    const url = `mailto:${DONATION_EMAIL}?subject=${encodeURIComponent(`إثبات تبرّع ${d.id}`)}&body=${encodeURIComponent(summary(d))}`
-    try { await Linking.openURL(url); markSent(d.id, 'email') } catch {}
+    if (d.sent || busy || !card.current) return
+    setBusy(true)
+    try {
+      const uri = await captureRef(card, { format: 'png', quality: 1 })
+      // The address filled in and the picture attached, where the build can.
+      if (AdhanAlarm?.sendEmail?.(uri, DONATION_EMAIL, `إثبات تبرّع ${d.id}`, summary(d))) { markSent(d.id, 'email'); return }
+      const Sharing = loadSharing()
+      if (!Sharing || !(await Sharing.isAvailableAsync())) throw new Error('no sharing')
+      // Before build 26: the share sheet, the address told first since it cannot be filled in.
+      showAlert('ابعت الصورة بالإيميل', `اختار تطبيق الإيميل (زي Gmail) وابعت الصورة على:
+${DONATION_EMAIL}`, [
+        { text: 'إلغاء', style: 'cancel' },
+        { text: 'تمام', onPress: () => {
+          Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'ابعت صورة الإثبات بالإيميل' })
+            .then(() => markSent(d.id, 'email'))
+            .catch(() => {})
+        } },
+      ])
+    } catch {
+      showAlert('مقدرناش نبعت الصورة', 'جرّب تاني بعد شوية.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   /** The picture of the proof, and nothing else, handed to WhatsApp. */

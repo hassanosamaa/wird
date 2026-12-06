@@ -9,7 +9,7 @@ import type { IconName } from '@/components/Icons'
 
 /**
  * «أوقات الذكر»: the adhkar and duas that have an hour of their own — the
- * morning and evening adhkar, al-Mulk before sleep, the dua before Maghrib,
+ * morning and evening adhkar, the adhkar after each prayer, al-Mulk before sleep, the dua before Maghrib,
  * al-Kahf on Friday and the dua before breaking the fast in Ramadan.
  *
  * Each comes as a notification that stays in the shade until it is opened
@@ -17,6 +17,9 @@ import type { IconName } from '@/components/Icons'
  */
 
 type PrayerKey = 'Fajr' | 'Dhuhr' | 'Asr' | 'Maghrib' | 'Isha'
+
+/** Hisn al-Muslim's chapter «الأذكار بعد السلام من الصلاة». */
+const AFTER_PRAYER_ID = 25
 
 export interface TimedItem {
   id: string
@@ -74,6 +77,15 @@ export const TIMED: TimedItem[] = [
     anchor: { prayer: 'Maghrib' }, at: -10, lasts: 40, ramadan: true,
     route: '/sunnah-duas', when: 'قبل المغرب في رمضان',
   },
+  // The adhkar after the salam, a quarter of an hour after each of the five.
+  ...([
+    ['Fajr', 'الفجر'], ['Dhuhr', 'الظهر'], ['Asr', 'العصر'], ['Maghrib', 'المغرب'], ['Isha', 'العشاء'],
+  ] as [PrayerKey, string][]).map(([prayer, name]): TimedItem => ({
+    id: `after-${prayer}`, title: `أذكار بعد صلاة ${name}`, icon: 'beads',
+    body: () => 'أذكار ما بعد السلام من الصلاة — اضغط وابدأ',
+    anchor: { prayer }, at: 15, lasts: 45,
+    route: `/azkar/${AFTER_PRAYER_ID}?title=${encodeURIComponent('الأذكار بعد السلام من الصلاة')}`, when: `بعد ${name}`,
+  })),
 ]
 
 interface TimedState {

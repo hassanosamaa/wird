@@ -11,6 +11,8 @@ interface AdhanAlarmNative {
   hidePrayerBar?(): boolean
   /** Build 25 on: a picture straight to one WhatsApp chat. */
   sendToWhatsApp?(fileUrl: string, phone: string): boolean
+  /** Build 26 on: the picture by email, to one address, through a mail app. */
+  sendEmail?(fileUrl: string, to: string, subject: string, body: string): boolean
   /** Build 25 on: the beads floating over other apps. */
   canFloat?(): boolean
   openFloatSettings?(): boolean
