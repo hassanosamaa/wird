@@ -38,6 +38,11 @@ export interface TimedItem {
   route: string
   /** What the hour is called on the page. */
   when: string
+  /**
+   * Items that are one on the page: shown as a single row under the first
+   * one's title, its switch and its time setting moving them all.
+   */
+  group?: { id: string; when: string }
 }
 
 export const TIMED: TimedItem[] = [
@@ -81,10 +86,11 @@ export const TIMED: TimedItem[] = [
   ...([
     ['Fajr', 'الفجر'], ['Dhuhr', 'الظهر'], ['Asr', 'العصر'], ['Maghrib', 'المغرب'], ['Isha', 'العشاء'],
   ] as [PrayerKey, string][]).map(([prayer, name]): TimedItem => ({
-    id: `after-${prayer}`, title: `أذكار بعد صلاة ${name}`, icon: 'beads',
+    id: `after-${prayer}`, title: 'أذكار بعد الصلاة', icon: 'beads',
     body: () => 'أذكار ما بعد السلام من الصلاة — اضغط وابدأ',
     anchor: { prayer }, at: 15, lasts: 45,
-    route: `/azkar/${AFTER_PRAYER_ID}?title=${encodeURIComponent('الأذكار بعد السلام من الصلاة')}`, when: `بعد ${name}`,
+    route: `/azkar/${AFTER_PRAYER_ID}?title=${encodeURIComponent('أذكار بعد الصلاة')}`, when: `بعد ${name}`,
+    group: { id: 'after-prayer', when: 'بعد كل صلاة من الخمس' },
   })),
 ]
 

@@ -38,14 +38,22 @@ export default function TimedScreen() {
   const nowMin = now.getHours() * 60 + now.getMinutes()
 
   const row = (t: TimedItem) => {
+    // A group (the adhkar after each prayer) is one row: what is set on it is set on all of it.
+    const all = t.group ? TIMED.filter((x) => x.group?.id === t.group!.id) : [t]
     const enabled = on[t.id] ?? true
     const offset = at[t.id] ?? t.at
-    const minute = minuteOf(t, timings, offset)
+    const minute = t.group ? null : minuteOf(t, timings, offset)
     const fixed = 'fixed' in t.anchor
     const today = !t.days || t.days.includes(now.getDay())
-    const live = enabled && today && !t.ramadan && minute != null && nowMin >= minute && nowMin < minute + t.lasts
+    const live = enabled && today && !t.ramadan && all.some((x) => {
+      const m = minuteOf(x, timings, offset)
+      return m != null && nowMin >= m && nowMin < m + x.lasts
+    })
     const step = fixed ? 30 : 10
-    const move = (by: number) => setAt(t.id, fixed ? (offset + by + 1440) % 1440 : Math.max(-120, Math.min(180, offset + by)))
+    const move = (by: number) => {
+      const to = fixed ? (offset + by + 1440) % 1440 : Math.max(-120, Math.min(180, offset + by))
+      for (const x of all) setAt(x.id, to)
+    }
     const rel = fixed ? '' : offset === 0 ? 'مع الأذان' : offset > 0 ? `بعد الأذان بـ${toArabicNum(offset)} دقيقة` : `قبل الأذان بـ${toArabicNum(-offset)} دقيقة`
 
     return (
@@ -58,12 +66,12 @@ export default function TimedScreen() {
             <View style={s.flex}>
               <Text style={[s.title, { color: colors.textPrimary }]}>{t.title}</Text>
               <Text style={[s.when, { color: colors.textSecondary }]}>
-                {t.when}{minute != null ? ` · ${clock(minute)}` : ''}{live ? ' · وقته دلوقتي' : ''}
+                {t.group?.when ?? t.when}{minute != null ? ` · ${clock(minute)}` : ''}{live ? ' · وقته دلوقتي' : ''}
               </Text>
             </View>
             <Switch
               value={enabled}
-              onValueChange={(v) => setOn(t.id, v)}
+              onValueChange={(v) => { for (const x of all) setOn(x.id, v) }}
               trackColor={{ false: colors.separator, true: colors.primary }}
               thumbColor="#FFFFFF"
               ios_backgroundColor={colors.separator}
@@ -89,7 +97,7 @@ export default function TimedScreen() {
     <Screen>
       <ScreenHeader title="أوقات الذكر" subtitle="إشعار ثابت لما ييجي وقته" />
       <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
-        {TIMED.map(row)}
+        {TIMED.filter((t) => !t.group || TIMED.find((x) => x.group?.id === t.group!.id) === t).map(row)}
         <Text style={[s.note, { color: colors.textSecondary }]}>
           الإشعار بيفضل ظاهر لحد ما تضغط عليه وتفتحه، أو لحد ما وقته يعدّي. الكهف يوم الجمعة بس، ودعاء الإفطار في رمضان بس.
         </Text>
