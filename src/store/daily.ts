@@ -223,6 +223,17 @@ export const SUGGESTIONS: Suggestion[] = [
     note: 'وقتها من العصر إلى آخر اليوم — تُعدّ ذِكرًا ذِكرًا من صفحة الأذكار',
   },
   {
+    key: 'after-prayer',
+    label: 'أذكار بعد الصلاة',
+    kind: 'check',
+    target: 1,
+    icon: 'prayers',
+    link: 'azkar',
+    linkArg: 'بعد الصلاة',
+    levels: LEVELS_FROM('muslim'),
+    note: 'الأذكار بعد السلام من الصلاة — تُعدّ ذِكرًا ذِكرًا من صفحة الأذكار',
+  },
+  {
     key: 'wird',
     label: 'ورد القرآن',
     kind: 'check',
@@ -871,7 +882,7 @@ export const useDaily = create<DailyStore>()(
     {
       name: 'islamic-daily',
       storage: createJSONStorage(() => AsyncStorage),
-      version: 12,
+      version: 13,
       /**
        * Version 4 kept the prayers as a plain count, nought to five. It is
        * now a field of bits, one per prayer, so that each can have its own
@@ -931,6 +942,14 @@ export const useDaily = create<DailyStore>()(
               const want = tasksForLevel(lv).map((t) => t.id)
               return want.length === mine.size && want.every((id) => mine.has(id))
             }) ?? null
+          }
+          // The adhkar after prayer joined the wird: put on every list once, under the evening's.
+          if (version < 13 && !next.some((t) => (t.builtin ?? t.id) === 'after-prayer')) {
+            const after = SUGGESTIONS.find((x) => x.key === 'after-prayer')
+            if (after) {
+              const at = next.findIndex((t) => (t.builtin ?? t.id) === 'evening')
+              next.splice(at < 0 ? next.length : at + 1, 0, taskFrom(after))
+            }
           }
           return { ...s, progress, tasks: next, level }
         }

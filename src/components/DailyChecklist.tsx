@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import {
-  AZKAR_MORNING_ID, AZKAR_EVENING_ID, azkarRepeats, SURAH_NAMES, type PrayerTimings,
+  AZKAR_MORNING_ID, AZKAR_EVENING_ID, AZKAR_AFTER_PRAYER_ID, azkarRepeats, SURAH_NAMES, type PrayerTimings,
 } from '@/api'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
@@ -54,6 +54,7 @@ function toArabicNum(n: number | string) {
 const AZKAR_CATEGORY: Record<string, number | undefined> = {
   'الصباح': AZKAR_MORNING_ID,
   'المساء': AZKAR_EVENING_ID,
+  'بعد الصلاة': AZKAR_AFTER_PRAYER_ID,
 }
 
 const WEEKDAY = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']

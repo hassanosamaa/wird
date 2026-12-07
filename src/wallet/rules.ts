@@ -70,6 +70,7 @@ function qualifying(id: StreakId, L: Record<string, number>, dailyPages: number)
       case 'prayers': ok = has(`done:prayers:${d}`); break
       case 'wird': ok = has(`done:wird:${d}`) || (L[`pages:${d}`] ?? 0) >= Math.max(1, dailyPages); break
       case 'adhkar': ok = has(`done:morning:${d}`) && has(`done:evening:${d}`); break
+      case 'after-prayer': ok = has(`done:after-prayer:${d}`); break
     }
     if (ok) out.add(d)
   }

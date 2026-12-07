@@ -482,6 +482,8 @@ const HUNDREDFOLD = 100
 /** Synthetic ids. Real ones run 1–132, so these collide with nothing. */
 export const AZKAR_MORNING_ID = 2701
 export const AZKAR_EVENING_ID = 2702
+/** Hisn al-Muslim's «الأذكار بعد السلام من الصلاة», said one by one like the morning's. */
+export const AZKAR_AFTER_PRAYER_ID = 25
 
 export const AZKAR_MORNING_TITLE = 'أذكار الصباح'
 export const AZKAR_EVENING_TITLE = 'أذكار المساء'

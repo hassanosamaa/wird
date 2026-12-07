@@ -29,7 +29,7 @@ const GROUPS: { title: string; icon: IconName; keys: string[] }[] = [
   {
     title: 'الأذكار والتسبيح',
     icon: 'beads',
-    keys: ['morning', 'evening', 'istighfar', 'salawat', 'tahlil', 'hawqala', 'subhan', 'dua'],
+    keys: ['morning', 'evening', 'after-prayer', 'istighfar', 'salawat', 'tahlil', 'hawqala', 'subhan', 'dua'],
   },
   { title: 'العلم والقراءة', icon: 'book', keys: ['hadith', 'names', 'seerah', 'mybook'] },
   { title: 'عبادات وأخلاق', icon: 'heart', keys: ['fasting', 'sadaqah', 'gaze'] },
