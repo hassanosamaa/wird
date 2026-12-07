@@ -4,6 +4,7 @@ import { Animated, StyleSheet, Text, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { getPrayerDay } from '@/api'
 import { useApi } from '@/hooks/useApi'
+import { showAlert } from '@/components/AppAlert'
 import { dailyPlan, pageTitle, refreshDaily, todayKey, useDailyVideo } from '@/dailyVideo'
 import { useQuranStore } from '@/store/quran'
 import { usePrayerSettings } from '@/store/prayer'
@@ -69,6 +70,9 @@ function greeting(): string {
  * prayer times over it and the shelf were drawn for night, and in the light
  * mode only the other pages turn to paper.
  */
+/** Whether today's video has been brought up since the app was opened. */
+let remindedVideo = false
+
 export default function HomeScreen() {
   return (
     <ThemeScope mode="dark">
@@ -124,6 +128,26 @@ function HomeContent() {
   const dailySeen = useDailyVideo((st) => st.seen)
   const dailyToday = useMemo(() => dailyPlan(dailyFile).today, [dailyFile])
   useEffect(() => { void refreshDaily() }, [])
+
+  // Opening the app with today's video not yet watched: say so, once a launch,
+  // so it is not forgotten. The button keeps glowing for anyone who says later.
+  useEffect(() => {
+    if (!dailyToday || dailySeen === todayKey() || remindedVideo) return
+    if (!useDailyVideo.persist.hasHydrated()) return
+    const t = setTimeout(() => {
+      if (remindedVideo || useDailyVideo.getState().seen === todayKey()) return
+      remindedVideo = true
+      showAlert(
+        'فيديو اليوم مستنيك',
+        dailyToday.title ? `«${dailyToday.title}» — لسه مشفتوش النهارده.` : 'لسه مشفتش فيديو النهارده.',
+        [
+          { text: 'بعدين', style: 'cancel' },
+          { text: 'شوفه دلوقتي', onPress: () => router.push('/daily-play' as never) },
+        ],
+      )
+    }, 1400)
+    return () => clearTimeout(t)
+  }, [dailyToday, dailySeen])
 
   /**
    * Where the mushaf opens.
