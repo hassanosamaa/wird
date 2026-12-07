@@ -133,6 +133,28 @@ export function useItemMarked(key: string, item: number, total: number): boolean
   return p.marks[item] != null
 }
 
+/**
+ * The seerah went from the book's 32 chapters to 31 retold ones: the
+ * introduction gone, «مولد النبي ﷺ» and «محاربة الدعوة» each split, a few
+ * short ones joined. Each new chapter (1-based) lists the old ones it was
+ * made from; it counts as read only if all of them were.
+ */
+const SEERAH_FROM_OLD: number[][] = [
+  [2], [3], [4], [5], [5], [5], [5], [6], [7], [8], [8], [8], [9], [10], [11], [12],
+  [13], [14, 15], [16, 17, 18], [19], [20, 21], [22], [23], [24], [25, 26], [27], [28],
+  [29], [30], [31], [32],
+]
+
+function migrateSeerahMarks(st: Pick<UnlockState, 'startDay' | 'marks' | 'laps'>) {
+  if (st.startDay?.seerah == null && st.marks.seerah == null) return
+  const old = progressOf({ startDay: st.startDay ?? {}, marks: st.marks, laps: st.laps ?? {} }, 'seerah', 32).marks
+  const next: Record<number, number> = {}
+  SEERAH_FROM_OLD.forEach((from, i) => {
+    if (from.every((k) => old[k] != null)) next[i + 1] = Math.max(...from.map((k) => old[k]))
+  })
+  st.marks = { ...st.marks, seerah: next }
+}
+
 interface UnlockState {
   /** The local day each drip-fed book was first opened on, keyed by its own
    *  name ('hadith', 'names', 'riyad') — set once, on the day it is first
@@ -225,6 +247,15 @@ export const useUnlocks = create<UnlockState>()(
         return Object.entries(m).filter(([, day]) => day === d).map(([i]) => Number(i))
       },
     }),
-    { name: 'islamic-unlocks', storage: createJSONStorage(() => AsyncStorage) }
+    {
+      name: 'islamic-unlocks',
+      storage: createJSONStorage(() => AsyncStorage),
+      version: 1,
+      migrate: (persisted, version) => {
+        const st = persisted as Pick<UnlockState, 'startDay' | 'marks' | 'laps'>
+        if (version < 1 && st?.marks) migrateSeerahMarks(st)
+        return st as UnlockState
+      },
+    }
   )
 )

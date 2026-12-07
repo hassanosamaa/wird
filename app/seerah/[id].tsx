@@ -21,6 +21,7 @@ export default function SeerahChapterScreen() {
   const index = Number(id)
   const chapter = SEERAH[index]
   const day = index + 1
+  const lesson = lessonFor(index)
 
   const ensureStarted = useUnlocks((s) => s.ensureStarted)
   // This chapter's own mark — the reader marks whichever chapter they finish.
@@ -53,12 +54,10 @@ export default function SeerahChapterScreen() {
               {i === 0 ? <BookHeading big>{chapter.title}</BookHeading> : null}
               {section.title ? <BookHeading>{section.title}</BookHeading> : null}
               <BookText>{section.paragraphs.join('\n')}</BookText>
-              {/* The verses about this event, then what it means for the reader. */}
+              {/* The verses about the chapter's events, under its story. */}
               <SeerahVerses verses={versesFor(index, i)} />
-              {(() => {
-                const lesson = lessonFor(index, i)
-                return lesson ? <SeerahNote lesson={lesson} /> : null
-              })()}
+              {/* The chapter's note, once, under its last section. */}
+              {lesson && i === chapter.sections.length - 1 ? <SeerahNote lesson={lesson} /> : null}
             </View>
           </BookPaper>
         ))}

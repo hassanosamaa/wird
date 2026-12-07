@@ -5,7 +5,7 @@ import { useReadingStyle } from '@/store/readingPrefs'
 import { VINTAGE, VINTAGE_FONTS } from '@/theme/vintage'
 
 /**
- * The reader's note under a seerah section: «ببساطة», «هتستفاد إيه» and
+ * The reader's note at the end of a seerah chapter: «ببساطة», «هتستفاد إيه» and
  * «طبّقها في حياتك» — set as a margin note on the same paper (a red rule down
  * the reading side, no card), sized with the reader's own text size.
  */

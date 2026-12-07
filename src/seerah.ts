@@ -3,15 +3,14 @@ import rawLessons from '../assets/seerah-lessons.json'
 import rawVerses from '../assets/seerah-verses.json'
 
 /**
- * «السيرة النبوية للأطفال والناشئة» — شبكة الألوكة.
- *
- * Restored from a PDF copy whose Arabic had broken (reversed letters, the
- * verses in a mushaf font): the book's own words, proofread back, its verses
- * taken from the mushaf, and split into its 32 chapters as its table of
- * contents has them. One chapter a day in the wird.
+ * The seerah for children, told in Egyptian Arabic after «السيرة النبوية
+ * للأطفال والناشئة» (شبكة الألوكة): 31 chapters from the Prophet's lineage
+ * to his passing. Every chapter has the same three sections: the story in
+ * five scenes, how its events lead into one another, and what the reader
+ * takes from it. One chapter a day in the wird.
  */
 export interface SeerahSection {
-  /** A sub-heading inside the chapter; null for the text before the first. */
+  /** The section's heading; null for text with none. */
   title: string | null
   paragraphs: string[]
 }
@@ -24,16 +23,15 @@ export interface SeerahChapter {
 export const SEERAH: SeerahChapter[] = raw as SeerahChapter[]
 
 export const SEERAH_TITLE = 'السيرة النبوية'
-export const SEERAH_SOURCE = 'السيرة النبوية للأطفال والناشئة · شبكة الألوكة'
+export const SEERAH_SOURCE = 'مبسّطة عن «السيرة النبوية للأطفال والناشئة» · شبكة الألوكة'
 
 /** The key the day's chapter is counted under (useUnlocks). */
 export const SEERAH_KEY = 'seerah'
 
 /**
- * Under each section, for the reader: what happened, simply put; what it
- * teaches; and a few things to do this week. Written with AI help from the
- * section's own text — nothing added beyond it — keyed "chapter:section"
- * (zero-based).
+ * At the end of each chapter, for the reader: the chapter simply put, what
+ * it teaches, and a few things to do this week, different from the
+ * chapter's own «هطبّق إزاي في حياتي؟». Keyed by chapter (zero-based).
  */
 export interface SeerahLesson {
   plain: string
@@ -43,15 +41,16 @@ export interface SeerahLesson {
 
 const LESSONS = rawLessons as Record<string, SeerahLesson>
 
-export function lessonFor(chapter: number, section: number): SeerahLesson | null {
-  return LESSONS[`${chapter}:${section}`] ?? null
+export function lessonFor(chapter: number): SeerahLesson | null {
+  return LESSONS[String(chapter)] ?? null
 }
 
 /**
- * «من القرآن» — the verses revealed about a section's event, or that the
- * scholars of seerah cite for it. Only well-established links; many
- * sections have none. Text from the mushaf (quran-simple), keyed like the
- * lessons.
+ * «من القرآن» — the verses revealed about a chapter's events, or that the
+ * scholars of seerah cite for them. Only well-established links; a few
+ * chapters have none. Text from the mushaf (quran-simple), keyed
+ * "chapter:section" (zero-based); every chapter's verses sit under its
+ * first section, the story.
  */
 export interface SeerahVerse {
   surah: number
