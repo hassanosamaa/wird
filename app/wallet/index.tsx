@@ -6,12 +6,11 @@ import { CoverScrollPage } from '@/components/CoverPage'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { fmt } from '@/achievements/tracks'
-import { dateOf } from '@/achievements/format'
 import { usePoints, syncPoints } from '@/store/points'
 import { useGames } from '@/store/games'
 import { totalsOfWallet, toPounds, useWallet } from '@/store/wallet'
 import {
-  CAT_ICON, DHIKR_CYCLE, DHIKR_REWARD, FAST_POINTS, POINTS_PER_POUND, STREAKS,
+  DHIKR_CYCLE, DHIKR_REWARD, FAST_POINTS, POINTS_PER_POUND, STREAKS,
 } from '@/wallet/config'
 import { CATALOG } from '@/wallet/catalog'
 import { confirmBuy } from '@/wallet/buy'
@@ -19,12 +18,11 @@ import { readWallet } from '@/wallet/engine'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 
-type Tab = 'wallet' | 'rewards' | 'log'
+type Tab = 'wallet' | 'rewards'
 
 const TABS = [
   { value: 'wallet', label: 'رصيدي' },
   { value: 'rewards', label: 'الجوايز' },
-  { value: 'log', label: 'السجل' },
 ] as const
 
 const COVER = require('../../assets/sadaqah.jpg')
@@ -43,9 +41,7 @@ export default function WalletScreen() {
   const log = useWallet((s) => s.log)
   const totals = useMemo(() => totalsOfWallet(log), [log])
 
-  const page = tab === 'wallet' ? <Balance totals={totals} />
-    : tab === 'rewards' ? <Rewards />
-      : <History />
+  const page = tab === 'wallet' ? <Balance totals={totals} /> : <Rewards />
 
   return (
     <CoverScrollPage
@@ -226,38 +222,6 @@ function Rewards() {
         </Card>
       ))}
     </View>
-  )
-}
-
-// ── السجل ───────────────────────────────────────────────────────────────
-
-function History() {
-  const { ON_FOG } = useFogPalette()
-  const { colors } = useTokens()
-  const log = useWallet((s) => s.log)
-  if (!log.length) {
-    return <Text style={[s.empty, { color: ON_FOG.muted }]}>لسه مفيش حاجة في السجل. أول جايزة هتكسبها هتظهر هنا.</Text>
-  }
-  return (
-    <Card style={s.list}>
-      {log.slice(0, 300).map((t, i) => {
-        const earn = t.kind === 'earn'
-        return (
-          <View key={t.key} style={[s.txRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: alpha(colors.textSecondary, 0.25) }]}>
-            <View style={[s.catIcon, { backgroundColor: alpha(earn ? colors.primary : colors.textSecondary, 0.14) }]}>
-              <Icon name={t.cat === 'shop' ? 'book' : CAT_ICON[t.cat]} size={16} color={earn ? colors.primary : ON_FOG.muted} />
-            </View>
-            <View style={s.flex}>
-              <Text style={[s.txReason, { color: ON_FOG.text }]} numberOfLines={2}>{earn ? t.reason : `اشتريت «${t.reason}»`}</Text>
-              <Text style={[s.txDate, { color: ON_FOG.muted }]}>{dateOf(t.at)}</Text>
-            </View>
-            <Text style={[s.txAmt, { color: earn ? colors.success : ON_FOG.muted }]}>
-              {earn ? '+' : '−'}{lb(toPounds(t.points))}
-            </Text>
-          </View>
-        )
-      })}
-    </Card>
   )
 }
 
