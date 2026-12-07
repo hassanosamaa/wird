@@ -1,6 +1,6 @@
 import {
-  DHIKR_CYCLE, DHIKR_REWARD, FAST_DAYS, FAST_POINTS, GAME_MEDALS_PER_GATE, POINTS_PER_POUND,
-  STREAKS, gameMedalPounds, type StreakId,
+  DHIKR_CYCLE, DHIKR_REWARD, FAST_DAYS, FAST_POINTS, POINTS_PER_POUND,
+  STREAKS, TRIVIA_LEVEL_POUNDS, type StreakId,
 } from './config'
 import type { Reward } from '@/store/wallet'
 
@@ -26,10 +26,8 @@ export function weekdayOf(day: string): number {
 export interface WalletInput {
   /** The points ledger: «done:<task>:<day>», «fajr:<day>», «dhikr:<id>:<day>», «pages:<day>». */
   ledger: Record<string, number>
-  /** The games' road: level → best medal there, 0 for not passed. */
-  path: Record<number, number>
-  gates: { name: string; from: number }[]
-  tierSize: number
+  /** «سلّم العلم»: the best medal at each level, 3 for the level won. */
+  triviaBest: Record<number, number>
   /** Dhikr id → what is said, for the log. */
   dhikrNames: Record<string, string>
   /** Pages a day the khatmah asks for. */
@@ -40,14 +38,14 @@ export interface WalletInput {
 
 export interface StreakState { id: StreakId; run: number; days: number; points: number; earned: number }
 export interface DhikrState { id: string; name: string; total: number; cycles: number }
-export interface GateState { gate: number; name: string; medals: { medal: number; pounds: number; passed: number; won: boolean }[] }
+export interface TriviaPrizeState { level: number; pounds: number; won: boolean }
 
 export interface WalletOutcome {
   rewards: Reward[]
   cursors: Record<string, string>
   streaks: StreakState[]
   dhikr: DhikrState[]
-  gates: GateState[]
+  trivia: TriviaPrizeState[]
   /** Mondays and Thursdays fasted, ever. */
   fasts: number
 }
@@ -140,27 +138,13 @@ export function computeWallet(input: WalletInput): WalletOutcome {
     rewards.push({ key: `fast:${d}`, points: FAST_POINTS, reason: `صيام ${weekdayOf(d) === 1 ? 'الاتنين' : 'الخميس'}`, cat: 'fasting' })
   }
 
-  // ── The games: a medal for each ten levels of a gate all passed.
-  const gates: GateState[] = input.gates.map((g, gi) => ({
-    gate: gi + 1,
-    name: g.name,
-    medals: Array.from({ length: GAME_MEDALS_PER_GATE }, (_, t) => {
-      let passed = 0
-      for (let i = 0; i < input.tierSize; i++) if ((input.path[g.from + t * input.tierSize + i] ?? 0) > 0) passed++
-      const medal = t + 1
-      const pounds = gameMedalPounds(gi + 1, medal)
-      const won = passed === input.tierSize
-      if (won) {
-        rewards.push({
-          key: `game:${gi + 1}:${medal}`,
-          points: pounds * POINTS_PER_POUND,
-          reason: `${['', 'الميدالية البرونزية', 'الميدالية الفضية', 'الميدالية الذهبية'][medal] ?? `ميدالية ${AR(medal)}`} · ${g.name}`,
-          cat: 'games',
-        })
-      }
-      return { medal, pounds, passed, won }
-    }),
-  }))
+  // ── «سلّم العلم»: each level won, the first time.
+  const trivia: TriviaPrizeState[] = TRIVIA_LEVEL_POUNDS.map((pounds, k) => {
+    const level = k + 1
+    const won = (input.triviaBest[level] ?? 0) >= 3
+    if (won) rewards.push({ key: `trivia-level:${level}`, points: pounds * POINTS_PER_POUND, reason: `سلّم العلم · المستوى ${AR(level)}`, cat: 'games' })
+    return { level, pounds, won }
+  })
 
-  return { rewards, cursors, streaks, dhikr, gates, fasts }
+  return { rewards, cursors, streaks, dhikr, trivia, fasts }
 }

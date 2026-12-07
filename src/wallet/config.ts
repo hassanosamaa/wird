@@ -45,11 +45,10 @@ export const FAST_POINTS = 10
 export const FAST_DAYS = [1, 4]
 
 /**
- * The games' road: each gate has three medals, one for each ten of its
- * levels all passed. Worth (medal + gate) pounds, gate and medal counted from 1.
+ * «سلّم العلم»: each level won — its gold medal, all fifteen answered — is
+ * worth these pounds, level 1 first. Once each, the first time it is won.
  */
-export const GAME_MEDALS_PER_GATE = 3
-export const gameMedalPounds = (gate: number, medal: number) => gate + medal
+export const TRIVIA_LEVEL_POUNDS = [5, 7, 10, 15, 20]
 
 export type WalletCat = 'adhkar' | 'prayer' | 'quran' | 'fasting' | 'games' | 'medals'
 

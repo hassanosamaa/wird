@@ -1,10 +1,9 @@
 import { usePoints } from '@/store/points'
-import { useGames } from '@/store/games'
+import { useTrivia } from '@/store/trivia'
 import { useTasbih } from '@/store/tasbih'
 import { useQuranStore } from '@/store/quran'
 import { useAchievements } from '@/store/achievements'
 import { useWallet, type Reward } from '@/store/wallet'
-import { GATES, TIER_SIZE } from '@/games/road'
 import { computeWallet, type WalletOutcome } from './rules'
 
 function today(): string {
@@ -18,9 +17,7 @@ export function readWallet(): WalletOutcome {
   for (const a of useTasbih.getState().adhkar) names[a.id] = a.text
   return computeWallet({
     ledger: usePoints.getState().ledger,
-    path: useGames.getState().path ?? {},
-    gates: GATES,
-    tierSize: TIER_SIZE,
+    triviaBest: useTrivia.getState().best ?? {},
     dhikrNames: names,
     dailyPages: useQuranStore.getState().khatmah.dailyPages,
     cursors: useWallet.getState().cursors,

@@ -313,10 +313,9 @@ function HomeContent() {
               // The settings panel, the one that also slides in from the edge.
               trailing={
                 <View style={s.heroBtns}>
-                  {/* The knowledge journey: the five islands and the question ladder. */}
                   {/* The medals won, beside the games they come from. */}
                   <MedalStrip />
-                  <GamesBtn onPress={() => router.push('/games' as never)} />
+                  <GamesBtn onPress={() => router.push('/trivia' as never)} />
                   <RoundBtn icon="settings" onPress={openSettingsDrawer} />
                 </View>
               }

@@ -2,31 +2,40 @@ import React from 'react'
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { Icon } from '@/components/Icons'
-import {
-  EMBER, EmberScreen, EmberCard, EmberChip, EmberButton, EmberArc, emberSheet,
-} from '@/components/EmberTheme'
-import { LADDER_LENGTH, SAFE_LEVELS, RANKS } from '@/trivia'
-import { useTrivia } from '@/store/trivia'
+import { EMBER, EmberScreen, EmberCard, EmberChip, EmberButton, emberSheet } from '@/components/EmberTheme'
+import { CATEGORIES, EXTRA_SECS, LADDER_LENGTH, LEVELS, MEDALS, STAGE_NAMES } from '@/trivia'
+import { Medal } from '@/components/Medal'
+import { PressableScale } from '@/components/PressableScale'
+import { showAlert } from '@/components/AppAlert'
+import { TRIVIA_LEVEL_POUNDS } from '@/wallet/config'
+import { levelOpen, levelsWon, useTrivia } from '@/store/trivia'
 
 function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
 }
 
 /**
- * The landing for the climb — fifteen questions, random every time, harder
- * as they go. In the quiz's own "ember" look: the call to climb in the glow
- * at the top, then the best rank as a gauge, and the ladder itself drawn out.
+ * The landing: the levels, each fifteen questions with a medal at every
+ * fifth, the clock shorter and the tries fewer as they climb. The rules,
+ * the lifelines and what each level is worth are set out here.
  */
 export default function TriviaHomeScreen() {
   const router = useRouter()
-  const bestRank = useTrivia((s) => s.bestRank)
-  const played = useTrivia((s) => s.played)
-  const start = () => router.push('/trivia/play' as never)
+  const played = useTrivia((s) => s.played) ?? 0
+  const open = useTrivia((s) => s.open) ?? 1
+  const best = useTrivia((s) => s.best) ?? {}
+  const play = (level: number) => {
+    if (!levelOpen(open, level)) {
+      showAlert('المستوى مقفول', `اكسب الوسام الدهبي في المستوى ${toArabicNum(level - 1)} الأول`)
+      return
+    }
+    router.push({ pathname: '/trivia/play', params: { level: String(level) } } as never)
+  }
 
   return (
-    <EmberScreen right={<EmberChip label={`${toArabicNum(played ?? 0)} صعود`} icon="trophy" />}>
+    <EmberScreen right={<EmberChip label={`لعبت ${toArabicNum(played)} مرة`} icon="trophy" />}>
       <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
-        {/* ── The call, in the glow ───────────────────────────────────────── */}
+        {/* ── The call ────────────────────────────────────────────────────── */}
         <View style={s.hero}>
           <View style={s.heroBadge}>
             <Icon name="trophy" size={30} color={EMBER.text} />
@@ -34,83 +43,105 @@ export default function TriviaHomeScreen() {
           <Text style={[s.kicker, { color: EMBER.muted }]}>• مسابقة معلومات دينية</Text>
           <Text style={[s.title, { color: EMBER.text }]}>سلّم العلم</Text>
           <Text style={[s.lead, { color: EMBER.muted }]}>
-            سؤال عشوائي كل مرة من السيرة والصحابة والغزوات والقرآن والأنبياء. إجابة غلط
-            بتنهي الصعود، لكن اللي بعد السؤال {toArabicNum(SAFE_LEVELS[0])} والسؤال{' '}
-            {toArabicNum(SAFE_LEVELS[1])} محفوظ.
+            {toArabicNum(LADDER_LENGTH)} سؤال من {CATEGORIES.map((c) => c.nameAr).join(' و')}، أسئلة جديدة كل مرة.
+            كل ما تطلع لفوق الوقت بيقل والغلط بيبقى أغلى. اجمع الأوسمة!
           </Text>
-          <View style={s.meta}>
-            <Text style={[s.metaTxt, { color: EMBER.muted }]}>
-              {toArabicNum(LADDER_LENGTH)} سؤال
-            </Text>
-            <View style={[s.metaDot, { backgroundColor: EMBER.faint }]} />
-            <Text style={[s.metaTxt, { color: EMBER.muted }]}>٣ وسائل مساعدة</Text>
-          </View>
-          <EmberButton label="ابدأ الصعود" icon="play" onPress={start} kind="white" style={s.cta} />
+          <EmberButton label={`العب المستوى ${toArabicNum(open)}`} icon="play" onPress={() => play(open)} kind="white" style={s.cta} />
         </View>
 
-        {/* ── Best rank, as a gauge ───────────────────────────────────────── */}
-        <EmberCard style={s.gaugeCard}>
-          <EmberArc pct={bestRank / LADDER_LENGTH}>
-            <Text style={[s.score, { color: EMBER.text }]}>
-              {toArabicNum(bestRank)}
-              <Text style={[s.scoreOf, { color: EMBER.muted }]}>/{toArabicNum(LADDER_LENGTH)}</Text>
-            </Text>
-            <Text style={[s.scoreLabel, { color: EMBER.muted }]}>أعلى درجة وصلتها</Text>
-          </EmberArc>
-          <Text style={[s.rank, { color: EMBER.gold }]}>
-            {bestRank > 0 ? RANKS[bestRank - 1] : 'لسه مبدأتش — أول صعود مستنيك'}
+        {/* ── Levels won ──────────────────────────────────────────────────── */}
+        <EmberCard style={s.best}>
+          <Text style={[s.bestNum, { color: EMBER.gold }]}>{toArabicNum(levelsWon(best))} / {toArabicNum(LEVELS.length)}</Text>
+          <Text style={[s.bestLabel, { color: EMBER.muted }]}>مستويات كسبت فيها الوسام الدهبي</Text>
+        </EmberCard>
+
+        {/* ── The levels ──────────────────────────────────────────────────── */}
+        <EmberCard style={s.card}>
+          <Head icon="timer" title="المستويات" />
+          <Text style={[s.small, { color: EMBER.muted }]}>
+            كل مستوى {toArabicNum(LADDER_LENGTH)} سؤال: {STAGE_NAMES.join(' ثم ')}. اكسب الوسام الدهبي يتفتح اللي بعده، بوقت أقل وغلط أغلى.
+          </Text>
+          {LEVELS.map((L, k) => {
+            const n = k + 1
+            const isOpen = levelOpen(open, n)
+            const medal = best[n] ?? 0
+            const won = medal >= 3
+            return (
+              <PressableScale key={n} onPress={() => play(n)} haptic="Light" scaleTo={0.98} accessibilityLabel={`المستوى ${n}${isOpen ? '' : '، مقفول'}`}>
+                <View style={[s.level, { borderColor: n === open ? EMBER.gold : EMBER.border, opacity: isOpen ? 1 : 0.5 }]}>
+                  <View style={[s.levelNum, { backgroundColor: won ? EMBER.gold : EMBER.card2 }]}>
+                    {isOpen ? (
+                      <Text style={[s.levelNumTxt, { color: won ? '#0C0907' : EMBER.gold }]}>{toArabicNum(n)}</Text>
+                    ) : (
+                      <Icon name="lock" size={14} color={EMBER.muted} />
+                    )}
+                  </View>
+                  <View style={s.flex}>
+                    <Text style={[s.rowLead, { color: EMBER.text }]}>
+                      {L.secs.map(toArabicNum).join(' / ')} ثانية
+                    </Text>
+                    <Text style={[s.rowSide, { color: EMBER.muted }]}>
+                      المحاولات {L.tries.map(toArabicNum).join(' / ')}
+                      {` · ${toArabicNum(TRIVIA_LEVEL_POUNDS[k] ?? 0)} جنيه`}
+                    </Text>
+                  </View>
+                  {medal ? <Medal tier={medal} glyph={{ app: 'trophy' }} size={26} /> : null}
+                </View>
+              </PressableScale>
+            )
+          })}
+          <Text style={[s.small, { color: EMBER.muted }]}>
+            لو اخترت غلط ولسه معاك محاولة، الاختيار يتقفل وتكمّل بباقي الوقت. لو خلصت محاولاتك أو الوقت خلص، اللعبة بتخلص وبتاخد آخر وسام وصلت له.
           </Text>
         </EmberCard>
 
-        {/* ── The ladder, rung by rung ────────────────────────────────────── */}
-        <EmberCard>
-          <View style={s.ladderHead}>
-            <View style={s.ladderIcon}>
-              <Icon name="school" size={16} color={EMBER.text} />
+        {/* ── The lifelines ───────────────────────────────────────────────── */}
+        <EmberCard style={s.card}>
+          <Head icon="bulb" title="وسائل المساعدة (كل واحدة مرة في اللعبة كلها)" />
+          {[
+            ['حذف إجابتين (٥٠:٥٠)', 'بيشيل اختيارين غلط'],
+            ['رأي الجمهور', 'نسبة لكل اختيار، والجمهور ممكن يغلط في الصعب'],
+            ['اتصل بصديق', 'رأيه ودرجة ثقته'],
+            ['وقت إضافي', `يزوّد ${toArabicNum(EXTRA_SECS)} ثانية للسؤال`],
+          ].map(([name, how]) => (
+            <View key={name} style={s.row}>
+              <Text style={[s.rowLead, { color: EMBER.text }]}>{name}</Text>
+              <Text style={[s.rowSide, { color: EMBER.muted }]}>{how}</Text>
             </View>
-            <Text style={[s.ladderTitle, { color: EMBER.text }]}>درجات السلّم</Text>
+          ))}
+        </EmberCard>
+
+        {/* ── The medals ──────────────────────────────────────────────────── */}
+        <EmberCard style={s.card}>
+          <Head icon="trophy" title="الأوسمة" />
+          <View style={s.medals}>
+            {MEDALS.map((m) => (
+              <View key={m.tier} style={s.medalCol}>
+                <Medal tier={m.tier} glyph={{ app: 'trophy' }} size={44} />
+                <Text style={[s.rowLead, { color: m.color }]}>{m.name}</Text>
+                <Text style={[s.rowSide, { color: EMBER.muted }]}>السؤال {toArabicNum(m.at)}</Text>
+              </View>
+            ))}
           </View>
-          <View style={s.rungs}>
-            {Array.from({ length: LADDER_LENGTH }, (_, i) => {
-              const reached = i < bestRank
-              const safe = SAFE_LEVELS.includes(i + 1)
-              return (
-                <View
-                  key={i}
-                  style={[
-                    s.rung,
-                    {
-                      backgroundColor: reached ? '#F3E9E1' : EMBER.card2,
-                      borderColor: safe ? EMBER.gold : 'transparent',
-                    },
-                  ]}
-                >
-                  <Text style={[s.rungTxt, { color: reached ? EMBER.onGold : EMBER.muted }]}>{toArabicNum(i + 1)}</Text>
-                </View>
-              )
-            })}
-          </View>
-          <View style={s.legend}>
-            <Legend color="#F3E9E1" label="وصلتها" />
-            <Legend color={EMBER.card2} label="لسه" />
-            <Legend color={EMBER.gold} label="محطة أمان" ring />
-          </View>
+          <Text style={[s.small, { color: EMBER.muted }]}>
+            الوسام اللي تكسبه محدش ياخده منك حتى لو خسرت بعده. الوسام الدهبي يعني كسبت المستوى.
+          </Text>
+          <Text style={[s.small, { color: EMBER.text }]}>
+            كل مستوى تكسبه لأول مرة بجايزة في محفظتك: {TRIVIA_LEVEL_POUNDS.map((p, k) => `المستوى ${toArabicNum(k + 1)} = ${toArabicNum(p)} جنيه`).join('، ')}.
+          </Text>
         </EmberCard>
       </ScrollView>
     </EmberScreen>
   )
 }
 
-function Legend({ color, label, ring = false }: { color: string; label: string; ring?: boolean }) {
+function Head({ icon, title }: { icon: 'timer' | 'bulb' | 'trophy'; title: string }) {
   return (
-    <View style={s.legendItem}>
-      <View
-        style={[
-          s.legendSwatch,
-          ring ? { borderWidth: 2, borderColor: color } : { backgroundColor: color },
-        ]}
-      />
-      <Text style={[s.legendTxt, { color: EMBER.muted }]}>{label}</Text>
+    <View style={s.head}>
+      <View style={s.headIcon}>
+        <Icon name={icon} size={16} color={EMBER.text} />
+      </View>
+      <Text style={[s.headTitle, { color: EMBER.text }]}>{title}</Text>
     </View>
   )
 }
@@ -118,40 +149,33 @@ function Legend({ color, label, ring = false }: { color: string; label: string; 
 const s = emberSheet((E) => StyleSheet.create({
   body: { paddingHorizontal: 18, paddingBottom: 160, gap: 14 },
 
-  hero: { alignItems: 'center', paddingTop: 10, paddingBottom: 14 },
+  hero: { alignItems: 'center', paddingTop: 10, paddingBottom: 6 },
   heroBadge: {
     width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: E.wash2, borderWidth: 1, borderColor: E.border,
-    marginBottom: 18,
+    backgroundColor: E.wash2, borderWidth: 1, borderColor: E.border, marginBottom: 18,
   },
   kicker: { fontSize: 12.5, fontWeight: '600' },
   title: { fontSize: 34, fontWeight: '800', marginTop: 6 },
   lead: { fontSize: 13.5, lineHeight: 22, textAlign: 'center', marginTop: 10, paddingHorizontal: 8 },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 },
-  metaTxt: { fontSize: 12.5, fontWeight: '600' },
-  metaDot: { width: 4, height: 4, borderRadius: 2 },
   cta: { marginTop: 20 },
 
-  gaugeCard: { alignItems: 'center', paddingTop: 22 },
-  score: { fontSize: 44, fontWeight: '800' },
-  scoreOf: { fontSize: 20, fontWeight: '600' },
-  scoreLabel: { fontSize: 12.5, marginTop: 2 },
-  rank: { fontSize: 15, fontWeight: '800', marginTop: 4, textAlign: 'center' },
+  best: { alignItems: 'center', paddingVertical: 20 },
+  bestNum: { fontSize: 38, fontWeight: '800' },
+  bestLabel: { fontSize: 13, fontWeight: '700', marginTop: 2 },
 
-  ladderHead: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 },
-  ladderIcon: {
-    width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: E.wash,
-  },
-  ladderTitle: { fontSize: 15, fontWeight: '700' },
-  rungs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  rung: {
-    width: '17.6%', height: 34, borderRadius: 17, borderWidth: 2,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  rungTxt: { fontSize: 12.5, fontWeight: '800' },
-  legend: { flexDirection: 'row', gap: 16, marginTop: 14 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  legendSwatch: { width: 16, height: 10, borderRadius: 5 },
-  legendTxt: { fontSize: 11.5 },
+  card: { gap: 10 },
+  flex: { flex: 1 },
+  level: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1.5 },
+  levelNum: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  levelNumTxt: { fontSize: 15, fontWeight: '800' },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 4 },
+  headIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: E.wash },
+  headTitle: { flex: 1, fontSize: 15, fontWeight: '700', textAlign: 'left' },
+  row: { gap: 2 },
+  rowLead: { fontSize: 14, fontWeight: '700', textAlign: 'left' },
+  rowSide: { fontSize: 12.5, textAlign: 'left' },
+  small: { fontSize: 12.5, lineHeight: 20, textAlign: 'left' },
+
+  medals: { flexDirection: 'row', justifyContent: 'space-around' },
+  medalCol: { alignItems: 'center', gap: 4 },
 }))

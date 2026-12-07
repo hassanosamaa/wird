@@ -7,7 +7,7 @@ import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { fmt } from '@/achievements/tracks'
 import { usePoints, syncPoints } from '@/store/points'
-import { useGames } from '@/store/games'
+import { useTrivia } from '@/store/trivia'
 import { totalsOfWallet, toPounds, useWallet } from '@/store/wallet'
 import {
   DHIKR_CYCLE, DHIKR_REWARD, FAST_POINTS, POINTS_PER_POUND, STREAKS,
@@ -142,10 +142,10 @@ function Rewards() {
   const { ON_FOG } = useFogPalette()
   const { colors } = useTokens()
   const ledger = usePoints((s) => s.ledger)
-  const path = useGames((s) => s.path)
+  const triviaBest = useTrivia((s) => s.best)
   const cursors = useWallet((s) => s.cursors)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const out = useMemo(() => readWallet(), [ledger, path, cursors])
+  const out = useMemo(() => readWallet(), [ledger, triviaBest, cursors])
 
   return (
     <View style={s.col}>
@@ -203,24 +203,22 @@ function Rewards() {
         <Text style={[s.progCount, { color: ON_FOG.muted }]}>صمت {fmt(out.fasts)} يوم</Text>
       </Card>
 
-      <Heading text="ميداليات الألعاب" />
-      {out.gates.map((g) => (
-        <Card key={g.gate} style={s.prog}>
-          <Text style={[s.progTitle, { color: ON_FOG.text }]}>{fmt(g.gate)} · {g.name}</Text>
-          <View style={s.medals}>
-            {g.medals.map((m) => (
-              <View
-                key={m.medal}
-                style={[s.medal, { borderColor: m.won ? colors.primary : alpha(colors.textSecondary, 0.3), backgroundColor: m.won ? alpha(colors.primary, 0.14) : 'transparent' }]}
-              >
-                <Icon name="medal" size={18} color={m.won ? colors.primary : ON_FOG.muted} />
-                <Text style={[s.medalLb, { color: m.won ? colors.primary : ON_FOG.text }]}>{lb(m.pounds)}</Text>
-                <Text style={[s.medalCount, { color: ON_FOG.muted }]}>{m.won ? 'خدتها' : `${fmt(m.passed)}/١٠`}</Text>
-              </View>
-            ))}
-          </View>
-        </Card>
-      ))}
+      <Heading text="سلّم العلم" />
+      <Card style={s.prog}>
+        <Text style={[s.progHow, { color: ON_FOG.muted }]}>كل مستوى تكسب فيه الوسام الدهبي، أول مرة</Text>
+        <View style={s.medals}>
+          {out.trivia.map((m) => (
+            <View
+              key={m.level}
+              style={[s.medal, { borderColor: m.won ? colors.primary : alpha(colors.textSecondary, 0.3), backgroundColor: m.won ? alpha(colors.primary, 0.14) : 'transparent' }]}
+            >
+              <Icon name="medal" size={18} color={m.won ? colors.primary : ON_FOG.muted} />
+              <Text style={[s.medalLb, { color: m.won ? colors.primary : ON_FOG.text }]}>{lb(m.pounds)}</Text>
+              <Text style={[s.medalCount, { color: ON_FOG.muted }]}>{m.won ? 'خدتها' : `المستوى ${fmt(m.level)}`}</Text>
+            </View>
+          ))}
+        </View>
+      </Card>
     </View>
   )
 }

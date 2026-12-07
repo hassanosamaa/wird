@@ -29,17 +29,16 @@ interface RawQuestion {
   explanation_ar: string
 }
 
-interface RawFile {
-  categories: { id: string; name_ar: string }[]
-  questions: RawQuestion[]
-}
+/** The file is the questions alone; the names of their categories live here. */
+const data = raw as unknown as RawQuestion[]
 
-const data = raw as unknown as RawFile
-
-export const CATEGORIES: TriviaCategory[] = data.categories.map((c) => ({
-  id: c.id,
-  nameAr: c.name_ar,
-}))
+export const CATEGORIES: TriviaCategory[] = [
+  { id: 'quran', nameAr: 'القرآن' },
+  { id: 'tajweed', nameAr: 'التجويد' },
+  { id: 'seerah', nameAr: 'السيرة' },
+  { id: 'hadith', nameAr: 'الحديث' },
+  { id: 'ibadat', nameAr: 'العبادات' },
+]
 
 const CATEGORY_NAME: Record<string, string> = Object.fromEntries(
   CATEGORIES.map((c) => [c.id, c.nameAr]),
@@ -52,19 +51,22 @@ export function categoryName(id: string): string {
 /** A true/false entry carries no options of its own — these stand in for it. */
 const TF_OPTIONS = ['صح', 'خطأ']
 
+/** The bank writes 286 and 571; the reader is shown ٢٨٦ and ٥٧١. */
+const arabicDigits = (t: string) => t.replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
+
 function normalize(q: RawQuestion): TriviaQuestion {
   return {
     id: q.id,
     category: q.category,
     difficulty: q.difficulty,
-    question: q.question_ar,
-    options: q.type === 'tf' ? TF_OPTIONS : (q.options_ar ?? []),
+    question: arabicDigits(q.question_ar),
+    options: q.type === 'tf' ? TF_OPTIONS : (q.options_ar ?? []).map(arabicDigits),
     correctIndex: q.correct,
-    explanation: q.explanation_ar,
+    explanation: arabicDigits(q.explanation_ar),
   }
 }
 
-export const QUESTIONS: TriviaQuestion[] = data.questions.map(normalize)
+export const QUESTIONS: TriviaQuestion[] = data.map(normalize)
 
 function shuffled<T>(items: T[]): T[] {
   const a = [...items]
@@ -90,27 +92,47 @@ function shuffleOptions(q: TriviaQuestion): TriviaQuestion {
 export const LADDER_LENGTH = 15
 const TIER_SIZE = 5
 
-/** The two rungs a wrong answer afterwards cannot take back, the show's own pair. */
-export const SAFE_LEVELS = [5, 10]
+/** The three stages of every climb, five questions each. */
+export const STAGE_NAMES = ['سهل', 'متوسط', 'صعب']
 
-/** What the ladder calls a rung reached, in place of a sum of money. */
-export const RANKS: string[] = [
-  'بداية الطريق',
-  'طالب علم',
-  'مجتهد',
-  'حافظ آيات',
-  'فقيه مبتدئ',
-  'عارف بالسيرة',
-  'راوي حديث',
-  'مفسِّر',
-  'صاحب حجة',
-  'عالم',
-  'علّامة',
-  'بحر في العلم',
-  'حجة الإسلام',
-  'شيخ الإسلام',
-  'وارث الأنبياء',
+/**
+ * The levels: the same fifteen questions, the clock shorter and the tries
+ * fewer as they climb — the seconds and tries of each stage, easy to hard.
+ * Winning the gold medal opens the next. Change the numbers here to make them
+ * easier or harder, or add a level at the end.
+ */
+export interface Level { secs: [number, number, number]; tries: [number, number, number] }
+export const LEVELS: Level[] = [
+  { secs: [30, 20, 15], tries: [2, 2, 1] },
+  { secs: [25, 17, 12], tries: [2, 2, 1] },
+  { secs: [20, 15, 10], tries: [2, 1, 1] },
+  { secs: [17, 12, 9], tries: [2, 1, 1] },
+  { secs: [15, 10, 8], tries: [1, 1, 1] },
 ]
+
+export interface Stage { name: string; secs: number; tries: number }
+/** The stage of question `index` (from 0) at `level` (from 1). */
+export const stageOf = (index: number, level = 1): Stage => {
+  const k = Math.min(2, Math.floor(index / TIER_SIZE))
+  const L = LEVELS[Math.max(0, Math.min(LEVELS.length - 1, level - 1))]
+  return { name: STAGE_NAMES[k], secs: L.secs[k], tries: L.tries[k] }
+}
+
+/** The rungs a wrong answer afterwards cannot take back, each with its medal. */
+export const SAFE_LEVELS = [5, 10, 15]
+
+/** The medals of a level: bronze past question five, silver past ten, gold for all fifteen — the level won. */
+export const MEDALS = [
+  { tier: 1, at: 5, name: 'البرونزي', color: '#C8823F' },
+  { tier: 2, at: 10, name: 'الفضي', color: '#C9CED6' },
+  { tier: 3, at: 15, name: 'الدهبي', color: '#E8C46E' },
+]
+
+/** Seconds the «وقت إضافي» lifeline adds to the question in hand. */
+export const EXTRA_SECS = 15
+
+/** The medal kept after `passed` questions answered right: 0 none, 1 bronze, 2 silver, 3 gold. */
+export const medalOf = (passed: number): number => MEDALS.filter((m) => passed >= m.at).length
 
 /** One random climb: easiest five, then the middle five, then the hardest. */
 export function newLadder(): TriviaQuestion[] {
@@ -122,27 +144,15 @@ export function newLadder(): TriviaQuestion[] {
   return [...tier(1), ...tier(2), ...tier(3)].map(shuffleOptions)
 }
 
-/**
- * What a wrong answer leaves behind: the highest safe rung already passed,
- * or none at all. `passed` is how many questions were answered correctly
- * before the one just missed — not meaningful for a finished climb, which
- * keeps the top rank outright rather than falling back to this rule.
- */
-export function guaranteedRank(passed: number): number {
-  let rank = 0
-  for (const safe of SAFE_LEVELS) if (passed >= safe) rank = safe
-  return rank
-}
-
-/** The two wrong options 50:50 takes away, picked at random. */
-export function fiftyFifty(q: TriviaQuestion, rand: () => number = Math.random): number[] {
-  const wrong = q.options.map((_, i) => i).filter((i) => i !== q.correctIndex)
+/** The two wrong options 50:50 takes away, picked at random from those still showing. */
+export function fiftyFifty(q: TriviaQuestion, gone: number[] = [], rand: () => number = Math.random): number[] {
+  const wrong = q.options.map((_, i) => i).filter((i) => i !== q.correctIndex && !gone.includes(i))
   const keep = wrong[Math.floor(rand() * wrong.length)]
   return wrong.filter((i) => i !== keep)
 }
 
-/** How sure the audience and the friend are, by how hard the question is. */
-const SURE: Record<Difficulty, number> = { 1: 0.85, 2: 0.7, 3: 0.55 }
+/** How sure the audience and the friend are, by how hard the question is: on the hard ones they slip too. */
+const SURE: Record<Difficulty, number> = { 1: 0.85, 2: 0.65, 3: 0.45 }
 
 /**
  * The audience's vote, in whole percents summing to 100. The right answer
@@ -169,14 +179,15 @@ export function audienceVote(
   return pct
 }
 
-/** The friend's answer: usually right, less often the harder it gets. */
+/** The friend's answer and how sure, in percent: usually right, less often and less sure the harder it gets. */
 export function friendGuess(
   q: TriviaQuestion, hidden: number[], rand: () => number = Math.random,
-): { index: number; sure: boolean } {
+): { index: number; confidence: number } {
   const live = q.options.map((_, i) => i).filter((i) => !hidden.includes(i))
-  if (rand() < SURE[q.difficulty]) {
-    return { index: q.correctIndex, sure: q.difficulty === 1 }
-  }
   const wrong = live.filter((i) => i !== q.correctIndex)
-  return { index: wrong[Math.floor(rand() * wrong.length)] ?? q.correctIndex, sure: false }
+  if (rand() < SURE[q.difficulty] || !wrong.length) {
+    const top = { 1: 95, 2: 85, 3: 75 }[q.difficulty]
+    return { index: q.correctIndex, confidence: Math.round((top - rand() * 20) / 5) * 5 }
+  }
+  return { index: wrong[Math.floor(rand() * wrong.length)], confidence: Math.round((40 + rand() * 25) / 5) * 5 }
 }

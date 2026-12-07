@@ -36,7 +36,7 @@ export const CATEGORIES: Category[] = [
   { id: 'sadaqah', name: 'الصدقة', glyph: { app: 'heart' }, ribbon: '#8A2F5D' },
   { id: 'gaze', name: 'غضّ البصر', glyph: { app: 'eyeOff' }, ribbon: '#4A5A6B' },
   { id: 'wird', name: 'الالتزام بالورد', glyph: { app: 'flame' }, ribbon: '#A0522D' },
-  { id: 'games', name: 'الألعاب والمستويات', glyph: { app: 'games' }, ribbon: '#B8892B' },
+  { id: 'games', name: 'سلّم العلم', glyph: { app: 'games' }, ribbon: '#B8892B' },
   { id: 'points', name: 'جامع نقاط ورد', glyph: { ion: 'diamond' }, ribbon: '#1F5F5B' },
 ]
 
@@ -65,8 +65,8 @@ export interface Ctx {
   keys: (prefix: string) => number
   /** A best kept by the ledger: the most it ever reached. */
   best: (key: string) => number
-  /** The games, from their own store. */
-  games: { worlds: Record<string, number>; journey: number; levels: Record<number, number>; passed: number }
+  /** «سلّم العلم»: how many of its levels are won. */
+  games: { won: number }
   /** Points won by every medal outside «جامع نقاط ورد», over all time. */
   lifetime: number
 }
@@ -201,9 +201,6 @@ const POINT_NAMES = [
   'وسام أسطورة ورد', 'وسام أسطورة ورد المتقدم', 'وسام أسطورة ورد الأبدي',
 ]
 
-export const LEVEL_COUNT = 210
-/** The map's gates in order (games/road), named here to keep the medals free of the games. */
-const MAP_GATES = ['جزيرة القرآن', 'باب التجويد', 'الأنبياء', 'السيرة', 'الحديث', 'العبادات', 'التحدّي الأخير']
 
 export const TRACKS: Track[] = [
   // الأذكار والتسبيح
@@ -335,28 +332,10 @@ export const TRACKS: Track[] = [
   },
 
   // الألعاب
-  ...([
-    ['quran', 'وسام عالم القرآن', 'mushaf'],
-    ['prophets', 'وسام عالم الأنبياء', 'sun'],
-    ['seerah', 'وسام عالم السيرة', 'moon'],
-    ['hadith', 'وسام عالم الحديث', 'scroll'],
-    ['worship', 'وسام عالم العبادات', 'mosque'],
-  ] as const).map(([w, name, icon]): Track => ({
-    id: `world-${w}`, cat: 'games', name, unit: 'مستوى', measure: 'tier', steps: [1, 2, 3], paid: true, glyph: { app: icon },
-    how: 'خلّص العالم في رحلة العوالم: برونزي في المستوى الأول، فضي في التاني، ذهبي في التالت',
-    value: (c) => c.games.worlds[w] ?? 0,
-  })),
   {
-    id: 'journey', cat: 'games', name: 'وسام الرحلة الكاملة', unit: 'مستوى', measure: 'tier', steps: [1, 2, 3], points: [50, 80, 120], paid: true,
-    glyph: { ion: 'star' }, how: 'خلّص العوالم الخمسة كلها في نفس المستوى', value: (c) => c.games.journey,
-  },
-  {
-    // A medal for every ten levels, never one for a single level: each is worth at least a pound.
-    id: 'levels', cat: 'games', name: 'وسام خريطة ورد', unit: 'مستوى', measure: 'count',
-    steps: Array.from({ length: MAP_GATES.length * 3 }, (_, k) => (k + 1) * 10), paid: true,
-    names: Array.from({ length: MAP_GATES.length * 3 }, (_, k) => (k % 3 === 2 ? `وسام ${MAP_GATES[Math.floor(k / 3)]}` : `وسام ${toArabicNum((k + 1) * 10)} مستوى`)),
-    points: Array.from({ length: MAP_GATES.length * 3 }, (_, k) => [10, 15, 25][k % 3]),
-    glyph: { app: 'trophy' }, how: 'كل ١٠ مستويات في خريطة ورد بوسام، وآخر كل باب بوسام الباب', value: (c) => c.games.passed,
+    id: 'trivia', cat: 'games', name: 'وسام سلّم العلم', unit: 'مستوى', measure: 'count', steps: [1, 2, 3, 4, 5], paid: true,
+    names: [1, 2, 3, 4, 5].map((n) => `وسام المستوى ${toArabicNum(n)}`), points: [10, 15, 20, 30, 40],
+    glyph: { app: 'trophy' }, how: 'اكسب الوسام الدهبي في مستويات سلّم العلم: كل مستوى بوسام', value: (c) => c.games.won,
   },
 
   // جامع النقاط: من كل الأوسمة غيره، طول العمر، حتى لو اتنازلت عن أوسمة.

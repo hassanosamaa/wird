@@ -1,7 +1,6 @@
 import { usePoints } from '@/store/points'
-import { useGames } from '@/store/games'
+import { levelsWon, useTrivia } from '@/store/trivia'
 import { useAchievements, type Award } from '@/store/achievements'
-import { WORLDS } from '@/games/worlds'
 import { TRACKS, medalName, pointsOf, poundsOf, threshold, type Ctx, type Track } from './tracks'
 
 /**
@@ -25,8 +24,6 @@ export function buildCtx(ledger: Record<string, number>, bests: Record<string, n
     if (!hit) { hit = entries.filter(([k]) => k.startsWith(prefix)); cache.set(prefix, hit) }
     return hit
   }
-  const g = useGames.getState()
-  const levels = g.path ?? {}
   return {
     sum: (prefix, cap) => under(prefix).reduce((a, [, v]) => a + (cap ? Math.min(cap, v) : v), 0),
     days: (prefix, min = 1) => under(prefix).filter(([, v]) => v >= min).length,
@@ -42,12 +39,7 @@ export function buildCtx(ledger: Record<string, number>, bests: Record<string, n
     },
     keys: (prefix) => under(prefix).length,
     best: (key) => bests[key] ?? 0,
-    games: {
-      worlds: g.medals ?? {},
-      journey: Math.min(...WORLDS.map((w) => g.medals?.[w.id] ?? 0)),
-      levels,
-      passed: Object.values(levels).filter((t) => t > 0).length,
-    },
+    games: { won: levelsWon(useTrivia.getState().best) },
     lifetime,
   }
 }

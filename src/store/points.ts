@@ -6,12 +6,11 @@ import { useQuranStore } from '@/store/quran'
 import { useMemorize } from '@/store/memorize'
 import { useTasbih } from '@/store/tasbih'
 import { useUnlocks } from '@/store/unlocks'
-import { useGames } from '@/store/games'
+import { useTrivia } from '@/store/trivia'
 import { useAchievements } from '@/store/achievements'
 import { TAJWEED_KEY } from '@/tajweedLessons'
 import { HADITHS } from '@/hadithNawawi'
 import { NAMES } from '@/namesOfAllah'
-import { WORLDS, type WorldId } from '@/games/worlds'
 import { evaluateAchievements } from '@/achievements/engine'
 import { evaluateWallet } from '@/wallet/engine'
 import { useWallet } from '@/store/wallet'
@@ -65,7 +64,7 @@ export const usePoints = create<PointsState>()(
   ),
 )
 
-// ── the games' own medals, which the certificate and the game screens draw ──
+// ── the medal shapes the Medal component draws ──
 
 export const TIER_NAME = ['', 'برونزي', 'فضي', 'ذهبي'] as const
 
@@ -79,19 +78,6 @@ export interface MedalDef {
   glyph: MedalGlyph
 }
 
-const WORLD_MEDAL: Record<WorldId, Omit<MedalDef, 'id' | 'how'>> = {
-  quran: { name: 'وسام عالم القرآن', ribbon: '#2F6B45', glyph: 'book' },
-  prophets: { name: 'وسام عالم الأنبياء', ribbon: '#2F5D8A', glyph: 'palm' },
-  seerah: { name: 'وسام عالم السيرة', ribbon: '#8A5A2B', glyph: 'crescent' },
-  hadith: { name: 'وسام عالم الحديث', ribbon: '#8A2F35', glyph: 'pen' },
-  worship: { name: 'وسام عالم العبادات', ribbon: '#2B7A78', glyph: 'mosque' },
-}
-
-export const MEDALS: MedalDef[] = [
-  ...WORLDS.map((w) => ({ id: w.id, ...WORLD_MEDAL[w.id], how: `خلّص ${w.name}` })),
-  { id: 'journey', name: 'وسام الرحلة الكاملة', ribbon: '#B8892B', glyph: 'star', how: 'خلّص العوالم الخمسة كلها' },
-]
-
 // ── keeping the ledger written ───────────────────────────────────────────
 
 function today(): string {
@@ -102,7 +88,7 @@ function today(): string {
 const bits = (n: number) => { let c = 0; for (let x = n; x; x &= x - 1) c++; return c }
 
 type Persisted = { persist?: { hasHydrated: () => boolean } }
-const SOURCES = [useDaily, useQuranStore, useMemorize, useTasbih, useUnlocks, useGames, usePoints, useAchievements, useWallet] as unknown as Persisted[]
+const SOURCES = [useDaily, useQuranStore, useMemorize, useTasbih, useUnlocks, useTrivia, usePoints, useAchievements, useWallet] as unknown as Persisted[]
 const hydrated = () => SOURCES.every((s) => s.persist?.hasHydrated() ?? true)
 
 /** Reads every store, writes down what it shows, and gives the medals it has earned. Safe to call as often as liked. */
@@ -171,7 +157,7 @@ export function startPointsSync(): () => void {
     if (timer) clearTimeout(timer)
     timer = setTimeout(() => { timer = null; syncPoints() }, 1200)
   }
-  const stores = [useDaily, useQuranStore, useMemorize, useTasbih, useUnlocks, useGames] as unknown as { subscribe: (f: () => void) => () => void }[]
+  const stores = [useDaily, useQuranStore, useMemorize, useTasbih, useUnlocks, useTrivia] as unknown as { subscribe: (f: () => void) => () => void }[]
   const offs = stores.map((s) => s.subscribe(soon))
   let tries = 0
   const first = setInterval(() => {
