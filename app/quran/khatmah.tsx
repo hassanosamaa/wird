@@ -43,6 +43,23 @@ function streakOf(history: Record<string, number>): number {
   return streak
 }
 
+/** Days the whole wird was read, in a row up to today (or yesterday). */
+function fullRunOf(history: Record<string, number>, target: number): number {
+  let run = 0
+  const cursor = new Date()
+  if ((history[dayKey(cursor)] ?? 0) < target) cursor.setDate(cursor.getDate() - 1)
+  while ((history[dayKey(cursor)] ?? 0) >= target) {
+    run++
+    cursor.setDate(cursor.getDate() - 1)
+  }
+  return run
+}
+
+function dateOf(t: number) {
+  const d = new Date(t)
+  return `${toArabicNum(d.getDate())}/${toArabicNum(d.getMonth() + 1)}/${toArabicNum(d.getFullYear())}`
+}
+
 /** What a day's wird can be: the mushaf's own divisions, nothing in between. */
 const WIRD_UNITS: { unit: WirdUnit; note: string; days: number }[] = [
   { unit: 'juz', note: 'حوالي ٢٠ صفحة', days: 30 },
@@ -87,6 +104,10 @@ export default function KhatmahScreen() {
   const target = Math.max(1, khatmah.dailyPages)
   const todayPct = Math.min(1, todayCount / target)
   const done = todayCount >= target
+  const fullDays = useMemo(() => Object.values(khatmah.history).filter((n) => n >= target).length, [khatmah.history, target])
+  const weeks = useMemo(() => Math.floor(fullRunOf(khatmah.history, target) / 7), [khatmah.history, target])
+  const expected = dateOf(Date.now() + remainingDays * 86400000)
+  const past = khatmah.done ?? []
 
   const chooseUnit = async (next: WirdUnit) => {
     setWirdUnit(next)
@@ -212,6 +233,30 @@ export default function KhatmahScreen() {
         <Tile icon="read" value={toArabicNum(todayCount)} label="صفحة النهارده" style={card} />
         <Tile icon="flame" value={toArabicNum(streak)} label={streak === 1 ? 'يوم متواصل' : 'أيام متواصلة'} style={card} />
       </View>
+
+      {/* ── Where it stands, and where it is going ───────────────────── */}
+      <SettingsGroup title="إحصاءات الختمة">
+        <SettingsRow icon="read" label="ورد اليوم" value={`${toArabicNum(todayCount)} من ${toArabicNum(target)} صفحة · ${toArabicNum(Math.round(todayPct * 100))}٪`} />
+        <SettingsRow icon="check" label="أيام خلّصت فيها الورد" value={toArabicNum(fullDays)} />
+        <SettingsRow icon="flame" label="أسابيع متتالية" value={toArabicNum(weeks)} />
+        <SettingsRow icon="clock" label="الختمة المتوقعة" value={read < TOTAL_PAGES ? expected : 'ختمت'} />
+      </SettingsGroup>
+
+      {past.length ? (
+        <SettingsGroup title="ختماتك السابقة">
+          {past.slice().reverse().map((k, i) => (
+            <SettingsRow
+              key={k.finishedAt}
+              icon="trophy"
+              iconColor={colors.primary}
+              label={`الختمة رقم ${toArabicNum(past.length - i)}`}
+              value={k.startedAt
+                ? `${dateOf(k.startedAt)} ← ${dateOf(k.finishedAt)} · ${toArabicNum(Math.max(1, Math.round((k.finishedAt - k.startedAt) / 86400000)))} يوم`
+                : dateOf(k.finishedAt)}
+            />
+          ))}
+        </SettingsGroup>
+      ) : null}
 
       {/* ── How much a day ──────────────────────────────────────────────── */}
       <SectionTitle text="وردك كل يوم" />

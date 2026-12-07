@@ -64,6 +64,8 @@ export interface Khatmah {
    * khatmah saved before this existed, and empty again every new day.
    */
   today?: { day: string; pages: number[] }
+  /** Khatmat read to the end before this one, oldest first. Survives a reset. */
+  done?: { startedAt: number | null; finishedAt: number }[]
 }
 
 /** Warm overlay for night reading: always, never, or after sunset. */
@@ -337,11 +339,18 @@ export const useQuranStore = create<QuranStore>()(
           // from the next day.
           const prev = s.khatmah.today
           const todays = prev && prev.day === key ? prev.pages : []
+          const pagesRead = [...s.khatmah.pagesRead, page].sort((a, b) => a - b)
+          const startedAt = s.khatmah.startedAt ?? Date.now()
+          // The last page of the mushaf read: the khatmah goes into the record.
+          const done = pagesRead.length >= 604
+            ? [...(s.khatmah.done ?? []), { startedAt, finishedAt: Date.now() }]
+            : s.khatmah.done
           return {
             khatmah: {
               ...s.khatmah,
-              startedAt: s.khatmah.startedAt ?? Date.now(),
-              pagesRead: [...s.khatmah.pagesRead, page].sort((a, b) => a - b),
+              startedAt,
+              pagesRead,
+              done,
               history: { ...s.khatmah.history, [key]: (s.khatmah.history[key] ?? 0) + 1 },
               today: { day: key, pages: [...todays, page] },
             },
@@ -370,7 +379,7 @@ export const useQuranStore = create<QuranStore>()(
       resetKhatmah: () =>
         set((s) => ({
           // The streak history survives a reset; only the current run restarts.
-          khatmah: { ...EMPTY_KHATMAH, dailyPages: s.khatmah.dailyPages, wirdUnit: s.khatmah.wirdUnit, history: s.khatmah.history },
+          khatmah: { ...EMPTY_KHATMAH, dailyPages: s.khatmah.dailyPages, wirdUnit: s.khatmah.wirdUnit, history: s.khatmah.history, done: s.khatmah.done },
         })),
 
       reminder: { enabled: false, hour: 20, minute: 0 },

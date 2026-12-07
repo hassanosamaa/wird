@@ -31,7 +31,7 @@ export const TIERS: Tier[] = [
 ]
 
 export const GATE_SIZE = 30
-const TIER_SIZE = 10
+export const TIER_SIZE = 10
 
 export interface Gate {
   name: string

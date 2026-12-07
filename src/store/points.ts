@@ -13,6 +13,8 @@ import { HADITHS } from '@/hadithNawawi'
 import { NAMES } from '@/namesOfAllah'
 import { WORLDS, type WorldId } from '@/games/worlds'
 import { evaluateAchievements } from '@/achievements/engine'
+import { evaluateWallet } from '@/wallet/engine'
+import { useWallet } from '@/store/wallet'
 
 /**
  * What the reader has done, written down so it is never forgotten.
@@ -100,7 +102,7 @@ function today(): string {
 const bits = (n: number) => { let c = 0; for (let x = n; x; x &= x - 1) c++; return c }
 
 type Persisted = { persist?: { hasHydrated: () => boolean } }
-const SOURCES = [useDaily, useQuranStore, useMemorize, useTasbih, useUnlocks, useGames, usePoints, useAchievements] as unknown as Persisted[]
+const SOURCES = [useDaily, useQuranStore, useMemorize, useTasbih, useUnlocks, useGames, usePoints, useAchievements, useWallet] as unknown as Persisted[]
 const hydrated = () => SOURCES.every((s) => s.persist?.hasHydrated() ?? true)
 
 /** Reads every store, writes down what it shows, and gives the medals it has earned. Safe to call as often as liked. */
@@ -159,6 +161,7 @@ export function syncPoints() {
 
   usePoints.getState().merge(add, bests)
   evaluateAchievements()
+  evaluateWallet()
 }
 
 /** Keeps the ledger written and the medals given as the reader goes. Call once, at the root. */

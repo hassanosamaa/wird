@@ -37,6 +37,9 @@ const useAlert = create<AlertState>((set) => ({
  * like, and it sat in the middle of a dark page. Same arguments, so a call
  * site only changes its name. Needs <AppAlertHost /> mounted once at the root.
  */
+/** Whether a dialog is up now, so another can wait its turn. */
+export const alertOpen = () => !!useAlert.getState().open
+
 export function showAlert(title: string, message?: string, buttons?: AlertButton[]) {
   useAlert.setState({
     open: { title, message, buttons: buttons?.length ? buttons : [{ text: 'حسنًا' }] },

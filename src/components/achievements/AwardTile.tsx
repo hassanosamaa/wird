@@ -1,17 +1,16 @@
 import React from 'react'
 import { Platform, StyleSheet, Text, View } from 'react-native'
 import { TrackMedal } from './TrackMedal'
-import { worthOf } from './AwardCard'
 import { reasonOf } from '@/achievements/tracks'
-import { pounds } from '@/achievements/format'
+import { dateOf } from '@/achievements/format'
 import { GlassLayers, useGlass } from '@/components/CoverPage'
 import type { Award } from '@/store/achievements'
 import { useTokens } from '@/theme/ThemeProvider'
 
 /**
  * One medal as a glass card, two to a row: the medal on top, then its name,
- * why it was won and what it is worth. `corner` takes a checkbox on the
- * donation tab; `on` lights the card's edge when it is picked.
+ * why it was won and the day it was won. `corner` takes a mark
+ * in the corner; `on` lights the card's edge.
  */
 export function AwardTile({ a, corner, on = false }: { a: Award; corner?: React.ReactNode; on?: boolean }) {
   const { colors, radius } = useTokens()
@@ -24,9 +23,7 @@ export function AwardTile({ a, corner, on = false }: { a: Award; corner?: React.
       <TrackMedal track={a.track} cat={a.cat} step={a.step} size={58} />
       <Text style={[s.name, { color: colors.textPrimary }]} numberOfLines={2}>{a.name}</Text>
       <Text style={[s.why, { color: colors.textSecondary }]} numberOfLines={3}>عشان {reasonOf(a.track, a.step)}</Text>
-      <Text style={[s.worth, { color: a.donation ? colors.textSecondary : colors.primary }]} numberOfLines={2}>
-        {a.donation ? `اتبرّعت بقيمته · ${pounds(a.pounds)}` : worthOf(a)}
-      </Text>
+      <Text style={[s.worth, { color: colors.textSecondary }]} numberOfLines={1}>{dateOf(a.at)}</Text>
     </View>
   )
 }

@@ -36,7 +36,8 @@ const OPEN_AT = 0.4
 const LINKS: { label: string; hint: string; icon: IconName; route: string }[] = [
   { label: 'كل الإعدادات', hint: 'صوت المصحف، القراءة، الحفظ', icon: 'settings', route: '/settings' },
   { label: 'الأذكار والأدعية', hint: 'أذكار اليوم وأدعية كل موضع', icon: 'adhkarMorning', route: '/adhkar-duas' },
-  { label: 'أوسمتي', hint: 'أوسمتك والتبرّع بقيمتها', icon: 'trophy', route: '/medals' },
+  { label: 'محفظتي', hint: 'رصيدك ونقاطك وجوايزك الأسبوعية', icon: 'trophy', route: '/wallet' },
+  { label: 'أوسمتي', hint: 'الأوسمة اللي كسبتها', icon: 'medal', route: '/medals' },
   { label: 'فهارس التدبّر', hint: 'المتشابهات · الأدعية · الأنبياء', icon: 'map', route: '/tadabbur' },
   { label: 'الإذاعات', hint: 'أكثر من ١٧٠ إذاعة قرآنية', icon: 'radio', route: '/radio' },
   { label: 'مواقيت الصلاة', hint: 'الصلاة القادمة ومواقيت يومك', icon: 'mosque', route: '/prayer' },

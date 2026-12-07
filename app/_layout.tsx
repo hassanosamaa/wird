@@ -20,6 +20,7 @@ import { applyUIFont } from '@/theme/applyUIFont'
 import { syncReminders } from '@/reminders'
 import { usePrayerSettings } from '@/store/prayer'
 import { startPointsSync } from '@/store/points'
+import { startCelebrations } from '@/wallet/celebrate'
 import { clearPastTimed, listenForTaps, useTimed } from '@/timed'
 
 SplashScreen.preventAutoHideAsync()
@@ -78,6 +79,8 @@ function ThemedStack({ ready }: { ready: boolean }) {
 
   // The points ledger: written as the reader reads, beads, memorizes and plays.
   useEffect(() => startPointsSync(), [])
+  // A reward new in the wallet is told once, as it comes.
+  useEffect(() => startCelebrations(), [])
 
   // «أوقات الذكر»: booked again when one is turned on or off or moved, a tap
   // on one opens its place, and the ones whose time is over are taken down.
