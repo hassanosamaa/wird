@@ -11,7 +11,7 @@ import { usePoints, syncPoints } from '@/store/points'
 import { useGames } from '@/store/games'
 import { totalsOfWallet, toPounds, useWallet } from '@/store/wallet'
 import {
-  CAT_ICON, CAT_LABEL, DHIKR_CYCLE, DHIKR_REWARD, FAST_POINTS, POINTS_PER_POUND, STREAKS, type WalletCat,
+  CAT_ICON, DHIKR_CYCLE, DHIKR_REWARD, FAST_POINTS, POINTS_PER_POUND, STREAKS,
 } from '@/wallet/config'
 import { CATALOG } from '@/wallet/catalog'
 import { confirmBuy } from '@/wallet/buy'
@@ -28,7 +28,6 @@ const TABS = [
 ] as const
 
 const COVER = require('../../assets/sadaqah.jpg')
-const CATS: WalletCat[] = ['adhkar', 'prayer', 'quran', 'fasting', 'games', 'medals']
 const pts = (n: number) => `${fmt(n)} نقطة`
 const lb = (n: number) => `${fmt(n)} جنيه`
 
@@ -105,22 +104,6 @@ function Balance({ totals }: { totals: ReturnType<typeof totalsOfWallet> }) {
             كسبت {lb(toPounds(totals.earned))} · صرفت {lb(toPounds(totals.spent))}
           </Text>
         ) : null}
-      </Card>
-
-      <Heading text="جات منين" />
-      <Card style={s.list}>
-        {CATS.filter((c) => c !== 'medals' || totals.byCat.medals > 0).map((c, i) => (
-          <View key={c} style={[s.catRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: alpha(colors.textSecondary, 0.25) }]}>
-            <View style={[s.catIcon, { backgroundColor: alpha(colors.primary, 0.14) }]}>
-              <Icon name={CAT_ICON[c]} size={18} color={colors.primary} />
-            </View>
-            <Text style={[s.catName, { color: ON_FOG.text }]}>{CAT_LABEL[c]}</Text>
-            <View style={s.catNums}>
-              <Text style={[s.catLb, { color: ON_FOG.text }]}>{lb(toPounds(totals.byCat[c]))}</Text>
-              <Text style={[s.catPts, { color: ON_FOG.muted }]}>{pts(totals.byCat[c])}</Text>
-            </View>
-          </View>
-        ))}
       </Card>
 
       <Heading text="المتجر" />
