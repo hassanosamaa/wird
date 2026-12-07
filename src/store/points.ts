@@ -128,7 +128,7 @@ export function syncPoints() {
   const progress = daily.todayProgress()
   for (const t of daily.tasks) {
     const n = progress[t.id] ?? 0
-    const reached = t.id === 'prayers' ? bits(n) >= t.target : n >= t.target
+    const reached = t.id === 'prayers' || t.id === 'after-prayer' ? bits(n) >= t.target : n >= t.target
     if (n > 0 && reached) put(`done:${t.id}:${d}`, 1)
   }
   if ((progress.prayers ?? 0) & 1) put(`fajr:${d}`, 1)

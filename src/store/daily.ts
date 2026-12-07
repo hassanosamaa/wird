@@ -225,13 +225,13 @@ export const SUGGESTIONS: Suggestion[] = [
   {
     key: 'after-prayer',
     label: 'أذكار بعد الصلاة',
-    kind: 'check',
-    target: 1,
+    kind: 'count',
+    target: 5,
     icon: 'prayers',
     link: 'azkar',
     linkArg: 'بعد الصلاة',
     levels: LEVELS_FROM('muslim'),
-    note: 'الأذكار بعد السلام من الصلاة — تُعدّ ذِكرًا ذِكرًا من صفحة الأذكار',
+    note: 'بعد كل صلاة من الخمسة — تُعدّ ذِكرًا ذِكرًا من صفحة الأذكار',
   },
   {
     key: 'wird',
@@ -882,7 +882,7 @@ export const useDaily = create<DailyStore>()(
     {
       name: 'islamic-daily',
       storage: createJSONStorage(() => AsyncStorage),
-      version: 13,
+      version: 14,
       /**
        * Version 4 kept the prayers as a plain count, nought to five. It is
        * now a field of bits, one per prayer, so that each can have its own
@@ -933,6 +933,8 @@ export const useDaily = create<DailyStore>()(
               })
               // The rawatib went from a count of twelve rak'at to five marks.
               .map((t) => (t.builtin === 'sunnah-prayers' ? { ...t, target: 5 } : t))
+              // The adhkar after prayer went from one tick a day to one after each of the five.
+              .map((t) => (t.builtin === 'after-prayer' ? { ...t, kind: 'count' as const, target: 5 } : t))
           // Six levels became nine. A saved list keeps a level's name only if it
           // is exactly that level's list now; otherwise it is the reader's own.
           let level = s.level

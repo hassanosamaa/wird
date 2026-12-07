@@ -36,7 +36,7 @@ export const STREAKS: StreakRule[] = [
   { id: 'prayers', title: 'الصلوات الخمس', how: 'الخمس صلوات كاملة ٣٠ يوم ورا بعض', days: 30, points: 150, cat: 'prayer' },
   { id: 'wird', title: 'الورد اليومي', how: 'خلّص ورد الختمة ٧ أيام ورا بعض', days: 7, points: 25, cat: 'quran' },
   { id: 'adhkar', title: 'أذكار الصباح والمساء', how: 'الاتنين مع بعض ٧ أيام ورا بعض', days: 7, points: 25, cat: 'adhkar' },
-  { id: 'after-prayer', title: 'أذكار بعد الصلاة', how: 'علّم عليها كلها ٧ أيام ورا بعض', days: 7, points: 25, cat: 'adhkar' },
+  { id: 'after-prayer', title: 'أذكار بعد الصلاة', how: 'بعد الخمس صلوات كل يوم، ٧ أيام ورا بعض', days: 7, points: 25, cat: 'adhkar' },
 ]
 
 /** Each Monday or Thursday fasted. */

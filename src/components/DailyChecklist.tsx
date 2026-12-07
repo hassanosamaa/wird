@@ -268,6 +268,9 @@ export function DailyChecklist({
 
   const mins = now.getHours() * 60 + now.getMinutes()
   const prayerMask = progress['prayers'] ?? 0
+  /** The adhkar after prayer: a mark for each of the five, set from the adhkar page. */
+  const afterMask = progress['after-prayer'] ?? 0
+  const isAfterPrayer = (task: DailyTask) => task.builtin === 'after-prayer'
   const rawatibMask = progress['sunnah-prayers'] ?? 0
   const goneRawatib = rawatibGone(rawatibMask, mins, windows)
 
@@ -296,6 +299,7 @@ export function DailyChecklist({
     if (fromKhatmah(task)) return Math.max(1, dailyPages)
     if (isPrayers(task)) return PRAYERS.length
     if (isRawatib(task)) return RAWATIB.length
+    if (isAfterPrayer(task)) return PRAYERS.length
     // Every dhikr in the set, each said its own number of times. The row is
     // done when the last one is, and not before.
     const set = azkarOf(task)
@@ -306,6 +310,7 @@ export function DailyChecklist({
   const doneCount = (task: DailyTask) => {
     if (isPrayers(task)) return countPrayers(prayerMask)
     if (isRawatib(task)) return countRawatib(rawatibMask)
+    if (isAfterPrayer(task)) return countPrayers(afterMask)
     const set = azkarOf(task)
     if (set != null) return azkarDone(set)
     if (fromBeads(task)) return counted[task.linkArg!] ?? 0
@@ -517,6 +522,10 @@ export function DailyChecklist({
         ? prayersHint()
         : fromKhatmah(task)
           ? wirdHint(task)
+          : isAfterPrayer(task)
+            ? (countPrayers(afterMask) >= PRAYERS.length
+              ? 'بعد الخمس صلوات، تقبّل الله'
+              : `${toArabicNum(countPrayers(afterMask))} من ${toArabicNum(PRAYERS.length)} صلوات · افتحها بعد كل صلاة`)
           : set != null
             ? azkarHint(set)
             : fromBeads(task)

@@ -4,11 +4,12 @@ import { useLocalSearchParams } from 'expo-router'
 import { useNoteAdhkar, openingWords } from '@/store/lastAdhkar'
 import { useResumeAt } from '@/hooks/useResumeAt'
 import {
-  getAzkarDetail, getPrayerDay, AZKAR_MORNING_ID, AZKAR_EVENING_ID,
+  getAzkarDetail, getPrayerDay, AZKAR_MORNING_ID, AZKAR_EVENING_ID, AZKAR_AFTER_PRAYER_ID,
   AZKAR_MORNING_TITLE, AZKAR_EVENING_TITLE, type AzkarItem,
 } from '@/api'
 import { usePrayerSettings } from '@/store/prayer'
-import { marksOf } from '@/prayers'
+import { marksOf, prayerWindows, PRAYERS } from '@/prayers'
+import { useDaily } from '@/store/daily'
 import {
   hourState, MORNING_HOURS, EVENING_HOURS, type AzkarHour,
 } from '@/azkarHours'
@@ -29,6 +30,11 @@ import type { AudioItem } from '@/data'
 import { useAzkarProgress } from '@/store/azkarProgress'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ZikrRow } from '@/components/ZikrRow'
+
+function dayKey() {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
 
 function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
@@ -69,15 +75,19 @@ export default function AzkarDetailScreen() {
         ? EVENING_HOURS
         : null
 
+  // The adhkar after prayer are said five times a day, once after each.
+  const afterPrayer = Number(id) === AZKAR_AFTER_PRAYER_ID
+  const timed = !!hours || afterPrayer
+
   const { city, country, method } = usePrayerSettings()
   const { data: prayerDay } = useApi(
-    () => (hours ? getPrayerDay(city, country, method) : Promise.resolve(null)),
-    [hours, city, country, method],
+    () => (timed ? getPrayerDay(city, country, method) : Promise.resolve(null)),
+    [timed, city, country, method],
   )
 
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
-    if (!hours) return
+    if (!timed) return
     const timer = setInterval(() => setNow(new Date()), 30_000)
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') setNow(new Date())
@@ -86,15 +96,41 @@ export default function AzkarDetailScreen() {
       clearInterval(timer)
       sub.remove()
     }
-  }, [hours])
+  }, [timed])
 
   const marks = useMemo(() => marksOf(prayerDay?.timings), [prayerDay])
-  const state = hourState(hours, now, marks)
+  /*
+   * Which prayer these are after: the one whose time it is now, from its
+   * adhan to the next. Without the day's times, the first one not yet kept.
+   * Before Fajr there is none yet today.
+   */
+  const afterMask = useDaily((st) => (st.day === dayKey() ? st.progress['after-prayer'] ?? 0 : 0))
+  const slot = useMemo(() => {
+    if (!afterPrayer) return -1
+    const mins = now.getHours() * 60 + now.getMinutes()
+    const windows = prayerWindows(prayerDay?.timings)
+    if (windows[0].from == null) {
+      const i = PRAYERS.findIndex((_, k) => !(afterMask & (1 << k)))
+      return i < 0 ? PRAYERS.length - 1 : i
+    }
+    return windows.findIndex((w) => w.from != null && mins >= w.from && (w.until == null || mins < w.until))
+  }, [afterPrayer, now, prayerDay, afterMask])
+
+  const state = afterPrayer ? (slot < 0 ? 'soon' : 'open') : hourState(hours, now, marks)
   const closed = state !== 'open'
 
+  // Each prayer keeps its own tally, so the set can be said again after the next.
+  const key = afterPrayer ? `${id}:${Math.max(0, slot)}` : String(id)
   const { remaining, count, done, reset } = useAzkarProgress()
   const totals = detail?.items.map((it) => Math.max(1, it.REPEAT)) ?? []
-  const finished = done(String(id), totals)
+  const finished = done(key, totals)
+
+  // The whole set said: that prayer's mark on the day's list.
+  useEffect(() => {
+    if (!afterPrayer || slot < 0 || !totals.length || finished < totals.length) return
+    if (afterMask & (1 << slot)) return
+    useDaily.getState().toggleFlag('after-prayer', slot)
+  }, [afterPrayer, slot, finished, totals.length, afterMask])
 
   /** Every dhikr in the set that has a recording, in order. */
   const withAudio = (detail?.items ?? [])
@@ -185,7 +221,7 @@ export default function AzkarDetailScreen() {
     const slug = `zikr-${id}-${index}`
     const isCurrent = player.current?.slug === slug
     const total = Math.max(1, item.REPEAT)
-    const left = remaining(String(id), index) ?? total
+    const left = remaining(key, index) ?? total
 
     return (
       <Stagger index={index}>
@@ -207,7 +243,7 @@ export default function AzkarDetailScreen() {
           closed={closed}
           first={index === 0}
           last={index === (detail?.items.length ?? 0) - 1}
-          onCount={() => count(String(id), index, total)}
+          onCount={() => count(key, index, total)}
           listen={
             item.AUDIO
               ? {
@@ -236,7 +272,11 @@ export default function AzkarDetailScreen() {
         }
       : null,
   )
-  const pageMeta = detail
+  const pageMeta = detail && afterPrayer
+    ? slot < 0
+      ? 'تبدأ بعد أذان الفجر'
+      : `بعد ${PRAYERS[slot].label} · ${toArabicNum(finished)} من ${toArabicNum(detail.items.length)}`
+    : detail
     ? finished > 0
       ? `${toArabicNum(finished)} من ${toArabicNum(detail.items.length)} تمّت`
       : hours
@@ -247,7 +287,7 @@ export default function AzkarDetailScreen() {
   const actions = detail ? (
     <View style={s.actions}>
       {finished > 0 ? (
-        <HeaderAction icon="repeat" onPress={() => reset(String(id))} />
+        <HeaderAction icon="repeat" onPress={() => reset(key)} />
       ) : null}
       {/* The whole set read aloud: just the icon now, not a long button. */}
       {fullRecitation || withAudio.length ? (
@@ -318,10 +358,10 @@ export default function AzkarDetailScreen() {
               <Icon name="clock" size={15} color={colors.secondary} />
               <View style={s.hourText}>
                 <Text style={[s.hourTitle, { color: colors.secondary }]}>
-                  {state === 'soon' ? 'لم يدخل وقتها بعد' : 'انتهى وقتها اليوم'}
+                  {afterPrayer ? 'تبدأ بعد صلاة الفجر' : state === 'soon' ? 'لم يدخل وقتها بعد' : 'انتهى وقتها اليوم'}
                 </Text>
                 <Text style={[s.hourHint, { color: colors.textSecondary }]}>
-                  {hours ? `وقتها ${hours.label} · الأذكار معك للقراءة` : ''}
+                  {afterPrayer ? 'تتعدّ بعد كل صلاة من الخمسة · الأذكار معك للقراءة' : hours ? `وقتها ${hours.label} · الأذكار معك للقراءة` : ''}
                 </Text>
               </View>
             </View>
