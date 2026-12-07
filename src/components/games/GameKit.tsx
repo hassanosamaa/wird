@@ -94,6 +94,8 @@ export function Tile({ letter, onPress, used, size = 48 }: { letter: string; onP
  * here and draw nothing.
  */
 export const StepReport = React.createContext<((at: number, of: number) => void) | null>(null)
+/** Holds the page still while a finger draws across a board (the word search). */
+export const ScrollLock = React.createContext<((locked: boolean) => void) | null>(null)
 export const ClockReport = React.createContext<((left: number, of: number) => void) | null>(null)
 
 /** «٢ من ٥»: where the player is in a game made of several. */

@@ -2,7 +2,7 @@ import React, { useMemo, useRef, useState } from 'react'
 import { I18nManager, PanResponder, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { G as EMBER, GameButton, GameCard as EmberCard, gameSheet as emberSheet } from './GameTheme'
 import { shuffle, type Outcome } from '@/games/worlds'
-import { Note, buzz, toArabicNum, useSlip } from './GameKit'
+import { Note, ScrollLock, buzz, toArabicNum, useSlip } from './GameKit'
 
 const SIZE = 8
 const FILL = 'ابتثجحخدذرزسشصضطظعغفقكلمنهوي'
@@ -103,7 +103,12 @@ export function WordSearch({ words, onDone }: { words: string[]; onDone: (o: Out
     return { r, c: I18nManager.isRTL ? SIZE - 1 - col : col }
   }
 
+  // The page stays still while the finger is on the board, and scrolls again after.
+  const lock = React.useContext(ScrollLock)
+  const lockRef = useRef(lock)
+  lockRef.current = lock
   const release = () => {
+    lockRef.current?.(false)
     const sel = path.current
     path.current = []
     origin.current = null
@@ -126,7 +131,9 @@ export function WordSearch({ words, onDone }: { words: string[]; onDone: (o: Out
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
       onPanResponderTerminationRequest: () => false,
+      onStartShouldSetPanResponderCapture: () => true,
       onPanResponderGrant: (e) => {
+        lockRef.current?.(true)
         const { locationX: x, locationY: y } = e.nativeEvent
         const from = cellAt(x, y)
         origin.current = { x, y, from }

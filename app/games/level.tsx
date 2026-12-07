@@ -5,8 +5,9 @@ import { BEIGE, G, GOLD, GOLD_LIGHT, GameButton, GameCard, GameChip, GameHeader,
 import { LinearGradient } from 'expo-linear-gradient'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Game } from '@/components/games/RoundView'
-import { ClockReport, SlipContext, StepReport, clockOf, useCountdown } from '@/components/games/GameKit'
+import { ClockReport, ScrollLock, SlipContext, StepReport, clockOf, useCountdown } from '@/components/games/GameKit'
 import { Icon } from '@/components/Icons'
+import { Ionicons } from '@expo/vector-icons'
 import { Medal } from '@/components/Medal'
 import { GATES, ROAD_LENGTH, dealLevel, gateOf, gradeLevel, levelOpen, roadLevel } from '@/games/road'
 import type { Outcome, Round } from '@/games/worlds'
@@ -69,6 +70,8 @@ export default function LevelScreen() {
   const reportStep = useCallback((at: number, of: number) => setStep((p) => (p?.at === at && p?.of === of ? p : { at, of })), [])
   const reportClock = useCallback((left: number, of: number) => setQClock({ left, of }), [])
   const insets = useSafeAreaInsets()
+  // A board being drawn on holds the page still (the word search).
+  const [boardHeld, setBoardHeld] = useState(false)
   const usedRef = useRef(0)
 
   // The time going by, from the start of each try.
@@ -132,7 +135,7 @@ export default function LevelScreen() {
           contentContainerStyle={[s.body, { paddingTop: insets.top + 118 }]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
-          scrollEnabled={round.kind !== 'wordsearch' || !playing}
+          scrollEnabled={!boardHeld}
         >
           <GameHeader
             badge={`${r.challenge ? 'تحدّي · ' : ''}المستوى ${toArabicNum(r.step)}`}
@@ -179,7 +182,7 @@ export default function LevelScreen() {
             </GameCard>
           ) : redo ? (
             <GameCard style={s.result}>
-              <Icon name={redo === 'late' ? 'alarm' : 'heart'} size={40} color={G.bad} />
+              <Ionicons name={redo === 'late' ? 'alarm-outline' : 'heart-dislike-outline'} size={40} color={G.bad} />
               <Text style={s.verdict}>{redo === 'late' ? 'الوقت خلص' : 'المحاولات خلصت'}</Text>
               <Text style={s.detail}>الدور بيتعاد من الأول بأسئلة جديدة…</Text>
             </GameCard>
@@ -190,7 +193,7 @@ export default function LevelScreen() {
                 <Text style={s.triesTxt}>المحاولات</Text>
                 <View style={s.hearts}>
                   {Array.from({ length: tries }, (_, i) => (
-                    <Icon key={i} name="heart" size={tries > 6 ? 15 : 18} color={i < left ? G.bad : G.faint} />
+                    <Ionicons key={i} name={i < left ? 'heart' : 'heart-outline'} size={tries > 6 ? 17 : 20} color={i < left ? G.bad : G.faint} />
                   ))}
                 </View>
                 <View style={s.flex} />
@@ -212,11 +215,13 @@ export default function LevelScreen() {
                 </View>
               ) : null}
               <SlipContext.Provider value={slip}>
+                <ScrollLock.Provider value={setBoardHeld}>
                 <StepReport.Provider value={reportStep}>
                   <ClockReport.Provider value={reportClock}>
                     <Game key={attempt} round={round} quran={r.quran} perQ={ask ? r.perQ : null} onDone={(o) => done(o)} />
                   </ClockReport.Provider>
                 </StepReport.Provider>
+                </ScrollLock.Provider>
               </SlipContext.Provider>
             </>
           )}
