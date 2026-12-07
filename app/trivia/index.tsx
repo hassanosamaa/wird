@@ -7,7 +7,6 @@ import { CATEGORIES, EXTRA_SECS, LADDER_LENGTH, LEVELS, MEDALS, STAGE_NAMES } fr
 import { Medal } from '@/components/Medal'
 import { PressableScale } from '@/components/PressableScale'
 import { showAlert } from '@/components/AppAlert'
-import { TRIVIA_LEVEL_POUNDS } from '@/wallet/config'
 import { levelOpen, levelsWon, useTrivia } from '@/store/trivia'
 
 function toArabicNum(n: number) {
@@ -82,7 +81,6 @@ export default function TriviaHomeScreen() {
                     </Text>
                     <Text style={[s.rowSide, { color: EMBER.muted }]}>
                       المحاولات {L.tries.map(toArabicNum).join(' / ')}
-                      {` · ${toArabicNum(TRIVIA_LEVEL_POUNDS[k] ?? 0)} جنيه`}
                     </Text>
                   </View>
                   {medal ? <Medal tier={medal} glyph={{ app: 'trophy' }} size={26} /> : null}
@@ -123,12 +121,6 @@ export default function TriviaHomeScreen() {
               </View>
             ))}
           </View>
-          <Text style={[s.small, { color: EMBER.muted }]}>
-            الوسام اللي تكسبه محدش ياخده منك حتى لو خسرت بعده. الوسام الدهبي يعني كسبت المستوى.
-          </Text>
-          <Text style={[s.small, { color: EMBER.text }]}>
-            كل مستوى تكسبه لأول مرة بجايزة في محفظتك: {TRIVIA_LEVEL_POUNDS.map((p, k) => `المستوى ${toArabicNum(k + 1)} = ${toArabicNum(p)} جنيه`).join('، ')}.
-          </Text>
         </EmberCard>
       </ScrollView>
     </EmberScreen>

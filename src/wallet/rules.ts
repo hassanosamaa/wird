@@ -1,6 +1,6 @@
 import {
   DHIKR_CYCLE, DHIKR_REWARD, FAST_DAYS, FAST_POINTS, POINTS_PER_POUND,
-  STREAKS, TRIVIA_LEVEL_POUNDS, type StreakId,
+  STREAKS, type StreakId,
 } from './config'
 import type { Reward } from '@/store/wallet'
 
@@ -26,8 +26,6 @@ export function weekdayOf(day: string): number {
 export interface WalletInput {
   /** The points ledger: «done:<task>:<day>», «fajr:<day>», «dhikr:<id>:<day>», «pages:<day>». */
   ledger: Record<string, number>
-  /** «سلّم العلم»: the best medal at each level, 3 for the level won. */
-  triviaBest: Record<number, number>
   /** Dhikr id → what is said, for the log. */
   dhikrNames: Record<string, string>
   /** Pages a day the khatmah asks for. */
@@ -38,14 +36,12 @@ export interface WalletInput {
 
 export interface StreakState { id: StreakId; run: number; days: number; points: number; earned: number }
 export interface DhikrState { id: string; name: string; total: number; cycles: number }
-export interface TriviaPrizeState { level: number; pounds: number; won: boolean }
 
 export interface WalletOutcome {
   rewards: Reward[]
   cursors: Record<string, string>
   streaks: StreakState[]
   dhikr: DhikrState[]
-  trivia: TriviaPrizeState[]
   /** Mondays and Thursdays fasted, ever. */
   fasts: number
 }
@@ -138,13 +134,5 @@ export function computeWallet(input: WalletInput): WalletOutcome {
     rewards.push({ key: `fast:${d}`, points: FAST_POINTS, reason: `صيام ${weekdayOf(d) === 1 ? 'الاتنين' : 'الخميس'}`, cat: 'fasting' })
   }
 
-  // ── «سلّم العلم»: each level won, the first time.
-  const trivia: TriviaPrizeState[] = TRIVIA_LEVEL_POUNDS.map((pounds, k) => {
-    const level = k + 1
-    const won = (input.triviaBest[level] ?? 0) >= 3
-    if (won) rewards.push({ key: `trivia-level:${level}`, points: pounds * POINTS_PER_POUND, reason: `سلّم العلم · المستوى ${AR(level)}`, cat: 'games' })
-    return { level, pounds, won }
-  })
-
-  return { rewards, cursors, streaks, dhikr, trivia, fasts }
+  return { rewards, cursors, streaks, dhikr, fasts }
 }

@@ -7,7 +7,6 @@ import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { fmt } from '@/achievements/tracks'
 import { usePoints, syncPoints } from '@/store/points'
-import { useTrivia } from '@/store/trivia'
 import { totalsOfWallet, toPounds, useWallet } from '@/store/wallet'
 import {
   DHIKR_CYCLE, DHIKR_REWARD, FAST_POINTS, POINTS_PER_POUND, STREAKS,
@@ -142,10 +141,9 @@ function Rewards() {
   const { ON_FOG } = useFogPalette()
   const { colors } = useTokens()
   const ledger = usePoints((s) => s.ledger)
-  const triviaBest = useTrivia((s) => s.best)
   const cursors = useWallet((s) => s.cursors)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const out = useMemo(() => readWallet(), [ledger, triviaBest, cursors])
+  const out = useMemo(() => readWallet(), [ledger, cursors])
 
   return (
     <View style={s.col}>
@@ -203,22 +201,6 @@ function Rewards() {
         <Text style={[s.progCount, { color: ON_FOG.muted }]}>صمت {fmt(out.fasts)} يوم</Text>
       </Card>
 
-      <Heading text="سلّم العلم" />
-      <Card style={s.prog}>
-        <Text style={[s.progHow, { color: ON_FOG.muted }]}>كل مستوى تكسب فيه الوسام الدهبي، أول مرة</Text>
-        <View style={s.medals}>
-          {out.trivia.map((m) => (
-            <View
-              key={m.level}
-              style={[s.medal, { borderColor: m.won ? colors.primary : alpha(colors.textSecondary, 0.3), backgroundColor: m.won ? alpha(colors.primary, 0.14) : 'transparent' }]}
-            >
-              <Icon name="medal" size={18} color={m.won ? colors.primary : ON_FOG.muted} />
-              <Text style={[s.medalLb, { color: m.won ? colors.primary : ON_FOG.text }]}>{lb(m.pounds)}</Text>
-              <Text style={[s.medalCount, { color: ON_FOG.muted }]}>{m.won ? 'خدتها' : `المستوى ${fmt(m.level)}`}</Text>
-            </View>
-          ))}
-        </View>
-      </Card>
     </View>
   )
 }
@@ -262,10 +244,6 @@ const s = StyleSheet.create({
   dhikr: { gap: 6, marginTop: 4 },
   dhikrName: { flex: 1, fontSize: 14, fontWeight: '700', textAlign: 'left' },
 
-  medals: { flexDirection: 'row', gap: 8 },
-  medal: { flex: 1, alignItems: 'center', gap: 3, paddingVertical: 10, borderRadius: 14, borderWidth: 1 },
-  medalLb: { fontSize: 13.5, fontWeight: '900' },
-  medalCount: { fontSize: 11 },
 
   txRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 },
   txReason: { fontSize: 14, fontWeight: '700', textAlign: 'left' },

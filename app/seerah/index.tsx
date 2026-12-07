@@ -38,12 +38,10 @@ export default function SeerahScreen() {
       ItemSeparatorComponent={() => <View style={s.sep} />}
       renderItem={({ item, index }) => {
         const day = index + 1
-        const subs = item.sections.filter((x) => x.title).map((x) => x.title)
         return (
           <Stagger index={index}>
             <GlassRow
               title={item.title}
-              subtitle={subs.length ? subs.slice(0, 3).join(' · ') : undefined}
               leading={<GlassNum value={toArabicNum(day)} />}
               trailing={marks[day] != null ? <DoneTick /> : undefined}
               onPress={() => router.push(`/seerah/${index}` as never)}

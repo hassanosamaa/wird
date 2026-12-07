@@ -182,7 +182,7 @@ export default function TriviaPlayScreen() {
   const kept = medalOf(index + (done === 'right' ? 1 : 0))
 
   return (
-    <EmberScreen right={<EmberChip label={kept ? `معاك ${MEDALS[kept - 1].name}` : 'لسه مفيش وسام'} tone="gold" />}>
+    <EmberScreen right={kept ? <Medal tier={kept} glyph={{ app: 'trophy' }} size={26} /> : undefined}>
       <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
         {/* ── Where, the tries, the clock ─────────────────────────────────── */}
         <View style={s.topRow}>
@@ -279,10 +279,7 @@ export default function TriviaPlayScreen() {
                   </Text>
                   {medalHere && medalHere.tier < 3 ? (
                     <View style={s.medalLine}>
-                      <Medal tier={medalHere.tier} glyph={{ app: 'trophy' }} size={26} />
-                      <Text style={[s.noteTxt, s.flex, { color: EMBER.gold }]}>
-                        كسبت الوسام {medalHere.name}، ومحدش ياخده منك حتى لو خسرت بعده
-                      </Text>
+                      <Medal tier={medalHere.tier} glyph={{ app: 'trophy' }} size={48} />
                     </View>
                   ) : null}
                   <Text style={[s.noteTxt, { color: EMBER.muted }]}>{current.explanation}</Text>
@@ -329,9 +326,6 @@ export default function TriviaPlayScreen() {
             <Medal tier={result.medal} glyph={{ app: 'trophy' }} size={86} />
             <Text style={[s.resultTitle, { color: EMBER.text }]}>
               {phase === 'won' ? `كسبت المستوى ${toArabicNum(level)}!` : result.why === 'late' ? 'الوقت خلص' : 'خلصت محاولاتك'}
-            </Text>
-            <Text style={[s.resultScore, { color: result.medal ? MEDALS[result.medal - 1].color : EMBER.muted }]}>
-              {result.medal ? `الوسام ${MEDALS[result.medal - 1].name}` : 'من غير وسام المرة دي'}
             </Text>
             <Text style={[s.resultRank, { color: EMBER.muted }]}>
               {phase === 'won' ? `جاوبت الـ${toArabicNum(LADDER_LENGTH)} سؤال كلهم` : `جاوبت ${toArabicNum(result.passed)} من ${toArabicNum(LADDER_LENGTH)} سؤال صح`}
@@ -407,7 +401,7 @@ const s = emberSheet((E) => StyleSheet.create({
   },
   rung: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 7, height: 21, borderRadius: 8 },
   rungN: { fontSize: 12, textAlign: 'left' },
-  medalLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  medalLine: { alignItems: 'center', paddingVertical: 4 },
 
   overlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 22, backgroundColor: E.scrim },
   result: {
@@ -416,7 +410,6 @@ const s = emberSheet((E) => StyleSheet.create({
     overflow: 'hidden',
   },
   resultTitle: { fontSize: 20, fontWeight: '800', marginTop: 10 },
-  resultScore: { fontSize: 22, fontWeight: '800', marginTop: 8 },
   resultRank: { fontSize: 14, fontWeight: '600', marginTop: 10 },
   resultActions: { flexDirection: 'row', gap: 10, width: '100%', marginTop: 20 },
 }))

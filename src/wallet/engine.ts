@@ -1,5 +1,4 @@
 import { usePoints } from '@/store/points'
-import { useTrivia } from '@/store/trivia'
 import { useTasbih } from '@/store/tasbih'
 import { useQuranStore } from '@/store/quran'
 import { useAchievements } from '@/store/achievements'
@@ -17,7 +16,6 @@ export function readWallet(): WalletOutcome {
   for (const a of useTasbih.getState().adhkar) names[a.id] = a.text
   return computeWallet({
     ledger: usePoints.getState().ledger,
-    triviaBest: useTrivia.getState().best ?? {},
     dhikrNames: names,
     dailyPages: useQuranStore.getState().khatmah.dailyPages,
     cursors: useWallet.getState().cursors,
@@ -40,7 +38,8 @@ export function evaluateWallet() {
   const extra: Reward[] = []
   if (!w.seeded) {
     for (const a of Object.values(useAchievements.getState().awards)) {
-      if (a.donation || a.points <= 0) continue
+      // The game's medals have nothing to do with the wallet.
+      if (a.donation || a.points <= 0 || a.cat === 'games') continue
       extra.push({ key: `medal:${a.id}`, points: a.points, reason: a.name, cat: 'medals' })
     }
   }

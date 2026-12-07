@@ -44,12 +44,6 @@ export const FAST_POINTS = 10
 /** The days it counts on: Monday and Thursday (Date.getDay()). */
 export const FAST_DAYS = [1, 4]
 
-/**
- * «سلّم العلم»: each level won — its gold medal, all fifteen answered — is
- * worth these pounds, level 1 first. Once each, the first time it is won.
- */
-export const TRIVIA_LEVEL_POUNDS = [5, 7, 10, 15, 20]
-
 export type WalletCat = 'adhkar' | 'prayer' | 'quran' | 'fasting' | 'games' | 'medals'
 
 export const CAT_LABEL: Record<WalletCat, string> = {
