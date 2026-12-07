@@ -9,13 +9,14 @@ import { ClockReport, ScrollLock, SlipContext, StepReport, clockOf, useCountdown
 import { Icon } from '@/components/Icons'
 import { Ionicons } from '@expo/vector-icons'
 import { Medal } from '@/components/Medal'
-import { GATES, ROAD_LENGTH, dealLevel, gateOf, gradeLevel, levelOpen, roadLevel } from '@/games/road'
+import { GATES, ROAD_LENGTH, TIER_SIZE, dealLevel, gateOf, gradeLevel, levelOpen, roadLevel } from '@/games/road'
 import type { Outcome, Round } from '@/games/worlds'
 import { useGames } from '@/store/games'
 import { syncPoints } from '@/store/points'
 import { toArabicNum } from '@/achievements/tracks'
+import { gameMedalPounds } from '@/wallet/config'
 
-const TIER = ['', 'برونزي', 'فضي', 'ذهبي']
+const TIER = ['', 'برونزية', 'فضية', 'ذهبية']
 
 const triesWord = (n: number) => `${toArabicNum(n)} ${n > 2 && n < 11 ? 'محاولات' : n === 2 ? 'محاولتين' : 'محاولة'}`
 
@@ -124,6 +125,18 @@ export default function LevelScreen() {
   const wholeLeft = useCountdown(wholeSecs, playing, attempt, () => fail('late'))
   const gate = GATES[r.gate]
   const lastOfGate = level === gate.to
+  /*
+   * The medal is the ten's, not the level's: shown only on the level that
+   * closes a ten of the gate, once all ten of them are passed — bronze for
+   * the first ten, silver the second, gold the third.
+   */
+  const tenMedal = (() => {
+    if (!result || (level - gate.from + 1) % TIER_SIZE !== 0) return 0
+    const t = Math.floor((level - gate.from) / TIER_SIZE)
+    const first = gate.from + t * TIER_SIZE
+    for (let l = first; l < first + TIER_SIZE; l++) if (!((path[l] ?? 0) > 0)) return 0
+    return Math.min(3, t + 1)
+  })()
   const left = Math.max(0, tries - used)
   // The clock in the row: the question's own, or the whole game's.
   const clockNow = wholeSecs && wholeLeft != null ? { left: wholeLeft, of: wholeSecs } : qClock
@@ -146,19 +159,26 @@ export default function LevelScreen() {
 
           {result ? (
             <GameCard style={s.result}>
-              <Medal tier={result.tier} glyph={{ app: 'games' }} ribbon="#B8892B" size={74} />
-              <Text style={s.verdict}>{`وسام ${TIER[result.tier]}!`}</Text>
+              {tenMedal ? (
+                <>
+                  <Medal tier={tenMedal} glyph={{ app: 'games' }} ribbon="#B8892B" size={74} />
+                  <Text style={s.verdict}>{`الميدالية ال${TIER[tenMedal]}!`}</Text>
+                  <Text style={s.detail}>
+                    {`خلّصت ${toArabicNum(TIER_SIZE)} مستويات · ${toArabicNum(gameMedalPounds(r.gate + 1, tenMedal))} جنيه في محفظتك`}
+                  </Text>
+                </>
+              ) : (
+                <>
+                  <Ionicons name="checkmark-circle" size={64} color={GOLD} />
+                  <Text style={s.verdict}>أحسنت! خلّصت المستوى</Text>
+                </>
+              )}
               <Text style={s.detail}>
                 {ask
                   ? `${toArabicNum(result.outcome.correct)} من ${toArabicNum(result.outcome.total)} صح`
                   : result.wrong === 0 ? 'من غير ولا غلطة' : `${toArabicNum(result.wrong)} غلطة`}
               </Text>
               <Text style={s.detail}>الوقت: {clockOf(result.secs)}</Text>
-              {result.tier < 3 ? (
-                <Text style={s.detail}>
-                  {result.tier === 1 ? 'الفضي: ٨٠٪ أو غلطة واحدة · ' : ''}الذهبي: من غير ولا غلطة
-                </Text>
-              ) : null}
               <View style={s.btns}>
                 {!lastOfGate && level < ROAD_LENGTH ? (
                   <GameButton
