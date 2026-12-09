@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { Icon } from '@/components/Icons'
 import { EMBER, EmberScreen, EmberCard, EmberChip, EmberButton, emberSheet } from '@/components/EmberTheme'
-import { CATEGORIES, EXTRA_SECS, LADDER_LENGTH, LEVELS, MEDALS, STAGE_NAMES } from '@/trivia'
+import { EXTRA_SECS, LADDER_LENGTH, LEVELS, MEDALS, STAGE_NAMES } from '@/trivia'
 import { Medal } from '@/components/Medal'
 import { PressableScale } from '@/components/PressableScale'
 import { showAlert } from '@/components/AppAlert'
@@ -42,7 +42,7 @@ export default function TriviaHomeScreen() {
           <Text style={[s.kicker, { color: EMBER.muted }]}>• مسابقة معلومات دينية</Text>
           <Text style={[s.title, { color: EMBER.text }]}>سلّم العلم</Text>
           <Text style={[s.lead, { color: EMBER.muted }]}>
-            {toArabicNum(LADDER_LENGTH)} سؤال من {CATEGORIES.map((c) => c.nameAr).join(' و')}، أسئلة جديدة كل مرة.
+            {toArabicNum(LADDER_LENGTH)} سؤال في القرآن والسيرة والحديث والعبادات، أسئلة جديدة كل مرة.
             كل ما تطلع لفوق الوقت بيقل والغلط بيبقى أغلى. اجمع الأوسمة!
           </Text>
           <EmberButton label={`العب المستوى ${toArabicNum(open)}`} icon="play" onPress={() => play(open)} kind="white" style={s.cta} />

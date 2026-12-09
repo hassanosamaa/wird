@@ -5,6 +5,7 @@ import {
   getAzkarCategories, azkarAudio, AZKAR_MORNING_ID, AZKAR_EVENING_ID, type AzkarCategory,
 } from '@/api'
 import { usePlayer } from '@/contexts/PlayerContext'
+import { fullRecitationItem, hasFullRecitation, playFullRecitation } from '@/azkarRecitation'
 import { useTokens } from '@/theme/ThemeProvider'
 import type { AudioItem } from '@/data'
 import { useApi } from '@/hooks/useApi'
@@ -66,9 +67,9 @@ export default function AzkarScreen() {
   const listen = (cat: AzkarCategory) => {
     const id = Number(cat.ID)
     if (playingSet(id)) { player.toggle(); return }
-    const full = FULL_RECITATION[id]
+    const full = fullRecitationItem(id, cat.TITLE)
     if (full) {
-      player.play(audioItem(`azkar-full-${id}`, cat.TITLE, 'تلاوة كاملة', 0, { asset: full }))
+      playFullRecitation(player, full)
       return
     }
     const queue = azkarAudio(id).map((url, i) =>
@@ -79,7 +80,7 @@ export default function AzkarScreen() {
 
   const renderItem = ({ item, index }: { item: AzkarCategory; index: number }) => {
     const on = playingSet(Number(item.ID))
-    const hasAudio = !!FULL_RECITATION[Number(item.ID)] || azkarAudio(Number(item.ID)).length > 0
+    const hasAudio = hasFullRecitation(Number(item.ID)) || azkarAudio(Number(item.ID)).length > 0
     const playing = on && player.playing
     return (
       <Stagger index={index}>
@@ -151,12 +152,6 @@ export default function AzkarScreen() {
       }
     />
   )
-}
-
-/** Morning and evening each have one continuous recording. */
-const FULL_RECITATION: Partial<Record<number, number>> = {
-  [AZKAR_MORNING_ID]: require('../../assets/morning.m4a'),
-  [AZKAR_EVENING_ID]: require('../../assets/evening.m4a'),
 }
 
 function audioItem(

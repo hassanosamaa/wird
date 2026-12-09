@@ -1,14 +1,52 @@
+# What EAS leaves out when it uploads the project for a build.
+# This file takes the place of .gitignore for EAS, so .gitignore's
+# patterns are repeated here first.
+
 node_modules/
+.git/
+.github/
 .expo/
 dist/
 build/
-.git/
-patches.sdk54.bak/
+.cache/
+.env*
+.vite/
+vite.config.*.timestamp-*
+*.tsbuildinfo
+*-debug.log*
+logs/
 *.log
-.github/
-api-1.yaml
+.claude-replay.*
+.tmp-*
+/.figma/design-context/
+/.plugins/
+/.opencode-skills/
+expo-env.d.ts
+android/
+ios/
 
-# The original recordings. The notification sounds are generated from these
-# into assets/sounds by `npm run build:sounds`, and only the generated files
-# are referenced from app.json — so these 21MB never need to be uploaded.
-sound-sources/
+# Kept in the repo, never used by the app: nothing in the code, app.json,
+# the plugins or the native modules points at them, so they only slowed
+# every upload (about 140 MB of it).
+
+# The source recordings; build:sounds turns them into assets/sounds.
+/sound-sources/
+
+# Fonts kept zipped, a video and pictures the app no longer shows.
+/assets/fonts/qcf_fonts.zip
+/assets/سبحه.mp4
+/assets/سبحه.png
+/assets/carrier_photo.svg
+/assets/خريطة الجزر الإسلامية التعليمية.png
+/assets/certificate.png
+/assets/backgroundReading.png
+
+# The morning and evening recitation now download from the server
+# (src/azkarRecitation.ts); the copies here are only the originals.
+/assets/morning.m4a
+/assets/evening.m4a
+
+# Notes and leftovers.
+/patches.sdk54.bak
+/api-1.yaml
+/TAFSIR_REVIEW.md

@@ -2,13 +2,13 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Animated, Modal, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import * as Haptics from 'expo-haptics'
-import { EMBER, EmberScreen, EmberCard, EmberChip, EmberButton, EmberShine, emberSheet } from '@/components/EmberTheme'
+import { EMBER, EmberScreen, EmberCard, EmberButton, EmberShine, emberSheet } from '@/components/EmberTheme'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { Medal } from '@/components/Medal'
 import { Ionicons } from '@expo/vector-icons'
 import {
-  LADDER_LENGTH, LEVELS, MEDALS, EXTRA_SECS, newLadder, categoryName, stageOf,
+  LADDER_LENGTH, LEVELS, MEDALS, EXTRA_SECS, newLadder, stageOf,
   medalOf, fiftyFifty, audienceVote, friendGuess,
 } from '@/trivia'
 import { useTrivia } from '@/store/trivia'
@@ -206,7 +206,6 @@ export default function TriviaPlayScreen() {
           <View style={s.main}>
             {/* ── The question ──────────────────────────────────────────── */}
             <EmberCard style={s.qCard}>
-              <EmberChip label={categoryName(current.category)} />
               <Text style={[s.question, { color: EMBER.text }]}>{current.question}</Text>
             </EmberCard>
 
@@ -282,7 +281,7 @@ export default function TriviaPlayScreen() {
                       <Medal tier={medalHere.tier} glyph={{ app: 'trophy' }} size={48} />
                     </View>
                   ) : null}
-                  <Text style={[s.noteTxt, { color: EMBER.muted }]}>{current.explanation}</Text>
+                  {current.explanation ? <Text style={[s.noteTxt, { color: EMBER.muted }]}>{current.explanation}</Text> : null}
                 </EmberCard>
                 <EmberButton
                   label={done !== 'right' || index + 1 === LADDER_LENGTH ? 'عرض النتيجة' : 'السؤال التالي'}

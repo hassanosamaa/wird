@@ -88,6 +88,22 @@ export const usePlayer = () => useContext(PlayerCtx)
 
 // ─────────────────────────────────────────────────────────────────────────────
 
+
+/**
+ * A failed download said in words a listener understands. The file system's
+ * own message («Call to function 'FileSystem.downloadFileAsync' has been
+ * rejected → UnknownHostException…») means nothing to them.
+ */
+function downloadErrorText(e: unknown): string {
+  const msg = e instanceof Error ? e.message : String(e ?? '')
+  if (/UnknownHost|resolve host|No address associated|Network request failed|network|ENOTFOUND|ECONN|timed? ?out|SocketTimeout|ConnectException|offline/i.test(msg)) {
+    return 'مفيش نت دلوقتي. اتصل بالنت وجرّب تاني.'
+  }
+  if (/status: ?404|not found/i.test(msg)) return 'الملف ده مش موجود على السيرفر دلوقتي.'
+  if (/space|ENOSPC|storage/i.test(msg)) return 'مفيش مساحة كفاية على الموبايل.'
+  return 'تعذّر التحميل. جرّب تاني بعد شوية.'
+}
+
 export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const [current, setCurrent] = useState<AudioItem | null>(null)
   const [queue, setQueue] = useState<AudioItem[]>([])
@@ -547,7 +563,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       // Half a file left behind would pass for a whole one next time.
       try { deleteAudio(item) } catch { /* best effort */ }
       if (!cancelled.current.has(item.slug)) {
-        setDownloadError(e instanceof Error ? e.message : 'تعذّر التحميل')
+        setDownloadError(downloadErrorText(e))
       }
       return false
     } finally {

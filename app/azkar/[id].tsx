@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { AppState, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import { Alert, AppState, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
 import { useNoteAdhkar, openingWords } from '@/store/lastAdhkar'
 import { useResumeAt } from '@/hooks/useResumeAt'
@@ -15,6 +15,7 @@ import {
 } from '@/azkarHours'
 import { useApi } from '@/hooks/useApi'
 import { usePlayer } from '@/contexts/PlayerContext'
+import { fullRecitationItem, playFullRecitation } from '@/azkarRecitation'
 import { Icon } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
 import {
@@ -40,15 +41,6 @@ function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
 }
 
-/**
- * One continuous reading of the whole set, in place of the per-dhikr clips
- * stitched together below — the thing someone actually reaches for when they
- * want to listen to the morning or evening azkar rather than read them.
- */
-const FULL_RECITATION: Partial<Record<number, number>> = {
-  [AZKAR_MORNING_ID]: require('../../assets/morning.m4a'),
-  [AZKAR_EVENING_ID]: require('../../assets/evening.m4a'),
-}
 
 export default function AzkarDetailScreen() {
   const { FOG_GLASS } = useFogPalette()
@@ -137,27 +129,21 @@ export default function AzkarDetailScreen() {
     .map((it, i) => ({ it, i }))
     .filter((x) => x.it.AUDIO)
 
-  const fullRecitation = FULL_RECITATION[Number(id)]
+  /*
+   * One continuous reading of the whole set, in place of the per-dhikr clips
+   * stitched together below — the thing someone actually reaches for when they
+   * want to listen to the morning or evening azkar rather than read them.
+   */
+  const fullRecitation = fullRecitationItem(
+    Number(id),
+    title ?? (Number(id) === AZKAR_MORNING_ID ? AZKAR_MORNING_TITLE : AZKAR_EVENING_TITLE),
+  )
   const isFullCurrent = player.current?.slug === `azkar-full-${id}`
   const isFullPlaying = isFullCurrent && player.playing
 
   const listenAll = () => {
     if (fullRecitation) {
-      player.play({
-        slug: `azkar-full-${id}`,
-        title:
-          title ?? (Number(id) === AZKAR_MORNING_ID ? AZKAR_MORNING_TITLE : AZKAR_EVENING_TITLE),
-        sheikh: 'تلاوة كاملة',
-        category: 'lectures',
-        parentId: '',
-        order: 0,
-        duration: '—',
-        size: '—',
-        description: '',
-        published: true,
-        version: 1,
-        asset: fullRecitation,
-      })
+      playFullRecitation(player, fullRecitation)
       return
     }
     if (!withAudio.length) return
@@ -284,11 +270,18 @@ export default function AzkarDetailScreen() {
         : 'اضغط على نص الذكر بعد قراءته ليُحتسب'
     : ''
 
+  /** What the download button keeps: the one full reading, or each dhikr's clip. */
+  const offlineItems: AudioItem[] = fullRecitation
+    ? [fullRecitation]
+    : withAudio.map((x) => makeAudioItem(x.it, x.i))
+
   const actions = detail ? (
     <View style={s.actions}>
       {finished > 0 ? (
         <HeaderAction icon="repeat" onPress={() => reset(key)} />
       ) : null}
+      {/* Keep the recordings on the phone, to listen with no network. */}
+      {offlineItems.length ? <OfflineButton items={offlineItems} /> : null}
       {/* The whole set read aloud: just the icon now, not a long button. */}
       {fullRecitation || withAudio.length ? (
         <PressableScale
@@ -375,6 +368,63 @@ export default function AzkarDetailScreen() {
 
 const border = Platform.OS === 'android' ? StyleSheet.hairlineWidth : 1
 
+
+/**
+ * Saves a set's recordings on the phone, so they play with no network: an
+ * arrow to start, the percentage while it downloads (a tap stops it), and a
+ * tick once every file is there (a tap offers to delete them).
+ */
+function OfflineButton({ items }: { items: AudioItem[] }) {
+  const player = usePlayer()
+  const { FOG_GLASS, ON_FOG } = useFogPalette()
+  const saved = items.filter((it) => player.downloaded.has(it.slug)).length
+  const busy = items.some((it) => player.downloading.has(it.slug))
+  const all = saved === items.length
+  const fraction = items.reduce((sum, it) => {
+    if (player.downloaded.has(it.slug)) return sum + 1
+    const p = player.downloading.get(it.slug)
+    return sum + (p != null && p > 0 ? p : 0)
+  }, 0) / items.length
+  const stop = useRef(false)
+
+  const start = async () => {
+    stop.current = false
+    // One after another, so a slow line is not split eight ways.
+    for (const it of items) {
+      if (stop.current) return
+      if (player.downloaded.has(it.slug)) continue
+      if (!(await player.download(it))) return
+    }
+  }
+  const cancel = () => {
+    stop.current = true
+    items.forEach((it) => player.cancelDownload(it.slug))
+  }
+  const remove = () => {
+    Alert.alert('مسح التلاوة من الموبايل؟', 'هتحتاج نت عشان تسمعها تاني.', [
+      { text: 'لا', style: 'cancel' },
+      { text: 'امسح', style: 'destructive', onPress: () => items.forEach((it) => player.removeDownload(it.slug)) },
+    ])
+  }
+
+  return (
+    <PressableScale
+      onPress={busy ? cancel : all ? remove : () => { void start() }}
+      haptic="Light"
+      scaleTo={0.9}
+      accessibilityLabel={busy ? 'جاري التحميل، اضغط للإلغاء' : all ? 'التلاوة متحمّلة، اضغط لمسحها' : 'حمّل التلاوة عشان تشتغل من غير نت'}
+    >
+      <View style={[s.playAll, { backgroundColor: FOG_GLASS.fill, borderColor: FOG_GLASS.rim, borderWidth: 1 }]}>
+        {busy ? (
+          <Text style={[s.pct, { color: ON_FOG.text }]}>{toArabicNum(Math.round(fraction * 100))}٪</Text>
+        ) : (
+          <Icon name={all ? 'check' : 'download'} size={18} color={ON_FOG.text} />
+        )}
+      </View>
+    </PressableScale>
+  )
+}
+
 const s = StyleSheet.create({
   top: { gap: 16, paddingTop: 12, paddingBottom: 14 },
   status: { marginTop: 26 },
@@ -396,4 +446,5 @@ const s = StyleSheet.create({
 
   actions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   playAll: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  pct: { fontSize: 11, fontWeight: '700' },
 })

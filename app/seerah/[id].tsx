@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
+import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
 import { useLocalSearchParams } from 'expo-router'
 import { useNoteReading } from '@/store/lastReading'
 import { SEERAH, SEERAH_KEY, SEERAH_SOURCE, SEERAH_TITLE, lessonFor, versesFor } from '@/seerah'
@@ -10,7 +11,8 @@ import { toggleItem } from '@/store/progress'
 import { ScreenHeader, EmptyState } from '@/components/ui'
 import { BookScreen, BookPaper, BookText, BookHeading, BookMeta, VintageButton } from '@/components/BookScreen'
 import { ReadingPrefsAction } from '@/components/ReadingPrefs'
-
+import { Reveal, ScrollRevealScope, WordLine } from '@/components/ScrollReveal'
+import { useReadingStyle } from '@/store/readingPrefs'
 function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
 }
@@ -31,6 +33,12 @@ export default function SeerahChapterScreen() {
 
   useNoteReading(SEERAH_TITLE, chapter?.title, `/seerah/${id}`)
 
+  // A trial on the first chapter only: the page moving with the scroll.
+  const animated = index === 0
+  const scrollY = useSharedValue(0)
+  const onScroll = useAnimatedScrollHandler((e) => { scrollY.value = e.contentOffset.y })
+  const r = useReadingStyle()
+
   if (!chapter) {
     return (
       <BookScreen>
@@ -40,6 +48,22 @@ export default function SeerahChapterScreen() {
     )
   }
 
+  const footer = (
+    <>
+      {/* Every chapter can be marked; marking one ticks the day's wird. */}
+      <VintageButton
+        solid={!marked}
+        done={marked}
+        icon="check"
+        onPress={() => toggleItem(SEERAH_KEY, SEERAH_KEY, day, SEERAH.length)}
+        label={marked ? 'خلّصته ✓ — اضغط لو عايز تشيل العلامة' : 'خلّصته — علّم عليه'}
+      />
+      <BookMeta center>
+        الباب {toArabicNum(day)} من {toArabicNum(SEERAH.length)} · {SEERAH_SOURCE}
+      </BookMeta>
+    </>
+  )
+
   return (
     <BookScreen>
       <ScreenHeader
@@ -47,34 +71,50 @@ export default function SeerahChapterScreen() {
         subtitle={SEERAH_TITLE}
         right={<ReadingPrefsAction />}
       />
-      <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
-        {chapter.sections.map((section, i) => (
-          <BookPaper key={i}>
-            <View style={s.paperBody}>
-              {i === 0 ? <BookHeading big>{chapter.title}</BookHeading> : null}
-              {section.title ? <BookHeading>{section.title}</BookHeading> : null}
-              <BookText>{section.paragraphs.join('\n')}</BookText>
-              {/* The verses about the chapter's events, under its story. */}
-              <SeerahVerses verses={versesFor(index, i)} />
-              {/* The chapter's note, once, under its last section. */}
-              {lesson && i === chapter.sections.length - 1 ? <SeerahNote lesson={lesson} /> : null}
-            </View>
-          </BookPaper>
-        ))}
-
-        {/* Every chapter can be marked; marking one ticks the day's wird. */}
-        <VintageButton
-          solid={!marked}
-          done={marked}
-          icon="check"
-          onPress={() => toggleItem(SEERAH_KEY, SEERAH_KEY, day, SEERAH.length)}
-          label={marked ? 'خلّصته ✓ — اضغط لو عايز تشيل العلامة' : 'خلّصته — علّم عليه'}
-        />
-
-        <BookMeta center>
-          الباب {toArabicNum(day)} من {toArabicNum(SEERAH.length)} · {SEERAH_SOURCE}
-        </BookMeta>
-      </ScrollView>
+      {animated ? (
+        <Animated.ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false} onScroll={onScroll} scrollEventThrottle={16}>
+          <ScrollRevealScope scrollY={scrollY}>
+            {chapter.sections.map((section, i) => (
+              <BookPaper key={i}>
+                <View style={s.paperBody}>
+                  {i === 0 ? <Reveal order={0}><BookHeading big>{chapter.title}</BookHeading></Reveal> : null}
+                  {section.title ? <Reveal><BookHeading>{section.title}</BookHeading></Reveal> : null}
+                  <View style={s.paras}>
+                    {section.paragraphs.map((p, k) =>
+                      // How the events lead into one another: lit word by word as it is read.
+                      i === 1 ? (
+                        <WordLine key={k} text={p} style={{ color: r.color, fontSize: r.fontSize, lineHeight: r.lineHeight, fontFamily: r.fontFamily }} />
+                      ) : (
+                        <Reveal key={k} order={k + 1}><BookText>{p}</BookText></Reveal>
+                      ),
+                    )}
+                  </View>
+                  <Reveal><SeerahVerses verses={versesFor(index, i)} /></Reveal>
+                  {lesson && i === chapter.sections.length - 1 ? <Reveal><SeerahNote lesson={lesson} /></Reveal> : null}
+                </View>
+              </BookPaper>
+            ))}
+          </ScrollRevealScope>
+          {footer}
+        </Animated.ScrollView>
+      ) : (
+        <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
+          {chapter.sections.map((section, i) => (
+            <BookPaper key={i}>
+              <View style={s.paperBody}>
+                {i === 0 ? <BookHeading big>{chapter.title}</BookHeading> : null}
+                {section.title ? <BookHeading>{section.title}</BookHeading> : null}
+                <BookText>{section.paragraphs.join('\n')}</BookText>
+                {/* The verses about the chapter's events, under its story. */}
+                <SeerahVerses verses={versesFor(index, i)} />
+                {/* The chapter's note, once, under its last section. */}
+                {lesson && i === chapter.sections.length - 1 ? <SeerahNote lesson={lesson} /> : null}
+              </View>
+            </BookPaper>
+          ))}
+          {footer}
+        </ScrollView>
+      )}
     </BookScreen>
   )
 }
@@ -82,4 +122,6 @@ export default function SeerahChapterScreen() {
 const s = StyleSheet.create({
   body: { paddingHorizontal: 16, paddingBottom: 200, gap: 14 },
   paperBody: { gap: 4 },
+  // The same gap BookText keeps between its paragraphs.
+  paras: { gap: 10 },
 })

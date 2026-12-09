@@ -33,11 +33,7 @@ interface RawQuestion {
 const data = raw as unknown as RawQuestion[]
 
 export const CATEGORIES: TriviaCategory[] = [
-  { id: 'quran', nameAr: 'القرآن' },
-  { id: 'tajweed', nameAr: 'التجويد' },
-  { id: 'seerah', nameAr: 'السيرة' },
-  { id: 'hadith', nameAr: 'الحديث' },
-  { id: 'ibadat', nameAr: 'العبادات' },
+  { id: 'general', nameAr: 'معلومات دينية' },
 ]
 
 const CATEGORY_NAME: Record<string, string> = Object.fromEntries(

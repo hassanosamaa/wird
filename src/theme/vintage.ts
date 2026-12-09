@@ -92,3 +92,19 @@ export const vintageTheme: Theme = {
     success: '#5E6B2E',
   },
 }
+
+/**
+ * The desert's colours, for the seerah's video scenes: the beige of the
+ * paper, the sand of the dunes and a gold that marks where you are.
+ * Text on gold is set on `goldDeep`, which clears 4.5:1 with `onGold`.
+ */
+export const DESERT = {
+  beige: '#F5E9D0',
+  sand: '#EBD6AA',
+  dune: '#D6B47A',
+  gold: '#C59A3E',
+  goldDeep: '#8A5F17',
+  onGold: '#FFF8E8',
+  ink: VINTAGE.ink,
+  muted: VINTAGE.secondary,
+} as const

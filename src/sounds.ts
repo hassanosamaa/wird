@@ -1,3 +1,5 @@
+import { Platform } from 'react-native'
+import Constants from 'expo-constants'
 import type { ReminderKind } from '@/store/reminders'
 
 export interface ReminderSound {
@@ -42,31 +44,25 @@ export const REMINDER_SOUNDS: Record<ReminderKind, ReminderSound[]> = {
   azkar: [{ id: 'azkar', label: 'أستغفر الله' }],
 }
 
+/** The app's Android package, where its `res/raw` lives. */
+const PACKAGE = Constants.expoConfig?.android?.package ?? 'com.islamicaudio.library'
+
 /**
- * The recordings, bundled the ordinary way so the app can play them itself.
+ * The recordings, for the app to play itself so a muezzin can be heard
+ * before he is chosen.
  *
- * The copies handed to the system are not ours to reach: they are put into
- * `res/raw` and the iOS bundle when the app is built, where there is no
- * dependable path back to them, and inside Expo Go they are not there at
- * all. These are the same files bundled again through the packager, so a
- * muezzin can be heard before he is chosen.
- *
- * Written out by `npm run build:sounds` beside the wave files. The requires
- * are spelt out one by one because the bundler resolves them when it builds,
- * and cannot follow a path put together while the app is running.
+ * They used to be bundled a second time through the packager, beside the
+ * copies the notifications plugin puts in `res/raw` — every adhan twice in
+ * the app, some eighteen megabytes for nothing. Now the preview plays the
+ * `res/raw` copy itself, by name: the player reads `android.resource://`
+ * links as Android resources. Android only, which is where the app ships;
+ * elsewhere there is no preview.
  */
-export const SOUND_PREVIEW: Record<string, number> = {
-  adhan_hussary: require('../assets/sounds/adhan_hussary.mp3'),
-  adhan_refaat: require('../assets/sounds/adhan_refaat.mp3'),
-  adhan_afasy: require('../assets/sounds/adhan_afasy.mp3'),
-  adhan_trablsy: require('../assets/sounds/adhan_trablsy.mp3'),
-  adhan_haddad: require('../assets/sounds/adhan_haddad.mp3'),
-  adhan_classic: require('../assets/sounds/adhan_classic.mp3'),
-  qiyam: require('../assets/sounds/qiyam.mp3'),
-  qiyam_alarm: require('../assets/sounds/qiyam_alarm.mp3'),
-  salawat: require('../assets/sounds/salawat.mp3'),
-  azkar: require('../assets/sounds/azkar.mp3'),
-}
+export const SOUND_PREVIEW: Record<string, { uri: string }> = Platform.OS === 'android'
+  ? Object.fromEntries(
+      Object.values(REMINDER_SOUNDS).flat().map((s) => [s.id, { uri: `android.resource://${PACKAGE}/raw/${s.id}` }]),
+    )
+  : {}
 
 /**
  * The file name the system is given.
