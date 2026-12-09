@@ -57,9 +57,9 @@ function markDone(index: number) {
 
 /**
  * A chapter's video on the whole screen. Split into scenes when it has them:
- * one scene plays and stops at its end, and the reader moves on with the
- * buttons floating over the picture. Without scenes it plays whole, with the
- * player's own controls.
+ * each scene runs on into the next, the video stops after the last, and the
+ * reader can jump between them from the side panel. Without scenes it plays
+ * whole, with the player's own controls.
  */
 export default function SeerahVideoScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
@@ -97,7 +97,8 @@ export default function SeerahVideoScreen() {
 
 /**
  * A chapter split into scenes. Nothing sits over the picture while it plays:
- * when a scene ends a small capsule offers the next one, and everything else —
+ * the scenes follow one another, the last ends on a small «خلّصت» capsule,
+ * and everything else —
  * the scenes, the buttons, the download — lives in a glass side panel that
  * opens from the right.
  */
@@ -199,6 +200,17 @@ function ScenePlayer({ player, source, scenes, index, url }: {
       }
       setProgress(Math.min(1, Math.max(0, (t - sc.start) / (sc.end - sc.start))))
       if (t >= sc.end - 0.08) {
+        const k = live.current.at
+        // One scene runs on into the next; only the last one stops.
+        if (k < scenes.length - 1) {
+          const next = scenes[k + 1]
+          live.current = { at: k + 1, armed: false }
+          setAt(k + 1)
+          setProgress(0)
+          // Scenes that do not meet end to end: jump the gap.
+          if (Math.abs(next.start - sc.end) > 0.3) player.currentTime = next.start
+          return
+        }
         live.current.armed = false
         player.pause()
         setProgress(1)
