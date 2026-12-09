@@ -1,13 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import { ActivityIndicator, Animated as RNAnimated, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { BlurView } from 'expo-blur'
+import { LinearGradient } from 'expo-linear-gradient'
+import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import { useEvent } from 'expo'
 import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video'
 import Animated, {
-  FadeIn, FadeOut, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, Easing,
+  FadeIn, FadeOut, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, Easing,
 } from 'react-native-reanimated'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon, type IconName } from '@/components/Icons'
@@ -33,6 +34,14 @@ const GLASS = {
   dim: 'rgba(255,248,232,0.72)',
   shade: 'rgba(12,8,4,0.86)',
 } as const
+
+/** The side panel's ground: the settings drawer's dark, in the desert's brown. */
+const PANEL = {
+  ground: 'rgba(14,9,5,0.97)',
+  groundSoft: 'rgba(14,9,5,0.86)',
+} as const
+/** How far the panel's ground runs out over the picture. */
+const FADE = 70
 
 /** How long the menu button stays after a tap while a scene plays. */
 const HIDE_AFTER = 3500
@@ -135,12 +144,12 @@ function ScenePlayer({ player, source, scenes, index, url }: {
   /* The side panel. It pauses the scene while open and lets it go on when closed. */
   const [menu, setMenu] = useState(false)
   const resume = useRef(false)
-  const panelW = Math.min(360, Math.round(width * 0.46))
+  const panelW = Math.min(340, Math.round(width * 0.42))
   const open = useSharedValue(0)
   useEffect(() => { open.value = withTiming(menu ? 1 : 0, { duration: reduced ? 0 : 280, easing: Easing.out(Easing.cubic) }) }, [menu, reduced])
   // Transforms are not mirrored by RTL: a positive x pushes the panel off the right edge.
-  const panelStyle = useAnimatedStyle(() => ({ transform: [{ translateX: (1 - open.value) * (panelW + 24) }] }))
-  const scrimStyle = useAnimatedStyle(() => ({ opacity: open.value }))
+  const panelStyle = useAnimatedStyle(() => ({ transform: [{ translateX: (1 - open.value) * (panelW + FADE) }] }))
+  const scrimStyle = useAnimatedStyle(() => ({ opacity: open.value * 0.5 }))
   const openMenu = () => {
     resume.current = isPlaying
     if (isPlaying) player.pause()
@@ -151,6 +160,20 @@ function ScenePlayer({ player, source, scenes, index, url }: {
     if (resume.current) player.play()
     resume.current = false
   }
+
+  /** Pushing the panel back out, as the settings drawer is pushed. */
+  const pushOut = Gesture.Pan()
+    .activeOffsetX([-12, 12])
+    .onUpdate((e) => {
+      const moved = Math.min(Math.max(e.translationX, 0), panelW)
+      open.value = 1 - moved / panelW
+    })
+    .onEnd((e) => {
+      const moved = Math.min(Math.max(e.translationX, 0), panelW)
+      const shut = moved / panelW > 0.4 || e.velocityX > 600
+      open.value = withTiming(shut ? 0 : 1, { duration: 220 })
+      if (shut) runOnJS(closeMenu)()
+    })
 
   /** Plays one scene from its start. */
   const playScene = useCallback((k: number) => {
@@ -247,62 +270,67 @@ function ScenePlayer({ player, source, scenes, index, url }: {
         </Animated.View>
       ) : null}
 
-      {/* The side panel and the shade behind it. */}
+      {/* The side panel and the shade behind it, made as the app's settings drawer is. */}
       <Animated.View style={[StyleSheet.absoluteFill, f.scrim, scrimStyle]} pointerEvents={menu ? 'auto' : 'none'}>
         <Pressable style={StyleSheet.absoluteFill} onPress={closeMenu} accessibilityLabel="اقفل القائمة" />
       </Animated.View>
-      <Animated.View style={[f.panel, { width: panelW }, panelStyle]} pointerEvents={menu ? 'auto' : 'none'} accessibilityViewIsModal={menu}>
-        <BlurView intensity={55} tint="dark" style={StyleSheet.absoluteFill} />
-        <View style={[StyleSheet.absoluteFill, f.panelTint]} />
-        <View style={[f.panelHead, { paddingStart: Math.max(16, insets.right) }]}>
-          <View style={f.flex}>
-            <Text style={f.chapter} numberOfLines={1}>{SEERAH[index]?.title}</Text>
-            <Text style={f.count}>المشهد {ar(at + 1)} من {ar(scenes.length)}</Text>
-          </View>
-          <Round icon="x" label="اقفل القائمة" onPress={closeMenu} />
-        </View>
+      <GestureDetector gesture={pushOut}>
+        <Animated.View
+          style={[f.panel, { width: panelW, paddingStart: Math.max(16, insets.right), paddingTop: 14, paddingBottom: Math.max(12, insets.bottom) }, panelStyle]}
+          pointerEvents={menu ? 'auto' : 'none'}
+          accessibilityViewIsModal={menu}
+        >
+          {/* No edge between the panel and the picture: a dark ground that
+              thins out past its open side, so the two run into each other. */}
+          <LinearGradient
+            pointerEvents="none"
+            colors={[PANEL.groundSoft, PANEL.ground]}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <LinearGradient
+            pointerEvents="none"
+            colors={['rgba(14,9,5,0)', 'rgba(14,9,5,0.5)', PANEL.groundSoft]}
+            locations={[0, 0.55, 1]}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={[f.fadeOut, { width: FADE }]}
+          />
 
-        <ScrollView contentContainerStyle={[f.panelBody, { paddingStart: Math.max(16, insets.right), paddingBottom: Math.max(16, insets.bottom) }]} showsVerticalScrollIndicator={false}>
-          <View style={f.nowRow}>
-            <Text style={f.nowTitle} numberOfLines={1}>{scene.title}</Text>
-            {scene.verse ? <Text style={f.verseFrom}>{scene.verse}</Text> : null}
+          <View style={f.head}>
+            <View style={f.grip} />
+            <View style={f.flex}>
+              <Text style={f.headTitle} numberOfLines={1}>{SEERAH[index]?.title}</Text>
+              <Text style={f.headSub}>المشهد {ar(at + 1)} من {ar(scenes.length)}</Text>
+            </View>
+            <PressableScale onPress={closeMenu} haptic="Light" scaleTo={0.9} accessibilityLabel="اقفل القائمة">
+              <View style={f.closeBtn}><Icon name="x" size={16} color={GLASS.dim} /></View>
+            </PressableScale>
           </View>
-          <View style={f.track}><View style={[f.fill, { width: `${progress * 100}%` }]} /></View>
 
-          <View style={f.row}>
-            <SideButton icon="arrowRight" label="السابق" disabled={at === 0} onPress={() => playScene(at - 1)} />
-            <SideButton icon={ended ? 'repeat' : isPlaying ? 'pause' : 'play'} label={ended ? 'أعد' : isPlaying ? 'إيقاف' : 'تشغيل'} onPress={togglePlay} />
-            <SideButton icon="arrowLeft" label="التالي" disabled={last} onPress={() => playScene(at + 1)} />
+          <SceneWheel scenes={scenes} current={at} ended={ended} open={menu} onPick={playScene} />
+
+          {/* The scene in hand: how far it has gone, and the buttons to move through it. */}
+          <View style={f.foot}>
+            <View style={f.track}><View style={[f.fill, { width: `${progress * 100}%` }]} /></View>
+            <View style={f.transport}>
+              <Mini icon="arrowRight" label="السابق" disabled={at === 0} onPress={() => playScene(at - 1)} />
+              <PressableScale onPress={togglePlay} haptic="Medium" scaleTo={0.92} accessibilityLabel={ended ? 'أعد المشهد' : isPlaying ? 'إيقاف مؤقت' : 'تشغيل'}>
+                <View style={f.playRing}><Icon name={ended ? 'repeat' : isPlaying ? 'pause' : 'play'} size={22} color={DESERT.gold} /></View>
+              </PressableScale>
+              <Mini icon="arrowLeft" label="التالي" disabled={last} onPress={() => playScene(at + 1)} />
+              {scene.verse ? <Mini icon="headphones" label="اسمع الآية مرة أخرى" onPress={() => playScene(at)} /> : null}
+            </View>
+            <View style={f.tools}>
+              <DownloadPill chapter={String(index + 1)} url={url} />
+              <View style={f.flex} />
+              <Mini icon="expand" label={fill ? 'الصورة كاملة' : 'ملء الشاشة'} active={fill} onPress={() => setFill((v) => !v)} />
+              <Mini icon="home" label="خروج من الفيديو" onPress={() => router.back()} />
+            </View>
           </View>
-          {scene.verse ? (
-            <SideButton row icon="headphones" label="اسمع الآية مرة أخرى" onPress={() => playScene(at)} />
-          ) : null}
-
-          <Text style={f.section}>المشاهد</Text>
-          {scenes.map((sc, k) => {
-            const on = k === at
-            return (
-              <Pressable
-                key={k}
-                onPress={() => playScene(k)}
-                style={[f.chip, on && f.chipOn]}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                accessibilityLabel={`المشهد ${k + 1}: ${sc.title}`}
-              >
-                <Text style={[f.chipNum, on && f.chipNumOn]}>{ar(k + 1)}</Text>
-                <Text style={[f.chipTxt, on && f.chipTxtOn]} numberOfLines={1}>{sc.title}</Text>
-              </Pressable>
-            )
-          })}
-
-          <View style={[f.row, f.tools]}>
-            <DownloadPill chapter={String(index + 1)} url={url} />
-            <Round icon="expand" label={fill ? 'الصورة كاملة' : 'ملء الشاشة'} active={fill} onPress={() => setFill((v) => !v)} />
-          </View>
-          <SideButton row icon="home" label="خروج من الفيديو" onPress={() => router.back()} />
-        </ScrollView>
-      </Animated.View>
+        </Animated.View>
+      </GestureDetector>
 
       {net.offline ? <NoNetOverlay onRetry={net.retry} /> : null}
     </View>
@@ -320,27 +348,137 @@ function Round({ icon, label, onPress, active }: { icon: IconName; label: string
   )
 }
 
-/** A glass button in the side panel: icon over words, or `row` for icon beside them. */
-function SideButton({ icon, label, onPress, disabled, row }: {
+/** A small round button for the panel's footer. */
+function Mini({ icon, label, onPress, disabled, active }: {
   icon: IconName
   label: string
   onPress: () => void
   disabled?: boolean
-  row?: boolean
+  active?: boolean
 }) {
   return (
-    <View style={[row ? f.full : f.flex, disabled && f.off]}>
-      <PressableScale onPress={disabled ? () => {} : onPress} haptic="Light" scaleTo={0.96}>
-        <View
-          style={[f.btn, row && f.btnRow]}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !!disabled }}
-          accessibilityLabel={label}
-        >
-          <Icon name={icon} size={20} color={GLASS.text} />
-          <Text style={f.btnTxt} numberOfLines={1}>{label}</Text>
-        </View>
-      </PressableScale>
+    <PressableScale onPress={disabled ? () => {} : onPress} haptic="Light" scaleTo={0.9} accessibilityLabel={label}>
+      <View
+        style={[f.mini, active && f.miniOn, disabled && f.off]}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: !!disabled, selected: !!active }}
+      >
+        <Icon name={icon} size={18} color={active ? DESERT.gold : GLASS.text} />
+      </View>
+    </PressableScale>
+  )
+}
+
+/** One stop on the wheel. */
+const ITEM_H = 60
+/** The wheel's curve: a circle this wide, whose nearest point is the middle row. */
+const ARC_R = 420
+/** Where the curve's nearest point sits, in from the panel's far edge. */
+const ARC_X = 22
+
+/** How far a row a given distance from the middle falls back along the curve. */
+function recess(dy: number) {
+  const d = Math.min(Math.abs(dy), ARC_R)
+  return ARC_R - Math.sqrt(ARC_R * ARC_R - d * d)
+}
+
+/**
+ * The scenes as a wheel turning past a curve, the settings drawer's wheel
+ * with scenes for links. The one at the middle is chosen: its number is ringed
+ * in gold, its name bold, its line of hint shown; the rest step back along the
+ * curve, smaller and fainter. A tap on a row turns it to the middle; a tap on
+ * the middle one plays it. It opens turned to the scene now playing.
+ */
+function SceneWheel({ scenes, current, ended, open, onPick }: {
+  scenes: Scene[]
+  current: number
+  ended: boolean
+  open: boolean
+  onPick: (k: number) => void
+}) {
+  const [viewH, setViewH] = useState(0)
+  const [centre, setCentre] = useState(current)
+  const scrollY = useRef(new RNAnimated.Value(current * ITEM_H)).current
+  const listRef = useRef<{ scrollTo: (o: { y: number; animated: boolean }) => void } | null>(null)
+  const pad = Math.max(0, (viewH - ITEM_H) / 2)
+
+  const turnTo = (k: number, animated = true) => listRef.current?.scrollTo({ y: k * ITEM_H, animated })
+  // Each time the panel opens, it turns to where the video is.
+  useEffect(() => {
+    if (!open) return
+    setCentre(current)
+    turnTo(current, false)
+  }, [open, current, viewH])
+
+  const hint = (k: number) => {
+    if (k === current) return ended ? 'خلص · اضغط تعيده' : 'شغّال دلوقتي'
+    return 'اضغط عشان يشتغل'
+  }
+
+  return (
+    <View style={f.flex} onLayout={(e) => setViewH(e.nativeEvent.layout.height)}>
+      {viewH > 0 ? (
+        <>
+          {/* The curve, and the mark on it where the chosen row sits. */}
+          <View
+            pointerEvents="none"
+            style={[f.arc, { width: ARC_R * 2, height: ARC_R * 2, borderRadius: ARC_R, left: ARC_X - ARC_R * 2, top: viewH / 2 - ARC_R }]}
+          />
+          <View pointerEvents="none" style={[f.arcMark, { left: ARC_X - 7, top: viewH / 2 - 4 }]} />
+
+          <RNAnimated.ScrollView
+            ref={listRef as never}
+            showsVerticalScrollIndicator={false}
+            snapToInterval={ITEM_H}
+            contentOffset={{ x: 0, y: current * ITEM_H }}
+            decelerationRate="fast"
+            contentContainerStyle={{ paddingVertical: pad }}
+            scrollEventThrottle={16}
+            onScroll={RNAnimated.event(
+              [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+              {
+                useNativeDriver: true,
+                listener: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
+                  const k = Math.max(0, Math.min(scenes.length - 1, Math.round(e.nativeEvent.contentOffset.y / ITEM_H)))
+                  setCentre((c) => (c === k ? c : k))
+                },
+              },
+            )}
+          >
+            {scenes.map((sc, k) => {
+              const stops = [-3, -2, -1, 0, 1, 2, 3]
+              const input = stops.map((d) => (k + d) * ITEM_H)
+              const shift = scrollY.interpolate({ inputRange: input, outputRange: stops.map((d) => recess(d * ITEM_H)), extrapolate: 'clamp' })
+              const fade = scrollY.interpolate({ inputRange: input, outputRange: [0.15, 0.35, 0.65, 1, 0.65, 0.35, 0.15], extrapolate: 'clamp' })
+              const size = scrollY.interpolate({ inputRange: input, outputRange: [0.82, 0.88, 0.94, 1, 0.94, 0.88, 0.82], extrapolate: 'clamp' })
+              const on = k === centre
+              const playing = k === current
+              return (
+                <PressableScale
+                  key={k}
+                  onPress={() => (on ? onPick(k) : turnTo(k))}
+                  haptic="Light"
+                  scaleTo={0.97}
+                  accessibilityLabel={`المشهد ${k + 1}: ${sc.title}${playing ? '، شغّال دلوقتي' : ''}`}
+                >
+                  <RNAnimated.View style={[f.stop, { paddingLeft: ARC_X + 14, opacity: fade, transform: [{ translateX: shift }, { scale: size }] }]}>
+                    <View style={[f.stopNum, on && f.stopNumOn]}>
+                      <Text style={[f.stopNumTxt, on && { color: DESERT.gold }]}>{ar(k + 1)}</Text>
+                    </View>
+                    <View style={f.stopText}>
+                      <Text style={[f.stopLabel, on && f.stopLabelOn]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                        {sc.title}
+                      </Text>
+                      {on ? <Text style={f.stopHint} numberOfLines={1}>{sc.verse ?? hint(k)}</Text> : null}
+                    </View>
+                    {playing ? <View style={f.nowDot} /> : null}
+                  </RNAnimated.View>
+                </PressableScale>
+              )
+            })}
+          </RNAnimated.ScrollView>
+        </>
+      ) : null}
     </View>
   )
 }
@@ -461,28 +599,34 @@ const f = StyleSheet.create({
   nextTxt: { color: GLASS.text, fontFamily: VINTAGE_FONTS.uiBold, fontSize: 15, flexShrink: 1 },
   nextMark: { color: GLASS.text, fontFamily: VINTAGE_FONTS.uiBold, fontSize: 20, lineHeight: 22 },
 
-  scrim: { backgroundColor: 'rgba(0,0,0,0.35)' },
-  panel: { position: 'absolute', top: 0, bottom: 0, start: 0, overflow: 'hidden', borderEndWidth: 1, borderColor: GLASS.edge },
-  panelTint: { backgroundColor: 'rgba(24,17,10,0.55)' },
-  panelHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 14, paddingEnd: 14, paddingBottom: 10, borderBottomWidth: 1, borderColor: 'rgba(232,196,110,0.22)' },
-  panelBody: { paddingTop: 12, paddingEnd: 14, gap: 10 },
-  nowRow: { gap: 2 },
-  nowTitle: { color: GLASS.text, fontFamily: VINTAGE_FONTS.amiriBold, fontSize: 22, lineHeight: 34, textAlign: 'left' },
-  verseFrom: { color: DESERT.gold, fontFamily: VINTAGE_FONTS.uiMedium, fontSize: 13, textAlign: 'left' },
-  track: { height: 4, borderRadius: 2, backgroundColor: 'rgba(255,248,232,0.22)', overflow: 'hidden' },
+  scrim: { backgroundColor: '#000000' },
+  panel: { position: 'absolute', top: 0, bottom: 0, start: 0, paddingEnd: 14 },
+  // Hangs off the panel's open side, over the picture.
+  fadeOut: { position: 'absolute', top: 0, bottom: 0, end: -FADE },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 4 },
+  grip: { width: 4, height: 22, borderRadius: 2, backgroundColor: DESERT.gold },
+  headTitle: { color: GLASS.text, fontFamily: VINTAGE_FONTS.uiBold, fontSize: 20, textAlign: 'left' },
+  headSub: { color: GLASS.dim, fontFamily: VINTAGE_FONTS.ui, fontSize: 12, marginTop: 1, textAlign: 'left' },
+  closeBtn: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)' },
+
+  arc: { position: 'absolute', borderWidth: 1, borderColor: 'rgba(197,154,62,0.5)' },
+  arcMark: { position: 'absolute', width: 14, height: 8, borderRadius: 4, backgroundColor: DESERT.gold },
+  stop: { height: ITEM_H, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 12 },
+  stopNum: { width: 40, height: 40, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.06)' },
+  stopNumOn: { backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(197,154,62,0.55)' },
+  stopNumTxt: { color: 'rgba(255,248,232,0.7)', fontFamily: VINTAGE_FONTS.uiBold, fontSize: 15 },
+  stopText: { flex: 1, alignItems: 'flex-start' },
+  stopLabel: { color: 'rgba(255,248,232,0.7)', fontFamily: VINTAGE_FONTS.uiMedium, fontSize: 15, textAlign: 'left' },
+  stopLabelOn: { color: GLASS.text, fontFamily: VINTAGE_FONTS.uiBold },
+  stopHint: { color: 'rgba(255,248,232,0.6)', fontFamily: VINTAGE_FONTS.ui, fontSize: 11, marginTop: 1, textAlign: 'left' },
+  nowDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: DESERT.gold },
+
+  foot: { gap: 10, paddingTop: 8 },
+  track: { height: 3, borderRadius: 2, backgroundColor: 'rgba(255,248,232,0.16)', overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 2, backgroundColor: DESERT.gold },
-  section: { color: GLASS.dim, fontFamily: VINTAGE_FONTS.uiBold, fontSize: 13, marginTop: 6, textAlign: 'left' },
-  tools: { alignItems: 'center', marginTop: 6 },
-
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingStart: 6, paddingEnd: 14, borderRadius: 22, backgroundColor: 'rgba(255,248,232,0.08)', borderWidth: 1, borderColor: 'rgba(232,196,110,0.3)' },
-  chipOn: { backgroundColor: DESERT.gold, borderColor: DESERT.gold },
-  chipNum: { width: 30, height: 30, borderRadius: 15, textAlign: 'center', textAlignVertical: 'center', lineHeight: 30, backgroundColor: 'rgba(255,248,232,0.14)', color: GLASS.text, fontFamily: VINTAGE_FONTS.uiBold, fontSize: 14, overflow: 'hidden' },
-  chipNumOn: { backgroundColor: DESERT.onGold, color: DESERT.ink },
-  chipTxt: { flex: 1, color: GLASS.text, fontFamily: VINTAGE_FONTS.uiMedium, fontSize: 14, textAlign: 'left' },
-  chipTxtOn: { color: DESERT.ink },
-
-  row: { flexDirection: 'row', gap: 8 },
-  btn: { minHeight: 56, borderRadius: 16, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: 'rgba(255,248,232,0.08)', borderWidth: 1, borderColor: GLASS.edge },
-  btnRow: { flexDirection: 'row', gap: 8, minHeight: 48 },
-  btnTxt: { color: GLASS.text, fontFamily: VINTAGE_FONTS.uiBold, fontSize: 14 },
+  transport: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 },
+  playRing: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: DESERT.gold, backgroundColor: 'rgba(197,154,62,0.12)' },
+  tools: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  mini: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)' },
+  miniOn: { borderColor: DESERT.gold, borderWidth: 1 },
 })
