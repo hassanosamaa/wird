@@ -227,12 +227,12 @@ function ScenePlayer({ player, source, scenes, index, url }: {
     return () => sub.remove()
   }, [player, scenes, index])
 
-  /** A tap on the picture: show the menu button first, then play or pause. */
+  /** A tap on the picture pauses at once — the play in the middle of the screen — or plays on. */
   const onVideoPress = () => {
     if (ended) { bump(); return }
-    if (!showMenuBtn) { bump(); return }
-    if (isPlaying) player.pause()
-    else { player.play(); bump() }
+    if (isPlaying) { player.pause(); resume.current = false }
+    else player.play()
+    bump()
   }
   const togglePlay = () => {
     if (ended) playScene(at)
@@ -256,11 +256,14 @@ function ScenePlayer({ player, source, scenes, index, url }: {
 
       {/* Paused by hand: one play in the middle. */}
       {paused && !menu ? (
-        <Animated.View entering={reduced ? undefined : FadeIn.duration(200)} style={f.center} pointerEvents="box-none">
-          <PressableScale onPress={togglePlay} haptic="Light" scaleTo={0.92} accessibilityLabel="تشغيل">
-            <View style={f.bigPlay}><Icon name="play" size={34} color={GLASS.text} /></View>
-          </PressableScale>
-        </Animated.View>
+        // Held in the middle of the screen by a plain frame; only the fade is animated.
+        <View style={f.center} pointerEvents="box-none">
+          <Animated.View entering={reduced ? undefined : FadeIn.duration(200)}>
+            <PressableScale onPress={togglePlay} haptic="Light" scaleTo={0.92} accessibilityLabel="تشغيل">
+              <View style={f.bigPlay}><Icon name="play" size={34} color={GLASS.text} /></View>
+            </PressableScale>
+          </Animated.View>
+        </View>
       ) : null}
 
       {/* The menu button, top right. */}
@@ -600,7 +603,7 @@ function WholePlayer({ player, source, url, index }: {
 const f = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#000000', justifyContent: 'center' },
   empty: { color: '#FFFFFF', fontSize: 16, textAlign: 'center' },
-  center: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  center: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   flex: { flex: 1 },
   full: { alignSelf: 'stretch' },
   off: { opacity: 0.4 },

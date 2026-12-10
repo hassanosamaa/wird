@@ -70,7 +70,7 @@ function QuizBackdrop() {
         blurRadius={2}
       />
       <LinearGradient
-        colors={['rgba(10,8,6,0.5)', 'rgba(10,8,6,0.25)', 'rgba(10,8,6,0.6)']}
+        colors={['rgba(10,8,6,0.74)', 'rgba(10,8,6,0.62)', 'rgba(10,8,6,0.82)']}
         locations={[0, 0.4, 1]}
         style={StyleSheet.absoluteFill}
       />
