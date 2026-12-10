@@ -1,7 +1,11 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import { useEffect } from 'react'
+import { useRouter } from 'expo-router'
 import raw from '../assets/seerah-quiz.json'
+import { SEERAH } from '@/seerah'
+import { showAlert } from '@/components/AppAlert'
 
 /**
  * «الأسئلة» after a chapter: a question on every point the chapter's video
@@ -52,15 +56,35 @@ export const useSeerahQuiz = create<SeerahQuizState>()(
 /**
  * The chapter (index from 0) whose questions still hold this one shut, or
  * null when it is open: the first earlier chapter with questions not yet
- * passed. A chapter already marked done stays open, so nobody who read on
- * before the questions came is sent back.
+ * passed. Strictly in order — a chapter marked done, or watched to the end,
+ * does not open the next; only its questions passed do.
  */
-export function blockerOf(index: number, passed: Record<string, number>, marks: Record<number, number>): number | null {
-  if (marks[index + 1] != null) return null
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function blockerOf(index: number, passed: Record<string, number>, _marks?: Record<number, number>): number | null {
   for (let j = 0; j < index; j++) {
     if (QUIZ[String(j + 1)] && passed[String(j + 1)] == null) return j
   }
   return null
+}
+
+/**
+ * Keeps a shut chapter shut however it is reached — the home page's «كمّل»,
+ * the day's list, a link: sent on to the questions that open it instead.
+ */
+export function useSeerahGate(index: number): boolean {
+  const router = useRouter()
+  const passed = useSeerahQuiz((s) => s.passed)
+  const blocker = Number.isInteger(index) ? blockerOf(index, passed) : null
+  useEffect(() => {
+    if (blocker == null) return
+    router.replace(`/seerah/quiz?id=${blocker}` as never)
+    showAlert(
+      'الباب ده لسه مقفول',
+      `جاوب أسئلة الباب ${String(blocker + 1).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])} «${SEERAH[blocker]?.title ?? ''}» كلها صح، وهو يتفتح.`,
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [blocker])
+  return blocker != null
 }
 
 /** Fisher–Yates on a copy. */

@@ -23,7 +23,7 @@ import {
   cancelSeerahVideo, deleteSeerahVideo, downloadSeerahVideo, localVideo, megabytes, useSeerahVideoFiles,
 } from '@/services/seerahVideoFiles'
 import { useLandscape } from '@/services/landscape'
-import { quizFor } from '@/seerahQuiz'
+import { quizFor, useSeerahGate } from '@/seerahQuiz'
 
 const ar = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
 
@@ -65,6 +65,8 @@ function markDone(index: number) {
 export default function SeerahVideoScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const index = Number(id)
+  // Shut until the chapters before it are passed: sent to their questions.
+  useSeerahGate(index)
   const video = useChapterVideo(index)
   const scenes = useChapterScenes(index)
   const audio = usePlayer()

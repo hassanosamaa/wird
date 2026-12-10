@@ -14,7 +14,7 @@ import { alpha } from '@/theme/tokens'
 import type { IconName } from '@/components/Icons'
 import { VINTAGE_FONTS } from '@/theme/vintage'
 import { SEERAH, SEERAH_KEY, SEERAH_TITLE } from '@/seerah'
-import { quizFor, shuffled, useSeerahQuiz, type QuizItem } from '@/seerahQuiz'
+import { quizFor, shuffled, useSeerahGate, useSeerahQuiz, type QuizItem } from '@/seerahQuiz'
 import { useSeerahVideos } from '@/seerahVideos'
 import { progressOf, useUnlocks } from '@/store/unlocks'
 import { toggleItem } from '@/store/progress'
@@ -65,13 +65,13 @@ function QuizBackdrop() {
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       <Image
         source={SEERAH_COVER}
-        style={{ position: 'absolute', top: 0, left: 0, width: SCREEN.width, height: SCREEN.height }}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, width: '100%', height: '100%', minWidth: SCREEN.width, minHeight: SCREEN.height }}
         resizeMode="cover"
-        blurRadius={6}
+        blurRadius={2}
       />
       <LinearGradient
-        colors={['rgba(10,8,6,0.55)', 'rgba(10,8,6,0.45)', 'rgba(10,8,6,0.78)']}
-        locations={[0, 0.35, 1]}
+        colors={['rgba(10,8,6,0.5)', 'rgba(10,8,6,0.25)', 'rgba(10,8,6,0.6)']}
+        locations={[0, 0.4, 1]}
         style={StyleSheet.absoluteFill}
       />
     </View>
@@ -131,6 +131,8 @@ function QuizBody() {
   const router = useRouter()
   const { colors, spacing, radius } = useTokens()
   const insets = useSafeAreaInsets()
+  // A chapter still shut has no questions to sit yet: on to the ones before it.
+  useSeerahGate(index)
   const reduced = useReducedMotion()
   const pass = useSeerahQuiz((s) => s.pass)
   const videos = useSeerahVideos((s) => s.videos)

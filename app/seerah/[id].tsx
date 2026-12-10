@@ -2,7 +2,7 @@ import React, { useEffect } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { quizFor } from '@/seerahQuiz'
+import { quizFor, useSeerahGate } from '@/seerahQuiz'
 import { useNoteReading } from '@/store/lastReading'
 import { SEERAH, SEERAH_KEY, SEERAH_SOURCE, SEERAH_TITLE, lessonFor, versesFor } from '@/seerah'
 import { SeerahNote } from '@/components/SeerahNote'
@@ -26,6 +26,7 @@ export default function SeerahChapterScreen() {
   const chapter = SEERAH[index]
   const day = index + 1
   const lesson = lessonFor(index)
+  const shut = useSeerahGate(index)
 
   const ensureStarted = useUnlocks((s) => s.ensureStarted)
   // This chapter's own mark — the reader marks whichever chapter they finish.
@@ -41,6 +42,7 @@ export default function SeerahChapterScreen() {
   const onScroll = useAnimatedScrollHandler((e) => { scrollY.value = e.contentOffset.y })
   const r = useReadingStyle()
 
+  if (shut) return <BookScreen>{null}</BookScreen>
   if (!chapter) {
     return (
       <BookScreen>
