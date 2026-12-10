@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Alert, AppState, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import { AppState, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
 import { useNoteAdhkar, openingWords } from '@/store/lastAdhkar'
 import { useResumeAt } from '@/hooks/useResumeAt'
@@ -18,6 +18,7 @@ import { usePlayer } from '@/contexts/PlayerContext'
 import { fullRecitationItem, playFullRecitation } from '@/azkarRecitation'
 import { Icon } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
+import { showAlert } from '@/components/AppAlert'
 import {
   HeaderAction, SkeletonList, ErrorState, EmptyState, Stagger, useFogPalette,
 } from '@/components/ui'
@@ -401,7 +402,7 @@ function OfflineButton({ items }: { items: AudioItem[] }) {
     items.forEach((it) => player.cancelDownload(it.slug))
   }
   const remove = () => {
-    Alert.alert('مسح التلاوة من الموبايل؟', 'هتحتاج نت عشان تسمعها تاني.', [
+    showAlert('مسح التلاوة من الموبايل؟', 'هتحتاج نت عشان تسمعها تاني.', [
       { text: 'لا', style: 'cancel' },
       { text: 'امسح', style: 'destructive', onPress: () => items.forEach((it) => player.removeDownload(it.slug)) },
     ])

@@ -1,11 +1,12 @@
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Animated, {
-  Easing, useAnimatedStyle, useSharedValue, withSequence, withTiming, type SharedValue,
+  Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withSequence, withTiming, type SharedValue,
 } from 'react-native-reanimated'
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake'
 import Svg, { Path } from 'react-native-svg'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useEvent } from 'expo'
@@ -14,6 +15,7 @@ import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { useTokens } from '@/theme/ThemeProvider'
 import { dhikrEnglish } from '@/dhikrEnglish'
+import { useTasbih } from '@/store/tasbih'
 
 const ART = require('../../assets/tasabih.jpg')
 /** Dry land, rain, a river, a garden — walked through one share per count. */
@@ -35,8 +37,30 @@ const CORE_R = 105
 const BEAD_R = 20
 
 function toArabicNum(n: number | string) {
-  return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
+  return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]).replace('.', '٫')
 }
+
+/** The auto beads' slowest and fastest, and a step of the − and +. */
+const PACE_MIN = 0.8
+const PACE_MAX = 20
+const PACE_STEP = 0.25
+
+/**
+ * How long a dhikr takes said aloud at an easy pace, from its length:
+ * «سبحان الله» about a second and a half, a long one longer.
+ */
+function paceFor(text?: string): number {
+  const len = text?.trim().length ?? 0
+  const sec = 0.6 + len * 0.09
+  return Math.round(Math.min(12, Math.max(1.2, sec)) / PACE_STEP) * PACE_STEP
+}
+
+/** "1.5" → «١٫٥», with no trailing zeros. */
+function paceLabel(sec: number): string {
+  return toArabicNum(String(Number(sec.toFixed(2))))
+}
+
+const AUTO_AWAKE = 'tasbih-auto'
 
 /**
  * The tasbih on its picture: the dhikr at the top, the beads riding the
@@ -92,8 +116,66 @@ export function TasbihStage({ text, count, goal, done, onTap, footer, right }: {
 
   const coreStyle = useAnimatedStyle(() => ({ transform: [{ scale: 1 + pulse.value * 0.06 }] }))
 
+  /*
+   * The auto beads: they count on their own at the dhikr's pace, so the
+   * tongue says it and the hand rests. A gold bar fills for each count and
+   * the bead drops as it fills — say it while the bar runs. A tap on the
+   * screen pauses and resumes; done, they stop.
+   */
+  const key = text?.trim() ?? ''
+  const savedPace = useTasbih((st) => st.autoPace[key])
+  const setAutoPace = useTasbih((st) => st.setAutoPace)
+  const pace = savedPace ?? paceFor(text)
+  const [auto, setAuto] = useState(false)
+  const [paused, setPaused] = useState(false)
+  const running = auto && !paused && !done
+  const beat = useSharedValue(0)
+  const tapRef = useRef(onTap)
+  tapRef.current = onTap
+
+  // A different dhikr, or the count reached: the auto beads stop.
+  useEffect(() => { setAuto(false); setPaused(false) }, [key])
+  useEffect(() => { if (done) setAuto(false) }, [done])
+
+  // One count each pace, the bar filling towards it; restarted by every count
+  // (a change of pace too), cleared on pause, on stop and on leaving.
+  useEffect(() => {
+    if (!running) {
+      cancelAnimation(beat)
+      beat.value = withTiming(0, { duration: 200 })
+      return
+    }
+    const ms = pace * 1000
+    beat.value = 0
+    beat.value = withTiming(1, { duration: ms, easing: Easing.linear })
+    const t = setTimeout(() => tapRef.current(), ms)
+    return () => clearTimeout(t)
+  }, [running, count, pace, beat])
+
+  // The screen stays lit while they count: a dark screen would look stopped.
+  useEffect(() => {
+    if (!running) return
+    activateKeepAwakeAsync(AUTO_AWAKE).catch(() => {})
+    return () => { deactivateKeepAwake(AUTO_AWAKE).catch(() => {}) }
+  }, [running])
+
+  const beatStyle = useAnimatedStyle(() => ({ width: `${beat.value * 100}%` }))
+  const nudge = (by: number) => {
+    const next = Math.min(PACE_MAX, Math.max(PACE_MIN, Math.round((pace + by) / PACE_STEP) * PACE_STEP))
+    if (key) setAutoPace(key, next)
+  }
+  const press = () => {
+    if (auto) setPaused((p) => !p)
+    else onTap()
+  }
+
   return (
-    <Pressable style={s.fill} onPress={onTap} accessibilityRole="button" accessibilityLabel="سبّح">
+    <Pressable
+      style={s.fill}
+      onPress={press}
+      accessibilityRole="button"
+      accessibilityLabel={auto ? (paused ? 'كمّل التسبيح التلقائي' : 'وقّف التسبيح التلقائي') : 'سبّح'}
+    >
       <StatusBar style="light" />
       {/* Laid out left-to-right on purpose: every position here is measured
           on the picture, and the app's forced RTL would swap each «left» for
@@ -137,6 +219,14 @@ export function TasbihStage({ text, count, goal, done, onTap, footer, right }: {
             </Text>
             {done ? <Text style={[s.doneTxt, { color: colors.success }]}>تمّ — تقبّل الله</Text> : null}
           </Animated.View>
+          {auto ? (
+            <View style={s.beatTrack}>
+              <Animated.View style={[s.beatFill, beatStyle]} />
+            </View>
+          ) : null}
+          {auto ? (
+            <Text style={s.autoHint}>{paused ? 'متوقّف — دوس على الشاشة عشان تكمّل' : 'قول الذكر مع الشريط · دوس على الشاشة عشان توقّف'}</Text>
+          ) : null}
         </View>
 
         {/* Back, and whatever sits beside it. */}
@@ -147,6 +237,31 @@ export function TasbihStage({ text, count, goal, done, onTap, footer, right }: {
             </View>
           </PressableScale>
           <View style={s.fill} pointerEvents="none" />
+          {/* The pace, beside the switch, only while the auto beads are on. */}
+          {auto ? (
+            <View style={s.pace}>
+              <PressableScale onPress={() => nudge(PACE_STEP)} haptic="Light" scaleTo={0.85} accessibilityLabel="أبطأ">
+                <View style={s.paceBtn}><Icon name="plus" size={14} color="#FFFFFF" /></View>
+              </PressableScale>
+              <Text style={s.paceTxt}>{paceLabel(pace)} ث</Text>
+              <PressableScale onPress={() => nudge(-PACE_STEP)} haptic="Light" scaleTo={0.85} accessibilityLabel="أسرع">
+                <View style={s.paceBtn}><Text style={s.minus}>−</Text></View>
+              </PressableScale>
+            </View>
+          ) : null}
+          {done ? null : (
+            <PressableScale
+              onPress={() => { setAuto((a) => !a); setPaused(false) }}
+              haptic="Light"
+              scaleTo={0.93}
+              accessibilityLabel={auto ? 'اقفل التسبيح التلقائي' : 'سبّح تلقائي من غير ما تدوس'}
+            >
+              <View style={[s.autoBtn, auto && s.stageBtnOn]}>
+                <Icon name={auto ? 'pause' : 'play'} size={14} color={auto ? '#1A1206' : '#FFFFFF'} />
+                <Text style={[s.stageBtnTxt, { color: auto ? '#1A1206' : '#FFFFFF' }]}>تلقائي</Text>
+              </View>
+            </PressableScale>
+          )}
           {right}
         </View>
 
@@ -385,6 +500,26 @@ const s = StyleSheet.create({
     width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)',
   },
+  beatTrack: {
+    width: '60%', height: 4, borderRadius: 2, marginTop: 10, overflow: 'hidden',
+    backgroundColor: 'rgba(255,255,255,0.18)', direction: 'rtl',
+  },
+  beatFill: { height: 4, borderRadius: 2, backgroundColor: '#E8C46E' },
+  autoHint: {
+    color: 'rgba(255,255,255,0.85)', fontSize: 12.5, fontWeight: '600', textAlign: 'center',
+    writingDirection: 'rtl', marginTop: 8, textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 8,
+  },
+  autoBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 14, borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)',
+  },
+  pace: {
+    flexDirection: 'row', alignItems: 'center', gap: 4, height: 40, paddingHorizontal: 4, borderRadius: 20, marginEnd: 8,
+    backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)',
+  },
+  paceBtn: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  paceTxt: { color: '#FFFFFF', fontSize: 13, fontWeight: '800', minWidth: 34, textAlign: 'center' },
+  minus: { color: '#FFFFFF', fontSize: 18, fontWeight: '800', lineHeight: 20 },
   footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 18, gap: 10, direction: 'rtl' },
   beadBox: { position: 'absolute', left: 0, top: 0 },
   bead: {

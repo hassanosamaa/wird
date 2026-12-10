@@ -58,6 +58,8 @@ interface TasbihStore {
   counts: Record<string, number>
   /** Whether the phone taps back on every bead. */
   haptics: boolean
+  /** The auto beads' pace, seconds a count, by the dhikr's words: each is said at its own length. */
+  autoPace: Record<string, number>
   /** When a bead was last counted, epoch ms. */
   touchedAt: number
   /** The beads floating over other apps once the app is left mid-count: not asked yet, on, or off. */
@@ -80,6 +82,7 @@ interface TasbihStore {
   moveDhikr: (id: string, by: number) => void
   restoreDefaults: () => void
   setHaptics: (on: boolean) => void
+  setAutoPace: (text: string, seconds: number) => void
 }
 
 /**
@@ -97,6 +100,7 @@ export const useTasbih = create<TasbihStore>()(
       day: today(),
       counts: {},
       haptics: true,
+      autoPace: {},
       touchedAt: 0,
       float: 'ask',
 
@@ -194,6 +198,8 @@ export const useTasbih = create<TasbihStore>()(
         set({ adhkar: defaultAdhkar(), activeId: 'subhan' }),
 
       setHaptics: (haptics) => set({ haptics }),
+      setAutoPace: (text, seconds) =>
+        set((st) => ({ autoPace: { ...st.autoPace, [text.trim()]: seconds } })),
     }),
     {
       name: 'islamic-tasbih',
