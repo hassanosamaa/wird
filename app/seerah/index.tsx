@@ -10,6 +10,8 @@ import { refreshSeerahVideos, useSeerahVideos } from '@/seerahVideos'
 import { useSeerahVideoFiles } from '@/services/seerahVideoFiles'
 import { Icon } from '@/components/Icons'
 import { useTokens } from '@/theme/ThemeProvider'
+import { blockerOf, quizFor, useSeerahQuiz } from '@/seerahQuiz'
+import { showAlert } from '@/components/AppAlert'
 
 const SEERAH_COVER = require('../../assets/seerah.jpg')
 
@@ -18,9 +20,10 @@ function toArabicNum(n: number) {
 }
 
 /**
- * The seerah's chapters, in the cover look of the other reading lists. All
- * of them open, read in any order: there is no chapter of the day. The
- * reader marks each one done on its page, and a ✓ shows it here.
+ * The seerah's chapters, in the cover look of the other reading lists. Read
+ * in any order, but a chapter with questions holds the ones after it shut
+ * until they are all answered right; a lock shows which. The reader marks
+ * each one done on its page, and a ✓ shows it here.
  */
 export default function SeerahScreen() {
   const router = useRouter()
@@ -35,6 +38,7 @@ export default function SeerahScreen() {
   // Chapters whose video is on the phone, for the same link the server gives now.
   const saved = useSeerahVideoFiles((s) => s.saved)
   const { colors } = useTokens()
+  const passed = useSeerahQuiz((s) => s.passed)
 
   return (
     <CoverListPage
@@ -48,24 +52,43 @@ export default function SeerahScreen() {
       ItemSeparatorComponent={() => <View style={s.sep} />}
       renderItem={({ item, index }) => {
         const day = index + 1
+        const blocker = blockerOf(index, passed, marks)
+        const open = () => {
+          if (blocker == null) {
+            router.push((videos[String(day)] ? `/seerah/video?id=${index}` : `/seerah/${index}`) as never)
+            return
+          }
+          showAlert(
+            'الباب ده لسه مقفول',
+            `جاوب أسئلة الباب ${toArabicNum(blocker + 1)} «${SEERAH[blocker].title}» كلها صح، وهو يتفتح.`,
+            [
+              { text: 'بعدين', style: 'cancel' },
+              { text: 'للأسئلة', onPress: () => router.push(`/seerah/quiz?id=${blocker}` as never) },
+            ],
+          )
+        }
         return (
           <Stagger index={index}>
             <GlassRow
               title={item.title}
               leading={<GlassNum value={toArabicNum(day)} />}
               trailing={(() => {
+                if (blocker != null) return <Icon name="lock" size={18} color={colors.textSecondary} />
                 const onPhone = !!videos[String(day)] && saved[String(day)]?.url === videos[String(day)]
                 const done = marks[day] != null
-                if (!onPhone && !done) return undefined
+                // Questions not yet passed: a bulb, so the reader knows the next chapter waits on them.
+                const quizDue = !!quizFor(index) && passed[String(day)] == null
+                if (!onPhone && !done && !quizDue) return undefined
                 return (
                   <View style={s.marks}>
                     {onPhone ? <Icon name="download" size={16} color={colors.textSecondary} /> : null}
+                    {quizDue ? <Icon name="bulb" size={16} color={colors.textSecondary} /> : null}
                     {done ? <DoneTick /> : null}
                   </View>
                 )
               })()}
               // A chapter with a video opens straight on it; the rest open on their text.
-              onPress={() => router.push((videos[String(day)] ? `/seerah/video?id=${index}` : `/seerah/${index}`) as never)}
+              onPress={open}
             />
           </Stagger>
         )

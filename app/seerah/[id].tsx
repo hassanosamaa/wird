@@ -1,7 +1,8 @@
 import React, { useEffect } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
-import { useLocalSearchParams } from 'expo-router'
+import { useLocalSearchParams, useRouter } from 'expo-router'
+import { quizFor } from '@/seerahQuiz'
 import { useNoteReading } from '@/store/lastReading'
 import { SEERAH, SEERAH_KEY, SEERAH_SOURCE, SEERAH_TITLE, lessonFor, versesFor } from '@/seerah'
 import { SeerahNote } from '@/components/SeerahNote'
@@ -21,6 +22,7 @@ function toArabicNum(n: number) {
 export default function SeerahChapterScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const index = Number(id)
+  const router = useRouter()
   const chapter = SEERAH[index]
   const day = index + 1
   const lesson = lessonFor(index)
@@ -58,6 +60,10 @@ export default function SeerahChapterScreen() {
         onPress={() => toggleItem(SEERAH_KEY, SEERAH_KEY, day, SEERAH.length)}
         label={marked ? 'خلّصته ✓ — اضغط لو عايز تشيل العلامة' : 'خلّصته — علّم عليه'}
       />
+      {/* The chapter's questions, which open the next one. */}
+      {quizFor(index) ? (
+        <VintageButton icon="bulb" onPress={() => router.push(`/seerah/quiz?id=${index}` as never)} label="الأسئلة على الباب" />
+      ) : null}
       <BookMeta center>
         الباب {toArabicNum(day)} من {toArabicNum(SEERAH.length)} · {SEERAH_SOURCE}
       </BookMeta>

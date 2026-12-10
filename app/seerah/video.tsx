@@ -23,6 +23,7 @@ import {
   cancelSeerahVideo, deleteSeerahVideo, downloadSeerahVideo, localVideo, megabytes, useSeerahVideoFiles,
 } from '@/services/seerahVideoFiles'
 import { useLandscape } from '@/services/landscape'
+import { quizFor } from '@/seerahQuiz'
 
 const ar = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
 
@@ -97,7 +98,8 @@ export default function SeerahVideoScreen() {
 
 /**
  * A chapter split into scenes. Nothing sits over the picture while it plays:
- * the scenes follow one another, the last ends on a small «خلّصت» capsule,
+ * the scenes follow one another, the last ends on a small capsule to the
+ * chapter's questions (or «خلّصت» when it has none),
  * and everything else —
  * the scenes, the buttons, the download — lives in a glass side panel that
  * opens from the right.
@@ -124,6 +126,8 @@ function ScenePlayer({ player, source, scenes, index, url }: {
   const [fill, setFill] = useState(false)
   const scene = scenes[at]
   const last = at === scenes.length - 1
+  // The chapter's questions, offered once its last scene ends.
+  const quiz = !!quizFor(index)
   const loading = status === 'loading' && !net.offline
 
   // Read inside the time listener, which is set up once.
@@ -268,15 +272,15 @@ function ScenePlayer({ player, source, scenes, index, url }: {
       {ended && !menu ? (
         <Animated.View entering={reduced ? undefined : FadeIn.duration(260)} style={[f.nextWrap, { bottom: Math.max(16, insets.bottom) + 4, end: edge.end }]}>
           <PressableScale
-            onPress={last ? () => router.back() : () => playScene(at + 1)}
+            onPress={!last ? () => playScene(at + 1) : quiz ? () => router.replace(`/seerah/quiz?id=${index}` as never) : () => router.back()}
             haptic="Medium"
             scaleTo={0.94}
-            accessibilityLabel={last ? 'خلّصت الباب' : `المشهد التالي: ${scenes[at + 1].title}`}
+            accessibilityLabel={!last ? `المشهد التالي: ${scenes[at + 1].title}` : quiz ? 'الأسئلة على الباب' : 'خلّصت الباب'}
           >
             <View style={f.next}>
-              {last ? <Icon name="check" size={16} color={GLASS.text} /> : null}
-              <Text style={f.nextTxt} numberOfLines={1}>{last ? 'خلّصت' : scenes[at + 1].title}</Text>
-              {!last ? <Text style={f.nextMark}>‹</Text> : null}
+              {last && !quiz ? <Icon name="check" size={16} color={GLASS.text} /> : null}
+              <Text style={f.nextTxt} numberOfLines={1}>{!last ? scenes[at + 1].title : quiz ? 'الأسئلة' : 'خلّصت'}</Text>
+              {!last || quiz ? <Text style={f.nextMark}>‹</Text> : null}
             </View>
           </PressableScale>
         </Animated.View>
@@ -338,6 +342,7 @@ function ScenePlayer({ player, source, scenes, index, url }: {
               <DownloadPill chapter={String(index + 1)} url={url} />
               <View style={f.flex} />
               <Mini icon="expand" label={fill ? 'الصورة كاملة' : 'ملء الشاشة'} active={fill} onPress={() => setFill((v) => !v)} />
+              {quiz ? <Mini icon="bulb" label="الأسئلة على الباب" onPress={() => router.replace(`/seerah/quiz?id=${index}` as never)} /> : null}
               <Mini icon="home" label="خروج من الفيديو" onPress={() => router.back()} />
             </View>
           </View>
@@ -553,11 +558,15 @@ function WholePlayer({ player, source, url, index }: {
   const insets = useSafeAreaInsets()
   const net = useNoNet(player, source)
 
-  // Watched to the end: the chapter is marked done.
+  const quiz = !!quizFor(index)
+  // Watched to the end: the chapter is marked done, and its questions come next.
   useEffect(() => {
-    const sub = player.addListener('playToEnd', () => markDone(index))
+    const sub = player.addListener('playToEnd', () => {
+      markDone(index)
+      if (quiz) router.replace(`/seerah/quiz?id=${index}` as never)
+    })
     return () => sub.remove()
-  }, [player, index])
+  }, [player, index, quiz, router])
 
   return (
     <View style={f.screen}>
@@ -580,6 +589,7 @@ function WholePlayer({ player, source, url, index }: {
         <Round icon="x" label="خروج" onPress={() => router.back()} />
         <View style={f.flex} />
         {url ? <DownloadPill chapter={String(index + 1)} url={url} /> : null}
+        {quiz ? <Round icon="bulb" label="الأسئلة على الباب" onPress={() => router.replace(`/seerah/quiz?id=${index}` as never)} /> : null}
       </View>
     </View>
   )
