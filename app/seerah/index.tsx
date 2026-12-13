@@ -14,6 +14,8 @@ import { blockerOf, quizFor, useSeerahQuiz } from '@/seerahQuiz'
 import { showAlert } from '@/components/AppAlert'
 
 const SEERAH_COVER = require('../../assets/seerah.jpg')
+/** Where the chapters and their videos are taken from, in small print under the title. */
+const SEERAH_SOURCES = 'المصادر: القرآن الكريم · صحيح البخاري ومسلم · سنن الترمذي · مسند أحمد · سيرة ابن هشام'
 
 function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
@@ -47,6 +49,7 @@ export default function SeerahScreen() {
       meta={done
         ? `${toArabicNum(SEERAH.length)} باب · خلّصت ${toArabicNum(done)}`
         : `${toArabicNum(SEERAH.length)} باب · اقرا اللي تحبه وعلّم عليه`}
+      note={SEERAH_SOURCES}
       data={SEERAH}
       keyExtractor={(_, i) => String(i)}
       ItemSeparatorComponent={() => <View style={s.sep} />}

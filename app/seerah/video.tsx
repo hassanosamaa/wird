@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, Animated as RNAnimated, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import { ActivityIndicator, Animated as RNAnimated, I18nManager, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -124,6 +124,8 @@ function ScenePlayer({ player, source, scenes, index, url }: {
   const [at, setAt] = useState(0)
   const [ended, setEnded] = useState(false)
   const [progress, setProgress] = useState(0)
+  /** Where the video is, in seconds: for the bar along the bottom. */
+  const [time, setTime] = useState(scenes[0].start)
   /** Fit: the whole picture with bars; fill: the screen covered, the sides cut. */
   const [fill, setFill] = useState(false)
   const scene = scenes[at]
@@ -190,6 +192,7 @@ function ScenePlayer({ player, source, scenes, index, url }: {
     setAt(k)
     setEnded(false)
     setProgress(0)
+    setTime(sc.start)
     setMenu(false)
     setPeek(false)
     player.currentTime = sc.start
@@ -204,6 +207,7 @@ function ScenePlayer({ player, source, scenes, index, url }: {
         if (t >= sc.start - 0.3 && t < sc.end - 0.3) live.current.armed = true
         else return
       }
+      setTime(t)
       setProgress(Math.min(1, Math.max(0, (t - sc.start) / (sc.end - sc.start))))
       if (t >= sc.end - 0.08) {
         const k = live.current.at
@@ -226,6 +230,25 @@ function ScenePlayer({ player, source, scenes, index, url }: {
     })
     return () => sub.remove()
   }, [player, scenes, index])
+
+  /**
+   * Moves the video to a moment picked on the bar: into the scene that holds
+   * it, kept short of the scene's end so it is not taken for over at once.
+   * Paused by hand it stays paused; once the video had ended, it plays on.
+   */
+  const seekTo = useCallback((target: number) => {
+    let k = scenes.findIndex((sc) => target < sc.end)
+    if (k < 0) k = scenes.length - 1
+    const sc = scenes[k]
+    const t = Math.max(sc.start, Math.min(target, sc.end - 0.5))
+    live.current = { at: k, armed: false }
+    setAt(k)
+    setTime(t)
+    setProgress(Math.min(1, Math.max(0, (t - sc.start) / (sc.end - sc.start))))
+    player.currentTime = t
+    if (ended) { setEnded(false); player.play() }
+    bump()
+  }, [player, scenes, ended, bump])
 
   /** A tap on the picture pauses at once — the play in the middle of the screen — or plays on. */
   const onVideoPress = () => {
@@ -266,16 +289,33 @@ function ScenePlayer({ player, source, scenes, index, url }: {
         </View>
       ) : null}
 
-      {/* The menu button, top right. */}
+      {/* Brought by a tap: the menu at the top right, the way out at the top
+          left, and along the bottom the whole video's bar. */}
       {showMenuBtn && !menu ? (
-        <Animated.View entering={reduced ? undefined : FadeIn.duration(200)} exiting={reduced ? undefined : FadeOut.duration(200)} style={[f.menuBtn, { top: 14, start: edge.start }]}>
-          <Round icon="menu" label="القائمة والمشاهد" onPress={openMenu} />
-        </Animated.View>
+        <>
+          <Animated.View entering={reduced ? undefined : FadeIn.duration(200)} exiting={reduced ? undefined : FadeOut.duration(200)} style={[f.menuBtn, { top: 14, start: edge.start }]}>
+            <Round icon="menu" label="القائمة والمشاهد" onPress={openMenu} />
+          </Animated.View>
+          <Animated.View entering={reduced ? undefined : FadeIn.duration(200)} exiting={reduced ? undefined : FadeOut.duration(200)} style={[f.menuBtn, { top: 14, end: edge.end }]}>
+            <Round icon="x" label="اقفل الفيديو" onPress={() => router.back()} />
+          </Animated.View>
+          <Animated.View
+            entering={reduced ? undefined : FadeIn.duration(200)}
+            exiting={reduced ? undefined : FadeOut.duration(200)}
+            style={f.barWrap}
+            pointerEvents="box-none"
+          >
+            <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.6)']} style={StyleSheet.absoluteFill} />
+            <View style={{ paddingStart: edge.start, paddingEnd: edge.end, paddingBottom: Math.max(10, insets.bottom), paddingTop: 22 }}>
+              <SeekBar scenes={scenes} at={at} time={time} onSeek={seekTo} onTouch={bump} />
+            </View>
+          </Animated.View>
+        </>
       ) : null}
 
-      {/* The scene is over: a small capsule to the next one. */}
+      {/* The scene is over: a small capsule to the next one, above the bar. */}
       {ended && !menu ? (
-        <Animated.View entering={reduced ? undefined : FadeIn.duration(260)} style={[f.nextWrap, { bottom: Math.max(16, insets.bottom) + 4, end: edge.end }]}>
+        <Animated.View entering={reduced ? undefined : FadeIn.duration(260)} style={[f.nextWrap, { bottom: Math.max(10, insets.bottom) + BAR_H + 10, end: edge.end }]}>
           <PressableScale
             onPress={!last ? () => playScene(at + 1) : quiz ? () => router.replace(`/seerah/quiz?id=${index}` as never) : () => router.back()}
             haptic="Medium"
@@ -355,6 +395,92 @@ function ScenePlayer({ player, source, scenes, index, url }: {
       </GestureDetector>
 
       {net.offline ? <NoNetOverlay onRetry={net.retry} /> : null}
+    </View>
+  )
+}
+
+/** The bar's height, from the top of its line of text to the bottom of the track. */
+const BAR_H = 44
+
+/** Minutes and seconds in Arabic-Indic numerals: ٣:٠٥. */
+const clock = (s: number) => {
+  const t = Math.max(0, Math.floor(s))
+  return `${ar(Math.floor(t / 60))}:${ar(t % 60).padStart(2, '٠')}`
+}
+
+/**
+ * The whole video as one bar, its scenes marked along it, the scene playing
+ * named above it beside the time. Touched or dragged, it moves the video to
+ * that point once the finger lifts; while dragging it shows where it will go.
+ * It runs from the right, as the reader reads.
+ */
+function SeekBar({ scenes, at, time, onSeek, onTouch }: {
+  scenes: Scene[]
+  at: number
+  time: number
+  onSeek: (t: number) => void
+  onTouch: () => void
+}) {
+  const from = scenes[0].start
+  const to = scenes[scenes.length - 1].end
+  const span = Math.max(1, to - from)
+  const [w, setW] = useState(0)
+  const [drag, setDrag] = useState<number | null>(null)
+  const dragRef = useRef<number | null>(null)
+
+  const fracAt = (x: number) => {
+    const r = w > 0 ? Math.min(1, Math.max(0, x / w)) : 0
+    return I18nManager.isRTL ? 1 - r : r
+  }
+  const move = (x: number) => {
+    const fr = fracAt(x)
+    dragRef.current = fr
+    setDrag(fr)
+    onTouch()
+  }
+  const lift = () => {
+    if (dragRef.current != null) onSeek(from + dragRef.current * span)
+    dragRef.current = null
+    setDrag(null)
+  }
+  const touch = Gesture.Pan()
+    .runOnJS(true)
+    .minDistance(0)
+    .onBegin((e) => move(e.x))
+    .onUpdate((e) => move(e.x))
+    .onFinalize(lift)
+
+  const frac = drag ?? Math.min(1, Math.max(0, (time - from) / span))
+  const shown = from + frac * span
+  const found = scenes.findIndex((sc) => shown < sc.end)
+  const sceneHere = drag == null ? at : found < 0 ? scenes.length - 1 : found
+
+  return (
+    <View style={{ height: BAR_H }}>
+      <View style={f.barText}>
+        <Text style={f.barScene} numberOfLines={1}>{scenes[sceneHere]?.title}</Text>
+        <Text style={f.barTime}>{clock(shown - from)} / {clock(span)}</Text>
+      </View>
+      <GestureDetector gesture={touch}>
+        <View
+          style={f.barHit}
+          onLayout={(e) => setW(e.nativeEvent.layout.width)}
+          accessible
+          accessibilityRole="adjustable"
+          accessibilityLabel="مكان الفيديو"
+          accessibilityValue={{ text: `${clock(shown - from)} من ${clock(span)}` }}
+          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+          onAccessibilityAction={(e) => onSeek(Math.min(to, Math.max(from, time + (e.nativeEvent.actionName === 'increment' ? 10 : -10))))}
+        >
+          <View style={f.barTrack}>
+            <View style={[f.barFill, { width: `${frac * 100}%` }]} />
+            {scenes.slice(1).map((sc, k) => (
+              <View key={k} style={[f.barTick, { start: `${((sc.start - from) / span) * 100}%` }]} />
+            ))}
+          </View>
+          <View style={[f.barThumb, drag != null && f.barThumbOn, { start: `${frac * 100}%` }]} />
+        </View>
+      </GestureDetector>
     </View>
   )
 }
@@ -620,6 +746,18 @@ const f = StyleSheet.create({
 
   bigPlay: { width: 76, height: 76, borderRadius: 38, backgroundColor: GLASS.fill, borderWidth: 1.5, borderColor: GLASS.edge, alignItems: 'center', justifyContent: 'center' },
   menuBtn: { position: 'absolute' },
+
+  barWrap: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  barText: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 },
+  barScene: { flex: 1, color: GLASS.text, fontFamily: VINTAGE_FONTS.uiBold, fontSize: 14, textAlign: 'left' },
+  barTime: { color: GLASS.dim, fontFamily: VINTAGE_FONTS.uiMedium, fontSize: 13 },
+  // Taller than the line it holds, so a finger finds it.
+  barHit: { height: 20, justifyContent: 'center' },
+  barTrack: { height: 4, borderRadius: 2, backgroundColor: 'rgba(255,248,232,0.22)' },
+  barFill: { position: 'absolute', top: 0, bottom: 0, start: 0, borderRadius: 2, backgroundColor: DESERT.gold },
+  barTick: { position: 'absolute', top: -1, width: 2, height: 6, marginStart: -1, borderRadius: 1, backgroundColor: 'rgba(12,8,4,0.75)' },
+  barThumb: { position: 'absolute', top: 3, width: 14, height: 14, marginStart: -7, borderRadius: 7, backgroundColor: DESERT.gold, borderWidth: 2, borderColor: GLASS.text },
+  barThumbOn: { top: 0, width: 20, height: 20, marginStart: -10, borderRadius: 10 },
 
   nextWrap: { position: 'absolute', maxWidth: '60%' },
   next: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingHorizontal: 16, borderRadius: 20, backgroundColor: 'rgba(255,248,232,0.16)', borderWidth: 1, borderColor: 'rgba(255,248,232,0.35)' },

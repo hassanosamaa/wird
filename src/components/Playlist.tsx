@@ -199,6 +199,8 @@ type PageProps<T> = Omit<FlatListProps<T>, 'onScroll'> & {
   cover?: ImageSourcePropType
   title: string
   meta: string
+  /** A line in small print under the meta — where the page's matter comes from. */
+  note?: string
   /** The cover's height as a share of the phone's width; 0.78 unless given. */
   heroRatio?: number
   /** Told the list's scroll position as it moves. */
@@ -244,7 +246,7 @@ export function playlistHeroHeight(width: number, insetTop: number, heroRatio = 
  * the title still showing. The list pads its top by the cover's height so its
  * first row starts just under it. Use on a Screen with safeTop={false}.
  */
-export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, heroRatio = 0.78, onScrollY, listRef, fadeTail = 0, pinned, heroMedia, fog = false, contentContainerStyle, ...list }: PageProps<T>) {
+export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, note, heroRatio = 0.78, onScrollY, listRef, fadeTail = 0, pinned, heroMedia, fog = false, contentContainerStyle, ...list }: PageProps<T>) {
   const { colors, typography, isDark } = useTokens()
   const lightMelt = fog && !isDark
   const win = useWindowDimensions()
@@ -335,6 +337,14 @@ export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, heroRatio
                 {title}
               </Text>
               <Text style={[s.meta, lightMelt ? { color: colors.textSecondary } : s.onPictureMeta]}>{meta}</Text>
+              {note ? (
+                <Text
+                  style={[s.note, { fontSize: typography.caption - 1 }, lightMelt ? { color: colors.textSecondary } : s.onPictureMeta]}
+                  numberOfLines={2}
+                >
+                  {note}
+                </Text>
+              ) : null}
             </View>
           </>
         )}
@@ -474,6 +484,7 @@ const s = StyleSheet.create({
     textShadowColor: 'rgba(0,0,0,0.55)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4,
   },
   meta: { fontSize: 13, marginTop: 4, textAlign: 'left' },
+  note: { marginTop: 4, opacity: 0.75, lineHeight: 16, textAlign: 'left' },
   actions: { flexDirection: 'row', alignItems: 'center', marginTop: 12 },
   actionGroup: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4 },
   actionBtn: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },

@@ -201,6 +201,8 @@ type CoverListPageProps<T> = Omit<FlatListProps<T>, 'onScroll'> & {
   cover: ImageSourcePropType
   title: string
   meta: string
+  /** A line in small print under the meta (see PlaylistPage). */
+  note?: string
   /** The actions floating at the top beside back. */
   right?: React.ReactNode
   /** Controls pinned under the cover (see PlaylistPage). */
@@ -218,7 +220,7 @@ type CoverListPageProps<T> = Omit<FlatListProps<T>, 'onScroll'> & {
  * behind the rows. Rows are best as `GlassRow`s.
  */
 export function CoverListPage<T>({
-  cover, title, meta, right, pinned, heroMedia, contentContainerStyle, ...list
+  cover, title, meta, note, right, pinned, heroMedia, contentContainerStyle, ...list
 }: CoverListPageProps<T>) {
   const insets = useSafeAreaInsets()
   const fogP = useFogPalette()
@@ -232,6 +234,7 @@ export function CoverListPage<T>({
         cover={cover}
         title={title}
         meta={meta}
+        note={note}
         fadeTail={56}
         fog
         pinned={pinned}
