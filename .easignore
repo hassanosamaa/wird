@@ -22,8 +22,14 @@ logs/
 /.plugins/
 /.opencode-skills/
 expo-env.d.ts
-android/
-ios/
+# Only the generated native folders at the top. Without the leading slash
+# these also took modules/adhan-alarm/android, and build 28 went out with
+# no alarm service: every reminder at the full notification volume, and
+# the power button no longer stopping it.
+/android/
+/ios/
+# Not built any more: the WhatsApp and email sharing is gone from the module.
+/modules/adhan-alarm/android/src/main/java/expo/modules/adhanalarm/WhatsAppShare.kt
 
 # Kept in the repo, never used by the app: nothing in the code, app.json,
 # the plugins or the native modules points at them, so they only slowed
