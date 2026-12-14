@@ -3,7 +3,6 @@ import { StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { SEERAH, SEERAH_KEY, SEERAH_TITLE } from '@/seerah'
 import { useUnlocks, useMarks } from '@/store/unlocks'
-import { DoneTick } from '@/components/DoneTick'
 import { Stagger } from '@/components/ui'
 import { CoverListPage, GlassNum, GlassRow } from '@/components/CoverPage'
 import { refreshSeerahVideos, useSeerahVideos } from '@/seerahVideos'
@@ -15,7 +14,7 @@ import { PressableScale } from '@/components/PressableScale'
 import { useFogPalette } from '@/components/ui'
 import { Icon } from '@/components/Icons'
 import { useTokens } from '@/theme/ThemeProvider'
-import { blockerOf, quizFor, useSeerahQuiz } from '@/seerahQuiz'
+import { blockerOf, useSeerahQuiz } from '@/seerahQuiz'
 import { showAlert } from '@/components/AppAlert'
 
 const SEERAH_COVER = require('../../assets/seerah.jpg')
@@ -30,8 +29,8 @@ function toArabicNum(n: number) {
  * The seerah's chapters, in the cover look of the other reading lists. Read
  * in any order, but a chapter with questions holds the ones after it shut
  * until they are all answered right; a lock shows which. The reader marks
- * each one done on its page, and a ✓ shows it here. A chapter with a video
- * has two buttons: one to read it, one to watch it; the row itself reads.
+ * each one done on its page. A chapter with a video has two buttons and
+ * nothing else: one to read it, one to watch it; the row itself reads.
  */
 export default function SeerahScreen() {
   const router = useRouter()
@@ -43,8 +42,6 @@ export default function SeerahScreen() {
   // Which chapters have a video, fetched early so the button is there on open.
   useEffect(() => { void refreshSeerahVideos() }, [])
   const videos = useSeerahVideos((s) => s.videos)
-  // Chapters whose video is on the phone, for the same link the server gives now.
-  const saved = useSeerahVideoFiles((s) => s.saved)
   const { colors } = useTokens()
   const passed = useSeerahQuiz((s) => s.passed)
 
@@ -86,23 +83,12 @@ export default function SeerahScreen() {
               leading={<GlassNum value={toArabicNum(day)} />}
               trailing={(() => {
                 if (blocker != null) return <Icon name="lock" size={18} color={colors.textSecondary} />
-                const onPhone = hasVideo && saved[String(day)]?.url === videos[String(day)]
-                const done = marks[day] != null
-                // Questions not yet passed: a bulb, so the reader knows the next chapter waits on them.
-                const quizDue = !!quizFor(index) && passed[String(day)] == null
-                if (!onPhone && !done && !quizDue && !hasVideo) return undefined
+                // Only the two ways into a chapter with a video: read it, or watch it.
+                if (!hasVideo) return undefined
                 return (
                   <View style={s.marks}>
-                    {onPhone ? <Icon name="download" size={16} color={colors.textSecondary} /> : null}
-                    {quizDue ? <Icon name="bulb" size={16} color={colors.textSecondary} /> : null}
-                    {done ? <DoneTick /> : null}
-                    {/* A chapter with a video: read it, or watch it. */}
-                    {hasVideo ? (
-                      <>
-                        <ChoiceButton icon="read" label={`اقرا الباب ${toArabicNum(day)}`} onPress={() => open(false)} />
-                        <ChoiceButton icon="play" label={`اتفرّج على فيديو الباب ${toArabicNum(day)}`} onPress={() => open(true)} />
-                      </>
-                    ) : null}
+                    <ChoiceButton icon="read" label={`اقرا الباب ${toArabicNum(day)}`} onPress={() => open(false)} />
+                    <ChoiceButton icon="play" label={`اتفرّج على فيديو الباب ${toArabicNum(day)}`} onPress={() => open(true)} />
                   </View>
                 )
               })()}
