@@ -28,7 +28,7 @@
         "android.permission.SCHEDULE_EXACT_ALARM",
         "android.permission.RECORD_AUDIO"
       ],
-      "versionCode": 29,
+      "versionCode": 28,
       "blockedPermissions": [
         "android.permission.WRITE_SETTINGS"
       ]
