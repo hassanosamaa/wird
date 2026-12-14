@@ -1,4 +1,5 @@
 import raw from '../assets/questions.json'
+import seerahRaw from '../assets/seerah-quiz.json'
 
 export interface TriviaCategory {
   id: string
@@ -34,6 +35,7 @@ const data = raw as unknown as RawQuestion[]
 
 export const CATEGORIES: TriviaCategory[] = [
   { id: 'general', nameAr: 'معلومات دينية' },
+  { id: 'seerah', nameAr: 'السيرة النبوية' },
 ]
 
 const CATEGORY_NAME: Record<string, string> = Object.fromEntries(
@@ -62,7 +64,36 @@ function normalize(q: RawQuestion): TriviaQuestion {
   }
 }
 
-export const QUESTIONS: TriviaQuestion[] = data.map(normalize)
+/** The seerah's chapter questions, keyed by chapter: `level` is the difficulty, the right answer at `answer`. */
+interface SeerahRaw { q: string; options: string[]; answer: number; level?: Difficulty; note?: string }
+
+/**
+ * The seerah's questions climbed here too, each at its own `level` — the
+ * same file the chapters' «الأسئلة» are read from. A question asked twice
+ * (two chapters ask the idols round the Ka'ba) is taken once.
+ */
+function seerahQuestions(): TriviaQuestion[] {
+  const seen = new Set<string>()
+  const out: TriviaQuestion[] = []
+  for (const [chapter, items] of Object.entries(seerahRaw as unknown as Record<string, SeerahRaw[]>)) {
+    items.forEach((x, i) => {
+      if (seen.has(x.q) || x.options?.length !== 4 || !(x.answer >= 0 && x.answer < 4)) return
+      seen.add(x.q)
+      out.push({
+        id: `seerah-${chapter}-${i}`,
+        category: 'seerah',
+        difficulty: x.level === 1 || x.level === 3 ? x.level : 2,
+        question: arabicDigits(x.q),
+        options: x.options.map(arabicDigits),
+        correctIndex: x.answer,
+        explanation: arabicDigits(x.note ?? ''),
+      })
+    })
+  }
+  return out
+}
+
+export const QUESTIONS: TriviaQuestion[] = [...data.map(normalize), ...seerahQuestions()]
 
 function shuffled<T>(items: T[]): T[] {
   const a = [...items]

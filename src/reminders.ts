@@ -328,8 +328,9 @@ async function bookAll(): Promise<boolean> {
     // today's whenever the app is opened.
     // A qiyam alarm set to a fixed hour needs no almanac, so it does not
     // drag a network call behind it.
+    const prayerDhikr = state.azkar.enabled && !!AdhanAlarm && nativeLevels()
     const needTimings =
-      state.adhan.enabled || (state.qiyam.enabled && state.qiyamMode !== 'fixed')
+      state.adhan.enabled || prayerDhikr || (state.qiyam.enabled && state.qiyamMode !== 'fixed')
     // The same city and authority the prayer times screen shows, so the
     // adhan does not go off at a time the app is not displaying.
     const place = usePrayerSettings.getState()
@@ -396,6 +397,9 @@ async function bookAll(): Promise<boolean> {
       if (AdhanAlarm) await bookNativeAdhan(timings, place)
       if (AdhanAlarm && state.iqama) await bookNativeIqama(timings, place)
     }
+
+    // A dhikr during each prayer, three minutes after its iqama.
+    if (prayerDhikr && timings) await bookPrayerDhikr(timings, place).catch(() => {})
 
     if (state.qiyam.enabled) {
       await ensureChannel('qiyam')
@@ -591,8 +595,17 @@ async function bookNativeAdhan(today: PrayerTimings, place: Place): Promise<void
   }
 }
 
-/** How long after the adhan the iqama is called. */
-const IQAMA_AFTER_MINUTES = 15
+/**
+ * How long after the adhan the iqama is called: twenty minutes at Fajr, when
+ * people are still waking and walking to the mosque; ten at Maghrib, whose
+ * time is short; a quarter of an hour for the rest.
+ */
+function iqamaAfterMinutes(prayer: (typeof PRAYERS)[number]['key']): number {
+  return prayer === 'Fajr' ? 20 : prayer === 'Maghrib' ? 10 : 15
+}
+
+/** How long after «قد قامت الصلاة» a dhikr is heard, while the prayer is being prayed. */
+const DHIKR_AFTER_IQAMA_MINUTES = 3
 
 /**
  * The iqama's recording as a file the alarm service can open. It is not one
@@ -651,12 +664,46 @@ async function bookNativeIqama(today: PrayerTimings, place: Place): Promise<void
       if (!t) continue
       const fajr = PRAYERS[i].key === 'Fajr'
       if (fajr && useReminders.getState().fajrOff) continue
-      const at = atTime(day, t) + IQAMA_AFTER_MINUTES * 60_000
+      const at = atTime(day, t) + iqamaAfterMinutes(PRAYERS[i].key) * 60_000
       if (at <= now) continue
       AdhanAlarm.schedule(
         `iqama-${d}-${i}`, at, level(fajr ? 'fajr' : 'adhan'),
         `إقامة صلاة ${PRAYERS[i].label}`,
         'قد قامت الصلاة، قد قامت الصلاة',
+      )
+    }
+  }
+}
+
+/**
+ * A dhikr three minutes after each iqama — the istighfar, the salawat, the
+ * hawqala and the rest in turn — so it is heard while the prayer is prayed.
+ * Timed from the iqama's hour whether or not the iqama itself is sounded,
+ * and booked a week ahead like it. Through the alarm service, at the adhkar's
+ * own level; like every soft sound, the power button stops it.
+ */
+async function bookPrayerDhikr(today: PrayerTimings, place: Place): Promise<void> {
+  if (!AdhanAlarm) return
+  const rotation = dhikrRotation()
+  const v = volumeOf('azkar', useReminders.getState().volume)
+  const ahead = await timingsAhead(place, AHEAD_DAYS)
+  const now = Date.now()
+  let n = 0
+  for (let d = 0; d < AHEAD_DAYS; d++) {
+    const day = addDays(new Date(), d)
+    const timings = ahead[dayKey(day)] ?? today
+    for (let i = 0; i < PRAYERS.length; i++) {
+      // Counted on across the days, so a prayer does not bring the same dhikr every day.
+      const dhikr = rotation[n++ % rotation.length]
+      const t = parseTime(timings[PRAYERS[i].key])
+      if (!t) continue
+      const at = atTime(day, t)
+        + (iqamaAfterMinutes(PRAYERS[i].key) + DHIKR_AFTER_IQAMA_MINUTES) * 60_000
+      if (at <= now) continue
+      AdhanAlarm.schedule(
+        `soft-prayer-azkar-${d}-${i}`, at,
+        v < 1 ? `${dhikr.sound}@${v.toFixed(2)}` : dhikr.sound,
+        'ذِكر', dhikr.text,
       )
     }
   }

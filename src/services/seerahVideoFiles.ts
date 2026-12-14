@@ -118,6 +118,49 @@ export function deleteSeerahVideo(key: string): void {
   patch('saved', key, undefined)
 }
 
+/*
+ * Every chapter at once, from the button over the seerah's cover: each one
+ * downloaded in turn, so a slow line is not split thirty ways, locked or not
+ * — a chapter that opens later then plays with no network too.
+ */
+let allStopped = false
+let allRunning = false
+
+/** The chapters (number → link) whose current video is not on the phone. */
+export function missingSeerahVideos(videos: Record<string, string>): string[] {
+  return Object.keys(videos)
+    .filter((k) => !!videos[k] && !localVideo(k, videos[k]))
+    .sort((a, b) => Number(a) - Number(b))
+}
+
+/** Downloads every chapter's video that is not here yet, one after another. */
+export async function downloadAllSeerahVideos(videos: Record<string, string>): Promise<void> {
+  if (allRunning) return
+  allRunning = true
+  allStopped = false
+  try {
+    for (const key of missingSeerahVideos(videos)) {
+      if (allStopped) return
+      await downloadSeerahVideo(key, videos[key])
+      // A failure (no network) stops the round; the rest would fail the same way.
+      if (useSeerahVideoFiles.getState().error[key]) return
+    }
+  } finally {
+    allRunning = false
+  }
+}
+
+/** Stops the round, and the file in flight with it. */
+export function cancelAllSeerahVideos(): void {
+  allStopped = true
+  Object.keys(handles).forEach((k) => handles[k]?.abort())
+}
+
+/** Takes every chapter's video off the phone. */
+export function deleteAllSeerahVideos(): void {
+  Object.keys(useSeerahVideoFiles.getState().saved).forEach(deleteSeerahVideo)
+}
+
 function deleteFile(uri: string) {
   try { const f = new File(uri); if (f.exists) f.delete() } catch { /* already gone */ }
 }

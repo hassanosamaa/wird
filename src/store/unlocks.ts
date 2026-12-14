@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import { seerahChapterFromOld } from '@/seerah'
 
 /** The local day a date falls on, as a plain increasing number. */
 function localDay(date: Date = new Date()): number {
@@ -155,6 +156,15 @@ function migrateSeerahMarks(st: Pick<UnlockState, 'startDay' | 'marks' | 'laps'>
   st.marks = { ...st.marks, seerah: next }
 }
 
+/** The seerah's 31 chapters became 36: each mark moved to its chapter's new number. */
+function renumberSeerahMarks(st: Pick<UnlockState, 'marks'>) {
+  const old = st.marks.seerah
+  if (!old) return
+  const next: Record<number, number> = {}
+  for (const [n, day] of Object.entries(old)) next[seerahChapterFromOld(Number(n))] = day
+  st.marks = { ...st.marks, seerah: next }
+}
+
 interface UnlockState {
   /** The local day each drip-fed book was first opened on, keyed by its own
    *  name ('hadith', 'names', 'riyad') — set once, on the day it is first
@@ -250,10 +260,11 @@ export const useUnlocks = create<UnlockState>()(
     {
       name: 'islamic-unlocks',
       storage: createJSONStorage(() => AsyncStorage),
-      version: 1,
+      version: 2,
       migrate: (persisted, version) => {
         const st = persisted as Pick<UnlockState, 'startDay' | 'marks' | 'laps'>
         if (version < 1 && st?.marks) migrateSeerahMarks(st)
+        if (version < 2 && st?.marks) renumberSeerahMarks(st)
         return st as UnlockState
       },
     }

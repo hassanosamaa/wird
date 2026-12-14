@@ -88,19 +88,21 @@ function rubOf(hizbQuarter: number) {
 const NIGHT_TINT = '#FFC88A'
 
 /**
- * Justified text is what makes a page read like a real mushaf, but Android
- * only supports it from API 26. Older devices fall back to right alignment.
+ * Justified where the platform justifies correctly — iOS and the web — and
+ * set flush to the start on Android.
  *
- * The web was falling back with them, which is why the page read ragged
- * there and flush on a phone — browsers have justified text for as long as
- * they have had CSS, so they are named here alongside iOS.
+ * Android's inter-word justification gets the line wrong on this page: each
+ * verse mixes two faces (the mushaf face for the words, the UI face for the
+ * verse number), and at some font sizes on some screen widths it stretched a
+ * line past its box, so the last word of the line was drawn outside and
+ * vanished — «الرحمن الرحيم» read «الرحمن». A ragged edge is a matter of
+ * looks; a word missing from the Quran is not, so Android does not justify.
+ *
+ * 'left' because the app forces RTL, which swaps it: this sets the page flush
+ * to the right. (The old fallback said 'right', and so sat to the left.)
  */
 const PAGE_ALIGN: TextStyle['textAlign'] =
-  Platform.OS === 'ios' ||
-  Platform.OS === 'web' ||
-  (Platform.OS === 'android' && Number(Platform.Version) >= 26)
-    ? 'justify'
-    : 'right'
+  Platform.OS === 'ios' || Platform.OS === 'web' ? 'justify' : 'left'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Screen
@@ -980,7 +982,16 @@ function QuranReaderContent() {
       case 'tafsir': return void handleShowTafsir()
       case 'bookmark': return handleBookmark()
       case 'share': return handleShare()
+      case 'recite': return handleRecite()
     }
+  }
+
+  /** The tapped ayah, hidden, to recite from memory. */
+  const handleRecite = () => {
+    if (!selectedAyah) return
+    const n = selectedAyah.numberInSurah
+    dismissAyah()
+    router.push(`/quran/recite?surah=${id}&from=${n}&to=${n}` as never)
   }
 
   const handleShare = () => {
@@ -1934,6 +1945,10 @@ function QuranReaderContent() {
         onListenSurah={() => {
           setMenuOpen(false)
           setSurahListenOpen(true)
+        }}
+        onRecite={() => {
+          setMenuOpen(false)
+          router.push(`/quran/recite?surah=${id}` as never)
         }}
         onTest={() => {
           setMenuOpen(false)

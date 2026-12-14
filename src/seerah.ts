@@ -4,7 +4,7 @@ import rawVerses from '../assets/seerah-verses.json'
 
 /**
  * The seerah for children, told in Egyptian Arabic after «السيرة النبوية
- * للأطفال والناشئة» (شبكة الألوكة): 31 chapters from the Prophet's lineage
+ * للأطفال والناشئة» (شبكة الألوكة): 36 chapters from the Prophet's lineage
  * to his passing. Every chapter has the same three sections: the story in
  * five scenes, how its events lead into one another, and what the reader
  * takes from it. One chapter a day in the wird.
@@ -27,6 +27,30 @@ export const SEERAH_SOURCE = 'مبسّطة عن «السيرة النبوية ل
 
 /** The key the day's chapter is counted under (useUnlocks). */
 export const SEERAH_KEY = 'seerah'
+
+/**
+ * The battles after Uhud that had no chapter got five of their own (22 بدر
+ * الموعد وذات الرقاع, 23 بنو المصطلق والإفك, 26 بنو لحيان وذي قرد, 29 عمرة
+ * القضاء, 33 حصار الطائف), and the chapters after them moved on. Old number
+ * → new, both from 1; a chapter up to 21 kept its number. Every store that
+ * kept a chapter number from before is carried over with it.
+ */
+const SEERAH_MOVED: Record<number, number> = {
+  22: 24, 23: 25, 24: 27, 25: 28, 26: 30, 27: 31, 28: 32, 29: 34, 30: 35, 31: 36,
+}
+
+/** A chapter's number (from 1) in the 31-chapter seerah, as it is now. */
+export function seerahChapterFromOld(n: number): number {
+  return SEERAH_MOVED[n] ?? n
+}
+
+/** A /seerah route from the 31-chapter seerah, pointed at the same chapter now. */
+export function seerahRouteFromOld(route: string): string {
+  const at = (i: string) => String(seerahChapterFromOld(Number(i) + 1) - 1)
+  return route
+    .replace(/^(\/seerah\/)(\d+)(?=$|[?#])/, (_, p: string, i: string) => p + at(i))
+    .replace(/^(\/seerah\/(?:video|quiz)\?(?:.*&)?id=)(\d+)/, (_, p: string, i: string) => p + at(i))
+}
 
 /**
  * At the end of each chapter, for the reader: the chapter simply put, what

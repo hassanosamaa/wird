@@ -104,6 +104,7 @@ export default function MemorizeScreen() {
             onToggle={(sec) => toggleSection(sec.id)}
             onToggleAll={toggleAll}
             onOpenSimilar={openSimilar}
+            onRecite={(surah, from, to) => router.push(`/quran/recite?surah=${surah}&from=${from}&to=${to}` as never)}
           />
         )}
         extraData={memorized}

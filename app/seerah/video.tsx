@@ -20,7 +20,7 @@ import { progressOf, useUnlocks } from '@/store/unlocks'
 import { toggleItem } from '@/store/progress'
 import { DESERT, VINTAGE_FONTS } from '@/theme/vintage'
 import {
-  cancelSeerahVideo, deleteSeerahVideo, downloadSeerahVideo, localVideo, megabytes, useSeerahVideoFiles,
+  localVideo,
 } from '@/services/seerahVideoFiles'
 import { useLandscape } from '@/services/landscape'
 import { quizFor, useSeerahGate } from '@/seerahQuiz'
@@ -384,7 +384,6 @@ function ScenePlayer({ player, source, scenes, index, url }: {
               {scene.verse ? <Mini icon="headphones" label="اسمع الآية مرة أخرى" onPress={() => playScene(at)} /> : null}
             </View>
             <View style={f.tools}>
-              <DownloadPill chapter={String(index + 1)} url={url} />
               <View style={f.flex} />
               <Mini icon="expand" label={fill ? 'الصورة كاملة' : 'ملء الشاشة'} active={fill} onPress={() => setFill((v) => !v)} />
               {quiz ? <Mini icon="bulb" label="الأسئلة على الباب" onPress={() => router.replace(`/seerah/quiz?id=${index}` as never)} /> : null}
@@ -631,52 +630,6 @@ function SceneWheel({ scenes, current, ended, open, onPick }: {
   )
 }
 
-/**
- * Keeps the chapter's video on the phone, to watch with no network: a pill
- * in the top bar that downloads, shows how far, and once done offers to
- * delete it and free the space (asked twice, so it is not lost by a slip).
- */
-function DownloadPill({ chapter, url }: { chapter: string; url: string }) {
-  const saved = useSeerahVideoFiles((s) => s.saved[chapter])
-  const progress = useSeerahVideoFiles((s) => s.progress[chapter])
-  const error = useSeerahVideoFiles((s) => s.error[chapter])
-  const [confirm, setConfirm] = useState(false)
-  const have = !!saved && saved.url === url && !!localVideo(chapter, url)
-
-  useEffect(() => {
-    if (!confirm) return
-    const t = setTimeout(() => setConfirm(false), 4000)
-    return () => clearTimeout(t)
-  }, [confirm])
-
-  let icon: IconName | null = 'download'
-  let label = error ? 'جرّب تاني' : 'تحميل'
-  let onPress: () => void = () => { void downloadSeerahVideo(chapter, url) }
-  let a11y = 'حمّل الفيديو عشان يشتغل من غير نت'
-  let busy = false
-  if (progress != null) {
-    busy = true
-    icon = null
-    label = progress >= 0 ? `${ar(Math.round(progress * 100))}٪` : '…'
-    onPress = () => cancelSeerahVideo(chapter)
-    a11y = 'جاري التحميل، اضغط للإلغاء'
-  } else if (have) {
-    icon = confirm ? 'trash' : 'check'
-    label = confirm ? `امسح ${megabytes(saved!.size)}؟` : 'متحمّل'
-    onPress = confirm ? () => { deleteSeerahVideo(chapter); setConfirm(false) } : () => setConfirm(true)
-    a11y = confirm ? 'أكّد مسح الفيديو من الموبايل' : 'الفيديو متحمّل على موبايلك، اضغط لمسحه'
-  }
-
-  return (
-    <PressableScale onPress={onPress} haptic="Light" scaleTo={0.94} accessibilityLabel={a11y}>
-      <View style={[f.pill, have && !confirm && f.pillDone, confirm && f.pillWarn]}>
-        {busy ? <ActivityIndicator size="small" color={GLASS.text} /> : icon ? <Icon name={icon} size={16} color={have && !confirm ? DESERT.ink : GLASS.text} /> : null}
-        <Text style={[f.pillTxt, have && !confirm && { color: DESERT.ink }]} numberOfLines={1}>{label}</Text>
-      </View>
-    </PressableScale>
-  )
-}
-
 /* ── Without scenes ──────────────────────────────────────────────────── */
 
 function WholePlayer({ player, source, url, index }: {
@@ -719,7 +672,6 @@ function WholePlayer({ player, source, url, index }: {
       <View style={[f.wholeTop, { top: insets.top + 10 }]} pointerEvents="box-none">
         <Round icon="x" label="خروج" onPress={() => router.back()} />
         <View style={f.flex} />
-        {url ? <DownloadPill chapter={String(index + 1)} url={url} /> : null}
         {quiz ? <Round icon="bulb" label="الأسئلة على الباب" onPress={() => router.replace(`/seerah/quiz?id=${index}` as never)} /> : null}
       </View>
     </View>
@@ -739,10 +691,6 @@ const f = StyleSheet.create({
   count: { color: GLASS.dim, fontFamily: VINTAGE_FONTS.ui, fontSize: 13 },
   round: { width: 42, height: 42, borderRadius: 21, backgroundColor: GLASS.fill, borderWidth: 1, borderColor: GLASS.edge, alignItems: 'center', justifyContent: 'center' },
   roundOn: { backgroundColor: DESERT.gold, borderColor: DESERT.gold },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 42, paddingHorizontal: 14, borderRadius: 21, backgroundColor: GLASS.fill, borderWidth: 1, borderColor: GLASS.edge },
-  pillDone: { backgroundColor: DESERT.gold, borderColor: DESERT.gold },
-  pillWarn: { backgroundColor: 'rgba(150,38,26,0.85)', borderColor: 'rgba(255,200,190,0.6)' },
-  pillTxt: { color: GLASS.text, fontFamily: VINTAGE_FONTS.uiBold, fontSize: 14 },
 
   bigPlay: { width: 76, height: 76, borderRadius: 38, backgroundColor: GLASS.fill, borderWidth: 1.5, borderColor: GLASS.edge, alignItems: 'center', justifyContent: 'center' },
   menuBtn: { position: 'absolute' },

@@ -3,6 +3,7 @@ import { AppState } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useGlobalSearchParams, usePathname, useRootNavigationState, useRouter } from 'expo-router'
 import { useQuranStore } from '@/store/quran'
+import { seerahRouteFromOld } from '@/seerah'
 
 const KEY = 'islamic-last-route'
 /** Coming back after longer than this opens on the home page, as a new day. */
@@ -20,6 +21,9 @@ interface Saved {
   path: string
   params: Record<string, string>
   at: number
+  /** 2 once written for the seerah's 36 chapters; a page saved before then
+   *  names a chapter by its old number. */
+  v?: number
 }
 
 /**
@@ -54,6 +58,10 @@ export function RouteMemory() {
         if (!saved?.path || Date.now() - saved.at > KEEP_MS) return
         if (!worthKeeping(saved.path)) return
         const p = { ...saved.params }
+        if ((saved.v ?? 1) < 2) {
+          saved.path = seerahRouteFromOld(saved.path)
+          if (/^\/seerah\/(video|quiz)$/.test(saved.path) && p.id) p.id = seerahRouteFromOld(`/seerah/quiz?id=${p.id}`).split('=')[1]
+        }
         // The mushaf reopens at the last ayah read in that surah.
         const m = /^\/quran\/(\d+)$/.exec(saved.path)
         if (m) {
@@ -86,7 +94,7 @@ export function RouteMemory() {
     const where = pathname + JSON.stringify(clean)
     if (where === lastWritten.current) return
     lastWritten.current = where
-    const saved: Saved = { path: pathname, params: clean, at: Date.now() }
+    const saved: Saved = { path: pathname, params: clean, at: Date.now(), v: 2 }
     AsyncStorage.setItem(KEY, JSON.stringify(saved)).catch(() => {})
   }, [pathname, params])
 

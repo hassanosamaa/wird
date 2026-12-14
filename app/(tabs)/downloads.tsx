@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react'
-import { StyleSheet } from 'react-native'
+import { StyleSheet, View } from 'react-native'
+import { useIsFocused } from '@react-navigation/native'
 import { showAlert } from '@/components/AppAlert'
 import { useDownloads, type DownloadedItem } from '@/store/downloads'
 import { usePlayer } from '@/contexts/PlayerContext'
@@ -14,6 +15,11 @@ const DOWNLOAD_COVER = require('../../assets/bgSounds/DownloadBg.jpg')
 
 function toArabicNum(n: number | string) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
+}
+
+/** A row as it is, for when the tab is hidden and no animation would run. */
+function PlainRow({ children }: { index?: number; children: React.ReactNode }) {
+  return <View>{children}</View>
 }
 
 /** Rebuild a playable item from a stored download. */
@@ -80,10 +86,20 @@ export default function DownloadsScreen() {
     player.play(first, queue)
   }
 
+  /*
+   * A row that arrives while this tab is out of sight — an adhkar recitation
+   * saved from its own page, say — must not be given the fade-in: the
+   * entering animation does not run on a hidden screen, and the row is left
+   * at nothing, saved but invisible. So rows animate only while the tab is
+   * on screen; coming back to it swaps the wrapper and plays the fade then.
+   */
+  const focused = useIsFocused()
+  const Row = focused ? Stagger : PlainRow
+
   const renderItem = ({ item, index }: { item: DownloadedItem; index: number }) => {
     const active = player.current?.slug === item.id
     return (
-      <Stagger index={index}>
+      <Row index={index}>
         <TrackRow
           cover={DOWNLOAD_COVER}
           title={item.title}
@@ -93,7 +109,7 @@ export default function DownloadsScreen() {
           onPress={() => (active ? player.toggle() : player.play(toAudioItem(item), queue))}
           end={{ icon: 'x', label: 'حذف', soft: true, onPress: () => confirmRemove(item) }}
         />
-      </Stagger>
+      </Row>
     )
   }
 

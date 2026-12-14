@@ -7,7 +7,7 @@ import { PressableScale } from '@/components/PressableScale'
 import { Icon, type IconName } from '@/components/Icons'
 
 export type AyahAction =
-  | 'bookmark' | 'listen' | 'listenRepeat' | 'tafsir' | 'share'
+  | 'bookmark' | 'listen' | 'listenRepeat' | 'tafsir' | 'share' | 'recite'
 
 export interface TooltipAnchor {
   x: number
@@ -44,6 +44,8 @@ export function AyahTooltip({
     // a button of its own here, which never said what it would repeat.
     { key: 'listen', icon: listening ? 'clock' : 'play', label: 'استماع' },
     { key: 'tafsir', icon: 'book', label: 'تفسير' },
+    // The ayah hidden, to say it from memory and hear back what went wrong.
+    { key: 'recite', icon: 'mic', label: 'سمّعها' },
     // Marking a verse is what the reader comes back to, so it says what it
     // does rather than where it goes: the mark itself is on the page.
     { key: 'bookmark', icon: 'bookmark', label: bookmarked ? 'إزالة العلامة' : 'علّم' },

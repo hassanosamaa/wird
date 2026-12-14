@@ -105,7 +105,7 @@ function PrayerBarRow() {
   )
 }
 
-/** «قد قامت الصلاة» a quarter of an hour after each adhan: on or off. */
+/** «قد قامت الصلاة» after each adhan — 20 min at Fajr, 10 at Maghrib, 15 otherwise: on or off. */
 function IqamaLine() {
   const { colors } = useTokens()
   const on = useReminders((st) => st.iqama)
@@ -113,14 +113,14 @@ function IqamaLine() {
   return (
     <View style={s.line}>
       <Icon name="mosque" size={16} color={colors.textSecondary} />
-      <Text style={[s.lineLabel, { color: colors.textPrimary }]}>الإقامة بعد الأذان بربع ساعة</Text>
+      <Text style={[s.lineLabel, { color: colors.textPrimary }]}>الإقامة بعد الأذان (الفجر ٢٠ د · المغرب ١٠ د · الباقي ١٥ د)</Text>
       <Switch
         value={on}
         onValueChange={(v) => { setOn(v); void syncReminders() }}
         trackColor={{ false: colors.separator, true: colors.primary }}
         thumbColor={colors.textOnPrimary}
         ios_backgroundColor={colors.separator}
-        accessibilityLabel="الإقامة بعد الأذان بربع ساعة"
+        accessibilityLabel="الإقامة بعد الأذان (الفجر ٢٠ د · المغرب ١٠ د · الباقي ١٥ د)"
       />
     </View>
   )

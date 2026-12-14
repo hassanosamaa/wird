@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { SEERAH, SEERAH_KEY, SEERAH_TITLE } from '@/seerah'
 import { useUnlocks, useMarks } from '@/store/unlocks'
@@ -7,7 +7,12 @@ import { DoneTick } from '@/components/DoneTick'
 import { Stagger } from '@/components/ui'
 import { CoverListPage, GlassNum, GlassRow } from '@/components/CoverPage'
 import { refreshSeerahVideos, useSeerahVideos } from '@/seerahVideos'
-import { useSeerahVideoFiles } from '@/services/seerahVideoFiles'
+import {
+  cancelAllSeerahVideos, deleteAllSeerahVideos, downloadAllSeerahVideos, localVideo, megabytes,
+  useSeerahVideoFiles,
+} from '@/services/seerahVideoFiles'
+import { PressableScale } from '@/components/PressableScale'
+import { useFogPalette } from '@/components/ui'
 import { Icon } from '@/components/Icons'
 import { useTokens } from '@/theme/ThemeProvider'
 import { blockerOf, quizFor, useSeerahQuiz } from '@/seerahQuiz'
@@ -25,7 +30,8 @@ function toArabicNum(n: number) {
  * The seerah's chapters, in the cover look of the other reading lists. Read
  * in any order, but a chapter with questions holds the ones after it shut
  * until they are all answered right; a lock shows which. The reader marks
- * each one done on its page, and a ✓ shows it here.
+ * each one done on its page, and a ✓ shows it here. A chapter with a video
+ * has two buttons: one to read it, one to watch it; the row itself reads.
  */
 export default function SeerahScreen() {
   const router = useRouter()
@@ -46,6 +52,7 @@ export default function SeerahScreen() {
     <CoverListPage
       cover={SEERAH_COVER}
       title={SEERAH_TITLE}
+      right={Object.keys(videos).length ? <DownloadAll videos={videos} /> : undefined}
       meta={done
         ? `${toArabicNum(SEERAH.length)} باب · خلّصت ${toArabicNum(done)}`
         : `${toArabicNum(SEERAH.length)} باب · اقرا اللي تحبه وعلّم عليه`}
@@ -56,9 +63,11 @@ export default function SeerahScreen() {
       renderItem={({ item, index }) => {
         const day = index + 1
         const blocker = blockerOf(index, passed, marks)
-        const open = () => {
+        const hasVideo = !!videos[String(day)]
+        // The chapter's text, or (where it has one) its video; both wait on the questions before.
+        const open = (watch = false) => {
           if (blocker == null) {
-            router.push((videos[String(day)] ? `/seerah/video?id=${index}` : `/seerah/${index}`) as never)
+            router.push((watch && hasVideo ? `/seerah/video?id=${index}` : `/seerah/${index}`) as never)
             return
           }
           showAlert(
@@ -77,21 +86,28 @@ export default function SeerahScreen() {
               leading={<GlassNum value={toArabicNum(day)} />}
               trailing={(() => {
                 if (blocker != null) return <Icon name="lock" size={18} color={colors.textSecondary} />
-                const onPhone = !!videos[String(day)] && saved[String(day)]?.url === videos[String(day)]
+                const onPhone = hasVideo && saved[String(day)]?.url === videos[String(day)]
                 const done = marks[day] != null
                 // Questions not yet passed: a bulb, so the reader knows the next chapter waits on them.
                 const quizDue = !!quizFor(index) && passed[String(day)] == null
-                if (!onPhone && !done && !quizDue) return undefined
+                if (!onPhone && !done && !quizDue && !hasVideo) return undefined
                 return (
                   <View style={s.marks}>
                     {onPhone ? <Icon name="download" size={16} color={colors.textSecondary} /> : null}
                     {quizDue ? <Icon name="bulb" size={16} color={colors.textSecondary} /> : null}
                     {done ? <DoneTick /> : null}
+                    {/* A chapter with a video: read it, or watch it. */}
+                    {hasVideo ? (
+                      <>
+                        <ChoiceButton icon="read" label={`اقرا الباب ${toArabicNum(day)}`} onPress={() => open(false)} />
+                        <ChoiceButton icon="play" label={`اتفرّج على فيديو الباب ${toArabicNum(day)}`} onPress={() => open(true)} />
+                      </>
+                    ) : null}
                   </View>
                 )
               })()}
-              // A chapter with a video opens straight on it; the rest open on their text.
-              onPress={open}
+              // The row itself opens the text; the play button opens the video.
+              onPress={() => open(false)}
             />
           </Stagger>
         )
@@ -100,7 +116,82 @@ export default function SeerahScreen() {
   )
 }
 
+/** One of a chapter's two ways in: its text or its video. */
+function ChoiceButton({ icon, label, onPress }: { icon: 'read' | 'play'; label: string; onPress: () => void }) {
+  const { colors } = useTokens()
+  return (
+    <PressableScale onPress={onPress} haptic="Light" scaleTo={0.88} accessibilityLabel={label}>
+      <View style={[s.choice, { borderColor: colors.borderControl, backgroundColor: colors.surface2 }]}>
+        <Icon name={icon} size={18} color={colors.textPrimary} />
+      </View>
+    </PressableScale>
+  )
+}
+
+/**
+ * Every chapter's video kept on the phone at once, from over the cover: an
+ * arrow to start, the share done while it runs (a tap stops it), a tick once
+ * all are here (a tap offers to delete them). Locked chapters too, so each
+ * plays with no network the day its door opens. Kept apart from «التحميلات»,
+ * which is for recitations.
+ */
+function DownloadAll({ videos }: { videos: Record<string, string> }) {
+  const { FOG_GLASS, ON_FOG } = useFogPalette()
+  const saved = useSeerahVideoFiles((st) => st.saved)
+  const progress = useSeerahVideoFiles((st) => st.progress)
+  const errors = useSeerahVideoFiles((st) => st.error)
+  const keys = Object.keys(videos).filter((k) => !!videos[k])
+  const here = keys.filter((k) => saved[k]?.url === videos[k] && !!localVideo(k, videos[k]))
+  const busy = keys.some((k) => progress[k] != null)
+  const all = keys.length > 0 && here.length === keys.length
+  const failed = !busy && keys.some((k) => errors[k])
+  const fraction = keys.length
+    ? (here.length + keys.reduce((sum, k) => sum + Math.max(0, progress[k] ?? 0), 0)) / keys.length
+    : 0
+
+  const start = () => {
+    void downloadAllSeerahVideos(videos).then(() => {
+      const st = useSeerahVideoFiles.getState()
+      if (keys.some((k) => st.error[k])) {
+        showAlert('التحميل ما كملش', 'اتأكد من النت واضغط تاني، وهيكمّل من مكان ما وقف.')
+      }
+    })
+  }
+  const remove = () => {
+    const bytes = here.reduce((sum, k) => sum + (saved[k]?.size ?? 0), 0)
+    showAlert('مسح فيديوهات السيرة؟', `هتفضّي ${megabytes(bytes)}، وهتحتاج نت عشان تتفرج عليها تاني.`, [
+      { text: 'لا', style: 'cancel' },
+      { text: 'امسح', style: 'destructive', onPress: deleteAllSeerahVideos },
+    ])
+  }
+
+  return (
+    <PressableScale
+      onPress={busy ? cancelAllSeerahVideos : all ? remove : start}
+      haptic="Light"
+      scaleTo={0.9}
+      accessibilityLabel={
+        busy ? 'جاري تحميل فيديوهات السيرة، اضغط للإلغاء'
+          : all ? 'كل فيديوهات السيرة متحمّلة، اضغط لمسحها'
+            : failed ? 'التحميل وقف، اضغط تكمّله'
+              : 'حمّل كل فيديوهات السيرة عشان تشتغل من غير نت'
+      }
+    >
+      <View style={[s.dl, { backgroundColor: FOG_GLASS.fill, borderColor: FOG_GLASS.rim }]}>
+        {busy ? (
+          <Text style={[s.pct, { color: ON_FOG.text }]}>{toArabicNum(Math.round(fraction * 100))}٪</Text>
+        ) : (
+          <Icon name={all ? 'check' : failed ? 'repeat' : 'download'} size={18} color={ON_FOG.text} />
+        )}
+      </View>
+    </PressableScale>
+  )
+}
+
 const s = StyleSheet.create({
+  dl: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  pct: { fontSize: 11, fontWeight: '700' },
   sep: { height: 10 },
   marks: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  choice: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 })

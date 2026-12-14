@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import { seerahRouteFromOld } from '@/seerah'
 
 /** The last page opened in the reading library — a hadith, a Name, a seerah chapter, a book's chapter. */
 export interface ReadingEntry {
@@ -28,6 +29,13 @@ export const useLastReading = create<LastReadingStore>()(
     {
       name: 'islamic-last-reading',
       storage: createJSONStorage(() => AsyncStorage),
+      version: 1,
+      // The seerah's 31 chapters became 36: a chapter read last opens where it is now.
+      migrate: (persisted, version) => {
+        const st = persisted as Pick<LastReadingStore, 'entry'>
+        if (version < 1 && st?.entry?.route) st.entry = { ...st.entry, route: seerahRouteFromOld(st.entry.route) }
+        return st as LastReadingStore
+      },
     },
   ),
 )

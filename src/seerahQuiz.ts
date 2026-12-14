@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useEffect } from 'react'
 import { useRouter } from 'expo-router'
 import raw from '../assets/seerah-quiz.json'
-import { SEERAH } from '@/seerah'
+import { SEERAH, seerahChapterFromOld } from '@/seerah'
 import { showAlert } from '@/components/AppAlert'
 
 /**
@@ -14,7 +14,10 @@ import { showAlert } from '@/components/AppAlert'
  *
  * The file, keyed by the chapter's number from 1; `answer` is the index of
  * the right option, and the options are shuffled when shown:
- *   { "1": [ { "q": "…", "options": ["…", "…", "…", "…"], "answer": 0, "note": "…" } ] }
+ *   { "1": [ { "q": "…", "options": ["…", "…", "…", "…"], "answer": 0, "level": 2, "note": "…" } ] }
+ *
+ * The same questions are climbed in «سلّم العلم» too (src/trivia.ts), so
+ * each is worded to stand on its own, outside its chapter.
  */
 export interface QuizItem {
   q: string
@@ -22,6 +25,8 @@ export interface QuizItem {
   answer: number
   /** Shown once answered: the right answer, from the chapter. */
   note?: string
+  /** How hard, 1 easy to 3 hard: where «سلّم العلم» puts it on its climb. */
+  level?: 1 | 2 | 3
 }
 
 const QUIZ: Record<string, QuizItem[]> = {}
@@ -49,7 +54,21 @@ export const useSeerahQuiz = create<SeerahQuizState>()(
       passed: {},
       pass: (index) => set((s) => ({ passed: { ...s.passed, [String(index + 1)]: Date.now() } })),
     }),
-    { name: 'wird-seerah-quiz', storage: createJSONStorage(() => AsyncStorage) },
+    {
+      name: 'wird-seerah-quiz',
+      storage: createJSONStorage(() => AsyncStorage),
+      version: 1,
+      // The seerah's 31 chapters became 36: each pass moved to its chapter's new number.
+      migrate: (persisted, version) => {
+        const st = persisted as Pick<SeerahQuizState, 'passed'>
+        if (version < 1 && st?.passed) {
+          const next: Record<string, number> = {}
+          for (const [n, at] of Object.entries(st.passed)) next[String(seerahChapterFromOld(Number(n)))] = at
+          st.passed = next
+        }
+        return st as SeerahQuizState
+      },
+    },
   ),
 )
 
