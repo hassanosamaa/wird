@@ -28,7 +28,7 @@
         "android.permission.SCHEDULE_EXACT_ALARM",
         "android.permission.RECORD_AUDIO"
       ],
-      "versionCode": 28,
+      "versionCode": 29,
       "blockedPermissions": [
         "android.permission.WRITE_SETTINGS"
       ]
@@ -124,18 +124,19 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "55da8219-05d2-46e0-9c8e-d701085307ae"
+        "projectId": "a2c7329e-2d1f-4405-9562-f03050c10927"
       }
     },
     "runtimeVersion": {
       "policy": "appVersion"
     },
     "updates": {
-      "url": "https://u.expo.dev/55da8219-05d2-46e0-9c8e-d701085307ae"
+      "url": "https://u.expo.dev/a2c7329e-2d1f-4405-9562-f03050c10927"
     },
     "assetBundlePatterns": [
       "assets/**/*"
     ],
-    "icon": "./assets/app-icon.png"
+    "icon": "./assets/app-icon.png",
+    "owner": "hassanosama"
   }
 }
