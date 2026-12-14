@@ -31,3 +31,7 @@ expo-env.d.ts
 /android/
 /ios/
 modules/*/android/build/
+
+# The upload key, downloaded from EAS for local builds. Never committed.
+/credentials.json
+/credentials/

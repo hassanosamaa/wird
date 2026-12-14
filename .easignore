@@ -56,3 +56,7 @@ expo-env.d.ts
 /patches.sdk54.bak
 /api-1.yaml
 /TAFSIR_REVIEW.md
+
+# The upload key, downloaded from EAS for local builds. Never committed.
+/credentials.json
+/credentials/

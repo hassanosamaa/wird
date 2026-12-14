@@ -124,19 +124,18 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "a2c7329e-2d1f-4405-9562-f03050c10927"
+        "projectId": "55da8219-05d2-46e0-9c8e-d701085307ae"
       }
     },
     "runtimeVersion": {
       "policy": "appVersion"
     },
     "updates": {
-      "url": "https://u.expo.dev/a2c7329e-2d1f-4405-9562-f03050c10927"
+      "url": "https://u.expo.dev/55da8219-05d2-46e0-9c8e-d701085307ae"
     },
     "assetBundlePatterns": [
       "assets/**/*"
     ],
-    "icon": "./assets/app-icon.png",
-    "owner": "hassanosama"
+    "icon": "./assets/app-icon.png"
   }
 }
