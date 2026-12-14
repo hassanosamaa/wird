@@ -95,7 +95,9 @@ export async function refreshSeerahVideos(force = false): Promise<void> {
     // A query that changes each half hour gets round any cache on the way.
     const r = await fetch(`${SEERAH_VIDEOS_URL}?t=${Math.floor(Date.now() / 1_800_000)}`)
     if (!r.ok) return
-    const json = await r.json()
+    // A comma left after the last line (easy to leave when adding a chapter by
+    // hand) is not JSON; dropped here so the whole file is not lost to it.
+    const json = JSON.parse((await r.text()).replace(/,(\s*[}\]])/g, '$1'))
     if (!json || typeof json !== 'object' || Array.isArray(json)) return
     const videos: Record<string, string> = {}
     const scenes: Record<string, Scene[]> = {}
