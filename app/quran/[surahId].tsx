@@ -982,16 +982,7 @@ function QuranReaderContent() {
       case 'tafsir': return void handleShowTafsir()
       case 'bookmark': return handleBookmark()
       case 'share': return handleShare()
-      case 'recite': return handleRecite()
     }
-  }
-
-  /** The tapped ayah, hidden, to recite from memory. */
-  const handleRecite = () => {
-    if (!selectedAyah) return
-    const n = selectedAyah.numberInSurah
-    dismissAyah()
-    router.push(`/quran/recite?surah=${id}&from=${n}&to=${n}` as never)
   }
 
   const handleShare = () => {
@@ -1945,10 +1936,6 @@ function QuranReaderContent() {
         onListenSurah={() => {
           setMenuOpen(false)
           setSurahListenOpen(true)
-        }}
-        onRecite={() => {
-          setMenuOpen(false)
-          router.push(`/quran/recite?surah=${id}` as never)
         }}
         onTest={() => {
           setMenuOpen(false)

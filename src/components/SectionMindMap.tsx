@@ -30,7 +30,6 @@ export function SectionMindMap({
   onToggle,
   onToggleAll,
   onOpenSimilar,
-  onRecite,
 }: {
   branches: PlanBranch[]
   memorized: Record<string, true>
@@ -41,8 +40,6 @@ export function SectionMindMap({
   onToggleAll: (ids: string[], allDone: boolean) => void
   /** The similar ayat that touch a section — what a memoriser mixes up. */
   onOpenSimilar?: (section: MemSection) => void
-  /** Recite a section from memory and have it checked, word by word. */
-  onRecite?: (surah: number, from: number, to: number) => void
 }) {
   return (
     <View style={s.wrap}>
@@ -73,7 +70,6 @@ export function SectionMindMap({
                       onPress={() => onOpenAyah(n.section.surah, n.from, n.to)}
                       onRelated={() => onOpenRelated(n.section)}
                       onSimilar={onOpenSimilar ? () => onOpenSimilar(n.section) : undefined}
-                      onRecite={onRecite ? () => onRecite(n.section.surah, n.from, n.to) : undefined}
                       onToggle={() => onToggle(n.section)}
                     />
                     {flow ? <FlowLink flow={flow} /> : null}
@@ -260,7 +256,7 @@ function FlowLink({ flow }: { flow: SectionFlow }) {
  * coloured stripe; memorized is told by a soft green edge and the tick alone.
  */
 function BranchNode({
-  node, index, first, last, done, onPress, onRelated, onToggle, onSimilar, onRecite,
+  node, index, first, last, done, onPress, onRelated, onToggle, onSimilar,
 }: {
   node: PlanNode
   index: number
@@ -270,7 +266,6 @@ function BranchNode({
   onPress: () => void
   onRelated: () => void
   onSimilar?: () => void
-  onRecite?: () => void
   onToggle: () => void
 }) {
   const { colors, radius } = useTokens()
@@ -325,7 +320,7 @@ function BranchNode({
                     ? 'آيتان'
                     : `${toArabicNum(count)} ${count > 10 ? 'آية' : 'آيات'}`}
               </Text>
-              {links > 0 || (similar > 0 && onSimilar) || onRecite ? (
+              {links > 0 || (similar > 0 && onSimilar) ? (
                 <View style={s.chips}>
                   {links > 0 ? (
                     <PressableScale onPress={onRelated} haptic="Light" scaleTo={0.94}>
@@ -334,14 +329,6 @@ function BranchNode({
                         <Text style={[s.linkTxt, { color: colors.secondary }]}>
                           مرتبط بـ {toArabicNum(links)} مواضع
                         </Text>
-                      </View>
-                    </PressableScale>
-                  ) : null}
-                  {onRecite ? (
-                    <PressableScale onPress={onRecite} haptic="Light" scaleTo={0.94} accessibilityLabel="سمّع المقطع من حفظك">
-                      <View style={s.link}>
-                        <Icon name="mic" size={13} color={colors.primary} />
-                        <Text style={[s.linkTxt, { color: colors.primary }]}>سمّع</Text>
                       </View>
                     </PressableScale>
                   ) : null}

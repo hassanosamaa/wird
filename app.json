@@ -25,11 +25,11 @@
         "android.permission.MODIFY_AUDIO_SETTINGS",
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
-        "android.permission.SCHEDULE_EXACT_ALARM",
-        "android.permission.RECORD_AUDIO"
+        "android.permission.SCHEDULE_EXACT_ALARM"
       ],
       "versionCode": 29,
       "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
         "android.permission.WRITE_SETTINGS"
       ]
     },
@@ -40,8 +40,7 @@
       [
         "expo-audio",
         {
-          "enableBackgroundPlayback": true,
-          "microphonePermission": "يحتاج ورد إلى الميكروفون ليسمع تلاوتك في التسميع"
+          "enableBackgroundPlayback": true
         }
       ],
       [

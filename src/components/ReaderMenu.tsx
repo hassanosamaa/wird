@@ -49,8 +49,6 @@ interface Props {
   onTest: () => void
   /** Opens the whole-surah listening, in Al-Husary's voice. */
   onListenSurah: () => void
-  /** Recite this surah, or a run of its ayat, from memory and have it checked. */
-  onRecite: () => void
 }
 
 /**
@@ -68,7 +66,7 @@ export function ReaderMenu({
   memorizeMode, onMemorizeMode,
   tajweed, onTajweed, onTajweedLegend,
   autoScroll, onAutoScroll, autoScrollSpeed, onAutoScrollSpeed,
-  onFocusMode, onTest, onListenSurah, onRecite,
+  onFocusMode, onTest, onListenSurah,
 }: Props) {
   const { colors, radius, shadows, typography } = useTokens()
   const insets = useSafeAreaInsets()
@@ -159,13 +157,6 @@ export function ReaderMenu({
               title="اسمع السورة كلها"
               hint="آية آية بصوت القارئ اللي تختاره — الحصري أو المنشاوي أو البنا أو عبد الباسط أو مشاري"
               onPress={() => { commit(); onListenSurah() }}
-            />
-
-            <LinkRow
-              icon="mic"
-              title="سمّع السورة من حفظك"
-              hint="السورة كلها أو من آية لآية، ويقولك الكلمة اللي غلطت فيها أو نسيتها"
-              onPress={() => { commit(); onRecite() }}
             />
 
             {/* ── Font size ─────────────────────────────────────────────── */}

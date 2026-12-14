@@ -162,7 +162,6 @@ function ThemedStack({ ready }: { ready: boolean }) {
         <Stack.Screen name="tafasir/index" options={{ title: 'التفاسير', headerShown: false }} />
         <Stack.Screen name="quran/[surahId]" options={{ headerShown: false }} />
         <Stack.Screen name="quran/search" options={{ headerShown: false }} />
-        <Stack.Screen name="quran/recite" options={{ headerShown: false }} />
         <Stack.Screen name="quran/bookmarks" options={{ headerShown: false }} />
         <Stack.Screen name="quran/khatmah" options={{ headerShown: false }} />
         <Stack.Screen name="tajweed/index" options={{ headerShown: false }} />

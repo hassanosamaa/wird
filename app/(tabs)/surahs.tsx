@@ -176,8 +176,6 @@ export default function SurahsScreen() {
           memorized (the surah picker when none is chosen yet). */}
       <View style={[s.topActions, { top: insets.top + 10 }]} pointerEvents="box-none">
         <TopPill icon="school" label="اتعلم التجويد" onPress={() => router.push('/tajweed' as never)} />
-        {/* Recite a surah, or some of it, from memory and hear where it went wrong. */}
-        <TopPill icon="mic" label="تسميع" a11y="سمّع من حفظك" onPress={() => router.push('/quran/recite' as never)} />
         <TopPill
           icon="memorize"
           label="خريطة حفظي"
