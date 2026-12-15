@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { useIsFocused } from '@react-navigation/native'
+import { useIsFocused } from 'expo-router'
 import { showAlert } from '@/components/AppAlert'
 import { useDownloads, type DownloadedItem } from '@/store/downloads'
 import { usePlayer } from '@/contexts/PlayerContext'
