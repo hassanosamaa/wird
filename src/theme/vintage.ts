@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // The vintage reading look — the books, Riyad, the hadith and the Names.
 //
-// Warm aged paper (assets/backgroundReading.jpg) with brown ink: the page of
+// Warm aged paper with brown ink: the page of
 // an old Arabic novel. Amiri in dark brown for everything read, dark red for titles,
 // Cairo for the few controls. Every reading page takes its colours, faces and
 // sizes from here and nowhere else.

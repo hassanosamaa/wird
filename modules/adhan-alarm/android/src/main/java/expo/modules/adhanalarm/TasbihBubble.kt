@@ -116,7 +116,7 @@ object TasbihBubble {
     val gold = Color.parseColor("#E9CD7A")
 
     // The black-and-gold ring counter, drawn once as a picture (res/drawable-nodpi,
-    // from assets/tasbih_counter_gold.svg, 1052×1318 units). Everything that
+    // drawn at 1052×1318 units). Everything that
     // lives on it is placed in those units, scaled to the body's width.
     val bodyW = dp(ctx, 120f)
     val bodyH = bodyW * 1318 / 1052
