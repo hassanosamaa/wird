@@ -258,7 +258,60 @@ export function syncReminders(): Promise<boolean> {
   return syncing
 }
 
+/** One alarm as booked with the service, held until the whole schedule is known. */
+interface Booking { id: string; at: number; sound: string; title: string; body: string }
+
+/** The bookings of the sync under way; null outside one, when they go straight through. */
+let queue: Booking[] | null = null
+
+function bookAlarm(id: string, at: number, sound: string, title: string, body: string): void {
+  if (queue) queue.push({ id, at, sound, title, body })
+  else AdhanAlarm?.schedule(id, at, sound, title, body)
+}
+
+/** How long each muezzin's recording runs, in seconds; an unknown one is given the longest. */
+const ADHAN_SECONDS: Record<string, number> = {
+  adhan_afasy: 257, adhan_classic: 186, adhan_haddad: 155,
+  adhan_hussary: 127, adhan_refaat: 204, adhan_trablsy: 241,
+}
+
+/**
+ * Nothing sounds over the adhan, the iqama or the qiyam alarm. The service
+ * plays whatever came last, so a dhikr falling inside an adhan used to cut
+ * it off. Each short reminder («soft-…») that lands inside one of them is
+ * moved to a few seconds after it ends instead, so it is still heard.
+ */
+function keepClearOfCalls(bookings: Booking[]): Booking[] {
+  const windows: [number, number][] = []
+  for (const b of bookings) {
+    const name = b.sound.split('@')[0]
+    if (b.id.startsWith('adhan-')) windows.push([b.at - 60_000, b.at + (ADHAN_SECONDS[name] ?? 260) * 1000])
+    else if (b.id.startsWith('iqama-')) windows.push([b.at - 30_000, b.at + 20_000])
+    else if (b.id.startsWith('qiyam-')) windows.push([b.at - 30_000, b.at + 90_000])
+  }
+  return bookings.map((b) => {
+    if (!b.id.startsWith('soft-')) return b
+    let at = b.at
+    // Twice over: moved past one call, it might land in the next.
+    for (let pass = 0; pass < 2; pass++) {
+      for (const [from, to] of windows) if (at >= from && at < to) at = to + 15_000
+    }
+    return at === b.at ? b : { ...b, at }
+  })
+}
+
 async function bookAll(): Promise<boolean> {
+  queue = []
+  try {
+    return await bookAllNow()
+  } finally {
+    const held = queue
+    queue = null
+    for (const b of keepClearOfCalls(held)) AdhanAlarm?.schedule(b.id, b.at, b.sound, b.title, b.body)
+  }
+}
+
+async function bookAllNow(): Promise<boolean> {
   const Notifications = loadNotifications()
   if (!Notifications) return false
 
@@ -586,7 +639,7 @@ async function bookNativeAdhan(today: PrayerTimings, place: Place): Promise<void
       if (PRAYERS[i].key === 'Fajr' && useReminders.getState().fajrOff) continue
       const at = atTime(day, t)
       if (at <= now) continue
-      AdhanAlarm.schedule(
+      bookAlarm(
         `adhan-${d}-${i}`, at, PRAYERS[i].key === 'Fajr' ? fajrSound : sound,
         `حان الآن موعد صلاة ${PRAYERS[i].label}`,
         'حيّ على الصلاة، حيّ على الفلاح',
@@ -666,7 +719,7 @@ async function bookNativeIqama(today: PrayerTimings, place: Place): Promise<void
       if (fajr && useReminders.getState().fajrOff) continue
       const at = atTime(day, t) + iqamaAfterMinutes(PRAYERS[i].key) * 60_000
       if (at <= now) continue
-      AdhanAlarm.schedule(
+      bookAlarm(
         `iqama-${d}-${i}`, at, level(fajr ? 'fajr' : 'adhan'),
         `إقامة صلاة ${PRAYERS[i].label}`,
         'قد قامت الصلاة، قد قامت الصلاة',
@@ -700,7 +753,7 @@ async function bookPrayerDhikr(today: PrayerTimings, place: Place): Promise<void
       const at = atTime(day, t)
         + (iqamaAfterMinutes(PRAYERS[i].key) + DHIKR_AFTER_IQAMA_MINUTES) * 60_000
       if (at <= now) continue
-      AdhanAlarm.schedule(
+      bookAlarm(
         `soft-prayer-azkar-${d}-${i}`, at,
         v < 1 ? `${dhikr.sound}@${v.toFixed(2)}` : dhikr.sound,
         'ذِكر', dhikr.text,
@@ -769,7 +822,7 @@ async function bookNativeQiyam(
       : parseTime(timings?.Lastthird) ?? lastThirdOfNight(timings, state.qiyamHour)
     const at = atTime(t.hour >= 12 ? evening : morning, t)
     if (at <= now) continue
-    AdhanAlarm.schedule(`qiyam-${d}`, at, sound, 'قيام الليل', body)
+    bookAlarm(`qiyam-${d}`, at, sound, 'قيام الليل', body)
   }
 }
 
@@ -802,7 +855,7 @@ async function bookMorningRecitation(): Promise<void> {
       // «soft-»: any button on the phone stops it, like the light reminders.
       // The ids of earlier versions («morning-<d>») go with the native
       // cancelAll, which clears every alarm the module holds.
-      AdhanAlarm.schedule(`soft-morning-${d}`, at, sound, title, body)
+      bookAlarm(`soft-morning-${d}`, at, sound, title, body)
     }
     return
   }
@@ -1043,7 +1096,7 @@ async function bookAyahs(): Promise<void> {
       if (AdhanAlarm && canFetch) {
         const file = await ayahFile(verse)
         if (file) {
-          AdhanAlarm.schedule(`soft-ayah-${d}-${i}`, at, fileAlarmSound(file, 'ayah'), title, body)
+          bookAlarm(`soft-ayah-${d}-${i}`, at, fileAlarmSound(file, 'ayah'), title, body)
           continue
         }
         canFetch = false
@@ -1091,7 +1144,7 @@ function bookNativeDhikr(times: { hour: number; minute: number }[]): void {
       const dhikr = rotation[n++ % rotation.length]
       const at = atTime(day, times[i])
       if (at <= now) continue
-      AdhanAlarm.schedule(`soft-azkar-${d}-${i}`, at, v < 1 ? `${dhikr.sound}@${v.toFixed(2)}` : dhikr.sound, 'ذِكر', dhikr.text)
+      bookAlarm(`soft-azkar-${d}-${i}`, at, v < 1 ? `${dhikr.sound}@${v.toFixed(2)}` : dhikr.sound, 'ذِكر', dhikr.text)
     }
   }
 }

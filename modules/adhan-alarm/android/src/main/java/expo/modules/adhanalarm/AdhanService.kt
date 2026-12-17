@@ -211,6 +211,7 @@ class AdhanService : Service() {
     stopListening()
     readerTookVolume = false
     ownVolume = null
+    callPlaying = intent.getBooleanExtra(EXTRA_CALL, false)
     ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(title, body), type)
     play(sound)
     // Every sound, soft or not: power stops it, the volume buttons move it.
@@ -460,6 +461,7 @@ class AdhanService : Service() {
   }
 
   private fun finish() {
+    callPlaying = false
     // First, so the volume put back below is not taken for a button press.
     stopListening()
     releasePlayer()
@@ -469,6 +471,7 @@ class AdhanService : Service() {
   }
 
   override fun onDestroy() {
+    callPlaying = false
     stopListening()
     releasePlayer()
     restoreMediaVolume()
@@ -481,6 +484,14 @@ class AdhanService : Service() {
     const val EXTRA_TITLE = "title"
     const val EXTRA_BODY = "body"
     const val EXTRA_SOFT = "soft"
+    const val EXTRA_CALL = "call"
+
+    /**
+     * An adhan, an iqama or the qiyam alarm is sounding. A short reminder that
+     * comes in meanwhile is dropped (AlarmReceiver) rather than cutting it off.
+     */
+    @Volatile
+    var callPlaying = false
     /** Long enough for the screen to light for the adhan and our own volume change to settle. */
     private const val ARM_DELAY_MS = 2500L
     private const val VOLUME_CHANGED = "android.media.VOLUME_CHANGED_ACTION"
@@ -496,12 +507,13 @@ class AdhanService : Service() {
     private const val HOLD_EVERY_MS = 500L
     private const val HOLD_CHECKS = 12
 
-    fun start(context: Context, sound: String, title: String, body: String, soft: Boolean = false) {
+    fun start(context: Context, sound: String, title: String, body: String, soft: Boolean = false, call: Boolean = false) {
       val intent = Intent(context, AdhanService::class.java)
         .putExtra(EXTRA_SOUND, sound)
         .putExtra(EXTRA_TITLE, title)
         .putExtra(EXTRA_BODY, body)
         .putExtra(EXTRA_SOFT, soft)
+        .putExtra(EXTRA_CALL, call)
       startService(context, intent)
     }
 

@@ -21,7 +21,12 @@ class AlarmReceiver : BroadcastReceiver() {
     // reminders stop at any button; Fajr (adhan-<day>-0) and the qiyam alarm
     // are meant to wake someone, so they stop only from the notification.
     val soft = Regex("^adhan-\\d+-[1-9]$").matches(id) || id.startsWith("soft-")
-    AdhanService.start(context, alarm.sound, alarm.title, alarm.body, soft)
+    // The adhan, the iqama and the qiyam alarm are not to be cut off: a short
+    // reminder that falls while one is sounding is let go. (The app also books
+    // them clear of each other; this holds for whatever slips through.)
+    if (id.startsWith("soft-") && AdhanService.callPlaying) return
+    val call = id.startsWith("adhan-") || id.startsWith("iqama-") || id.startsWith("qiyam-")
+    AdhanService.start(context, alarm.sound, alarm.title, alarm.body, soft, call)
   }
 }
 
