@@ -60,7 +60,7 @@ export function startTasbihBubble() {
 export function turnBubbleOn() {
   useTasbih.getState().setFloat('on')
   if (!AdhanAlarm?.canFloat?.()) {
-    showAlert('اسمح بالظهور فوق التطبيقات', 'هنفتحلك الإعدادات، فعّل «الظهور فوق التطبيقات الأخرى» لتطبيق ورد وارجع.', [
+    showAlert('اسمح بالظهور فوق التطبيقات', 'هنفتحلك الإعدادات، فعّل «الظهور فوق التطبيقات الأخرى» لتطبيق محراب وارجع.', [
       { text: 'بعدين', style: 'cancel' },
       { text: 'افتح الإعدادات', onPress: () => { AdhanAlarm?.openFloatSettings?.() } },
     ])

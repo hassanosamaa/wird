@@ -137,7 +137,7 @@ export default function SettingsScreen() {
       </SettingsGroup>
 
       <View style={s.about}>
-        <Text style={[s.appName, { color: colors.textPrimary }]}>وِرد</Text>
+        <Text style={[s.appName, { color: colors.textPrimary }]}>محراب</Text>
         <Text style={[s.version, { color: colors.textSecondary }]}>
           الإصدار ١٫٠٫٠ · البيانات من mp3quran.net
         </Text>

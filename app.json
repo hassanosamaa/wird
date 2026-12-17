@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "ورد",
+    "name": "محراب",
     "slug": "islamic-audio-library",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -27,7 +27,7 @@
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
         "android.permission.SCHEDULE_EXACT_ALARM"
       ],
-      "versionCode": 29,
+      "versionCode": 30,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.WRITE_SETTINGS"
@@ -86,9 +86,9 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/logoHome.png",
+          "image": "./assets/logo-splash.png",
           "backgroundColor": "#070708",
-          "imageWidth": 150
+          "imageWidth": 200
         }
       ],
       [
@@ -100,7 +100,7 @@
           "widgets": [
             {
               "name": "Prayer",
-              "label": "ورد · مواقيت الصلاة",
+              "label": "محراب · مواقيت الصلاة",
               "description": "الصلاة الجاية ووقتها، والتاريخ الهجري، وآخر حاجة سمعتها أو قريتها",
               "minWidth": "110dp",
               "minHeight": "110dp",
@@ -135,6 +135,6 @@
     "assetBundlePatterns": [
       "assets/**/*"
     ],
-    "icon": "./assets/app-icon.png"
+    "icon": "./assets/app_icon_1024.png"
   }
 }

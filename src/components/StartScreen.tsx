@@ -4,7 +4,7 @@ import { StatusBar } from 'expo-status-bar'
 import * as SplashScreen from 'expo-splash-screen'
 
 const BG = require('../../assets/bgStart.jpg')
-const EMBLEM = require('../../assets/logoHome.png')
+const EMBLEM = require('../../assets/logo-splash.png')
 
 /** How long the picture holds before it fades, and the fade itself. */
 const HOLD_MS = 1400
@@ -62,5 +62,5 @@ const s = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   // The same size the native splash draws it at, so the switch is seamless.
   // logoHome is 418×800; the native splash draws it 150 wide.
-  emblem: { width: 150, height: Math.round(150 * 800 / 418) },
+  emblem: { width: 200, height: Math.round(200 * 1200 / 805) },
 })

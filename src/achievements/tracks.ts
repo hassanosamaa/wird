@@ -37,7 +37,7 @@ export const CATEGORIES: Category[] = [
   { id: 'gaze', name: 'غضّ البصر', glyph: { app: 'eyeOff' }, ribbon: '#4A5A6B' },
   { id: 'wird', name: 'الالتزام بالورد', glyph: { app: 'flame' }, ribbon: '#A0522D' },
   { id: 'games', name: 'سلّم العلم', glyph: { app: 'games' }, ribbon: '#B8892B' },
-  { id: 'points', name: 'جامع نقاط ورد', glyph: { ion: 'diamond' }, ribbon: '#1F5F5B' },
+  { id: 'points', name: 'جامع نقاط محراب', glyph: { ion: 'diamond' }, ribbon: '#1F5F5B' },
 ]
 
 export const categoryOf = (id: CategoryId) => CATEGORIES.find((c) => c.id === id)!
@@ -67,7 +67,7 @@ export interface Ctx {
   best: (key: string) => number
   /** «سلّم العلم»: how many of its levels are won. */
   games: { won: number }
-  /** Points won by every medal outside «جامع نقاط ورد», over all time. */
+  /** Points won by every medal outside «جامع نقاط محراب», over all time. */
   lifetime: number
 }
 
@@ -198,7 +198,7 @@ function daily(id: string, cat: CategoryId, name: string, task: string, paid: bo
 const POINT_NAMES = [
   'وسام جامع النقاط البرونزي', 'وسام جامع النقاط الفضي', 'وسام جامع النقاط الذهبي',
   'وسام المحترف', 'وسام النخبة', 'وسام النخبة المتقدم',
-  'وسام أسطورة ورد', 'وسام أسطورة ورد المتقدم', 'وسام أسطورة ورد الأبدي',
+  'وسام أسطورة محراب', 'وسام أسطورة محراب المتقدم', 'وسام أسطورة محراب الأبدي',
 ]
 
 
@@ -379,7 +379,7 @@ const DID: Record<string, string> = {
   'fasting-days': 'صمت {n} يوم',
   'wird-days': 'كمّلت وردك كله {n} يوم',
   'wird-run': 'كمّلت وردك كله {n} يوم ورا بعض',
-  levels: 'عدّيت {n} مستوى في خريطة ورد',
+  levels: 'عدّيت {n} مستوى في خريطة محراب',
   points: 'جمعت {n} نقطة',
 }
 
