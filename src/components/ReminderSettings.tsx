@@ -9,6 +9,7 @@ import { areRemindersSupported, ensureNotificationPermission } from '@/notificat
 import { SoundPicker } from '@/components/SoundPicker'
 import { QiyamAlarmSheet } from '@/components/QiyamAlarmSheet'
 import { MorningRecitationRow } from '@/components/MorningRecitationSettings'
+import { FajrTawashihRow } from '@/components/FajrTawashihSettings'
 import { MixerIntro, ReminderCard } from '@/components/VolumeMixer'
 import { PressableScale } from '@/components/PressableScale'
 import { REMINDER_SOUNDS, soundFor } from '@/sounds'
@@ -78,6 +79,7 @@ export function RemindersSection() {
       </SettingsGroup>
 
       <Text style={[s.section, { color: colors.primary }]}>غير كده</Text>
+      <FajrTawashihRow />
       <MorningRecitationRow />
       {Platform.OS === 'android' && AdhanAlarm?.showPrayerBar ? <PrayerBarRow /> : null}
     </>

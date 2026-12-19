@@ -61,6 +61,6 @@ const s = StyleSheet.create({
   wrap: { backgroundColor: '#070708', zIndex: 1000, elevation: 1000 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   // The same size the native splash draws it at, so the switch is seamless.
-  // logo-splash is 805×1200; the native splash draws it 200 wide.
-  emblem: { width: 200, height: Math.round(200 * 1200 / 805) },
+  // logo-splash is 536×780 (رفيق المسلم, from logoBg); the native splash draws it 200 wide.
+  emblem: { width: 200, height: Math.round(200 * 780 / 536) },
 })

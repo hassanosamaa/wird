@@ -1,13 +1,13 @@
-import React, { useCallback, useEffect, useState } from 'react'
-import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { ActivityIndicator, FlatList, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { searchQuran } from '@/quranApi'
+import { searchAyahs, suggestWords, warmQuranSearch, type AyahHit } from '@/quranSearch'
 import { SURAH_NAMES } from '@/api'
 import { Icon } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
 import {
   Screen, ScreenHeader, SearchField, SurfaceCard,
-  EmptyState, ErrorState, Stagger,
+  EmptyState, Stagger,
 } from '@/components/ui'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
@@ -22,40 +22,59 @@ export default function QuranSearchScreen() {
 
   const { q: asked } = useLocalSearchParams<{ q?: string }>()
   const [query, setQuery] = useState(asked ?? '')
-  const [results, setResults] = useState<any[]>([])
-  const [loading, setLoading] = useState(false)
+  const [results, setResults] = useState<AyahHit[]>([])
+  const [total, setTotal] = useState(0)
+  const [closest, setClosest] = useState<string | undefined>()
+  const [suggestions, setSuggestions] = useState<string[]>([])
+  // The index is built once, on the first visit, after the screen is up.
+  const [ready, setReady] = useState(false)
   const [searched, setSearched] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const list = useRef<FlatList<AyahHit>>(null)
 
-  const handleSearch = useCallback(async (text?: string) => {
-    const q = (text ?? query).trim()
-    if (q.length < 2) return
-    setLoading(true)
-    setError(null)
-    setSearched(false)
-    try {
-      const data = await searchQuran(q)
-      setResults(data?.matches ?? [])
-      setSearched(true)
-    } catch {
-      setError('البحث بدون إنترنت يعمل بعد تحميل المصحف من الإعدادات ← القراءة بدون إنترنت.')
-    } finally {
-      setLoading(false)
-    }
-  }, [query])
-
-  // Arriving from the surah list with a word already typed: search it at once.
   useEffect(() => {
-    if (asked && asked.trim().length >= 2) void handleSearch(asked)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [asked])
+    // A beat for the screen's own animation to finish first.
+    const task = setTimeout(() => {
+      warmQuranSearch()
+      setReady(true)
+    }, 250)
+    return () => clearTimeout(task)
+  }, [])
 
-  const renderItem = ({ item, index }: { item: any; index: number }) => {
-    const surahNum = item.surah?.number
-    const surahName = item.surah?.name ?? SURAH_NAMES[surahNum] ?? `سورة ${surahNum}`
+  // Everything is on the phone, so it searches as the reader types.
+  const run = useCallback((text: string) => {
+    const q = text.trim()
+    if (q.length < 2) {
+      setResults([]); setTotal(0); setClosest(undefined); setSuggestions([]); setSearched(false)
+      return
+    }
+    const r = searchAyahs(q)
+    setResults(r.hits)
+    setTotal(r.total)
+    setClosest(r.closest)
+    setSuggestions(suggestWords(q))
+    setSearched(true)
+    list.current?.scrollToOffset({ offset: 0, animated: false })
+  }, [])
+
+  useEffect(() => {
+    if (!ready) return
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = setTimeout(() => run(query), 160)
+    return () => { if (timer.current) clearTimeout(timer.current) }
+  }, [query, ready, run])
+
+  const handleSearch = useCallback((text?: string) => {
+    if (text != null) setQuery(text)
+    if (ready) run(text ?? query)
+  }, [query, ready, run])
+
+  const renderItem = ({ item, index }: { item: AyahHit; index: number }) => {
+    const surahNum = item.surah
+    const surahName = `سورة ${SURAH_NAMES[surahNum] ?? toArabicNum(surahNum)}`
 
     return (
-      <Stagger index={index}>
+      <Stagger index={Math.min(index, 8)}>
         <PressableScale
           onPress={() => router.push(`/quran/${surahNum}?ayah=${item.numberInSurah}` as any)}
           haptic="Light"
@@ -124,51 +143,69 @@ export default function QuranSearchScreen() {
         </PressableScale>
       </View>
 
-      {loading ? (
+      {suggestions.length ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          style={s.suggestScroll}
+          contentContainerStyle={s.suggestRow}
+        >
+          {suggestions.map((w) => (
+            <PressableScale key={w} onPress={() => handleSearch(w)} haptic="Light" scaleTo={0.94}>
+              <View style={[s.chip, { borderColor: colors.borderControl, backgroundColor: colors.surface2, borderRadius: radius.sm }]}>
+                <Text style={[s.chipTxt, { color: colors.textPrimary }]}>{w}</Text>
+              </View>
+            </PressableScale>
+          ))}
+        </ScrollView>
+      ) : null}
+
+      {!ready ? (
         <View style={s.center}>
           <ActivityIndicator size="large" color={colors.primary} />
           <Text style={[s.loadingText, { color: colors.textSecondary }]}>
-            جارٍ البحث…
+            بنجهّز البحث…
           </Text>
         </View>
-      ) : null}
-
-      {error && !loading ? (
-        <ErrorState message={error} onRetry={() => handleSearch()} />
-      ) : null}
-
-      {!loading && !error ? (
+      ) : (
         <>
-          {results.length > 0 ? (
+          {total > 0 ? (
             <Text style={[s.count, { color: colors.textSecondary }]}>
-              {toArabicNum(results.length)} نتيجة
+              {closest
+                ? `مفيش «${query.trim()}» بالظبط — دي أقرب نتايج (${toArabicNum(total)})`
+                : `${toArabicNum(total)} نتيجة`}
             </Text>
           ) : null}
           <FlatList
+            ref={list}
             data={results}
             keyExtractor={(item) => String(item.number)}
             renderItem={renderItem}
             contentContainerStyle={s.list}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            initialNumToRender={8}
+            windowSize={7}
             ListEmptyComponent={
               searched ? (
                 <EmptyState
                   icon="search"
                   title="لا توجد نتائج"
-                  hint={'لم نعثر على «' + query + '» في المصحف.'}
+                  hint={'لم نعثر على «' + query.trim() + '» في المصحف.'}
                 />
               ) : (
                 <EmptyState
                   icon="book"
                   title="ابحث في كلمات القرآن"
-                  hint="اكتب كلمة أو أكثر ثم اضغط بحث."
+                  hint="اكتب كلمة أو أكثر، والنتايج والاقتراحات هتظهر وانت بتكتب — من غير نت."
                 />
               )
             }
           />
         </>
-      ) : null}
+      )}
     </Screen>
   )
 }
@@ -189,6 +226,10 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   center: { paddingVertical: 60, alignItems: 'center', gap: 12 },
+  suggestScroll: { flexGrow: 0, marginBottom: 10 },
+  suggestRow: { paddingHorizontal: 16, gap: 8 },
+  chip: { borderWidth: 1, paddingHorizontal: 12, paddingVertical: 6 },
+  chipTxt: { fontSize: 14, fontWeight: '600' },
   loadingText: { fontSize: 13 },
   count: { fontSize: 12, textAlign: 'start', paddingHorizontal: 20, marginBottom: 8 },
   list: { paddingHorizontal: 16, paddingBottom: 200, gap: 10 },

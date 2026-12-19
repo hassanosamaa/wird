@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The next-prayer card's gold, dark enough to read on a light shade. -->
+<resources>
+  <color name="prayer_bar_accent">#FF8A6A12</color>
+</resources>

@@ -3,6 +3,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { useReminders, volumeOf, MIN_LEVEL, type VolumeKey } from '@/store/reminders'
 import { useMorningRecitation } from '@/store/morningRecitation'
+import { useFajrTawashih } from '@/store/fajrTawashih'
 import { syncReminders, previewLevel, nativeLevels, type PreviewKind } from '@/reminders'
 import { Icon, type IconName } from '@/components/Icons'
 import { useTokens } from '@/theme/ThemeProvider'
@@ -29,6 +30,8 @@ const CHANNELS: { key: VolumeKey; kind: PreviewKind; label: string; icon: IconNa
     what: 'منبّه يصحّيك لقيام الليل' },
   { key: 'morning', kind: 'morning', label: 'ورد الصبح بصوت الشيخ البنا', icon: 'sun',
     what: 'سورة تشتغل لوحدها كل يوم الصبح في الساعة اللي تختارها' },
+  { key: 'tawashih', kind: 'tawashih', label: 'تواشيح الفجر', icon: 'fajr',
+    what: 'تواشيح قبل أذان الفجر بالوقت اللي تختاره، وبتشتغل من غير نت' },
   { key: 'ayah', kind: 'ayah', label: 'آيات في يومك', icon: 'book',
     what: 'آية على حسب حالك كذا مرة في اليوم، بصوت القارئ' },
 ]
@@ -36,10 +39,12 @@ const CHANNELS: { key: VolumeKey; kind: PreviewKind; label: string; icon: IconNa
 /** Whether a channel rings at all: its reminder on, and the dawn adhan not silenced on its own. */
 function useChannelOn(key: VolumeKey, kind: PreviewKind) {
   const on = useReminders((s) =>
-    kind === 'ayah' ? s.ayahEnabled : kind === 'morning' ? false : s[kind].enabled)
+    kind === 'ayah' ? s.ayahEnabled : kind === 'morning' || kind === 'tawashih' ? false : s[kind].enabled)
   const morningOn = useMorningRecitation((s) => s.enabled)
+  const tawashihOn = useFajrTawashih((s) => s.enabled)
   const fajrOff = useReminders((s) => s.fajrOff)
   if (kind === 'morning') return morningOn
+  if (kind === 'tawashih') return tawashihOn
   return key === 'fajr' ? on && !fajrOff : on
 }
 
@@ -48,6 +53,9 @@ function setChannelOn(key: VolumeKey, kind: PreviewKind, on: boolean) {
   const st = useReminders.getState()
   if (kind === 'morning') {
     useMorningRecitation.getState().setEnabled(on)
+  } else if (kind === 'tawashih') {
+    // Its card downloads the recording as soon as it is on (FajrTawashihRow).
+    useFajrTawashih.getState().setEnabled(on)
   } else if (kind === 'ayah') {
     st.setAyahEnabled(on)
   } else if (key === 'fajr') {

@@ -12,9 +12,9 @@ import {
 } from '@/services/seerahVideoFiles'
 import { PressableScale } from '@/components/PressableScale'
 import { useFogPalette } from '@/components/ui'
-import { Icon } from '@/components/Icons'
+import { Icon, type IconName } from '@/components/Icons'
 import { useTokens } from '@/theme/ThemeProvider'
-import { blockerOf, useSeerahQuiz } from '@/seerahQuiz'
+import { blockerOf, quizFor, useSeerahQuiz } from '@/seerahQuiz'
 import { showAlert } from '@/components/AppAlert'
 
 const SEERAH_COVER = require('../../assets/seerah.jpg')
@@ -29,8 +29,9 @@ function toArabicNum(n: number) {
  * The seerah's chapters, in the cover look of the other reading lists. Read
  * in any order, but a chapter with questions holds the ones after it shut
  * until they are all answered right; a lock shows which. The reader marks
- * each one done on its page. A chapter with a video has two buttons and
- * nothing else: one to read it, one to watch it; the row itself reads.
+ * each one done on its page. Each chapter carries its ways in, side by side
+ * in one pill: read it, watch it (where it has a video), and its questions
+ * (where it has them); the row itself reads.
  */
 export default function SeerahScreen() {
   const router = useRouter()
@@ -83,12 +84,29 @@ export default function SeerahScreen() {
               leading={<GlassNum value={toArabicNum(day)} />}
               trailing={(() => {
                 if (blocker != null) return <Icon name="lock" size={18} color={colors.textSecondary} />
-                // Only the two ways into a chapter with a video: read it, or watch it.
-                if (!hasVideo) return undefined
+                const hasQuiz = quizFor(index) != null
+                if (!hasVideo && !hasQuiz) return undefined
+                const n = toArabicNum(day)
                 return (
-                  <View style={s.marks}>
-                    <ChoiceButton icon="read" label={`اقرا الباب ${toArabicNum(day)}`} onPress={() => open(false)} />
-                    <ChoiceButton icon="play" label={`اتفرّج على فيديو الباب ${toArabicNum(day)}`} onPress={() => open(true)} />
+                  <View style={[s.marks, { borderColor: colors.borderControl, backgroundColor: colors.surface2 }]}>
+                    <ChoiceButton icon="read" label={`اقرا الباب ${n}`} onPress={() => open(false)} />
+                    {hasVideo ? (
+                      <>
+                        <View style={[s.divider, { backgroundColor: colors.border }]} />
+                        <ChoiceButton icon="play" label={`اتفرّج على فيديو الباب ${n}`} onPress={() => open(true)} />
+                      </>
+                    ) : null}
+                    {hasQuiz ? (
+                      <>
+                        <View style={[s.divider, { backgroundColor: colors.border }]} />
+                        <ChoiceButton
+                          icon="school"
+                          label={passed[String(day)] ? `أسئلة الباب ${n} — جاوبتها صح` : `أسئلة الباب ${n}`}
+                          color={passed[String(day)] ? colors.success : undefined}
+                          onPress={() => router.push(`/seerah/quiz?id=${index}` as never)}
+                        />
+                      </>
+                    ) : null}
                   </View>
                 )
               })()}
@@ -102,13 +120,19 @@ export default function SeerahScreen() {
   )
 }
 
-/** One of a chapter's two ways in: its text or its video. */
-function ChoiceButton({ icon, label, onPress }: { icon: 'read' | 'play'; label: string; onPress: () => void }) {
+/** One of a chapter's ways in: its text, its video or its questions. */
+function ChoiceButton({ icon, label, color, onPress }: {
+  icon: IconName
+  label: string
+  /** The icon's colour where it says something (questions passed). */
+  color?: string
+  onPress: () => void
+}) {
   const { colors } = useTokens()
   return (
     <PressableScale onPress={onPress} haptic="Light" scaleTo={0.88} accessibilityLabel={label}>
-      <View style={[s.choice, { borderColor: colors.borderControl, backgroundColor: colors.surface2 }]}>
-        <Icon name={icon} size={18} color={colors.textPrimary} />
+      <View style={s.choice}>
+        <Icon name={icon} size={18} color={color ?? colors.textPrimary} />
       </View>
     </PressableScale>
   )
@@ -178,6 +202,7 @@ const s = StyleSheet.create({
   dl: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   pct: { fontSize: 11, fontWeight: '700' },
   sep: { height: 10 },
-  marks: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  choice: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  marks: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 999, paddingHorizontal: 2 },
+  divider: { width: StyleSheet.hairlineWidth, height: 18 },
+  choice: { width: 36, height: 34, alignItems: 'center', justifyContent: 'center' },
 })

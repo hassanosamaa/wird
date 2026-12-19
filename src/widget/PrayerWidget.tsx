@@ -54,7 +54,7 @@ const LIGHT: Palette = {
 }
 
 /**
- * «محراب» on the home screen: the next prayer, its time and how long until it,
+ * «رفيق المسلم» on the home screen: the next prayer, its time and how long until it,
  * the hijri date, and the last thing opened — carried on with one tap.
  *
  * It fits whatever size it is given, square or long:
@@ -132,7 +132,7 @@ export function PrayerWidget({ view, width, height }: { view: WidgetView; width:
         </FlexWidget>
       ) : (
         <FlexWidget style={{ flexDirection: 'column', alignItems: 'center', width: 'match_parent' }}>
-          <TextWidget text="محراب" style={{ fontSize: narrow ? 22 : 26, color: p.gold, fontFamily: FONT, textAlign: 'center' }} />
+          <TextWidget text="رفيق المسلم" maxLines={1} style={{ fontSize: narrow ? 18 : 24, color: p.gold, fontFamily: FONT, textAlign: 'center' }} />
           <TextWidget
             text={narrow ? 'افتح التطبيق مرة وانت معاك نت' : 'افتح التطبيق مرة وانت معاك نت عشان المواقيت تظهر هنا'}
             style={{ fontSize: narrow ? 11 : 12, color: p.text, fontFamily: FONT, textAlign: 'center' }}

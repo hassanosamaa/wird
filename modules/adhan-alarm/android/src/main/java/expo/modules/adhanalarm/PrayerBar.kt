@@ -14,8 +14,8 @@ import androidx.core.app.NotificationCompat
 import org.json.JSONArray
 
 /**
- * The next prayer, kept in the notification shade: "العصر الساعة ٣:١٤" over
- * "باقي ١:٢٣:٤٥", counting down.
+ * The next prayer, kept in the notification shade: "العصر" (or "غدًا الفجر")
+ * over "٣:١٤ م" in large type, the time left beside it, counting down.
  *
  * The countdown is a Chronometer the system ticks on its own, so nothing of
  * ours runs between prayers. When a prayer comes in, an alarm wakes
@@ -33,11 +33,15 @@ object PrayerBar {
   /** Its own request code, so cancelling the prayer alarm never cancels this. */
   private const val REPOST = 7303
 
-  private data class Entry(val at: Long, val title: String)
+  /**
+   * `name` and `time` («الفجر», «٥:١٢ ص») from build 31's JS; `title` is the
+   * whole line («الفجر الساعة ٥:١٢ ص»), kept for the system's own text.
+   */
+  private data class Entry(val at: Long, val title: String, val name: String, val time: String)
 
   private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-  /** `json`: `[{ "at": epochMs, "title": "العصر الساعة ٣:١٤ م" }, …]`, in order. */
+  /** `json`: `[{ "at": epochMs, "title": "العصر الساعة ٣:١٤ م", "name": "العصر", "time": "٣:١٤ م" }, …]`. */
   fun set(ctx: Context, json: String) {
     prefs(ctx).edit().putString(KEY, json).apply()
     refresh(ctx)
@@ -65,14 +69,32 @@ object PrayerBar {
     } catch (_: SecurityException) {
       // Notifications turned off for the app; the alarm still keeps time.
     }
-    armAlarm(ctx, next.at)
+    // At midnight too, so «غدًا» comes off the dawn prayer once it is today.
+    armAlarm(ctx, minOf(next.at, nextMidnight(now)))
   }
+
+  private fun nextMidnight(now: Long): Long = java.util.Calendar.getInstance().apply {
+    timeInMillis = now
+    add(java.util.Calendar.DAY_OF_YEAR, 1)
+    set(java.util.Calendar.HOUR_OF_DAY, 0)
+    set(java.util.Calendar.MINUTE, 0)
+    set(java.util.Calendar.SECOND, 1)
+    set(java.util.Calendar.MILLISECOND, 0)
+  }.timeInMillis
 
   private fun entries(raw: String): List<Entry> = try {
     val arr = JSONArray(raw)
     (0 until arr.length()).map {
       val o = arr.getJSONObject(it)
-      Entry(o.getLong("at"), o.getString("title"))
+      val title = o.getString("title")
+      // An older list without the two parts: split the line at «الساعة».
+      val cut = title.indexOf(" الساعة ")
+      Entry(
+        o.getLong("at"),
+        title,
+        o.optString("name").ifEmpty { if (cut > 0) title.substring(0, cut) else title },
+        o.optString("time").ifEmpty { if (cut > 0) title.substring(cut + " الساعة ".length) else "" },
+      )
     }.sortedBy { it.at }
   } catch (_: Exception) {
     emptyList()
@@ -92,9 +114,11 @@ object PrayerBar {
 
     // The chronometer counts on the boot clock, not the wall clock.
     val base = SystemClock.elapsedRealtime() + (next.at - now)
+    val name = if (next.at >= nextMidnight(now)) "غدًا ${next.name}" else next.name
     val views = RemoteViews(ctx.packageName, R.layout.prayer_bar).apply {
-      setTextViewText(R.id.prayer_bar_title, next.title)
-      setChronometer(R.id.prayer_bar_left, base, "باقي %s", true)
+      setTextViewText(R.id.prayer_bar_name, name)
+      setTextViewText(R.id.prayer_bar_time, next.time)
+      setChronometer(R.id.prayer_bar_left, base, "-%s", true)
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) setChronometerCountDown(R.id.prayer_bar_left, true)
     }
 
