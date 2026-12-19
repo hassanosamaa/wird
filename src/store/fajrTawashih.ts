@@ -3,32 +3,33 @@ import { persist, createJSONStorage } from 'zustand/middleware'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 
 /**
- * «تواشيح الفجر»: a tawshih before the dawn adhan, some minutes ahead of it,
- * from a file downloaded once so it plays with no connection at that hour.
+ * «تواشيح الفجر»: a tawshih timed to end as the dawn adhan begins (it starts
+ * its own length before Fajr), from a file downloaded once so it plays with
+ * no connection at that hour.
  */
 interface FajrTawashihState {
   enabled: boolean
-  /** How long before Fajr it starts. */
-  minutesBefore: number
+  /** The saved recording's length in seconds, measured from the file; null until measured. */
+  seconds: number | null
+  /** Which upload on R2 the saved file is (its ETag), to notice a new one. */
+  version: string | null
   setEnabled: (enabled: boolean) => void
-  setMinutesBefore: (minutes: number) => void
+  setFile: (seconds: number | null, version: string | null) => void
 }
-
-/** The choices offered: a quarter of an hour, half, three quarters, an hour. */
-export const TAWASHIH_LEADS = [15, 30, 45, 60]
 
 export const useFajrTawashih = create<FajrTawashihState>()(
   persist(
     (set) => ({
       enabled: false,
-      minutesBefore: 15,
+      seconds: null,
+      version: null,
       setEnabled: (enabled) => set({ enabled }),
-      setMinutesBefore: (minutesBefore) => set({ minutesBefore }),
+      setFile: (seconds, version) => set({ seconds, version }),
     }),
     {
       name: 'islamic-fajr-tawashih',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: (s) => ({ enabled: s.enabled, minutesBefore: s.minutesBefore }),
+      partialize: (s) => ({ enabled: s.enabled, seconds: s.seconds, version: s.version }),
     }
   )
 )

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
-import { useFajrTawashih, TAWASHIH_LEADS } from '@/store/fajrTawashih'
+import { useFajrTawashih } from '@/store/fajrTawashih'
 import { deleteTawashih, downloadTawashih, savedTawashih } from '@/services/fajrTawashih'
 import { previewTawashih, stopMorningRecitation, syncReminders } from '@/reminders'
 import { showAlert } from '@/components/AppAlert'
@@ -9,7 +9,6 @@ import { Icon, type IconName } from '@/components/Icons'
 import { SettingsGroup } from '@/components/SettingsGroup'
 import { ReminderCard } from '@/components/VolumeMixer'
 import { useTokens } from '@/theme/ThemeProvider'
-import { alpha } from '@/theme/tokens'
 
 function toArabicNum(n: number | string) {
   return String(n).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
@@ -17,13 +16,14 @@ function toArabicNum(n: number | string) {
 
 /**
  * «تواشيح الفجر», a card like the other reminders: on/off and its level on
- * top, then how long before Fajr, and the recording. Turning it on downloads
+ * top, when it plays (its own length before Fajr, ending with the adhan),
+ * and the recording. Turning it on downloads
  * the recording at once, so before dawn it plays with no connection; nothing
  * rings until it is on the phone. Android only: it is played by the alarm
  * service.
  */
 export function FajrTawashihRow() {
-  const { colors, radius } = useTokens()
+  const { colors } = useTokens()
   const t = useFajrTawashih()
   const [saved, setSaved] = useState(() => savedTawashih() != null)
   const [progress, setProgress] = useState<number | null>(null)
@@ -73,26 +73,11 @@ export function FajrTawashihRow() {
       <ReminderCard vkey="tawashih">
         <View style={s.line}>
           <Icon name="clock" size={16} color={colors.textSecondary} />
-          <Text style={[s.lineLabel, { color: colors.textPrimary }]}>قبل الفجر بـ</Text>
-          <View style={s.actions}>
-            {TAWASHIH_LEADS.map((m) => {
-              const on = m === t.minutesBefore
-              return (
-                <PressableScale
-                  key={m}
-                  onPress={() => { t.setMinutesBefore(m); void syncReminders() }}
-                  haptic="Light"
-                  scaleTo={0.92}
-                >
-                  <View style={[s.chip, { borderRadius: radius.sm, borderColor: on ? colors.primary : colors.borderControl, backgroundColor: on ? alpha(colors.primary, 0.14) : 'transparent' }]}>
-                    <Text style={[s.chipTxt, { color: on ? colors.primary : colors.textSecondary }]}>
-                      {toArabicNum(m)} د
-                    </Text>
-                  </View>
-                </PressableScale>
-              )
-            })}
-          </View>
+          <Text style={[s.lineLabel, { color: colors.textPrimary }]}>
+            {t.seconds
+              ? `بتبدأ قبل الفجر بـ${clock(t.seconds)} وتخلص مع الأذان`
+              : 'بتبدأ قبل الفجر بطولها بالظبط وتخلص مع الأذان'}
+          </Text>
         </View>
 
         {progress != null ? (
@@ -131,6 +116,11 @@ export function FajrTawashihRow() {
   )
 }
 
+/** A length as the reader reads it: «٢٣:٠٥ د». */
+function clock(seconds: number): string {
+  return `${toArabicNum(`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`)} د`
+}
+
 function SmallBtn({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   const { colors } = useTokens()
   return (
@@ -149,8 +139,6 @@ const s = StyleSheet.create({
   lineValue: { fontSize: 12, fontWeight: '700', flexShrink: 1, textAlign: 'left' },
   hint: { fontSize: 11, lineHeight: 16, textAlign: 'left', paddingVertical: 6 },
   actions: { flexDirection: 'row', gap: 6 },
-  chip: { borderWidth: 1, paddingHorizontal: 8, paddingVertical: 4, minWidth: 40, alignItems: 'center' },
-  chipTxt: { fontSize: 11.5, fontWeight: '700', lineHeight: 16 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 },
   pillTxt: { fontSize: 11.5, fontWeight: '700' },
 })

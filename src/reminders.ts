@@ -3,7 +3,7 @@ import { getPrayerMonth, getPrayerTimes, SURAH_NAMES, type PrayerTimings } from 
 import { useMorningRecitation } from '@/store/morningRecitation'
 import { savedRecitation } from '@/services/morningRecitation'
 import { useFajrTawashih } from '@/store/fajrTawashih'
-import { savedTawashih } from '@/services/fajrTawashih'
+import { refreshTawashih, savedTawashih, tawashihSeconds } from '@/services/fajrTawashih'
 import { AdhanAlarm } from '../modules/adhan-alarm'
 import { usePrayerSettings } from '@/store/prayer'
 import { useReminders, volumeOf, type ReminderKind, type VolumeKey } from '@/store/reminders'
@@ -283,13 +283,13 @@ const ADHAN_SECONDS: Record<string, number> = {
  * it off. Each short reminder («soft-…») that lands inside one of them is
  * moved to a few seconds after it ends instead, so it is still heard.
  * The Fajr tawshih is kept clear the same way of the short dhikr reminders,
- * for the quarter of an hour it may run.
+ * for as long as it runs.
  */
 function keepClearOfCalls(bookings: Booking[]): Booking[] {
   const windows: [number, number][] = []
   const tawashih: [number, number][] = []
   for (const b of bookings) {
-    if (b.id.startsWith('soft-tawashih-')) tawashih.push([b.at - 30_000, b.at + 15 * 60_000])
+    if (b.id.startsWith('soft-tawashih-')) tawashih.push([b.at - 30_000, b.at + tawashihSeconds() * 1000])
     const name = b.sound.split('@')[0]
     if (b.id.startsWith('adhan-')) windows.push([b.at - 60_000, b.at + (ADHAN_SECONDS[name] ?? 260) * 1000])
     else if (b.id.startsWith('iqama-')) windows.push([b.at - 30_000, b.at + 20_000])
@@ -884,7 +884,8 @@ async function bookMorningRecitation(): Promise<void> {
 }
 
 /**
- * «تواشيح الفجر»: the tawshih some minutes before the dawn adhan, every
+ * «تواشيح الفجر»: the tawshih before the dawn adhan, started its own length
+ * ahead so it ends as the adhan begins (which would cut it off anyway), every
  * night a week ahead, from the file downloaded when it was turned on. Only
  * with the alarm service (Android): it is a recording played to its end, not
  * a notification's chime. Nothing is booked until the file is on the phone.
@@ -894,16 +895,19 @@ async function bookFajrTawashih(): Promise<void> {
   if (!t.enabled || !AdhanAlarm) return
   const file = savedTawashih()
   if (!file) return
+  // A new recording on R2, or one not measured yet: fetched and measured in
+  // the background, then booked again at its own length.
+  void refreshTawashih().then((changed) => { if (changed) void syncReminders() })
   const place = usePrayerSettings.getState()
   const ahead = await timingsAhead(place, AHEAD_DAYS)
   const now = Date.now()
   const sound = fileAlarmSound(file, 'tawashih')
-  const body = `قبل أذان الفجر بـ${toArabicNum(t.minutesBefore)} دقيقة`
+  const body = 'لحد أذان الفجر'
   for (let d = 0; d <= AHEAD_DAYS; d++) {
     const day = addDays(new Date(), d)
     const fajr = parseTime(ahead[dayKey(day)]?.Fajr)
     if (!fajr) continue
-    const at = atTime(day, fajr) - t.minutesBefore * 60_000
+    const at = atTime(day, fajr) - tawashihSeconds() * 1000
     if (at <= now) continue
     // «soft-»: any button stops it, and it never sounds over an adhan.
     bookAlarm(`soft-tawashih-${d}`, at, sound, 'تواشيح الفجر', body)
