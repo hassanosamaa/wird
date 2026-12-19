@@ -2,8 +2,8 @@ import { Platform } from 'react-native'
 import { getPrayerMonth, getPrayerTimes, SURAH_NAMES, type PrayerTimings } from '@/api'
 import { useMorningRecitation } from '@/store/morningRecitation'
 import { savedRecitation } from '@/services/morningRecitation'
-import { useFajrTawashih } from '@/store/fajrTawashih'
-import { refreshTawashih, savedTawashih, tawashihSeconds } from '@/services/fajrTawashih'
+import { RECITAL_STORES, useFajrTawashih, useMaghribIbtihalat, type RecitalKind } from '@/store/fajrTawashih'
+import { RECITALS, recitalSeconds, refreshRecital, savedRecital } from '@/services/fajrTawashih'
 import { AdhanAlarm } from '../modules/adhan-alarm'
 import { usePrayerSettings } from '@/store/prayer'
 import { useReminders, volumeOf, type ReminderKind, type VolumeKey } from '@/store/reminders'
@@ -289,7 +289,9 @@ function keepClearOfCalls(bookings: Booking[]): Booking[] {
   const windows: [number, number][] = []
   const tawashih: [number, number][] = []
   for (const b of bookings) {
-    if (b.id.startsWith('soft-tawashih-')) tawashih.push([b.at - 30_000, b.at + tawashihSeconds() * 1000])
+    for (const kind of ['fajr', 'maghrib'] as const) {
+      if (b.id.startsWith(RECITALS[kind].idPrefix)) tawashih.push([b.at - 30_000, b.at + recitalSeconds(kind) * 1000])
+    }
     const name = b.sound.split('@')[0]
     if (b.id.startsWith('adhan-')) windows.push([b.at - 60_000, b.at + (ADHAN_SECONDS[name] ?? 260) * 1000])
     else if (b.id.startsWith('iqama-')) windows.push([b.at - 30_000, b.at + 20_000])
@@ -299,7 +301,8 @@ function keepClearOfCalls(bookings: Booking[]): Booking[] {
     if (!b.id.startsWith('soft-')) return b
     let at = b.at
     // Twice over: moved past one call, it might land in the next.
-    const around = b.id.startsWith('soft-tawashih-') ? windows : [...windows, ...tawashih]
+    const recital = b.id.startsWith(RECITALS.fajr.idPrefix) || b.id.startsWith(RECITALS.maghrib.idPrefix)
+    const around = recital ? windows : [...windows, ...tawashih]
     for (let pass = 0; pass < 2; pass++) {
       for (const [from, to] of around) if (at >= from && at < to) at = to + 15_000
     }
@@ -327,7 +330,7 @@ async function bookAllNow(): Promise<boolean> {
     state.salawat.enabled || state.adhan.enabled ||
     state.qiyam.enabled || state.azkar.enabled ||
     state.ayahEnabled || useMorningRecitation.getState().enabled ||
-    useFajrTawashih.getState().enabled || anyTimedOn()
+    useFajrTawashih.getState().enabled || useMaghribIbtihalat.getState().enabled || anyTimedOn()
 
   // Clearing ours and booking nothing is the whole job when all are off.
   await cancelAll()
@@ -514,7 +517,8 @@ async function bookAllNow(): Promise<boolean> {
     if (state.ayahEnabled) await bookAyahs().catch(() => {})
 
     await bookMorningRecitation()
-    await bookFajrTawashih().catch(() => {})
+    await bookRecital('fajr').catch(() => {})
+    await bookRecital('maghrib').catch(() => {})
 
     return true
   } catch {
@@ -543,7 +547,8 @@ export function previewLevel(kind: PreviewKind, key: VolumeKey = kind): void {
   // A beat for the old one to let go of the alarm volume before the new one sets it.
   setTimeout(() => {
     if (kind === 'morning') previewMorningRecitation()
-    else if (kind === 'tawashih') previewTawashih()
+    else if (kind === 'tawashih') previewRecital('fajr')
+    else if (kind === 'ibtihalat') previewRecital('maghrib')
     else if (kind === 'ayah') void previewAyah()
     else void previewReminder(kind, key)
   }, 250)
@@ -884,41 +889,40 @@ async function bookMorningRecitation(): Promise<void> {
 }
 
 /**
- * «تواشيح الفجر»: the tawshih before the dawn adhan, started its own length
- * ahead so it ends as the adhan begins (which would cut it off anyway), every
- * night a week ahead, from the file downloaded when it was turned on. Only
- * with the alarm service (Android): it is a recording played to its end, not
- * a notification's chime. Nothing is booked until the file is on the phone.
+ * «تواشيح الفجر» and «ابتهالات قبل المغرب»: each started its own length ahead
+ * of its prayer so it ends as the adhan begins (which would cut it off
+ * anyway), every day a week ahead, from the file downloaded when it was
+ * turned on. Only with the alarm service (Android): a recording played to its
+ * end, not a notification's chime. Nothing is booked until the file is on the
+ * phone.
  */
-async function bookFajrTawashih(): Promise<void> {
-  const t = useFajrTawashih.getState()
-  if (!t.enabled || !AdhanAlarm) return
-  const file = savedTawashih()
+async function bookRecital(kind: RecitalKind): Promise<void> {
+  if (!RECITAL_STORES[kind].getState().enabled || !AdhanAlarm) return
+  const file = savedRecital(kind)
   if (!file) return
   // A new recording on R2, or one not measured yet: fetched and measured in
   // the background, then booked again at its own length.
-  void refreshTawashih().then((changed) => { if (changed) void syncReminders() })
+  void refreshRecital(kind).then((changed) => { if (changed) void syncReminders() })
+  const r = RECITALS[kind]
   const place = usePrayerSettings.getState()
   const ahead = await timingsAhead(place, AHEAD_DAYS)
   const now = Date.now()
-  const sound = fileAlarmSound(file, 'tawashih')
-  const body = 'لحد أذان الفجر'
+  const sound = fileAlarmSound(file, kind === 'fajr' ? 'tawashih' : 'ibtihalat')
   for (let d = 0; d <= AHEAD_DAYS; d++) {
     const day = addDays(new Date(), d)
-    const fajr = parseTime(ahead[dayKey(day)]?.Fajr)
-    if (!fajr) continue
-    const at = atTime(day, fajr) - tawashihSeconds() * 1000
+    const t = parseTime(ahead[dayKey(day)]?.[r.prayer])
+    if (!t) continue
+    const at = atTime(day, t) - recitalSeconds(kind) * 1000
     if (at <= now) continue
-    // «soft-»: any button stops it, and it never sounds over an adhan.
-    bookAlarm(`soft-tawashih-${d}`, at, sound, 'تواشيح الفجر', body)
+    bookAlarm(`${r.idPrefix}${d}`, at, sound, r.title, r.body)
   }
 }
 
-/** Plays the Fajr tawshih now, the way the alarm will — to try it. */
-export function previewTawashih(): boolean {
-  const file = savedTawashih()
+/** Plays one of the two recitals now, the way the alarm will — to try it. */
+export function previewRecital(kind: RecitalKind): boolean {
+  const file = savedRecital(kind)
   if (!file || !AdhanAlarm) return false
-  return AdhanAlarm.playNow(fileAlarmSound(file, 'tawashih'), 'تواشيح الفجر', 'تجربة')
+  return AdhanAlarm.playNow(fileAlarmSound(file, kind === 'fajr' ? 'tawashih' : 'ibtihalat'), RECITALS[kind].title, 'تجربة')
 }
 
 /** Plays the morning recitation now, the way the alarm will — to try it. */
@@ -971,7 +975,7 @@ function alarmSound(kind: ReminderKind, key: VolumeKey = kind): string {
 }
 
 /** What a volume line can try: a reminder's sound, or one of the two recitations. */
-export type PreviewKind = ReminderKind | 'morning' | 'ayah' | 'tawashih'
+export type PreviewKind = ReminderKind | 'morning' | 'ayah' | 'tawashih' | 'ibtihalat'
 
 /**
  * Whether the installed build's alarm service plays a downloaded file at a
@@ -1007,7 +1011,7 @@ export function nativeAlarmFiles(): boolean {
  * build 16 its level — which also moves it onto the alarm stream. Before
  * that, the plain path: the old quiet play on the media stream.
  */
-function fileAlarmSound(path: string, key: 'morning' | 'ayah' | 'tawashih'): string {
+function fileAlarmSound(path: string, key: 'morning' | 'ayah' | 'tawashih' | 'ibtihalat'): string {
   if (!nativeAlarmFiles()) return path
   const v = volumeOf(key, useReminders.getState().volume)
   return `${path}@${v.toFixed(2)}`

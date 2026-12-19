@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
-import { useFajrTawashih } from '@/store/fajrTawashih'
-import { deleteTawashih, downloadTawashih, savedTawashih } from '@/services/fajrTawashih'
-import { previewTawashih, stopMorningRecitation, syncReminders } from '@/reminders'
+import { RECITAL_STORES, type RecitalKind } from '@/store/fajrTawashih'
+import { deleteRecital, downloadRecital, savedRecital } from '@/services/fajrTawashih'
+import { previewRecital, stopMorningRecitation, syncReminders } from '@/reminders'
 import { showAlert } from '@/components/AppAlert'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon, type IconName } from '@/components/Icons'
@@ -14,18 +14,27 @@ function toArabicNum(n: number | string) {
   return String(n).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
 }
 
+/** What each card says: the prayer it leads into, and what the recording is called. */
+const WORDS: Record<RecitalKind, { prayer: string; noun: string; vkey: 'tawashih' | 'ibtihalat' }> = {
+  fajr: { prayer: 'الفجر', noun: 'التواشيح', vkey: 'tawashih' },
+  maghrib: { prayer: 'المغرب', noun: 'الابتهالات', vkey: 'ibtihalat' },
+}
+
+export const FajrTawashihRow = () => <RecitalRow kind="fajr" />
+export const MaghribIbtihalatRow = () => <RecitalRow kind="maghrib" />
+
 /**
- * «تواشيح الفجر», a card like the other reminders: on/off and its level on
- * top, when it plays (its own length before Fajr, ending with the adhan),
- * and the recording. Turning it on downloads
- * the recording at once, so before dawn it plays with no connection; nothing
- * rings until it is on the phone. Android only: it is played by the alarm
- * service.
+ * «تواشيح الفجر» or «ابتهالات قبل المغرب», a card like the other reminders:
+ * on/off and its level on top, when it plays (its own length before the
+ * prayer, ending with the adhan), and the recording. Turning it on downloads
+ * the recording at once, so it plays with no connection; nothing rings until
+ * it is on the phone. Android only: it is played by the alarm service.
  */
-export function FajrTawashihRow() {
+function RecitalRow({ kind }: { kind: RecitalKind }) {
   const { colors } = useTokens()
-  const t = useFajrTawashih()
-  const [saved, setSaved] = useState(() => savedTawashih() != null)
+  const t = RECITAL_STORES[kind]()
+  const w = WORDS[kind]
+  const [saved, setSaved] = useState(() => savedRecital(kind) != null)
   const [progress, setProgress] = useState<number | null>(null)
   const [failed, setFailed] = useState(false)
   const [playing, setPlaying] = useState(false)
@@ -33,14 +42,14 @@ export function FajrTawashihRow() {
   const download = useCallback(() => {
     setFailed(false)
     setProgress(0)
-    downloadTawashih((f) => setProgress(f < 0 ? 0 : f))
+    downloadRecital(kind, (f) => setProgress(f < 0 ? 0 : f))
       .then(() => {
         setSaved(true)
         void syncReminders()
       })
       .catch(() => setFailed(true))
       .finally(() => setProgress(null))
-  }, [])
+  }, [kind])
 
   // On, and not on the phone yet: fetch it now, while there is a connection.
   useEffect(() => {
@@ -51,7 +60,7 @@ export function FajrTawashihRow() {
   if (Platform.OS !== 'android') return null
 
   const remove = () => {
-    deleteTawashih()
+    deleteRecital(kind)
     setSaved(false)
     // Off too, or the card would fetch it straight back.
     t.setEnabled(false)
@@ -64,19 +73,19 @@ export function FajrTawashihRow() {
       setPlaying(false)
       return
     }
-    if (previewTawashih()) setPlaying(true)
+    if (previewRecital(kind)) setPlaying(true)
     else showAlert('مش متاح هنا', 'التجربة بتشتغل في النسخة المثبّتة على أندرويد.')
   }
 
   return (
     <SettingsGroup>
-      <ReminderCard vkey="tawashih">
+      <ReminderCard vkey={w.vkey}>
         <View style={s.line}>
           <Icon name="clock" size={16} color={colors.textSecondary} />
           <Text style={[s.lineLabel, { color: colors.textPrimary }]}>
             {t.seconds
-              ? `بتبدأ قبل الفجر بـ${clock(t.seconds)} وتخلص مع الأذان`
-              : 'بتبدأ قبل الفجر بطولها بالظبط وتخلص مع الأذان'}
+              ? `بتبدأ قبل ${w.prayer} بـ${clock(t.seconds)} وتخلص مع الأذان`
+              : `بتبدأ قبل ${w.prayer} بطولها بالظبط وتخلص مع الأذان`}
           </Text>
         </View>
 
@@ -84,7 +93,7 @@ export function FajrTawashihRow() {
           <View style={s.line}>
             <ActivityIndicator size="small" color={colors.primary} />
             <Text style={[s.lineLabel, { color: colors.textPrimary }]}>
-              بيحمّل التواشيح… {toArabicNum(Math.round(progress * 100))}٪
+              بيحمّل {w.noun}… {toArabicNum(Math.round(progress * 100))}٪
             </Text>
           </View>
         ) : saved ? (
@@ -100,7 +109,7 @@ export function FajrTawashihRow() {
           <Pressable onPress={download} style={({ pressed }) => [s.line, { opacity: pressed ? 0.6 : 1 }]}>
             <Icon name="download" size={16} color={colors.warning} />
             <Text style={[s.lineLabel, { color: colors.textPrimary }]}>
-              {failed ? 'التحميل ما كملش — اضغط تاني' : 'حمّل التواشيح'}
+              {failed ? 'التحميل ما كملش — اضغط تاني' : `حمّل ${w.noun}`}
             </Text>
             <Text style={[s.lineValue, { color: colors.primary }]}>مرة واحدة بس</Text>
           </Pressable>
@@ -108,7 +117,7 @@ export function FajrTawashihRow() {
 
         <Text style={[s.hint, { color: saved ? colors.textSecondary : colors.warning }]}>
           {saved
-            ? 'بتشتغل كل يوم قبل الفجر على صوت المنبّه بالعلو اللي فوق، حتى لو الموبايل صامت ومن غير نت. أي زرار في الموبايل يوقفها.'
+            ? `بتشتغل كل يوم قبل ${w.prayer} على صوت المنبّه بالعلو اللي فوق، حتى لو الموبايل صامت ومن غير نت. أي زرار في الموبايل يوقفها.`
             : 'محتاجة نت مرة واحدة بس عشان تتحمّل — من غير تحميل مش هتشتغل.'}
         </Text>
       </ReminderCard>

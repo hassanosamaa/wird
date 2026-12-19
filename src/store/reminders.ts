@@ -9,7 +9,7 @@ export type ReminderKind = 'salawat' | 'adhan' | 'qiyam' | 'azkar'
  * What a volume is kept for: any reminder, the dawn adhan on its own, the
  * morning recitation and the ayah notifications' recitation.
  */
-export type VolumeKey = ReminderKind | 'fajr' | 'morning' | 'ayah' | 'tawashih'
+export type VolumeKey = ReminderKind | 'fajr' | 'morning' | 'ayah' | 'tawashih' | 'ibtihalat'
 
 export interface ReminderSetting {
   enabled: boolean
@@ -215,6 +215,6 @@ export const MIN_LEVEL = 0.1
 export function volumeOf(key: VolumeKey, volume: Partial<Record<VolumeKey, number>> | undefined): number {
   const v = volume?.[key]
   if (v != null) return v
-  if (key === 'morning' || key === 'ayah' || key === 'tawashih') return 0.6
+  if (key === 'morning' || key === 'ayah' || key === 'tawashih' || key === 'ibtihalat') return 0.6
   return key === 'qiyam' || key === 'adhan' || key === 'fajr' ? 1 : 0.5
 }
