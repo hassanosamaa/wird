@@ -6,7 +6,8 @@ import { SEERAH, SEERAH_TITLE } from '@/seerah'
 import { HADITHS } from '@/hadithNawawi'
 import { NAMES } from '@/namesOfAllah'
 import { TAZKIYAH_BOOKS } from '@/tazkiyahBooks'
-import { BOOKS_ART, HADITH_ART, LIBRARY_COVER, NAMES_ART, SEERAH_ART } from '@/libraryArt'
+import { SAHABA, SAHABA_TITLE } from '@/sahaba'
+import { BOOKS_ART, HADITH_ART, LIBRARY_COVER, NAMES_ART, SAHABA_ART, SEERAH_ART } from '@/libraryArt'
 import { Stagger } from '@/components/ui'
 import { PlaylistPage } from '@/components/Playlist'
 import { FogScreen } from '@/components/CoverPage'
@@ -30,8 +31,8 @@ interface Shelf {
 }
 
 /**
- * The reading library, as a tab: four picture cards, two by two — the
- * seerah, the Names, the forty hadith and the books — each opening on its
+ * The reading library, as a tab: picture cards, two by two — the seerah,
+ * the Companions, the Names, the forty hadith and the books — each opening on its
  * own list under the same picture.
  */
 export default function LibraryScreen() {
@@ -39,6 +40,7 @@ export default function LibraryScreen() {
 
   const rows: Shelf[] = [
     { key: 'seerah', title: SEERAH_TITLE, subtitle: `${toArabicNum(SEERAH.length)} بابًا`, art: SEERAH_ART, route: '/seerah' },
+    { key: 'sahaba', title: SAHABA_TITLE, subtitle: `${toArabicNum(SAHABA.length)} قصة للأطفال`, art: SAHABA_ART, route: '/sahaba' },
     { key: 'names', title: 'أسماء الله الحسنى', subtitle: `${toArabicNum(NAMES.length)} اسمًا بمعانيها`, art: NAMES_ART, route: '/names' },
     { key: 'hadith', title: 'الأربعون النووية', subtitle: `${toArabicNum(HADITHS.length)} حديثًا وشرحها`, art: HADITH_ART, route: '/hadith' },
     { key: 'books', title: 'الكتب', subtitle: `${toArabicNum(TAZKIYAH_BOOKS.length)} كتابًا`, art: BOOKS_ART, route: '/books' },
@@ -50,7 +52,7 @@ export default function LibraryScreen() {
           cover={LIBRARY_COVER}
           fog
           title="المكتبة"
-          meta="السيرة · أسماء الله · الأحاديث · الكتب"
+          meta="السيرة · الصحابة · أسماء الله · الأحاديث · الكتب"
           data={rows}
           keyExtractor={(r) => r.key}
           numColumns={2}

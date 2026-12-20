@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The next prayer in the shade, drawn like the shade's own cards: the app's
-     logo, then the prayer's name small («غدًا الفجر») over
+<!-- The next prayer in the shade, drawn like the shade's own cards: the prayer's
+     name small (the system draws the app's icon beside it, so the card has none
+     of its own) («غدًا الفجر») over
      its hour in large type, the countdown beside it in gold. The text takes
      the system's notification colours, so it reads on a light shade and a dark
      one alike. Android 12 gives a collapsed custom view 48dp; this fits. -->
@@ -12,16 +13,10 @@
   android:gravity="center_vertical"
   android:orientation="horizontal">
 
-  <ImageView
-    android:layout_width="40dp"
-    android:layout_height="40dp"
-    android:src="@drawable/prayer_bar_logo" />
-
   <LinearLayout
     android:layout_width="0dp"
     android:layout_height="wrap_content"
     android:layout_weight="1"
-    android:layout_marginStart="12dp"
     android:orientation="vertical">
 
     <TextView
