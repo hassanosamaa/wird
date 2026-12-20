@@ -52,7 +52,7 @@ const GROUPS: { heading: string; items: MoreItem[] }[] = [
   {
     heading: 'المكتبة',
     items: [
-      { label: 'المفضلة', desc: 'قراؤك وسورك المحفوظة', icon: 'heart', route: '/favorites' },
+      { label: 'المفضلة', desc: 'آياتك ونصوصك وقراؤك وسورك المحفوظة', icon: 'heart', route: '/favorites' },
       { label: 'القنوات المباشرة', desc: 'بث قرآني مباشر على الهواء', icon: 'liveTv', route: '/tv' },
       { label: 'الفيديوهات', desc: 'فيديوهات إسلامية', icon: 'radio', route: '/videos' },
     ],

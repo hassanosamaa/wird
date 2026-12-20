@@ -12,6 +12,7 @@ import { Icon } from '@/components/Icons'
 import { ThemeScope, useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 import { BookScreen, BookPaper, BookProse, BookHeading, BookMeta, VintageButton } from '@/components/BookScreen'
+import { SaveSource } from '@/components/SaveSheet'
 import { ReadingPrefsAction } from '@/components/ReadingPrefs'
 import { VINTAGE } from '@/theme/vintage'
 import { useReadingStyle } from '@/store/readingPrefs'
@@ -54,6 +55,8 @@ function NameDetailScreenContent() {
 
   return (
     <BookScreen>
+      {/* A tap on a paragraph offers to keep it in «المفضلة». */}
+      <SaveSource value={{ kind: 'book', source: `أسماء الله الحسنى · ${name.name}`, route: `/names/${id}` }}>
       <ScreenHeader
         title={hidden ? `الاسم ${toArabicNum(name.id)}` : name.transliteration}
         subtitle={isToday ? 'اسم اليوم' : undefined}
@@ -120,6 +123,7 @@ function NameDetailScreenContent() {
           الاسم {toArabicNum(name.id)} من {toArabicNum(NAMES.length)}
         </BookMeta>
       </ScrollView>
+      </SaveSource>
     </BookScreen>
   )
 }

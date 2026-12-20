@@ -2,6 +2,7 @@ import React from 'react'
 import { Dimensions, Image, Platform, StyleSheet, Text, View, type TextStyle } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { Screen, HeaderButtonToneContext } from '@/components/ui'
+import { openSave, useSaveSource } from '@/components/SaveSheet'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon, type IconName } from '@/components/Icons'
 import { ThemeOverride } from '@/theme/ThemeProvider'
@@ -85,13 +86,22 @@ const INDENT = '  '
  * (starting with a dash) and quotations are not indented, as in print.
  */
 function Paragraphs({ text, style }: { text: React.ReactNode; style: TextStyle }) {
+  const from = useSaveSource()
   if (typeof text !== 'string') return <Text selectable style={[s.matn, style]}>{text}</Text>
   const paras = text.split(/\n+/).map((p) => p.trim()).filter(Boolean)
   return (
     <View style={s.paras}>
       {paras.map((p, i) => (
         // Selectable: a long press picks words out to copy, as in any book app.
-        <Text key={i} selectable style={[s.matn, style]}>
+        // On a page that says where it is from, a tap offers to keep the
+        // paragraph in «المفضلة».
+        <Text
+          key={i}
+          selectable
+          onPress={from ? () => openSave({ ...from, text: p }) : undefined}
+          suppressHighlighting
+          style={[s.matn, style]}
+        >
           {/^[-–—«"(﴿]/.test(p) ? p : INDENT + p}
         </Text>
       ))}

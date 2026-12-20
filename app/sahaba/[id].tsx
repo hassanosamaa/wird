@@ -6,6 +6,7 @@ import { SAHABA, SAHABA_KEY, SAHABA_SOURCE, SAHABA_TITLE } from '@/sahaba'
 import { useUnlocks, useItemMarked } from '@/store/unlocks'
 import { ScreenHeader, EmptyState } from '@/components/ui'
 import { BookScreen, BookPaper, BookText, BookHeading, BookMeta, VintageButton } from '@/components/BookScreen'
+import { SaveSource } from '@/components/SaveSheet'
 import { ReadingPrefsAction } from '@/components/ReadingPrefs'
 
 function toArabicNum(n: number) {
@@ -39,6 +40,8 @@ export default function SahabiScreen() {
 
   return (
     <BookScreen>
+      {/* A tap on a paragraph offers to keep it in «المفضلة». */}
+      <SaveSource value={{ kind: 'sahaba', source: `${SAHABA_TITLE} · ${sahabi.name}`, route: `/sahaba/${id}` }}>
       <ScreenHeader title={sahabi.name} subtitle={SAHABA_TITLE} right={<ReadingPrefsAction />} />
       <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
         {sahabi.sections.map((section, i) => (
@@ -66,6 +69,7 @@ export default function SahabiScreen() {
           القصة {toArabicNum(item)} من {toArabicNum(SAHABA.length)} · {SAHABA_SOURCE}
         </BookMeta>
       </ScrollView>
+      </SaveSource>
     </BookScreen>
   )
 }

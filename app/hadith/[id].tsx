@@ -12,6 +12,7 @@ import { Icon } from '@/components/Icons'
 import { ThemeScope, useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 import { BookScreen, BookPaper, BookText, BookProse, BookHeading, BookMeta, VintageButton } from '@/components/BookScreen'
+import { SaveSource } from '@/components/SaveSheet'
 import { ReadingPrefsAction } from '@/components/ReadingPrefs'
 import { ExplainButton, ExplainSheet, EXPLAIN_ON, InlineExplain, type ExplainNote } from '@/components/ExplainSheet'
 import { hasExplainable, splitPassages } from '@/services/explainSection'
@@ -55,6 +56,8 @@ function HadithDetailScreenContent() {
 
   return (
     <BookScreen>
+      {/* A tap on a paragraph offers to keep it in «المفضلة». */}
+      <SaveSource value={{ kind: 'hadith', source: `الأربعون النووية · ${hadith.title}`, route: `/hadith/${id}` }}>
       <ScreenHeader
         title={hidden ? `الحديث ${toArabicNum(hadith.index)}` : hadith.title}
         subtitle={isToday ? 'حديث اليوم' : undefined}
@@ -124,6 +127,7 @@ function HadithDetailScreenContent() {
           الحديث {toArabicNum(hadith.index)} من {toArabicNum(HADITHS.length)}
         </BookMeta>
       </ScrollView>
+      </SaveSource>
     </BookScreen>
   )
 }

@@ -7,7 +7,7 @@ import { PressableScale } from '@/components/PressableScale'
 import { Icon, type IconName } from '@/components/Icons'
 
 export type AyahAction =
-  | 'bookmark' | 'listen' | 'listenRepeat' | 'tafsir' | 'share'
+  | 'bookmark' | 'listen' | 'listenRepeat' | 'tafsir' | 'share' | 'favorite'
 
 export interface TooltipAnchor {
   x: number
@@ -47,6 +47,8 @@ export function AyahTooltip({
     // Marking a verse is what the reader comes back to, so it says what it
     // does rather than where it goes: the mark itself is on the page.
     { key: 'bookmark', icon: 'bookmark', label: bookmarked ? 'إزالة العلامة' : 'علّم' },
+    // Kept in «المفضلة», this verse or a run from it (SaveSheet).
+    { key: 'favorite', icon: 'heart', label: 'مفضلة' },
     { key: 'share', icon: 'share', label: 'مشاركة' },
   ]
 

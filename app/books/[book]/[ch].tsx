@@ -6,6 +6,7 @@ import { bookById, explainKeyOf } from '@/tazkiyahBooks'
 import { ScreenHeader, EmptyState } from '@/components/ui'
 import { ThemeScope } from '@/theme/ThemeProvider'
 import { BookScreen, BookPaper, BookText, BookHeading, VintageButton } from '@/components/BookScreen'
+import { SaveSource } from '@/components/SaveSheet'
 import { ReadingPrefsAction } from '@/components/ReadingPrefs'
 import { ExplainButton, ExplainSheet, EXPLAIN_ON, InlineExplain } from '@/components/ExplainSheet'
 import { hasExplainable, splitPassages } from '@/services/explainSection'
@@ -39,6 +40,8 @@ function BookChapterContent() {
 
   return (
     <BookScreen>
+      {/* A tap on a paragraph offers to keep it in «المفضلة». */}
+      <SaveSource value={{ kind: 'book', source: `${book.titleAr} · ${chapter.titleAr}`, route: `/books/${bookId}/${ch}` }}>
       <ScreenHeader title={chapter.titleAr} subtitle={book.titleAr} right={<ReadingPrefsAction />} />
       <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
         <BookPaper>
@@ -74,6 +77,7 @@ function BookChapterContent() {
           />
         ) : null}
       </ScrollView>
+      </SaveSource>
     </BookScreen>
   )
 }

@@ -11,6 +11,7 @@ import { Icon } from '@/components/Icons'
 import { ThemeScope, useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 import { BookScreen, BookPaper, BookText, BookHeading, BookMeta, VintageButton } from '@/components/BookScreen'
+import { SaveSource } from '@/components/SaveSheet'
 import { ReadingPrefsAction } from '@/components/ReadingPrefs'
 import { ExplainButton, ExplainSheet, EXPLAIN_ON } from '@/components/ExplainSheet'
 import { hasExplainable, splitPassages } from '@/services/explainSection'
@@ -55,6 +56,8 @@ function RiyadSectionScreenContent() {
 
   return (
     <BookScreen>
+      {/* A tap on a paragraph offers to keep it in «المفضلة». */}
+      <SaveSource value={{ kind: 'hadith', source: `${section.book} · ${section.section}`, route: `/riyad/section/${id}` }}>
       <ScreenHeader
         title={section.section}
         subtitle={isToday ? `${section.book} · باب اليوم` : section.book}
@@ -91,6 +94,7 @@ function RiyadSectionScreenContent() {
           <VintageButton solid done={marked} icon="check" onPress={() => toggle('riyad')} label={marked ? 'تمّ تعليمه في وردك' : 'قرأته — علّمه في وردك'} />
         ) : null}
       </ScrollView>
+      </SaveSource>
     </BookScreen>
   )
 }

@@ -40,6 +40,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import { Screen, ErrorState } from '@/components/ui'
 import { PageFrame, SurahPlate } from '@/components/MushafOrnaments'
 import { AyahShareCard, type ShareAyah } from '@/components/AyahShareCard'
+import { openSave } from '@/components/SaveSheet'
 import { AyahTooltip, type AyahAction, type TooltipAnchor } from '@/components/AyahTooltip'
 import { AyahFooter, type FooterContent } from '@/components/AyahFooter'
 import { getSimpleExplanation, getSimpleSurah } from '@/services/simpleTafsir'
@@ -1106,7 +1107,21 @@ function QuranReaderContent() {
       case 'tafsir': return void handleShowTafsir()
       case 'bookmark': return handleBookmark()
       case 'share': return handleShare()
+      case 'favorite': return handleFavorite()
     }
+  }
+
+  /** «مفضلة»: the sheet, starting at this verse; the run can go on from there. */
+  const handleFavorite = () => {
+    if (!selectedAyah) return
+    openSave({
+      kind: 'ayah',
+      surah: id,
+      surahName,
+      from: selectedAyah.numberInSurah,
+      verses: ayahs.map((a) => ({ n: a.numberInSurah, text: a.text })),
+    })
+    closeTooltip()
   }
 
   const handleShare = () => {

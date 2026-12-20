@@ -16,9 +16,19 @@ import { SAHABA_ART } from '@/libraryArt'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha, type Theme } from '@/theme/tokens'
 
-/** A neighbour's card on the map. */
-const NODE_W = 86
-const NODE_H = 50
+/** A neighbour's card on the map (its height grows for a two-line tie). */
+const NODE_W = 92
+const NODE_H = 58
+/** The room each card wants along the ring, so no two touch. */
+const PITCH = NODE_W + 18
+
+/**
+ * A label wide enough for its words. Android measures some Arabic runs a hair
+ * narrower than it draws them; a label sized to its own text then breaks its
+ * last word onto a line it has no room for, and «أبو بكر» shows as «أبو».
+ * Giving it a width with room to spare keeps every word on the line.
+ */
+const roomFor = (text: string, size: number) => Math.ceil(text.length * size * 0.62) + 8
 /** The one in the middle. */
 const HUB = 104
 
@@ -60,27 +70,45 @@ export default function SahabaMapScreen() {
 
   const around = useMemo(() => neighboursOf(center), [center])
 
-  // The map's box: the page's width, a little taller than wide.
+  /*
+   * Everyone on one ellipse round the middle, spaced evenly along its edge
+   * rather than by angle, so the cards at the top and bottom are as far apart
+   * as those at the sides. The ellipse grows taller with the number of
+   * Companions until each card has its room, and the map with it.
+   */
   const W = width - spacing.md * 2
-  const H = Math.round(W * 1.12)
+  const n = around.length
+  const rx = W / 2 - NODE_W / 2 - 4
+  const ry = useMemo(() => {
+    const perimeter = (b: number) => Math.PI * (3 * (rx + b) - Math.sqrt((3 * rx + b) * (rx + 3 * b)))
+    let b = Math.max(HUB / 2 + NODE_H, rx * 0.85)
+    while (perimeter(b) < n * PITCH && b < W * 1.2) b += 4
+    return b
+  }, [n, rx, W])
+  const H = Math.round(ry * 2 + NODE_H + 12)
   const cx = W / 2
   const cy = H / 2
 
-  /*
-   * One ring for a few, two for many — alternating outer and inner so the
-   * cards of neighbours next to each other do not overlap.
-   */
   const spots = useMemo(() => {
-    const n = around.length
-    const outer = Math.min(cx - NODE_W / 2 - 2, cy - NODE_H / 2 - 2)
-    const inner = outer * 0.6
-    const twoRings = n > 8
-    return around.map((_, i) => {
-      const a = -Math.PI / 2 + (2 * Math.PI * i) / Math.max(1, n)
-      const r = twoRings && i % 2 === 1 ? inner : outer
-      return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) }
+    if (!n) return []
+    // The edge in small steps, then a card at every n-th part of its length.
+    const STEPS = 720
+    const pts: { x: number; y: number; at: number }[] = []
+    let at = 0
+    for (let i = 0; i <= STEPS; i++) {
+      const t = -Math.PI / 2 + (2 * Math.PI * i) / STEPS
+      const x = cx + rx * Math.cos(t)
+      const y = cy + ry * Math.sin(t)
+      if (i) at += Math.hypot(x - pts[i - 1].x, y - pts[i - 1].y)
+      pts.push({ x, y, at })
+    }
+    const total = at
+    return around.map((_, k) => {
+      const want = (total * k) / n
+      const p = pts.find((q) => q.at >= want) ?? pts[0]
+      return { x: p.x, y: p.y }
     })
-  }, [around, cx, cy])
+  }, [around, n, cx, cy, rx, ry])
 
   // Everyone grows out of the middle each time it changes.
   const grow = useRef(new Animated.Value(0)).current
@@ -131,7 +159,12 @@ export default function SahabaMapScreen() {
                 },
               ]}
             >
-              <Text style={[s.chipTxt, { color: on ? colors.primary : colors.textPrimary, fontFamily: typography.arabicUI }]}>
+              <Text
+                style={[
+                  s.chipTxt,
+                  { minWidth: roomFor(shortName(x.id), 13), color: on ? colors.primary : colors.textPrimary, fontFamily: typography.arabicUI },
+                ]}
+              >
                 {shortName(x.id)}
               </Text>
             </Pressable>
@@ -171,6 +204,7 @@ export default function SahabaMapScreen() {
                 s.node,
                 {
                   top: p.y - NODE_H / 2,
+                  zIndex: 2,
                   start: startOf(p.x, NODE_W),
                   opacity: grow,
                   transform: [
@@ -185,24 +219,14 @@ export default function SahabaMapScreen() {
                 <View
                   style={[
                     s.nodeCard,
-                    { borderRadius: radius.md, borderColor: alpha(ink, 0.7) },
+                    // Opaque, so the lines that run to it end under it.
+                    { borderRadius: radius.md, borderColor: alpha(ink, 0.8), backgroundColor: colors.surfaceSolid },
                   ]}
                 >
-                  <GlassLayers fill={glass.fill} shine={glass.shine} r={radius.md} />
-                  <Text
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.75}
-                    style={[s.nodeName, { color: colors.textPrimary, fontFamily: typography.arabicUIBold }]}
-                  >
+                  <Text style={[s.nodeName, { color: colors.textPrimary, fontFamily: typography.arabicUIBold }]}>
                     {shortName(n.id)}
                   </Text>
-                  <Text
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.7}
-                    style={[s.nodeLabel, { color: ink, fontFamily: typography.arabicUI }]}
-                  >
+                  <Text style={[s.nodeLabel, { color: ink, fontFamily: typography.arabicUI }]}>
                     {n.label}
                   </Text>
                 </View>
@@ -217,6 +241,8 @@ export default function SahabaMapScreen() {
             s.hub,
             {
               top: cy - HUB / 2,
+              zIndex: 3,
+              backgroundColor: colors.surfaceSolid,
               start: startOf(cx, HUB),
               borderRadius: HUB / 2,
               borderColor: colors.primary,
@@ -303,20 +329,21 @@ export default function SahabaMapScreen() {
 const s = StyleSheet.create({
   chips: { paddingHorizontal: 16 },
   chip: { borderWidth: 1, paddingHorizontal: 12, paddingVertical: 6 },
-  chipTxt: { fontSize: 12.5 },
+  chipTxt: { fontSize: 13, textAlign: 'center' },
 
-  node: { position: 'absolute', width: NODE_W, height: NODE_H },
+  node: { position: 'absolute', width: NODE_W, height: NODE_H, justifyContent: 'center' },
   nodeCard: {
     width: NODE_W,
-    height: NODE_H,
-    overflow: 'hidden',
+    minHeight: NODE_H - 8,
     borderWidth: 1.5,
-    alignItems: 'center',
+    alignItems: 'stretch',
     justifyContent: 'center',
-    paddingHorizontal: 6,
+    paddingHorizontal: 4,
+    paddingVertical: 5,
   },
-  nodeName: { fontSize: 13, textAlign: 'center' },
-  nodeLabel: { fontSize: 10.5, textAlign: 'center', marginTop: 1 },
+  // The card's full width, never the words' own (see roomFor).
+  nodeName: { width: NODE_W - 11, fontSize: 13, lineHeight: 19, textAlign: 'center' },
+  nodeLabel: { width: NODE_W - 11, fontSize: 10.5, lineHeight: 15, textAlign: 'center', marginTop: 1 },
 
   hub: {
     position: 'absolute',

@@ -11,6 +11,7 @@ import { useUnlocks, useItemMarked } from '@/store/unlocks'
 import { toggleItem } from '@/store/progress'
 import { ScreenHeader, EmptyState } from '@/components/ui'
 import { BookScreen, BookPaper, BookText, BookHeading, BookMeta, VintageButton } from '@/components/BookScreen'
+import { SaveSource } from '@/components/SaveSheet'
 import { ReadingPrefsAction } from '@/components/ReadingPrefs'
 import { Reveal, ScrollRevealScope, WordLine } from '@/components/ScrollReveal'
 import { useReadingStyle } from '@/store/readingPrefs'
@@ -87,6 +88,8 @@ export default function SeerahChapterScreen() {
 
   return (
     <BookScreen>
+      {/* A tap on a paragraph offers to keep it in «المفضلة». */}
+      <SaveSource value={{ kind: 'seerah', source: `${SEERAH_TITLE} · ${chapter.title}`, route: `/seerah/${id}` }}>
       <ScreenHeader
         title={chapter.title}
         subtitle={SEERAH_TITLE}
@@ -136,6 +139,7 @@ export default function SeerahChapterScreen() {
           {footer}
         </ScrollView>
       )}
+      </SaveSource>
     </BookScreen>
   )
 }

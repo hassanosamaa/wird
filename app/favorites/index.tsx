@@ -1,8 +1,11 @@
 import React, { useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { CoverScrollPage } from '@/components/CoverPage'
 import { useRouter } from 'expo-router'
 import { useFavorites, type FavReciter, type FavSurah, type FavRadio } from '@/store/favorites'
+import { useSavedTexts, type SavedText, type SavedKind } from '@/store/savedTexts'
+import { GlassLayers, useGlass } from '@/components/CoverPage'
+import type { IconName } from '@/components/Icons'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { Icon } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
@@ -13,7 +16,12 @@ import {
 import { useTokens } from '@/theme/ThemeProvider'
 import type { AudioItem } from '@/data'
 
-type Tab = 'reciters' | 'surahs' | 'radios'
+type Tab = 'ayat' | 'texts' | 'reciters' | 'surahs' | 'radios'
+
+/** What each kept passage is from, by its icon. */
+const KIND_ICON: Record<SavedKind, IconName> = {
+  ayah: 'mushaf', hadith: 'scroll', seerah: 'mosque', sahaba: 'heart', book: 'book',
+}
 
 const COVER = require('../../assets/bgSounds/1Sound.jpg')
 
@@ -21,7 +29,11 @@ export default function FavoritesScreen() {
   const router = useRouter()
   const player = usePlayer()
   const { colors } = useTokens()
-  const [tab, setTab] = useState<Tab>('reciters')
+  const [tab, setTab] = useState<Tab>('ayat')
+  const saved = useSavedTexts((x) => x.items)
+  const removeSaved = useSavedTexts((x) => x.remove)
+  const ayat = saved.filter((x) => x.kind === 'ayah')
+  const texts = saved.filter((x) => x.kind !== 'ayah')
 
   const {
     reciters, surahs, radios,
@@ -29,6 +41,8 @@ export default function FavoritesScreen() {
   } = useFavorites()
 
   const segments: Segment<Tab>[] = [
+    { value: 'ayat', label: `الآيات (${ayat.length})`, icon: 'mushaf' },
+    { value: 'texts', label: `النصوص (${texts.length})`, icon: 'scroll' },
     { value: 'reciters', label: `القراء (${reciters.length})`, icon: 'headphones' },
     { value: 'surahs', label: `السور (${surahs.length})`, icon: 'book' },
     { value: 'radios', label: `الإذاعة (${radios.length})`, icon: 'radio' },
@@ -50,14 +64,40 @@ export default function FavoritesScreen() {
 
   return (
     <CoverScrollPage cover={COVER} title="المفضلة" meta="ما حفظته للرجوع إليه">
-      <SegmentedControl
-        segments={segments}
-        selected={tab}
-        onSelect={setTab}
-        style={s.block}
-      />
+      {/* Five tabs: they scroll sideways rather than squeeze. */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.block}>
+        <SegmentedControl segments={segments} selected={tab} onSelect={setTab} compact />
+      </ScrollView>
 
       <View style={s.list}>
+        {tab === 'ayat' ? (
+          ayat.length ? ayat.map((item, index) => (
+            <Stagger key={item.id} index={index}>
+              <SavedCard item={item} onOpen={() => router.push(item.route as never)} onRemove={() => removeSaved(item.id)} />
+            </Stagger>
+          )) : (
+            <EmptyState
+              icon="heart"
+              title="لسه مفيش آيات في المفضلة"
+              hint="وانت بتقرا القرآن اضغط على الآية، واختار «مفضلة» — وتقدر تكمّل لحد الآية اللي تحبها."
+            />
+          )
+        ) : null}
+
+        {tab === 'texts' ? (
+          texts.length ? texts.map((item, index) => (
+            <Stagger key={item.id} index={index}>
+              <SavedCard item={item} onOpen={() => router.push(item.route as never)} onRemove={() => removeSaved(item.id)} />
+            </Stagger>
+          )) : (
+            <EmptyState
+              icon="heart"
+              title="لسه مفيش نصوص في المفضلة"
+              hint="في الأحاديث والسيرة والكتب وقصص الصحابة: اضغط على أي فقرة واختار «أضف للمفضلة»."
+            />
+          )
+        ) : null}
+
         {tab === 'reciters' ? (
           reciters.length ? reciters.map((item: FavReciter, index) => (
             <Stagger key={item.id} index={index}>
@@ -128,7 +168,47 @@ export default function FavoritesScreen() {
   )
 }
 
+/** One kept passage: where it is from, the words, and a way to let it go. */
+function SavedCard({ item, onOpen, onRemove }: { item: SavedText; onOpen: () => void; onRemove: () => void }) {
+  const { colors, radius, typography } = useTokens()
+  const glass = useGlass()
+  const ayah = item.kind === 'ayah'
+  return (
+    <PressableScale onPress={onOpen} haptic="Light" scaleTo={0.985}>
+      <View style={[s.card, { borderRadius: radius.xl, borderColor: glass.border }]}>
+        <GlassLayers fill={glass.fill} shine={glass.shine} r={radius.xl} />
+        <View style={s.cardHead}>
+          <Icon name={KIND_ICON[item.kind]} size={15} color={colors.primary} />
+          <Text numberOfLines={1} style={[s.cardSource, { color: colors.textSecondary, fontFamily: typography.arabicUI }]}>
+            {item.source}
+          </Text>
+          <PressableScale onPress={onRemove} haptic="Medium" scaleTo={0.85}>
+            <View style={s.removeBtn}>
+              <Icon name="trash" size={16} color={colors.error} />
+            </View>
+          </PressableScale>
+        </View>
+        <Text
+          numberOfLines={ayah ? 6 : 5}
+          style={
+            ayah
+              ? [s.cardAyah, { color: colors.textPrimary, fontFamily: typography.arabicQuran }]
+              : [s.cardText, { color: colors.textPrimary, fontFamily: typography.arabicUI }]
+          }
+        >
+          {item.text}
+        </Text>
+      </View>
+    </PressableScale>
+  )
+}
+
 const s = StyleSheet.create({
+  card: { overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, padding: 14, gap: 8 },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  cardSource: { flex: 1, fontSize: 12.5, textAlign: 'left' },
+  cardAyah: { fontSize: 19, lineHeight: 36, textAlign: 'left', writingDirection: 'rtl' },
+  cardText: { fontSize: 14.5, lineHeight: 26, textAlign: 'left', writingDirection: 'rtl' },
   block: { marginBottom: 12 },
   list: { gap: 10 },
   removeBtn: { padding: 4 },
