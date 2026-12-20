@@ -34,6 +34,18 @@ export default function SahabaScreen() {
       data={SAHABA}
       keyExtractor={(item) => item.id}
       ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
+      // The map of how they are tied to one another, before the stories.
+      ListHeaderComponent={
+        <View style={{ paddingTop: 12, paddingBottom: 10 }}>
+          <GlassRow
+            title="خريطة الصحابة"
+            subtitle="مين قريب مين؟ ومين أسلم على إيد مين؟"
+            leading={<Icon name="link" size={22} color={colors.primary} />}
+            trailing={<Icon name="chevron" size={16} color={colors.textSecondary} />}
+            onPress={() => router.push('/sahaba/map' as never)}
+          />
+        </View>
+      }
       renderItem={({ item, index }) => (
         <Stagger index={index}>
           <GlassRow

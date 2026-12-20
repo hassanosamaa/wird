@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
-import { useLocalSearchParams } from 'expo-router'
+import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useNoteReading } from '@/store/lastReading'
 import { SAHABA, SAHABA_KEY, SAHABA_SOURCE, SAHABA_TITLE } from '@/sahaba'
 import { useUnlocks, useItemMarked } from '@/store/unlocks'
@@ -18,6 +18,7 @@ export default function SahabiScreen() {
   const index = Number(id)
   const sahabi = SAHABA[index]
   const item = index + 1
+  const router = useRouter()
 
   const ensureStarted = useUnlocks((s) => s.ensureStarted)
   const mark = useUnlocks((s) => s.mark)
@@ -55,6 +56,11 @@ export default function SahabiScreen() {
           icon="check"
           onPress={() => (marked ? unmark : mark)(SAHABA_KEY, item, SAHABA.length)}
           label={marked ? 'قريتها ✓ — اضغط لو عايز تشيل العلامة' : 'قريتها — علّم عليها'}
+        />
+        <VintageButton
+          icon="link"
+          onPress={() => router.push({ pathname: '/sahaba/map', params: { id: sahabi.id } } as never)}
+          label={`علاقات${sahabi.female ? 'ها' : 'ه'} بالصحابة — على الخريطة`}
         />
         <BookMeta center>
           القصة {toArabicNum(item)} من {toArabicNum(SAHABA.length)} · {SAHABA_SOURCE}
