@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from 'react'
-import { Animated, AppState, Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Animated, AppState, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { router } from 'expo-router'
 import { LinearGradient } from 'expo-linear-gradient'
 import { BlurView } from 'expo-blur'
 import { Icon } from '@/components/Icons'
-import { PressableScale } from '@/components/PressableScale'
 import { showAlert } from '@/components/AppAlert'
 import { previewRecital, stopMorningRecitation } from '@/reminders'
 import { savedRecital } from '@/services/fajrTawashih'
@@ -217,14 +216,15 @@ export function PrayerHero({
           const recital = RECITAL_OF[column.key]
           const tappable = (child: React.ReactElement) =>
             recital ? (
-              <PressableScale
+              // Plain and pinned to the row's foot, like the cards beside it:
+              // the scaling wrapper sat the card at the top of the row.
+              <Pressable
                 key={String(column.key)}
                 onPress={() => playRecital(recital.kind, recital.noun)}
-                haptic="Light"
-                scaleTo={0.96}
+                style={({ pressed }) => [s.tap, { opacity: pressed ? 0.7 : 1 }]}
               >
                 {child}
-              </PressableScale>
+              </Pressable>
             ) : child
           const playMark = recital ? (
             <Icon
@@ -331,6 +331,7 @@ const s = StyleSheet.create({
   count: { fontSize: 19, fontWeight: '700', fontVariant: ['tabular-nums'], textAlign: 'left' },
   countLabel: { fontSize: 10, fontWeight: '600', marginTop: 2, textAlign: 'left' },
 
+  tap: { alignSelf: 'flex-end' },
   glow: { textShadowRadius: 10, textShadowOffset: { width: 0, height: 0 } },
   small: { width: 88, paddingHorizontal: 10, paddingVertical: 9 },
   smallHead: { flexDirection: 'row', alignItems: 'center', gap: 4 },
