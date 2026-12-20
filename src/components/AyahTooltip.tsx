@@ -48,7 +48,7 @@ export function AyahTooltip({
     // does rather than where it goes: the mark itself is on the page.
     { key: 'bookmark', icon: 'bookmark', label: bookmarked ? 'إزالة العلامة' : 'علّم' },
     // Kept in «المفضلة», this verse or a run from it (SaveSheet).
-    { key: 'favorite', icon: 'heart', label: 'مفضلة' },
+    { key: 'favorite', icon: 'favorite', label: 'مفضلة' },
     { key: 'share', icon: 'share', label: 'مشاركة' },
   ]
 

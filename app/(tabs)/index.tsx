@@ -322,6 +322,8 @@ function HomeContent() {
                   {/* The medals won, beside the games they come from. */}
                   <MedalStrip />
                   <GamesBtn onPress={() => router.push('/trivia' as never)} />
+                  {/* What the reader kept: verses, passages, reciters. */}
+                  <RoundBtn icon="favorite" onPress={() => router.push('/favorites' as never)} />
                   <RoundBtn icon="settings" onPress={openSettingsDrawer} />
                 </View>
               }

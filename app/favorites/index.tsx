@@ -77,7 +77,7 @@ export default function FavoritesScreen() {
             </Stagger>
           )) : (
             <EmptyState
-              icon="heart"
+              icon="favorite"
               title="لسه مفيش آيات في المفضلة"
               hint="وانت بتقرا القرآن اضغط على الآية، واختار «مفضلة» — وتقدر تكمّل لحد الآية اللي تحبها."
             />
@@ -91,7 +91,7 @@ export default function FavoritesScreen() {
             </Stagger>
           )) : (
             <EmptyState
-              icon="heart"
+              icon="favorite"
               title="لسه مفيش نصوص في المفضلة"
               hint="في الأحاديث والسيرة والكتب وقصص الصحابة: اضغط على أي فقرة واختار «أضف للمفضلة»."
             />
@@ -111,7 +111,7 @@ export default function FavoritesScreen() {
             </Stagger>
           )) : (
             <EmptyState
-              icon="heart"
+              icon="favorite"
               title="لا يوجد قراء في المفضلة"
               hint="اضغط على القلب في صفحة القارئ لحفظه هنا."
             />
@@ -130,7 +130,7 @@ export default function FavoritesScreen() {
             </Stagger>
           )) : (
             <EmptyState
-              icon="heart"
+              icon="favorite"
               title="لا توجد سور في المفضلة"
               hint="احفظ سورة لتجدها هنا بسرعة."
             />
@@ -157,7 +157,7 @@ export default function FavoritesScreen() {
             )
           }) : (
             <EmptyState
-              icon="heart"
+              icon="favorite"
               title="لا توجد إذاعات في المفضلة"
               hint="احفظ محطة من صفحة الإذاعات."
             />

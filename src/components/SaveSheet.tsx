@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useEffect, useState } from 'react'
 import { Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native'
 import { create } from 'zustand'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { GlassLayers, useGlass } from '@/components/CoverPage'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 import { PressableScale } from '@/components/PressableScale'
@@ -54,6 +56,11 @@ const MAX_RUN = 50
 export function SaveSheetHost() {
   const req = useSaveSheet((s) => s.open)
   const { colors, radius, shadows, typography, spacing } = useTokens()
+  const insets = useSafeAreaInsets()
+  // The buttons are glass: the gold as a tint, or the red to let one go.
+  const goldGlass = useGlass(colors.primary)
+  const redGlass = useGlass(colors.error)
+  const plainGlass = useGlass()
   const add = useSavedTexts((s) => s.add)
   const remove = useSavedTexts((s) => s.remove)
 
@@ -120,6 +127,8 @@ export function SaveSheetHost() {
               borderTopLeftRadius: radius.card,
               borderTopRightRadius: radius.card,
               padding: spacing.md,
+              // Clear of the phone's own navigation bar, and a little above it.
+              paddingBottom: insets.bottom + spacing.lg,
               gap: spacing.sm + 4,
               ...shadows.lg,
             },
@@ -127,7 +136,7 @@ export function SaveSheetHost() {
         >
           <View style={[s.grip, { backgroundColor: colors.border }]} />
           <View style={s.head}>
-            <Icon name="heart" size={18} color={colors.primary} />
+            <Icon name="favorite" size={18} color={colors.primary} />
             <Text style={[s.title, { color: colors.textPrimary, fontFamily: typography.arabicUIBold }]}>
               {saved ? 'في المفضلة' : 'أضف للمفضلة'}
             </Text>
@@ -167,24 +176,22 @@ export function SaveSheetHost() {
 
           <View style={s.actions}>
             <PressableScale onPress={toggle} haptic="Medium" scaleTo={0.97} style={s.flex}>
-              <View
-                style={[
-                  s.primary,
-                  { borderRadius: radius.lg },
-                  saved
-                    ? { borderWidth: 1, borderColor: colors.error }
-                    : { backgroundColor: colors.primary },
-                ]}
-              >
-                <Icon name={saved ? 'trash' : 'heart'} size={17} color={saved ? colors.error : colors.textOnPrimary} />
-                <Text style={[s.primaryTxt, { color: saved ? colors.error : colors.textOnPrimary, fontFamily: typography.arabicUIBold }]}>
+              <View style={[s.btn, { borderRadius: radius.lg, borderColor: (saved ? redGlass : goldGlass).border }]}>
+                <GlassLayers
+                  fill={(saved ? redGlass : goldGlass).fill}
+                  shine={(saved ? redGlass : goldGlass).shine}
+                  r={radius.lg}
+                />
+                <Icon name={saved ? 'trash' : 'favorite'} size={17} color={saved ? colors.error : colors.primary} />
+                <Text style={[s.primaryTxt, { color: saved ? colors.error : colors.primary, fontFamily: typography.arabicUIBold }]}>
                   {saved ? 'شيلها من المفضلة' : 'أضف للمفضلة'}
                 </Text>
               </View>
             </PressableScale>
             <PressableScale onPress={share} haptic="Light" scaleTo={0.95}>
-              <View style={[s.secondary, { borderRadius: radius.lg, borderColor: colors.borderControl }]}>
-                <Icon name="share" size={17} color={colors.textPrimary} />
+              <View style={[s.btn, s.square, { borderRadius: radius.lg, borderColor: plainGlass.border }]}>
+                <GlassLayers fill={plainGlass.fill} shine={plainGlass.shine} r={radius.lg} />
+                <Icon name="share" size={18} color={colors.textPrimary} />
               </View>
             </PressableScale>
           </View>
@@ -207,7 +214,7 @@ function Step({ glyph, disabled, onPress }: { glyph: string; disabled: boolean; 
 
 const s = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { borderWidth: StyleSheet.hairlineWidth, paddingBottom: 28 },
+  sheet: { borderWidth: StyleSheet.hairlineWidth },
   grip: { width: 40, height: 4, borderRadius: 2, alignSelf: 'center' },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { fontSize: 17, textAlign: 'left' },
@@ -222,7 +229,16 @@ const s = StyleSheet.create({
   step: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   glyph: { fontSize: 20, lineHeight: 22, fontWeight: '700' },
   actions: { flexDirection: 'row', gap: 10 },
-  primary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 13 },
+  // Both buttons the same height, so they sit as a pair.
+  btn: {
+    height: 50,
+    overflow: 'hidden',
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  square: { width: 50 },
   primaryTxt: { fontSize: 15 },
-  secondary: { width: 50, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
 })

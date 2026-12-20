@@ -17,7 +17,7 @@ export type IconName =
   | 'mosque' | 'share' | 'settings' | 'live' | 'sun'
   | 'options' | 'textSize' | 'school' | 'expand' | 'palette' | 'scroll'
   | 'bookmarkFilled' | 'plus' | 'edit' | 'more' | 'shuffle'
-  | 'eyeOff' | 'fast' | 'flame' | 'alarm' | 'trophy' | 'medal' | 'bulb' | 'erase' | 'pin' | 'timer' | 'lock' | 'link' | 'map' | 'games'
+  | 'eyeOff' | 'fast' | 'flame' | 'alarm' | 'trophy' | 'medal' | 'bulb' | 'erase' | 'pin' | 'timer' | 'lock' | 'link' | 'map' | 'games' | 'favorite'
   // Drawn for this app, and named for what they mean in it rather than for
   // the shape they happen to be.
   | 'prayers' | 'quranWird' | 'jamaah' | 'fajr' | 'mushaf' | 'tafsir'
@@ -131,6 +131,8 @@ const MAP: Partial<Record<IconName, keyof typeof Ionicons.glyphMap>> = {
   link: 'git-network-outline',
   map: 'map-outline',
   games: 'game-controller-outline',
+  /** «المفضلة»: a heart. (`heart` is the salawat drawing, not one.) */
+  favorite: 'heart-outline',
 }
 
 /**
