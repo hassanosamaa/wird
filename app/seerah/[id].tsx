@@ -14,6 +14,9 @@ import { BookScreen, BookPaper, BookText, BookHeading, BookMeta, VintageButton }
 import { ReadingPrefsAction } from '@/components/ReadingPrefs'
 import { Reveal, ScrollRevealScope, WordLine } from '@/components/ScrollReveal'
 import { useReadingStyle } from '@/store/readingPrefs'
+/** The heading of the section that follows the story in every chapter. */
+const LINKS_TITLE = 'الأحداث مرتبطة ببعض إزاي؟'
+
 function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
 }
@@ -52,6 +55,16 @@ export default function SeerahChapterScreen() {
     )
   }
 
+  // The story may come in several scenes, each under its own heading, before
+  // «الأحداث مرتبطة ببعض إزاي؟». The verses and the word-by-word lines are
+  // keyed as if the story were one section: story = 0, links = 1, apply = 2.
+  const linksAt = chapter.sections.findIndex((x) => x.title === LINKS_TITLE)
+  const storyCount = linksAt > 0 ? linksAt : 1
+  const logical = (i: number) => (i < storyCount ? 0 : i - storyCount + 1)
+  /** The verses under section i: the story's under its last scene, the others under their own. */
+  const versesAt = (i: number) =>
+    i < storyCount ? (i === storyCount - 1 ? versesFor(index, 0) : []) : versesFor(index, logical(i))
+
   const footer = (
     <>
       {/* Every chapter can be marked; marking one ticks the day's wird. */}
@@ -62,7 +75,7 @@ export default function SeerahChapterScreen() {
         onPress={() => toggleItem(SEERAH_KEY, SEERAH_KEY, day, SEERAH.length)}
         label={marked ? 'خلّصته ✓ — اضغط لو عايز تشيل العلامة' : 'خلّصته — علّم عليه'}
       />
-      {/* The chapter's questions, which open the next one. */}
+      {/* The chapter's questions, to answer when the reader likes. */}
       {quizFor(index) ? (
         <VintageButton icon="bulb" onPress={() => router.push(`/seerah/quiz?id=${index}` as never)} label="الأسئلة على الباب" />
       ) : null}
@@ -90,14 +103,14 @@ export default function SeerahChapterScreen() {
                   <View style={s.paras}>
                     {section.paragraphs.map((p, k) =>
                       // How the events lead into one another: lit word by word as it is read.
-                      i === 1 ? (
+                      logical(i) === 1 ? (
                         <WordLine key={k} text={p} style={{ color: r.color, fontSize: r.fontSize, lineHeight: r.lineHeight, fontFamily: r.fontFamily }} />
                       ) : (
                         <Reveal key={k} order={k + 1}><BookText>{p}</BookText></Reveal>
                       ),
                     )}
                   </View>
-                  <Reveal><SeerahVerses verses={versesFor(index, i)} /></Reveal>
+                  <Reveal><SeerahVerses verses={versesAt(i)} /></Reveal>
                   {lesson && i === chapter.sections.length - 1 ? <Reveal><SeerahNote lesson={lesson} /></Reveal> : null}
                 </View>
               </BookPaper>
@@ -114,7 +127,7 @@ export default function SeerahChapterScreen() {
                 {section.title ? <BookHeading>{section.title}</BookHeading> : null}
                 <BookText>{section.paragraphs.join('\n')}</BookText>
                 {/* The verses about the chapter's events, under its story. */}
-                <SeerahVerses verses={versesFor(index, i)} />
+                <SeerahVerses verses={versesAt(i)} />
                 {/* The chapter's note, once, under its last section. */}
                 {lesson && i === chapter.sections.length - 1 ? <SeerahNote lesson={lesson} /> : null}
               </View>

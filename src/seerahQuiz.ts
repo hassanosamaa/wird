@@ -73,16 +73,13 @@ export const useSeerahQuiz = create<SeerahQuizState>()(
 )
 
 /**
- * The chapter (index from 0) whose questions still hold this one shut, or
- * null when it is open: the first earlier chapter with questions not yet
- * passed. Strictly in order — a chapter marked done, or watched to the end,
- * does not open the next; only its questions passed do.
+ * The chapter (index from 0) whose questions would hold this one shut, or
+ * null when it is open. Every chapter is open now: the questions are there to
+ * answer, but read, watch and the next chapter no longer wait on them. Kept as
+ * a function so the gate can come back in one place if it is ever wanted.
  */
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
-export function blockerOf(index: number, passed: Record<string, number>, _marks?: Record<number, number>): number | null {
-  for (let j = 0; j < index; j++) {
-    if (QUIZ[String(j + 1)] && passed[String(j + 1)] == null) return j
-  }
+export function blockerOf(_index: number, _passed: Record<string, number>, _marks?: Record<number, number>): number | null {
   return null
 }
 

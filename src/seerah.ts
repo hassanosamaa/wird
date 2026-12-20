@@ -1,6 +1,7 @@
 import raw from '../assets/seerah.json'
 import rawLessons from '../assets/seerah-lessons.json'
 import rawVerses from '../assets/seerah-verses.json'
+import rawLinks from '../assets/seerah-links.json'
 
 /**
  * The seerah for children, told in Egyptian Arabic after «السيرة النبوية
@@ -91,6 +92,16 @@ const VERSES = rawVerses as Record<string, SeerahVerse[]>
 
 export function versesFor(chapter: number, section: number): SeerahVerse[] {
   return VERSES[`${chapter}:${section}`] ?? []
+}
+
+/**
+ * How a chapter leads into the next, in one line, shown between the two in
+ * the chapter list. Entry i links chapter i to chapter i + 1 (zero-based).
+ */
+const LINKS = rawLinks as string[]
+
+export function linkAfter(chapter: number): string | null {
+  return chapter < SEERAH.length - 1 ? LINKS[chapter] ?? null : null
 }
 
 /** The chapter's whole text, for sharing or searching. */

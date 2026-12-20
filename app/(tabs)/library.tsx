@@ -77,7 +77,8 @@ function ShelfCard({ item, onPress }: { item: Shelf; onPress: () => void }) {
   const { colors } = useTokens()
   const win = useWindowDimensions()
   const w = Math.floor((win.width - PAD * 2 - GAP) / 2)
-  const h = Math.round(w * 1.38)
+  // A little under square: smaller than the old tall cards, the picture still whole enough to read.
+  const h = Math.round(w * 1.12)
   return (
     <PressableScale onPress={onPress} haptic="Light" scaleTo={0.97}>
       <View style={[s.card, { width: w, height: h, borderColor: alpha('#FFFFFF', 0.14) }]}>
@@ -108,6 +109,6 @@ const s = StyleSheet.create({
   sep: { height: GAP },
   card: { borderRadius: 20, overflow: 'hidden', borderWidth: 1 },
   text: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 12, paddingBottom: 12, gap: 2 },
-  title: { fontSize: 16, fontWeight: '800', textAlign: 'left' },
+  title: { fontSize: 15, fontWeight: '800', textAlign: 'left' },
   sub: { fontSize: 11, fontWeight: '700', textAlign: 'left' },
 })

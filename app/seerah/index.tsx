@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
-import { SEERAH, SEERAH_KEY, SEERAH_TITLE } from '@/seerah'
+import { SEERAH, SEERAH_KEY, SEERAH_TITLE, linkAfter } from '@/seerah'
 import { useUnlocks, useMarks } from '@/store/unlocks'
 import { Stagger } from '@/components/ui'
 import { CoverListPage, GlassNum, GlassRow } from '@/components/CoverPage'
@@ -26,9 +26,9 @@ function toArabicNum(n: number) {
 }
 
 /**
- * The seerah's chapters, in the cover look of the other reading lists. Read
- * in any order, but a chapter with questions holds the ones after it shut
- * until they are all answered right; a lock shows which. The reader marks
+ * The seerah's chapters, in the cover look of the other reading lists. All
+ * open, read in any order; the questions no longer hold the next chapter
+ * shut (blockerOf answers null, so no lock shows). The reader marks
  * each one done on its page. Each chapter carries its ways in, side by side
  * in one pill: read it, watch it (where it has a video), and its questions
  * (where it has them); the row itself reads.
@@ -88,24 +88,19 @@ export default function SeerahScreen() {
                 if (!hasVideo && !hasQuiz) return undefined
                 const n = toArabicNum(day)
                 return (
-                  <View style={[s.marks, { borderColor: colors.borderControl, backgroundColor: colors.surface2 }]}>
+                  // Side by side on the row's own surface: no pill, no rim, no dividers.
+                  <View style={s.marks}>
                     <ChoiceButton icon="read" label={`اقرا الباب ${n}`} onPress={() => open(false)} />
                     {hasVideo ? (
-                      <>
-                        <View style={[s.divider, { backgroundColor: colors.border }]} />
-                        <ChoiceButton icon="play" label={`اتفرّج على فيديو الباب ${n}`} onPress={() => open(true)} />
-                      </>
+                      <ChoiceButton icon="play" label={`اتفرّج على فيديو الباب ${n}`} onPress={() => open(true)} />
                     ) : null}
                     {hasQuiz ? (
-                      <>
-                        <View style={[s.divider, { backgroundColor: colors.border }]} />
-                        <ChoiceButton
-                          icon="school"
-                          label={passed[String(day)] ? `أسئلة الباب ${n} — جاوبتها صح` : `أسئلة الباب ${n}`}
-                          color={passed[String(day)] ? colors.success : undefined}
-                          onPress={() => router.push(`/seerah/quiz?id=${index}` as never)}
-                        />
-                      </>
+                      <ChoiceButton
+                        icon="school"
+                        label={passed[String(day)] ? `أسئلة الباب ${n} — جاوبتها صح` : `أسئلة الباب ${n}`}
+                        color={passed[String(day)] ? colors.success : undefined}
+                        onPress={() => router.push(`/seerah/quiz?id=${index}` as never)}
+                      />
                     ) : null}
                   </View>
                 )
@@ -113,10 +108,37 @@ export default function SeerahScreen() {
               // The row itself opens the text; the play button opens the video.
               onPress={() => open(false)}
             />
+            <ChapterLink text={linkAfter(index)} />
           </Stagger>
         )
       }}
     />
+  )
+}
+
+/**
+ * Between a chapter and the next: how its events lead on, in one line, on a
+ * thin thread down the middle so the list reads as one story.
+ */
+function ChapterLink({ text }: { text: string | null }) {
+  const { colors, typography, spacing } = useTokens()
+  if (!text) return null
+  return (
+    <View style={[s.link, { paddingTop: spacing.sm, paddingHorizontal: spacing.lg }]}>
+      <View style={[s.thread, { backgroundColor: colors.borderStrong }]} />
+      <Text
+        style={{
+          color: colors.textSecondary,
+          fontFamily: typography.arabicUI,
+          fontSize: typography.caption,
+          lineHeight: Math.round(typography.caption * typography.lineHeightArabic),
+          textAlign: 'center',
+        }}
+      >
+        {text}
+      </Text>
+      <View style={[s.thread, { backgroundColor: colors.borderStrong }]} />
+    </View>
   )
 }
 
@@ -132,7 +154,7 @@ function ChoiceButton({ icon, label, color, onPress }: {
   return (
     <PressableScale onPress={onPress} haptic="Light" scaleTo={0.88} accessibilityLabel={label}>
       <View style={s.choice}>
-        <Icon name={icon} size={18} color={color ?? colors.textPrimary} />
+        <Icon name={icon} size={21} color={color ?? colors.textSecondary} />
       </View>
     </PressableScale>
   )
@@ -202,7 +224,9 @@ const s = StyleSheet.create({
   dl: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   pct: { fontSize: 11, fontWeight: '700' },
   sep: { height: 10 },
-  marks: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 999, paddingHorizontal: 2 },
-  divider: { width: StyleSheet.hairlineWidth, height: 18 },
-  choice: { width: 36, height: 34, alignItems: 'center', justifyContent: 'center' },
+  link: { alignItems: 'center', gap: 4 },
+  thread: { width: StyleSheet.hairlineWidth * 2, height: 10 },
+  marks: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  // 40 wide so each stays an easy tap without the pill around it.
+  choice: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
 })

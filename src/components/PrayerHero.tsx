@@ -1,8 +1,14 @@
 import React, { useEffect, useState } from 'react'
-import { Animated, AppState, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Animated, AppState, Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { router } from 'expo-router'
 import { LinearGradient } from 'expo-linear-gradient'
 import { BlurView } from 'expo-blur'
 import { Icon } from '@/components/Icons'
+import { PressableScale } from '@/components/PressableScale'
+import { showAlert } from '@/components/AppAlert'
+import { previewRecital, stopMorningRecitation } from '@/reminders'
+import { savedRecital } from '@/services/fajrTawashih'
+import type { RecitalKind } from '@/store/fajrTawashih'
 import { PRAYERS, minutesOfClock } from '@/prayers'
 import { useDaily } from '@/store/daily'
 import type { PrayerDay } from '@/api'
@@ -61,6 +67,12 @@ function nextOf(timings: PrayerDay['timings'], mins: number) {
   const fajr = minutesOfClock(timings.Fajr)
   if (fajr == null) return null
   return { label: 'الفجر', key: 'Fajr' as const, left: 1440 - mins + fajr }
+}
+
+/** The two cards that carry a recording: Fajr its tawashih, Maghrib its ibtihalat. */
+const RECITAL_OF: Partial<Record<keyof PrayerDay['timings'], { kind: RecitalKind; noun: string }>> = {
+  Fajr: { kind: 'fajr', noun: 'تواشيح الفجر' },
+  Maghrib: { kind: 'maghrib', noun: 'ابتهالات المغرب' },
 }
 
 /** "١٠ شعبان ١٤٤٧", out of the API's "10-08-1447" and its month name. */
@@ -134,6 +146,33 @@ export function PrayerHero({
 
   const hijri = hijriLine(day)
 
+  /*
+   * Tapping Fajr or Maghrib plays its recording, the way the alarm will; a
+   * second tap stops it. Not on the phone yet: say so, and offer the page
+   * where it is downloaded.
+   */
+  const [playing, setPlaying] = useState<RecitalKind | null>(null)
+  const playRecital = (kind: RecitalKind, noun: string) => {
+    if (playing === kind) {
+      stopMorningRecitation()
+      setPlaying(null)
+      return
+    }
+    if (Platform.OS !== 'android') {
+      showAlert('مش متاح هنا', `${noun} بتشتغل على أندرويد بس.`)
+      return
+    }
+    if (!savedRecital(kind)) {
+      showAlert(`${noun} مش متحمّلة`, `حمّلها الأول مرة واحدة من صفحة التنبيهات، وبعدها تقدر تشغّلها من هنا من غير نت.`, [
+        { text: 'بعدين', style: 'cancel' },
+        { text: 'حمّلها', onPress: () => router.push('/notifications' as never) },
+      ])
+      return
+    }
+    if (previewRecital(kind)) setPlaying(kind)
+    else showAlert('مش متاح هنا', 'التشغيل بيشتغل في النسخة المثبّتة على أندرويد.')
+  }
+
   // The next prayer first, then the rest in the order they come round.
   const start = Math.max(0, COLUMNS.findIndex((c) => c.key === next?.key))
   const ordered = [...COLUMNS.slice(start), ...COLUMNS.slice(0, start)]
@@ -175,8 +214,28 @@ export function PrayerHero({
           const done = column.bit >= 0 && (marked & (1 << column.bit)) !== 0
           const isNext = next?.key === column.key
 
+          const recital = RECITAL_OF[column.key]
+          const tappable = (child: React.ReactElement) =>
+            recital ? (
+              <PressableScale
+                key={String(column.key)}
+                onPress={() => playRecital(recital.kind, recital.noun)}
+                haptic="Light"
+                scaleTo={0.96}
+              >
+                {child}
+              </PressableScale>
+            ) : child
+          const playMark = recital ? (
+            <Icon
+              name={playing === recital.kind ? 'x' : 'play'}
+              size={11}
+              color={playing === recital.kind ? colors.secondary : colors.textSecondary}
+            />
+          ) : null
+
           if (isNext) {
-            return (
+            return tappable(
               <View
                 key={String(column.key)}
                 style={[s.big, { borderRadius: 22 }, card]}
@@ -190,8 +249,12 @@ export function PrayerHero({
                   end={{ x: 1, y: 1 }}
                   style={StyleSheet.absoluteFill}
                 />
-                <View style={[s.bigIcon, { backgroundColor: alpha(colors.secondary, 0.25) }]}>
-                  <Icon name="mosque" size={13} color={colors.secondary} />
+                <View style={s.smallHead}>
+                  <View style={[s.bigIcon, { backgroundColor: alpha(colors.secondary, 0.25) }]}>
+                    <Icon name="mosque" size={13} color={colors.secondary} />
+                  </View>
+                  <View style={s.flex} />
+                  {playMark}
                 </View>
                 <Text style={[s.bigName, { color: colors.secondary }]} adjustsFontSizeToFit minimumFontScale={0.75}>{column.label}</Text>
                 <Text style={[s.bigTime, { color: colors.textPrimary }]}>
@@ -209,7 +272,7 @@ export function PrayerHero({
           }
 
           const ahead = at != null && at > mins
-          return (
+          return tappable(
             <View
               key={String(column.key)}
               style={[s.small, { borderRadius: 18 }, card]}
@@ -220,6 +283,7 @@ export function PrayerHero({
                   {column.label}
                 </Text>
                 {done ? <Icon name="check" size={12} color={colors.secondary} /> : null}
+                {playMark}
               </View>
               <Text style={[s.smallTime, { color: colors.textPrimary }]}>
                 {clockOf(timings?.[column.key] as string | undefined)}

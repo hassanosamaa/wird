@@ -5,12 +5,14 @@ import {
   ActivityIndicator, FlatList, Platform,
   Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View,
   type GestureResponderEvent, type LayoutChangeEvent, type TextStyle,
+  type TextLayoutEvent,
   type ScrollViewInstance, type FlatListInstance,
 } from 'react-native'
 import { showAlert } from '@/components/AppAlert'
 import { BlurView } from 'expo-blur'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { tajweedColor, tajweedFor, type TajweedSeg } from '@/tajweed'
+import { kashidaPoints, planKashida, stretchText, TATWEEL, type KashidaLine } from '@/kashida'
 import { TajweedLegend } from '@/components/TajweedLegend'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import {
@@ -126,6 +128,9 @@ interface MushafVerseProps {
   /** The verse's tajweed runs, when the page is coloured. */
   segs?: TajweedSeg[]
   isDark: boolean
+  /** The page's kashida (see src/kashida.ts), and where this verse's words start in it. */
+  stretch: ReadonlyMap<number, number> | null
+  base: number
 }
 
 /**
@@ -146,8 +151,18 @@ interface MushafVerseProps {
  */
 const MushafVerse = React.memo(function MushafVerse({
   ayah, hidden, dimmed, selected, active, marked,
-  fontSize, colors, typography, onPress, onReveal, segs, isDark,
+  fontSize, colors, typography, onPress, onReveal, segs, isDark, stretch, base,
 }: MushafVerseProps) {
+  // The tajweed runs, each drawn out where the page's kashida falls in it.
+  let at = base
+  const runs = segs && !hidden && !dimmed
+    ? segs.map((x) => {
+        const t = forDisplay(x.t)
+        const out = stretchText(t, at, stretch)
+        at += t.length
+        return { r: x.r, t: out }
+      })
+    : null
   return (
     <Text
       onPress={(e) => {
@@ -209,16 +224,16 @@ const MushafVerse = React.memo(function MushafVerse({
         letters, a run per rule. Not while hidden or blurred, where a run's
         own colour would show through the transparent ink.
       */}
-      {segs && !hidden && !dimmed
-        ? segs.map((x, i) =>
+      {runs
+        ? runs.map((x, i) =>
             x.r ? (
               <Text key={i} style={{ color: tajweedColor(x.r, isDark), fontFamily: typography.arabicQuran }}>
-                {forDisplay(x.t)}
+                {x.t}
               </Text>
             ) : (
-              <React.Fragment key={i}>{forDisplay(x.t)}</React.Fragment>
+              <React.Fragment key={i}>{x.t}</React.Fragment>
             ))
-        : forDisplay(ayah.text)}
+        : stretchText(forDisplay(ayah.text), base, stretch)}
       {/*
         The verse number — and, where the reader has put one down, the mark.
        *
@@ -281,6 +296,9 @@ interface MushafPageProps {
   isDark: boolean
 }
 
+/** One tatweel's width in the mushaf face, by font size (see src/kashida.ts). */
+const TATWEEL_W = new Map<number, number>()
+
 /**
  * One page of the mushaf: its verses, flowing into one another.
  *
@@ -295,15 +313,119 @@ const MushafPage = React.memo(
     group, marked, active, selected, revealed, revealedHere, focusFrom, focusTo,
     fontSize, lineHeight, colors, typography, onPress, onReveal, onMeasure, tajweed, isDark,
   }: MushafPageProps) {
+    /*
+     * Each verse as the page draws it, laid end to end — the same text the
+     * line measurements come back in — and where a tatweel may go in it.
+     */
+    const layout = useMemo(() => {
+      let flat = ''
+      const bases: number[] = []
+      const points: number[] = []
+      group.ayahs.forEach((ayah, i) => {
+        const n = ayah.numberInSurah
+        if (group.quarter[i]) flat += ' ۞ '
+        const hidden = revealed != null && !revealed.has(n)
+        const dimmed = focusFrom > 0 && (n < focusFrom || n > focusTo)
+        const segs = tajweed?.[n]
+        const text = segs && !hidden && !dimmed
+          ? segs.map((x) => forDisplay(x.t)).join('')
+          : forDisplay(ayah.text)
+        bases.push(flat.length)
+        for (const k of kashidaPoints(text)) points.push(flat.length + k)
+        flat += text + ' ' + ayahBracket(n) + ' '
+        // The mark is an inline view: one placeholder character, whatever it is.
+        if (marked === n) flat += '\uFFFF '
+      })
+      return { flat, bases, points }
+      // revealedHere stands for `revealed`, rebuilt on every reveal.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [group, tajweed, marked, revealedHere, revealed == null, focusFrom, focusTo])
+
+    /*
+     * Kashida, Android only (iOS justifies the page itself): measure the page
+     * flush, plan the tatweels, draw them, and check nothing moved — a line
+     * more, or one past the box, and the page goes back to flush.
+     */
+    const kashidaOn = Platform.OS === 'android'
+    const [boxW, setBoxW] = useState(0)
+    const sig = `${fontSize}|${lineHeight}|${boxW}|${layout.flat.length}|${marked}|${revealedHere}|${focusFrom}|${focusTo}`
+    const [fit, setFit] = useState<{
+      sig: string
+      plan: Map<number, number> | null
+      lines: number
+      tries: number
+      done: boolean
+    } | null>(null)
+    const fitNow = fit?.sig === sig ? fit : null
+    const measured = useRef<{ sig: string; lines: KashidaLine[] } | null>(null)
+
+    const tryPlan = (fill: number, tries: number) => {
+      const m = measured.current
+      const tw = TATWEEL_W.get(fontSize)
+      if (!m || m.sig !== sig || !tw) return
+      const plan = planKashida(layout.flat, m.lines, layout.points, tw, fill)
+      setFit({ sig, plan: plan.size ? plan : null, lines: m.lines.length, tries, done: !plan.size })
+    }
+
+    const onPageLayout = (e: TextLayoutEvent) => {
+      if (!kashidaOn || boxW <= 0) return
+      const lines = e.nativeEvent.lines
+      if (!fitNow) {
+        // Flush: is this the text we think it is?
+        const drawn = lines.map((l) => l.text).join('')
+        const { flat } = layout
+        let same = drawn.length === flat.length
+        for (let i = 0; same && i < flat.length; i++) {
+          if (flat[i] !== drawn[i] && flat[i] !== '\uFFFF') same = false
+        }
+        if (!same) {
+          setFit({ sig, plan: null, lines: lines.length, tries: 0, done: true })
+          return
+        }
+        let at = 0
+        measured.current = {
+          sig,
+          lines: lines.map((l) => {
+            const line = { start: at, end: at + l.text.length, gap: boxW - l.width }
+            at = line.end
+            return line
+          }),
+        }
+        tryPlan(0.85, 0)
+      } else if (fitNow.plan && !fitNow.done) {
+        const ok = lines.length === fitNow.lines && lines.every((l) => l.width <= boxW + 0.5)
+        if (ok) setFit({ ...fitNow, done: true })
+        else if (fitNow.tries === 0) tryPlan(0.5, 1)
+        else setFit({ ...fitNow, plan: null, done: true })
+      }
+    }
+
     void revealedHere // read by the comparison below, not by the markup
     return (
       <View
         onLayout={(e: LayoutChangeEvent) => {
-          const { y, height } = e.nativeEvent.layout
+          const { y, height, width } = e.nativeEvent.layout
           onMeasure(group.page, y, height)
+          if (kashidaOn && Math.abs(width - boxW) > 0.5) setBoxW(width)
         }}
       >
+        {/* The width of one tatweel at this size, measured once. */}
+        {kashidaOn && !TATWEEL_W.has(fontSize) ? (
+          <Text
+            style={[s.measure, { fontFamily: typography.arabicQuran, fontSize }]}
+            onTextLayout={(e) => {
+              const w = e.nativeEvent.lines[0]?.width ?? 0
+              if (w > 0) {
+                TATWEEL_W.set(fontSize, w / 20)
+                tryPlan(0.85, 0)
+              }
+            }}
+          >
+            {TATWEEL.repeat(20)}
+          </Text>
+        ) : null}
         <Text
+          onTextLayout={kashidaOn ? onPageLayout : undefined}
           // Android measured justified pages a line short now and then, and
           // the last line — the end of a verse and its number — was cut off.
           // The simple breaker measures and draws alike, and the spare room
@@ -342,6 +464,8 @@ const MushafPage = React.memo(
                 onReveal={onReveal}
                 segs={tajweed?.[ayah.numberInSurah]}
                 isDark={isDark}
+                stretch={fitNow?.plan ?? null}
+                base={layout.bases[i]}
               />
             )
 
@@ -2378,6 +2502,7 @@ const s = StyleSheet.create({
   },
   wirdBadgeText: { fontSize: 11, fontWeight: '800' },
 
+  measure: { position: 'absolute', opacity: 0, top: 0, start: 0 },
   pageText: {
     textAlign: PAGE_ALIGN,
     writingDirection: 'rtl',

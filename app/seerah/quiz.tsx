@@ -238,10 +238,10 @@ function QuizBody() {
                 <Text style={st.resultTxt}>
                   {allRight
                     ? `جاوبت الـ${ar(total)} سؤال كلهم صح.`
-                    : `جاوبت ${ar(total - missed)} من ${ar(total)} صح.\nلازم كل الأسئلة تبقى صح عشان يتفتح الباب اللي بعده.`}
+                    : `جاوبت ${ar(total - missed)} من ${ar(total)} صح.\nارجع للباب وجرّب تاني لحد ما تجاوبهم كلهم صح.`}
                 </Text>
                 {allRight && next !== null ? (
-                  <Text style={[st.resultTxt, { color: colors.primary }]}>اتفتح الباب {ar(next + 1)}: «{SEERAH[next].title}»</Text>
+                  <Text style={[st.resultTxt, { color: colors.primary }]}>الباب اللي بعده {ar(next + 1)}: «{SEERAH[next].title}»</Text>
                 ) : null}
               </View>
             </GlassPane>
