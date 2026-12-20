@@ -6,5 +6,3 @@ export const HADITH_ART = require('../assets/40Na.jpg')
 export const BOOKS_ART = require('../assets/books-cover.jpg')
 /** The Companions' stories: their card, and the cover their list opens under. */
 export const SAHABA_ART = require('../assets/sahaba.jpeg')
-/** The favourites: the same picture its page opens under. */
-export const FAVORITES_ART = require('../assets/bgSounds/1Sound.jpg')

@@ -1,14 +1,13 @@
 import React from 'react'
 import { Image, StyleSheet, Text, View, useWindowDimensions, type ImageSourcePropType } from 'react-native'
 import { useRouter } from 'expo-router'
-import { useSavedTexts } from '@/store/savedTexts'
 import { LinearGradient } from 'expo-linear-gradient'
 import { SEERAH, SEERAH_TITLE } from '@/seerah'
 import { HADITHS } from '@/hadithNawawi'
 import { NAMES } from '@/namesOfAllah'
 import { TAZKIYAH_BOOKS } from '@/tazkiyahBooks'
 import { SAHABA, SAHABA_TITLE } from '@/sahaba'
-import { BOOKS_ART, FAVORITES_ART, HADITH_ART, LIBRARY_COVER, NAMES_ART, SAHABA_ART, SEERAH_ART } from '@/libraryArt'
+import { BOOKS_ART, HADITH_ART, LIBRARY_COVER, NAMES_ART, SAHABA_ART, SEERAH_ART } from '@/libraryArt'
 import { Stagger } from '@/components/ui'
 import { PlaylistPage } from '@/components/Playlist'
 import { FogScreen } from '@/components/CoverPage'
@@ -39,16 +38,7 @@ interface Shelf {
 export default function LibraryScreen() {
   const router = useRouter()
 
-  const saved = useSavedTexts((x) => x.items.length)
   const rows: Shelf[] = [
-    // What the reader kept — verses, passages, reciters — first, where it is looked for.
-    {
-      key: 'favorites',
-      title: 'المفضلة',
-      subtitle: saved ? `${toArabicNum(saved)} محفوظة` : 'آياتك ونصوصك المحفوظة',
-      art: FAVORITES_ART,
-      route: '/favorites',
-    },
     { key: 'seerah', title: SEERAH_TITLE, subtitle: `${toArabicNum(SEERAH.length)} بابًا`, art: SEERAH_ART, route: '/seerah' },
     { key: 'sahaba', title: SAHABA_TITLE, subtitle: `${toArabicNum(SAHABA.length)} قصة للأطفال`, art: SAHABA_ART, route: '/sahaba' },
     { key: 'names', title: 'أسماء الله الحسنى', subtitle: `${toArabicNum(NAMES.length)} اسمًا بمعانيها`, art: NAMES_ART, route: '/names' },
@@ -62,7 +52,7 @@ export default function LibraryScreen() {
           cover={LIBRARY_COVER}
           fog
           title="المكتبة"
-          meta="المفضلة · السيرة · الصحابة · أسماء الله · الأحاديث · الكتب"
+          meta="السيرة · الصحابة · أسماء الله · الأحاديث · الكتب"
           data={rows}
           keyExtractor={(r) => r.key}
           numColumns={2}

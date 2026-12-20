@@ -323,7 +323,7 @@ function HomeContent() {
                   <MedalStrip />
                   <GamesBtn onPress={() => router.push('/trivia' as never)} />
                   {/* What the reader kept: verses, passages, reciters. */}
-                  <RoundBtn icon="favorite" onPress={() => router.push('/favorites' as never)} />
+                  <RoundBtn icon="favorite" gold onPress={() => router.push('/favorites' as never)} />
                   <RoundBtn icon="settings" onPress={openSettingsDrawer} />
                 </View>
               }
@@ -490,17 +490,18 @@ function VideoBtn({ fresh }: { fresh: boolean }) {
 /** The watched video's grey: quiet on the dark hero and the light one alike. */
 const VIDEO_GREY = '#9A9A9A'
 
-function RoundBtn({ icon, onPress }: { icon: IconName; onPress: () => void }) {
+/** A round button on the hero; `gold` draws it in the games button's gold, its rim too. */
+function RoundBtn({ icon, onPress, gold = false }: { icon: IconName; onPress: () => void; gold?: boolean }) {
   const { colors, shadows } = useTokens()
   return (
     <PressableScale onPress={onPress} haptic="Light" scaleTo={0.9}>
       <View
         style={[
           s.circleBtn,
-          { backgroundColor: colors.surface, borderColor: colors.border, ...shadows.sm },
+          { backgroundColor: colors.surface, borderColor: gold ? alpha(EMBER.gold, 0.7) : colors.border, ...shadows.sm },
         ]}
       >
-        <Icon name={icon} size={19} />
+        <Icon name={icon} size={gold ? 20 : 19} color={gold ? EMBER.gold : undefined} />
       </View>
     </PressableScale>
   )
