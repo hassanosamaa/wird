@@ -90,6 +90,8 @@ export default function FeedScreen() {
   const endedRef = useRef(false)
   /** How many times the page was pulled down today: each pull draws a fresh feed. */
   const pulls = useRef(0)
+  /** A new draw for every visit: each time the page is opened its posts come in another order. */
+  const visit = useRef(Math.floor(Math.random() * 1e9).toString(36))
 
   const pauseMain = useCallback(() => {
     if (player.playing) player.toggle()
@@ -118,7 +120,7 @@ export default function FeedScreen() {
     busy.current = true
     setLoading(true)
     const mine = run.current
-    const seed = pulls.current ? `${day.current}#${pulls.current}` : day.current
+    const seed = `${day.current}~${visit.current}#${pulls.current}`
     // The loader is given a moment to be seen, as a feed's is, rather than flashing.
     const [next] = await Promise.all([
       buildPage(seed, page.current, seen.current, only ?? undefined),

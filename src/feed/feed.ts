@@ -8,10 +8,9 @@
 // what the reader has put on the phone: the voice they chose for the mushaf
 // and the surahs in the downloads.
 //
-// The draw is seeded by the day and the page. The same day gives the same
-// posts in the same order, so leaving and coming back finds the feed as it
-// was; the next day gives a new one, and yesterday's is simply never drawn
-// again. Scrolling to the end draws the next page from the same day.
+// The draw is seeded by the day, the visit and the page: every time the page
+// is opened its posts come in a new order, and the next day draws from a new
+// seed altogether. Scrolling to the end draws the next page of the same visit.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { ImageSourcePropType } from 'react-native'
@@ -197,6 +196,64 @@ function writtenPosts(): Written[] {
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   if (!written) written = (require('../../assets/islamic_posts_1000.json') as { posts: Written[] }).posts
   return written
+}
+
+/**
+ * The written «أسئلة مشوقة» as polls. The file gives each question with its
+ * answer in brackets; here each one — matched by a piece of its wording — has
+ * the right answer first and three wrong ones that sound as likely.
+ */
+const QUIZ: { match: string; q: string; options: [string, string, string, string]; note?: string }[] = [
+  { match: 'أمين هذه الأمة', q: 'من هو الصحابي الذي عُرف بلقب «أمين هذه الأمة»؟', options: ['أبو عبيدة بن الجراح', 'عمر بن الخطاب', 'أبو بكر الصديق', 'عثمان بن عفان'] },
+  { match: 'عروس القرآن', q: 'ما هي السورة التي تُسمّى «عروس القرآن»؟', options: ['سورة الرحمن', 'سورة يس', 'سورة الملك', 'سورة الكهف'], note: 'سورة الرحمن تُسمّى عروس القرآن، وسورة يس تُسمّى قلب القرآن.' },
+  { match: 'دعوة سيدنا نوح', q: 'كم عدد سنوات دعوة سيدنا نوح عليه السلام لقومه؟', options: ['٩٥٠ سنة', '٥٠٠ سنة', '١٠٠٠ سنة', '٣٠٠ سنة'], note: '﴿فَلَبِثَ فِيهِمْ أَلْفَ سَنَةٍ إِلَّا خَمْسِينَ عَامًا﴾' },
+  { match: 'اهتز لموته', q: 'من هو الصحابي الذي اهتز لموته عرش الرحمن؟', options: ['سعد بن معاذ', 'سعد بن أبي وقاص', 'حمزة بن عبد المطلب', 'مصعب بن عمير'] },
+  { match: 'تبدأ بالتسبيح', q: 'ما هي السورة التي تبدأ بالتسبيح وتنتهي بالتسبيح؟', options: ['سورة الحشر', 'سورة الحديد', 'سورة الجمعة', 'سورة الأعلى'] },
+  { match: 'أول من ركب الخيل', q: 'من هو أول من ركب الخيل؟', options: ['إسماعيل عليه السلام', 'إبراهيم عليه السلام', 'داود عليه السلام', 'سليمان عليه السلام'] },
+  { match: '«الدنيا» وكلمة «الآخرة»', q: 'كم مرة ذُكرت كلمة «الدنيا» وكلمة «الآخرة» في القرآن؟', options: ['١١٥ مرة لكل منهما', '٧٠ مرة لكل منهما', '١٠٠ مرة لكل منهما', '٢٠٠ مرة لكل منهما'] },
+  { match: 'ذُكر اسمه صريحًا', q: 'من هو الصحابي الوحيد الذي ذُكر اسمه صريحًا في القرآن الكريم؟', options: ['زيد بن حارثة', 'أبو بكر الصديق', 'بلال بن رباح', 'علي بن أبي طالب'] },
+  { match: 'سبعون ألف ملك', q: 'ما هي السورة التي نزلت كاملة دفعة واحدة وشيّعها سبعون ألف ملك؟', options: ['سورة الأنعام', 'سورة البقرة', 'سورة الكهف', 'سورة يس'] },
+  { match: '«ذو النون»', q: 'من هو النبي الذي أُطلق عليه لقب «ذو النون»؟', options: ['يونس عليه السلام', 'يوسف عليه السلام', 'نوح عليه السلام', 'إلياس عليه السلام'] },
+  { match: 'استُشهد حمزة', q: 'في أي غزوة استُشهد حمزة بن عبد المطلب رضي الله عنه؟', options: ['غزوة أحد', 'غزوة بدر', 'غزوة الخندق', 'غزوة حنين'] },
+  { match: 'أطول آية', q: 'ما هي أطول آية في القرآن الكريم؟', options: ['آية الدَّين', 'آية الكرسي', 'آية النور', 'آية المواريث'], note: 'آية الدَّين في سورة البقرة، الآية ٢٨٢.' },
+  { match: 'أول من آمنت', q: 'من هي أول من آمنت بالنبي ﷺ من النساء؟', options: ['السيدة خديجة بنت خويلد', 'السيدة عائشة بنت أبي بكر', 'السيدة فاطمة الزهراء', 'أسماء بنت أبي بكر'] },
+  { match: 'اسم الناقة', q: 'ما اسم الناقة التي كان يركبها النبي ﷺ في الهجرة؟', options: ['القصواء', 'البيضاء', 'الشهباء', 'الدهماء'] },
+  { match: 'أبواب الجنة', q: 'كم عدد أبواب الجنة وكم عدد أبواب النار؟', options: ['٨ للجنة و٧ للنار', '٧ للجنة و٨ للنار', '١٠ للجنة و٧ للنار', '٨ للجنة و٨ للنار'] },
+  { match: 'سُخرت له الريح', q: 'من هو النبي الذي سُخّرت له الريح والجن؟', options: ['سليمان عليه السلام', 'داود عليه السلام', 'موسى عليه السلام', 'إبراهيم عليه السلام'] },
+  { match: 'تخلو من البسملة', q: 'ما هي السورة التي تخلو من البسملة في أولها؟', options: ['سورة التوبة', 'سورة الأنفال', 'سورة الفاتحة', 'سورة الإخلاص'] },
+  { match: '«ترجمان القرآن»', q: 'من هو الصحابي الذي لُقّب بـ«ترجمان القرآن»؟', options: ['عبد الله بن عباس', 'عبد الله بن مسعود', 'زيد بن ثابت', 'أُبيّ بن كعب'] },
+  { match: 'فتح مكة', q: 'في أي سنة هجرية كان فتح مكة؟', options: ['السنة الثامنة', 'السنة السادسة', 'السنة العاشرة', 'السنة الخامسة'] },
+  { match: 'قيام الليل كله', q: 'ما هي الصلاة التي تساوي أجر قيام الليل كله؟', options: ['العشاء والفجر في جماعة', 'صلاة الضحى', 'صلاة الوتر', 'المغرب في جماعة'] },
+]
+
+/**
+ * A written question as a poll. Its order and its votes are drawn from the
+ * question itself, not the day, so a vote kept from yesterday still points
+ * at the same option.
+ */
+function quizPost(p: Written): Post | null {
+  const quiz = QUIZ.find((x) => p.text.includes(x.match))
+  if (!quiz) return null
+  const rng = mulberry32(hash(quiz.q))
+  const order = shuffle(rng, [0, 1, 2, 3])
+  const options = order.map((k) => quiz.options[k])
+  const correct = order.indexOf(0)
+  return {
+    id: `quiz:${hash(quiz.q)}`,
+    kind: 'note',
+    author: 'استطلاع رأي · أسئلة مشوقة',
+    where: 'رفيق المسلم',
+    title: `${p.emoji} ${quiz.q}`,
+    blocks: [{
+      type: 'poll',
+      options,
+      correct,
+      pct: pollSplit(rng, options.length, correct, 2),
+      voters: 300 + int(rng, 4200),
+      explanation: quiz.note,
+    }],
+    share: `${quiz.q}\n\n${options.map((o, i) => `${i + 1}. ${o}`).join('\n')}`,
+  }
 }
 
 /* ─────────────────────────────── generators ─────────────────────────────── */
@@ -520,6 +577,7 @@ const GENERATORS: Record<PostKind, Gen> = {
     const list = writtenPosts()
     if (!list.length) return null
     const p = pick(rng, list)
+    if (p.category === 'أسئلة مشوقة') return quizPost(p)
     const text = clean(p.text)
     const at = text.indexOf(': ')
     const split = at > 0 && at <= 70
