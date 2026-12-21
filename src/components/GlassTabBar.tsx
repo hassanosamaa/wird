@@ -25,9 +25,17 @@ import { Icon, type IconName } from '@/components/Icons'
 const LOGO = require('../../assets/logo-mark.png')
 /** The mark's button, and the room left between it and the gold disc under it. */
 const LOGO_SIZE = 42
-const LOGO_GAP = 0
+const LOGO_GAP = 1
 /** How far the middle disc rises out of the bar (its negative top margin). */
 const DISC_RISE = 26
+const DISC_SIZE = 62
+const BAR_HEIGHT = 64
+/**
+ * How far the disc's top actually stands above the bar: the tab centres what
+ * is left of the disc after its negative margin, so it rises less than
+ * DISC_RISE. The logo sits on this line, not on DISC_RISE.
+ */
+const DISC_TOP = DISC_RISE - (BAR_HEIGHT - (DISC_SIZE - DISC_RISE)) / 2
 
 /** The picture the bar is frosted from when nothing is playing. */
 const BAR_ART = require('../../assets/bgSounds/ListenBg.jpg')
@@ -137,11 +145,10 @@ export function GlassTabBar({
   const lowEnd = useLowEndDevice()
   const current = usePlayer().current
 
-  const BAR_HEIGHT = 64
   const BOTTOM_PAD = Math.max(insets.bottom, 8)
   // The logo over the disc is counted in, so the player card and the
   // pages' bottom padding clear it rather than sit over it.
-  const TOTAL_HEIGHT = BAR_HEIGHT + BOTTOM_PAD + 6 + DISC_RISE + LOGO_GAP + LOGO_SIZE
+  const TOTAL_HEIGHT = BAR_HEIGHT + BOTTOM_PAD + 6 + DISC_TOP + LOGO_GAP + LOGO_SIZE
   const router = useRouter()
 
   /**
@@ -236,7 +243,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 12,
   },
   bar: { borderRadius: 30 },
-  logoRow: { alignItems: 'center', marginBottom: DISC_RISE + LOGO_GAP },
+  logoRow: { alignItems: 'center', marginBottom: DISC_TOP + LOGO_GAP },
   logo: {
     width: LOGO_SIZE,
     height: LOGO_SIZE,
@@ -268,9 +275,9 @@ const s = StyleSheet.create({
   tabInner: { alignItems: 'center', justifyContent: 'center', gap: 3, width: '100%' },
   label: { fontSize: 10, fontWeight: '700', textAlign: 'center', alignSelf: 'stretch' },
   disc: {
-    width: 62,
-    height: 62,
-    borderRadius: 31,
+    width: DISC_SIZE,
+    height: DISC_SIZE,
+    borderRadius: DISC_SIZE / 2,
     marginTop: -DISC_RISE,
     overflow: 'hidden',
     borderWidth: 2,
