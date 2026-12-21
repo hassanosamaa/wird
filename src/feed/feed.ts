@@ -34,7 +34,6 @@ import { HADITHS } from '@/hadithNawawi'
 import { TAZKIYAH_BOOKS } from '@/tazkiyahBooks'
 import { indexGroups, type IndexKind } from '@/tadabburIndexes'
 import { DUAS, DUA_CATEGORIES } from '@/duas'
-import { artFor } from '@/soundArt'
 import {
   BOOKS_ART, HADITH_ART, LIBRARY_COVER, NAMES_ART, SAHABA_ART, SEERAH_ART,
 } from '@/libraryArt'
@@ -71,14 +70,10 @@ export interface Post {
   author: string
   /** Under the author: what part of the app it is from. */
   where: string
-  /** The post's picture, from the app's own art. */
-  image?: ImageSourcePropType
-  /** A line over the picture, or a heading when there is none. */
+  /** The post's first line, in bold. */
   title?: string
   blocks: Block[]
   audio?: PostAudio
-  /** Opens the place in the app the post is from. */
-  route?: string
   /** What the heart keeps in «المفضلة», when there is something to keep. */
   save?: Omit<SavedText, 'savedAt'>
   /** The text the share button sends. */
@@ -209,7 +204,6 @@ const GENERATORS: Record<PostKind, Gen> = {
         author: 'آية اليوم وتفسيرها الميسر',
         where: 'التفسير الميسّر جدًا',
         blocks,
-        route: `/quran/${surah}?ayah=${ayah}`,
         save: { id: ayahKey(surah, ayah, ayah), kind: 'ayah', text, source: ref(surah, ayah), route: `/quran/${surah}?ayah=${ayah}`, surah, from: ayah, to: ayah },
         share: `${text}\n﴿${ref(surah, ayah)}﴾\n\n${clean(easy.t)}`,
       }
@@ -231,7 +225,6 @@ const GENERATORS: Record<PostKind, Gen> = {
       where: `بصوت ${voiceOf(voice).name}`,
       blocks: [{ type: 'quran', text, ref: ref(surah, ayah) }],
       audio: { type: 'clip', uri, label: `استمع بصوت الشيخ ${voiceOf(voice).name}`, sub: 'قارئك المفضّل' },
-      route: `/quran/${surah}?ayah=${ayah}`,
       save: { id: ayahKey(surah, ayah, ayah), kind: 'ayah', text, source: ref(surah, ayah), route: `/quran/${surah}?ayah=${ayah}`, surah, from: ayah, to: ayah },
       share: `${text}\n﴿${ref(surah, ayah)}﴾`,
     }
@@ -257,11 +250,9 @@ const GENERATORS: Record<PostKind, Gen> = {
       kind: 'surah',
       author: 'من تحميلاتك',
       where: item.reciterName ? `بصوت ${item.reciterName}` : 'التحميلات',
-      image: artFor(item.id),
       title: item.title,
       blocks,
       audio: { type: 'track', item, label: `استمع لسورة ${item.surahId ? surahName(item.surahId) : item.title} كاملة`, sub: item.reciterName ? `بصوت ${item.reciterName}` : 'من تحميلاتك' },
-      route: item.surahId ? `/quran/${item.surahId}` : '/downloads',
       share: `${item.title}${item.reciterName ? ` · ${item.reciterName}` : ''}`,
     }
   },
@@ -282,7 +273,6 @@ const GENERATORS: Record<PostKind, Gen> = {
       kind: 'memorize',
       author: 'خريطة الحفظ',
       where: `موضوع: ${theme.name}`,
-      image: require('../../assets/bgSounds/memorizeBg.jpg'),
       title: theme.name,
       blocks: [
         { type: 'link', a: `سورة ${surahName(a.surah)}`, b: `سورة ${surahName(b.surah)}`, label: theme.name },
@@ -291,7 +281,6 @@ const GENERATORS: Record<PostKind, Gen> = {
         { type: 'text', heading: b.title, text: refRange(b.surah, b.from, b.to) },
         { type: 'quran', text: tb, ref: ref(b.surah, b.from) },
       ],
-      route: `/quran/related?id=${a.id}`,
       share: `«${theme.name}» في سورتين:\n\n${ta}\n﴿${ref(a.surah, a.from)}﴾\n\n${tb}\n﴿${ref(b.surah, b.from)}﴾`,
     }
   },
@@ -319,11 +308,9 @@ const GENERATORS: Record<PostKind, Gen> = {
       kind: 'tajweed',
       author: 'معلومة تجويد',
       where: branch.title,
-      image: require('../../assets/tajweed-cover.jpg'),
       title: lesson.title,
       blocks,
       audio,
-      route: `/tajweed/${lesson.id}`,
       share: `${lesson.title}\n\n${lesson.what}\n${lesson.how}`,
     }
   },
@@ -341,10 +328,8 @@ const GENERATORS: Record<PostKind, Gen> = {
       kind: 'seerah',
       author: 'من السيرة',
       where: SEERAH_TITLE,
-      image: SEERAH_ART,
       title: chapter.title,
       blocks: [{ type: 'text', heading: section.title ?? undefined, text }],
-      route,
       save: { id: textKey(route, text), kind: 'seerah', text, source: `${SEERAH_TITLE} · ${chapter.title}`, route },
       share: `${chapter.title}\n\n${text}`,
     }
@@ -363,10 +348,8 @@ const GENERATORS: Record<PostKind, Gen> = {
       kind: 'sahaba',
       author: 'قصص الصحابة',
       where: sahabi.title,
-      image: SAHABA_ART,
       title: `${sahabi.name} ${sahabi.female ? 'رضي الله عنها' : 'رضي الله عنه'}`,
       blocks: [{ type: 'text', heading: section.title ?? undefined, text }],
-      route,
       save: { id: textKey(route, text), kind: 'sahaba', text, source: `${SAHABA_TITLE} · ${sahabi.name}`, route },
       share: `${sahabi.name}\n\n${text}`,
     }
@@ -390,7 +373,6 @@ const GENERATORS: Record<PostKind, Gen> = {
           { type: 'link', a: sahabi.name, b: other.name, label: n.label },
           { type: 'text', text: n.why },
         ],
-        route: `/sahaba/map?id=${sahabi.id}`,
         share: `${sahabi.name} و${other.name}: ${n.label}\n\n${n.why}`,
       }
     }
@@ -410,10 +392,8 @@ const GENERATORS: Record<PostKind, Gen> = {
       kind: 'names',
       author: 'أسماء الله الحسنى',
       where: `الاسم ${toArabicNum(name.id)} من ${toArabicNum(NAMES.length)}`,
-      image: NAMES_ART,
       title: name.name,
       blocks,
-      route,
       save: { id: textKey(route, name.meaningAr), kind: 'book', text: `${name.name}: ${name.meaningAr}`, source: `أسماء الله الحسنى · ${name.name}`, route },
       share: `${name.name}\n\n${name.meaningAr}`,
     }
@@ -429,12 +409,10 @@ const GENERATORS: Record<PostKind, Gen> = {
       kind: 'hadith',
       author: 'الحديث الشريف · شرح الحديث',
       where: `الأربعون النووية · ${h.title}`,
-      image: HADITH_ART,
       blocks: [
         { type: 'text', text: lead(h.text, 700) },
         { type: 'text', heading: 'ببساطة', text: lead(explain ?? h.description) },
       ],
-      route,
       save: { id: textKey(route, h.text), kind: 'hadith', text: h.text, source: `الأربعون النووية · ${h.title}`, route },
       share: `${h.text}\n\n${lead(explain ?? h.description)}`,
     }
@@ -454,10 +432,8 @@ const GENERATORS: Record<PostKind, Gen> = {
       kind: 'books',
       author: book.titleAr,
       where: book.authorAr,
-      image: BOOKS_ART,
       title: chapter.titleAr,
       blocks: [{ type: 'text', text: lead(text, 700) }],
-      route,
       save: { id: textKey(route, text), kind: 'book', text, source: `${book.titleAr} · ${chapter.titleAr}`, route },
       share: `${text}\n\n— ${book.titleAr}`,
     }
@@ -483,16 +459,13 @@ const GENERATORS: Record<PostKind, Gen> = {
     blocks.push({ type: 'quran', text, ref: ref(item.surah, item.from) })
     blocks.push({ type: 'text', heading: item.title, text: item.note ?? refRange(item.surah, item.from, item.to) })
     if (group.subtitle && k.kind !== 'needs') blocks.push({ type: 'chips', items: [group.subtitle] })
-    const params = `kind=${k.kind}&key=${encodeURIComponent(group.key)}${k.sub ? `&sub=${k.sub}` : ''}`
     return {
       id: `tadabbur:${k.kind}:${group.key}:${item.surah}:${item.from}`,
       kind: 'tadabbur',
       author: k.author,
       where: 'فهارس التدبر',
-      image: LIBRARY_COVER,
       title: group.title.replace(/^[\d٠-٩]+\.\s*/, ''),
       blocks,
-      route: `/tadabbur/group?${params}`,
       save: { id: ayahKey(item.surah, item.from, item.from), kind: 'ayah', text, source: ref(item.surah, item.from), route: `/quran/${item.surah}?ayah=${item.from}`, surah: item.surah, from: item.from, to: item.from },
       share: `${text}\n﴿${ref(item.surah, item.from)}﴾`,
     }
@@ -513,9 +486,7 @@ const GENERATORS: Record<PostKind, Gen> = {
       kind: 'dhikr',
       author: 'ذكر وفضله',
       where: d.category,
-      image: require('../../assets/duas-cover.jpg'),
       blocks,
-      route: `/duas/${cat}?title=${encodeURIComponent(d.category)}`,
       share: `${clean(d.zekr)}\n\n${clean(d.description)}`,
     }
   },

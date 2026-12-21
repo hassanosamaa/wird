@@ -1,7 +1,7 @@
 import React from 'react'
 import { type ColorValue } from 'react-native'
 import { Tabs } from 'expo-router'
-import { GlassTabBar, FeedTabIcon } from '@/components/GlassTabBar'
+import { GlassTabBar } from '@/components/GlassTabBar'
 import { Icon, type IconName } from '@/components/Icons'
 
 /**
@@ -25,10 +25,9 @@ function TabIcon({
  * The five places the app goes.
  *
  * The home screen is the state of the reader's day — the wird, the prayer
- * times, the bookmark, the beads, the khatmah, the adhkar. In the middle,
- * under the app's own mark, «النهارده»: the day's posts. The other three are
- * places: the mushaf, the recitations and the reading library. The radio
- * stations and the downloads sit in the side panel. Each tab opens its own screen and nothing else.
+ * times, the bookmark, the beads, the khatmah, the adhkar. The other four are
+ * places: the mushaf, the recitations, the reading library and what is saved on
+ * the phone. The radio stations sit in the side panel. Each tab opens its own screen and nothing else.
  *
  * `more` is not among them. It lives outside this group as a plain route, so
  * the bar has exactly five buttons and nothing has to be filtered out of it.
@@ -65,14 +64,6 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="feed"
-        options={{
-          title: 'النهارده',
-          // The middle disc: the app's own mark, opening the day's posts.
-          tabBarIcon: () => <FeedTabIcon />,
-        }}
-      />
-      <Tabs.Screen
         name="reciters"
         options={{
           title: 'الاستماع',
@@ -84,6 +75,13 @@ export default function TabsLayout() {
         options={{
           title: 'المكتبة',
           tabBarIcon: ({ color, focused }) => <TabIcon name="book" color={color} focused={focused} />,
+        }}
+      />
+      <Tabs.Screen
+        name="downloads"
+        options={{
+          title: 'التحميلات',
+          tabBarIcon: ({ color, focused }) => <TabIcon name="download" color={color} focused={focused} />,
         }}
       />
     </Tabs>

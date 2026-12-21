@@ -1,12 +1,10 @@
 import React, { memo, useMemo, useState } from 'react'
 import { Image, Pressable, Share, StyleSheet, Text, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
-import { LinearGradient } from 'expo-linear-gradient'
-import { useRouter } from 'expo-router'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha, typography as type } from '@/theme/tokens'
 import { PressableScale } from '@/components/PressableScale'
-import { PageFrame } from '@/components/MushafOrnaments'
+import { GlassLayers, useGlass } from '@/components/CoverPage'
 import { showAlert, type AlertButton } from '@/components/AppAlert'
 import { useIsSaved, useSavedTexts } from '@/store/savedTexts'
 import { REACTIONS, reactionOf, useFeedReactions, type Reaction } from '@/store/feedReactions'
@@ -65,7 +63,7 @@ interface Props {
  */
 export const PostCard = memo(function PostCard({ post, ago, playing, progress, onPlay }: Props) {
   const { colors, typography, radius, spacing } = useTokens()
-  const router = useRouter()
+  const glass = useGlass()
   const saved = useIsSaved(post.save?.id ?? null)
   const addSaved = useSavedTexts((s) => s.add)
   const removeSaved = useSavedTexts((s) => s.remove)
@@ -107,7 +105,6 @@ export const PostCard = memo(function PostCard({ post, ago, playing, progress, o
         onPress: () => (saved ? removeSaved(post.save!.id) : addSaved(post.save!)),
       })
     }
-    if (post.route) buttons.push({ text: 'افتحه في مكانه', onPress: () => router.push(post.route as never) })
     buttons.push({ text: 'إلغاء', style: 'cancel' })
     showAlert(post.title ?? post.author, post.where, buttons)
   }
@@ -128,13 +125,14 @@ export const PostCard = memo(function PostCard({ post, ago, playing, progress, o
       style={[
         s.card,
         {
-          backgroundColor: colors.surfaceSolid,
-          borderColor: colors.border,
+          backgroundColor: glass.fill,
+          borderColor: glass.border,
           borderRadius: radius.lg,
           marginHorizontal: spacing.md,
         },
       ]}
     >
+      <GlassLayers fill="transparent" shine={glass.shine} r={radius.lg} />
       {/* ── the page, what this is, and when ── */}
       <View style={[s.head, { paddingHorizontal: spacing.md, paddingTop: spacing.md }]}>
         <Image source={LOGO} style={[s.avatar, { borderColor: colors.borderControl }]} />
@@ -156,29 +154,12 @@ export const PostCard = memo(function PostCard({ post, ago, playing, progress, o
         </PressableScale>
       </View>
 
-      {/* ── the picture, with the title over it ── */}
-      {post.image ? (
-        <Pressable onPress={post.route ? () => router.push(post.route as never) : undefined} style={[s.media, { marginTop: spacing.md }]}>
-          <Image source={post.image} style={StyleSheet.absoluteFill} resizeMode="cover" />
-          {post.title ? (
-            <>
-              <LinearGradient colors={['transparent', 'rgba(0,0,0,0.72)']} style={StyleSheet.absoluteFill} />
-              <Text
-                numberOfLines={2}
-                style={[s.mediaTitle, { fontFamily: typography.arabicUIBold, paddingHorizontal: spacing.md }]}
-              >
-                {post.title}
-              </Text>
-            </>
-          ) : null}
-        </Pressable>
-      ) : post.title ? (
+      {/* ── the words: a plain post, its first line in bold ── */}
+      {post.title ? (
         <Text style={[s.title, { color: colors.textPrimary, fontFamily: typography.arabicUIBold, paddingHorizontal: spacing.md }]}>
           {post.title}
         </Text>
       ) : null}
-
-      {/* ── the words ── */}
       <View style={[s.body, { paddingHorizontal: spacing.md }]}>
         {shown.map((b, i) => (
           <BlockView key={i} block={b} folded={!open && i === shown.length - 1} />
@@ -330,55 +311,42 @@ function blockLength(b: Block): number {
   }
 }
 
+/** A piece of the post, as words in a plain post: the ayah in the mushaf's face, the rest as text. */
 function BlockView({ block, folded }: { block: Block; folded: boolean }) {
-  const { colors, typography, radius } = useTokens()
+  const { colors, typography } = useTokens()
   switch (block.type) {
     case 'quran':
-      // The mushaf's own paper and face, framed the way its pages are.
       return (
-        <View style={[s.paper, { backgroundColor: colors.quranPaper, borderColor: colors.quranPaperBorder, borderRadius: radius.md }]}>
-          <PageFrame inset={4} />
-          <Text style={[s.ayah, { color: colors.quranText, fontFamily: typography.arabicQuran }]}>
-            ﴿{block.text}﴾
-          </Text>
-          <Text style={[s.ayahRef, { color: colors.quranOrnament, fontFamily: typography.arabicUI }]}>{block.ref}</Text>
-        </View>
+        <Text style={[s.ayah, { color: colors.textPrimary, fontFamily: typography.arabicQuran }]}>
+          ﴿{block.text}﴾
+          <Text style={[s.ayahRef, { color: colors.textSecondary, fontFamily: typography.arabicUI }]}>{`  (${block.ref})`}</Text>
+        </Text>
       )
     case 'text':
       return (
-        <View>
+        <Text
+          numberOfLines={folded ? 5 : undefined}
+          style={[s.prose, { color: colors.textPrimary, fontFamily: typography.arabicUI }]}
+        >
           {block.heading ? (
-            <Text style={[s.heading, { color: colors.secondary, fontFamily: typography.arabicUIBold }]}>{block.heading}</Text>
+            <Text style={{ fontFamily: typography.arabicUIBold }}>{`${block.heading}: `}</Text>
           ) : null}
-          <Text
-            numberOfLines={folded ? 5 : undefined}
-            style={[s.prose, { color: colors.textPrimary, fontFamily: typography.arabicUI }]}
-          >
-            {block.text}
-          </Text>
-        </View>
+          {block.text}
+        </Text>
       )
     case 'link':
       return (
-        <View style={[s.link, { borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface }]}>
-          <Text numberOfLines={2} style={[s.linkName, { color: colors.textPrimary, fontFamily: typography.arabicUIBold }]}>{block.a}</Text>
-          <View style={s.linkMid}>
-            <View style={[s.linkLine, { backgroundColor: colors.secondary }]} />
-            <Text numberOfLines={2} style={[s.linkLabel, { color: colors.secondary, fontFamily: typography.arabicUIBold }]}>{block.label}</Text>
-            <View style={[s.linkLine, { backgroundColor: colors.secondary }]} />
-          </View>
-          <Text numberOfLines={2} style={[s.linkName, { color: colors.textPrimary, fontFamily: typography.arabicUIBold }]}>{block.b}</Text>
-        </View>
+        <Text style={[s.prose, { color: colors.textPrimary, fontFamily: typography.arabicUI }]}>
+          <Text style={{ fontFamily: typography.arabicUIBold }}>{block.a}</Text>
+          {' ⟵ '}{block.label}{' ⟶ '}
+          <Text style={{ fontFamily: typography.arabicUIBold }}>{block.b}</Text>
+        </Text>
       )
     case 'chips':
       return (
-        <View style={s.chips}>
-          {block.items.map((c) => (
-            <View key={c} style={[s.chip, { borderColor: colors.border, borderRadius: radius.full, backgroundColor: colors.surface }]}>
-              <Text style={[s.chipText, { color: colors.textPrimary, fontFamily: typography.arabicUIBold }]}>{c}</Text>
-            </View>
-          ))}
-        </View>
+        <Text style={[s.prose, { color: colors.textSecondary, fontFamily: typography.arabicUI }]}>
+          {block.items.join(' · ')}
+        </Text>
       )
   }
 }
@@ -392,24 +360,12 @@ const s = StyleSheet.create({
   name: { fontSize: type.body, textAlign: 'left', flexShrink: 1 },
   sub: { fontSize: type.caption, textAlign: 'left' },
   dots: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  media: { height: 190, justifyContent: 'flex-end', overflow: 'hidden' },
-  mediaTitle: { color: '#FFFFFF', fontSize: type.subtitle, paddingBottom: 12, textAlign: 'left' },
   title: { marginTop: 10, fontSize: type.subtitle, textAlign: 'left' },
   body: { paddingTop: 12, gap: 10 },
-  paper: { borderWidth: 1, paddingVertical: 18, paddingHorizontal: 18, gap: 6, overflow: 'hidden' },
-  ayah: { fontSize: type.quranMin + 4, lineHeight: (type.quranMin + 4) * 2, textAlign: 'center' },
+  ayah: { fontSize: type.quranMin + 2, lineHeight: (type.quranMin + 2) * 2, textAlign: 'left' },
   ayahRef: { fontSize: type.caption, textAlign: 'center' },
-  heading: { fontSize: type.ayahNumber, marginBottom: 3, textAlign: 'left' },
   prose: { fontSize: type.body, lineHeight: type.body * type.lineHeightArabic, textAlign: 'left' },
   more: { fontSize: type.body, textAlign: 'left' },
-  link: { borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', padding: 12, gap: 8 },
-  linkName: { fontSize: type.body, flex: 1, textAlign: 'center' },
-  linkMid: { flex: 1.3, flexDirection: 'row', alignItems: 'center', gap: 4 },
-  linkLine: { flex: 1, height: 2, borderRadius: 1, minWidth: 8 },
-  linkLabel: { fontSize: type.caption, textAlign: 'center', flexShrink: 1 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12, paddingVertical: 5 },
-  chipText: { fontSize: type.caption },
   audio: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: StyleSheet.hairlineWidth, padding: 10, marginTop: 12 },
   play: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   // The triangle sits a little to its point's side to look centred; in RTL the icon is not mirrored.

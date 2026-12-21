@@ -6,12 +6,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useNavigation, useRouter } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
-import { Screen } from '@/components/ui'
+import { GlassScope, Screen } from '@/components/ui'
+import { CoverBackdrop, GlassLayers, READING_COVER, useGlass } from '@/components/CoverPage'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon, type IconName } from '@/components/Icons'
 import { PostCard } from '@/components/feed/PostCard'
 import { usePlayer } from '@/contexts/PlayerContext'
-import { useTabBar } from '@/store/tabBar'
 import { useTokens } from '@/theme/ThemeProvider'
 import { typography as type } from '@/theme/tokens'
 import { useTajweedPack } from '@/services/tajweedAudio'
@@ -62,20 +62,18 @@ function todayLine(now: Date): string {
 }
 
 /**
- * «النهارده»: the day's posts, under the app's own mark in the middle of
- * the tab bar, laid out as a Facebook page.
+ * «النهارده»: the day's posts, opened from the app's mark over the middle
+ * of the tab bar, laid out as a Facebook page.
  *
  * Every post is drawn from the app itself (see `src/feed/feed.ts`): a new
  * set each day, the same set all day; at the end of the list the next page
- * is drawn. The stories along the top narrow it to one kind. Tapping the
- * tab again goes back to the top.
+ * is drawn. The stories along the top narrow it to one kind.
  */
 export default function FeedScreen() {
   const { colors, spacing } = useTokens()
   const insets = useSafeAreaInsets()
   const player = usePlayer()
   const navigation = useNavigation()
-  const tabBarH = useTabBar((st) => st.height)
   const list = useRef<FlatList<Post>>(null)
 
   const [only, setOnly] = useState<PostKind | null>(null)
@@ -131,13 +129,11 @@ export default function FeedScreen() {
     if (!posts.length && !ended) loadMore()
   }, [posts.length, ended, loadMore])
 
-  // The tab tapped again: back to the top. And a new day since the feed was drawn: draw it again.
+  // A new day since the feed was drawn: draw it again.
   useEffect(() => {
-    const sub = (navigation as unknown as { addListener: (e: string, f: () => void) => () => void })
-      .addListener('tabPress', () => list.current?.scrollToOffset({ offset: 0, animated: true }))
     const focus = (navigation as unknown as { addListener: (e: string, f: () => void) => () => void })
       .addListener('focus', () => { if (day.current !== dayKey()) reset() })
-    return () => { sub(); focus() }
+    return focus
   }, [navigation, reset])
 
   const onPlay = useCallback((post: Post) => {
@@ -177,7 +173,10 @@ export default function FeedScreen() {
   )
 
   return (
-    <Screen>
+    // The notifications page's ground: the reading picture blurred under the
+    // fog, and every card on it glass.
+    <GlassScope.Provider value>
+    <Screen pattern={false} backdrop={<CoverBackdrop cover={READING_COVER} />}>
       <TopBar />
       <FlatList
         ref={list}
@@ -210,12 +209,13 @@ export default function FeedScreen() {
         }
         onEndReached={loadMore}
         onEndReachedThreshold={0.6}
-        contentContainerStyle={{ paddingBottom: (tabBarH || insets.bottom) + (player.current ? 130 : 24) }}
+        contentContainerStyle={{ paddingBottom: insets.bottom + (player.current ? 130 : 24) }}
         showsVerticalScrollIndicator={false}
         removeClippedSubviews
         windowSize={7}
       />
     </Screen>
+    </GlassScope.Provider>
   )
 }
 
@@ -223,6 +223,7 @@ export default function FeedScreen() {
 function TopBar() {
   const { colors, typography, spacing } = useTokens()
   const router = useRouter()
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)' as never))
   const btn = (icon: React.ComponentProps<typeof Ionicons>['name'], label: string, route: string) => (
     <PressableScale onPress={() => router.push(route as never)} scaleTo={0.88} accessibilityLabel={label}>
       <View style={[s.topBtn, { borderColor: colors.borderControl, backgroundColor: colors.surface }]}>
@@ -232,6 +233,11 @@ function TopBar() {
   )
   return (
     <View style={[s.top, { paddingTop: 6, paddingHorizontal: spacing.md, borderBottomColor: colors.border }]}>
+      <PressableScale onPress={back} scaleTo={0.88} accessibilityLabel="رجوع">
+        <View style={[s.topBtn, { borderColor: colors.borderControl, backgroundColor: colors.surface }]}>
+          <Ionicons name="arrow-forward" size={20} color={colors.textPrimary} />
+        </View>
+      </PressableScale>
       {btn('search', 'ابحث في القرآن', '/quran/search')}
       <View style={s.topTitle}>
         <Text style={[s.topName, { color: colors.textPrimary, fontFamily: typography.arabicUIBold }]}>النهارده</Text>
@@ -246,19 +252,21 @@ function TopBar() {
 /** «اليوم: …» — the day in both calendars, in a strip of its own. */
 function DateBar({ line }: { line: string }) {
   const { colors, typography, radius, spacing } = useTokens()
+  const glass = useGlass()
   return (
     <View
       style={[
         s.date,
         {
-          backgroundColor: colors.surfaceSolid,
-          borderColor: colors.border,
+          backgroundColor: glass.fill,
+          borderColor: glass.border,
           borderRadius: radius.md,
           marginHorizontal: spacing.md,
           marginTop: spacing.md,
         },
       ]}
     >
+      <GlassLayers fill="transparent" shine={glass.shine} r={radius.md} />
       <Ionicons name="calendar-outline" size={18} color={colors.secondary} />
       <Text numberOfLines={1} style={[s.dateText, { color: colors.textPrimary, fontFamily: typography.arabicUI }]}>
         <Text style={{ color: colors.secondary, fontFamily: typography.arabicUIBold }}>اليوم: </Text>
