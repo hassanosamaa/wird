@@ -1,27 +1,23 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Animated, FlatList, Image, RefreshControl, ScrollView, StyleSheet, Text, View, type ImageSourcePropType,
+  Animated, FlatList, RefreshControl, StyleSheet, Text, View,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { LinearGradient } from 'expo-linear-gradient'
 import { useNavigation } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
 import { GlassScope, Screen } from '@/components/ui'
-import { CoverBackdrop, READING_COVER, useGlass } from '@/components/CoverPage'
+import { CoverBackdrop, READING_COVER } from '@/components/CoverPage'
 import { useReducedMotion } from 'react-native-reanimated'
-import { PressableScale } from '@/components/PressableScale'
-import { Icon, type IconName } from '@/components/Icons'
 import { PostCard } from '@/components/feed/PostCard'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { useTokens } from '@/theme/ThemeProvider'
 import { typography as type } from '@/theme/tokens'
 import { useTajweedPack } from '@/services/tajweedAudio'
 import { useFeedVoice } from '@/feed/useFeedVoice'
-import { buildPage, dayKey, KINDS, type Post, type PostKind } from '@/feed/feed'
+import { buildPage, dayKey, type Post, type PostKind } from '@/feed/feed'
 import type { AudioItem } from '@/data'
 import type { DownloadedItem } from '@/store/downloads'
 
-const LOGO = require('../../assets/logo-mark.png')
 
 const toArabicNum = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
 
@@ -77,7 +73,8 @@ export default function FeedScreen() {
   const navigation = useNavigation()
   const list = useRef<FlatList<Post>>(null)
 
-  const [only, setOnly] = useState<PostKind | null>(null)
+  // Every kind mixed together; kept as state so a filter can come back without rewiring the paging.
+  const [only] = useState<PostKind | null>(null)
   const [posts, setPosts] = useState<Post[]>([])
   const [loading, setLoading] = useState(false)
   const [ended, setEnded] = useState(false)
@@ -177,24 +174,7 @@ export default function FeedScreen() {
   const header = (
     <View style={{ gap: spacing.md }}>
       <DateBar line={todayLine(now)} />
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: spacing.sm, paddingHorizontal: spacing.md }}
-      >
-        <Story label="الكل" art={LOGO} icon="home" active={only === null} onPress={() => setOnly(null)} />
-        {KINDS.map((k) => (
-          <Story
-            key={k.kind}
-            label={k.label}
-            art={k.art}
-            icon={k.icon}
-            active={only === k.kind}
-            onPress={() => setOnly(only === k.kind ? null : k.kind)}
-          />
-        ))}
-      </ScrollView>
-      {/* The same rule as between posts: the stories above, the feed below. */}
+      {/* The same rule as between posts: the day above, the feed below. */}
       <PostRule />
     </View>
   )
@@ -324,47 +304,6 @@ function DateBar({ line }: { line: string }) {
   )
 }
 
-/** One card in the strip, as a story is on Facebook: picture, ring, name. */
-function Story({
-  label, art, icon, active, onPress,
-}: {
-  label: string
-  art: ImageSourcePropType
-  icon: IconName
-  active: boolean
-  onPress: () => void
-}) {
-  const { colors, typography, radius } = useTokens()
-  const glass = useGlass()
-  // The card takes the picture's own proportions, so the whole of it fills
-  // the card: nothing cut, nothing left empty around it.
-  const size = Image.resolveAssetSource(art)
-  const ratio = size?.width && size?.height ? size.width / size.height : 2 / 3
-  const width = Math.round(Math.min(STORY_H * 1.6, Math.max(STORY_H * 0.5, STORY_H * ratio)))
-  return (
-    <PressableScale onPress={onPress} scaleTo={0.94} haptic="Light">
-      <View
-        style={[
-          s.story,
-          { width },
-          { borderRadius: radius.lg, borderColor: active ? colors.primary : glass.border, backgroundColor: glass.fill },
-        ]}
-      >
-        {/* The whole picture, contained in a card of its own shape. */}
-        <Image source={art} style={StyleSheet.absoluteFill} resizeMode="contain" />
-        <LinearGradient colors={['transparent', 'transparent', 'rgba(0,0,0,0.8)']} style={StyleSheet.absoluteFill} />
-        <View style={[s.storyRing, { borderColor: active ? colors.primary : colors.borderControl, backgroundColor: colors.surfaceSolid }]}>
-          <Icon name={icon} size={16} color={active ? colors.primary : colors.textPrimary} />
-        </View>
-        <Text numberOfLines={2} style={[s.storyLabel, { fontFamily: typography.arabicUIBold }]}>{label}</Text>
-      </View>
-    </PressableScale>
-  )
-}
-
-/** The stories' height; each one's width follows its picture. */
-const STORY_H = 150
-
 const s = StyleSheet.create({
   rule: { height: 1, marginVertical: 14 },
   loader: { alignItems: 'center', gap: 10 },
@@ -374,10 +313,4 @@ const s = StyleSheet.create({
   date: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingHorizontal: 4 },
   dateText: { flex: 1, fontSize: type.ayahNumber, textAlign: 'left' },
   end: { textAlign: 'center', marginVertical: 24, fontSize: type.caption, paddingHorizontal: 24 },
-  story: { height: STORY_H, overflow: 'hidden', borderWidth: 2, justifyContent: 'flex-end', padding: 8 },
-  storyRing: {
-    position: 'absolute', top: 8, start: 8, width: 32, height: 32, borderRadius: 16, borderWidth: 2,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  storyLabel: { color: '#FFFFFF', fontSize: type.caption, textAlign: 'left' },
 })
