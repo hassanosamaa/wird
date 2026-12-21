@@ -25,7 +25,7 @@ import { Icon, type IconName } from '@/components/Icons'
 const LOGO = require('../../assets/logo-mark.png')
 /** The mark's button, and the room left between it and the gold disc under it. */
 const LOGO_SIZE = 42
-const LOGO_GAP = 6
+const LOGO_GAP = 0
 /** How far the middle disc rises out of the bar (its negative top margin). */
 const DISC_RISE = 26
 

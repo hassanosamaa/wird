@@ -21,8 +21,11 @@ interface State {
   mine: Record<string, { r: Reaction; at: number }>
   /** How many times the reader shared each post. */
   shared: Record<string, { n: number; at: number }>
+  /** The option the reader chose on each poll. A vote is final, as on a poll. */
+  votes: Record<string, { i: number; at: number }>
   react: (id: string, r: Reaction | null) => void
   share: (id: string) => void
+  vote: (id: string, i: number) => void
 }
 
 function prune<T extends { at: number }>(rec: Record<string, T>): Record<string, T> {
@@ -37,12 +40,20 @@ export const useFeedReactions = create<State>()(
     (set) => ({
       mine: {},
       shared: {},
+      votes: {},
       react: (id, r) =>
         set((s) => {
           const mine = prune(s.mine)
           if (r) mine[id] = { r, at: Date.now() }
           else delete mine[id]
           return { mine }
+        }),
+      vote: (id, i) =>
+        set((s) => {
+          if (s.votes?.[id]) return {}
+          const votes = prune(s.votes ?? {})
+          votes[id] = { i, at: Date.now() }
+          return { votes }
         }),
       share: (id) =>
         set((s) => {

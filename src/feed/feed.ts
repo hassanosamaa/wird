@@ -34,6 +34,7 @@ import { HADITHS } from '@/hadithNawawi'
 import { TAZKIYAH_BOOKS } from '@/tazkiyahBooks'
 import { indexGroups, type IndexKind } from '@/tadabburIndexes'
 import { DUAS, DUA_CATEGORIES } from '@/duas'
+import { QUESTIONS, categoryName } from '@/trivia'
 import {
   BOOKS_ART, HADITH_ART, LIBRARY_COVER, NAMES_ART, SAHABA_ART, SEERAH_ART,
 } from '@/libraryArt'
@@ -42,7 +43,7 @@ import {
 
 export type PostKind =
   | 'tafsir' | 'listen' | 'memorize' | 'tajweed' | 'seerah' | 'sahaba'
-  | 'sahabaMap' | 'names' | 'hadith' | 'books' | 'tadabbur' | 'dhikr' | 'surah'
+  | 'sahabaMap' | 'names' | 'hadith' | 'books' | 'tadabbur' | 'dhikr' | 'surah' | 'poll'
 
 /** One piece of a post's body, drawn in order. */
 export type Block =
@@ -54,6 +55,11 @@ export type Block =
   | { type: 'link'; a: string; b: string; label: string }
   /** A small set of letters or words, as chips. */
   | { type: 'chips'; items: string[] }
+  /**
+   * A poll from «سلّم العلم»: the options, and how the page voted on them —
+   * the right answer always ahead — shown once the reader has voted.
+   */
+  | { type: 'poll'; options: string[]; correct: number; pct: number[]; voters: number; explanation?: string }
 
 /** Something to hear, from a file already on the phone. */
 export type PostAudio =
@@ -96,6 +102,7 @@ export const KINDS: { kind: PostKind; label: string; icon: IconName; art: ImageS
   { kind: 'hadith', label: 'حديث', icon: 'scroll', art: HADITH_ART },
   { kind: 'books', label: 'الكتب', icon: 'book', art: BOOKS_ART },
   { kind: 'tadabbur', label: 'تدبر', icon: 'bulb', art: LIBRARY_COVER },
+  { kind: 'poll', label: 'استطلاع', icon: 'games', art: require('../../assets/bgStart.jpg') },
   { kind: 'dhikr', label: 'ذكر ودعاء', icon: 'salawat', art: require('../../assets/duas-cover.jpg') },
 ]
 
@@ -473,6 +480,28 @@ const GENERATORS: Record<PostKind, Gen> = {
     }
   },
 
+  /** A question from «سلّم العلم» as a poll: vote, then see how the page answered and which is right. */
+  poll(rng) {
+    const q = pick(rng, QUESTIONS)
+    if (q.options.length < 2) return null
+    return {
+      id: `poll:${q.id}`,
+      kind: 'poll',
+      author: 'استطلاع رأي · سلّم العلم',
+      where: categoryName(q.category),
+      title: q.question,
+      blocks: [{
+        type: 'poll',
+        options: q.options,
+        correct: q.correctIndex,
+        pct: pollSplit(rng, q.options.length, q.correctIndex, q.difficulty),
+        voters: 300 + int(rng, 4200),
+        explanation: q.explanation || undefined,
+      }],
+      share: `${q.question}\n\n${q.options.map((o, i) => `${i + 1}. ${o}`).join('\n')}`,
+    }
+  },
+
   /** A dhikr or a dua, and what is said of its reward. */
   dhikr(rng) {
     const withVirtue = DUAS.filter((d) => d.description && d.zekr.length < 700)
@@ -492,6 +521,32 @@ const GENERATORS: Record<PostKind, Gen> = {
       share: `${clean(d.zekr)}\n\n${clean(d.description)}`,
     }
   },
+}
+
+/**
+ * How the page voted, in whole percents summing to 100: the right answer
+ * always ahead of every other — by less the harder the question — and the
+ * rest shared unevenly among the wrong ones.
+ */
+function pollSplit(rng: Rng, n: number, correct: number, difficulty: number): number[] {
+  const lead = [0.68, 0.55, 0.44][Math.min(2, Math.max(0, difficulty - 1))] + rng() * 0.12
+  const raw = Array.from({ length: n }, () => 0.25 + rng())
+  raw[correct] = 0
+  const sum = raw.reduce((a, b) => a + b, 0) || 1
+  const shares = raw.map((w, i) => (i === correct ? lead : ((1 - lead) * w) / sum))
+  const pct = shares.map((x) => Math.round(x * 100))
+  pct[correct] += 100 - pct.reduce((a, b) => a + b, 0)
+  // However the wrong ones fell, the right answer leads each of them by at
+  // least five: points move to it from whichever wrong one stands highest.
+  for (;;) {
+    let i = -1
+    for (let k = 0; k < n; k++) if (k !== correct && (i < 0 || pct[k] > pct[i])) i = k
+    if (i < 0 || pct[correct] >= pct[i] + 5) break
+    const give = Math.min(pct[i], Math.ceil((pct[i] + 5 - pct[correct]) / 2))
+    pct[i] -= give
+    pct[correct] += give
+  }
+  return pct
 }
 
 /* ─────────────────────────────── pages ─────────────────────────────── */
@@ -529,7 +584,7 @@ export async function buildPage(day: string, page: number, seen: Set<string>, on
     }
     seen.add(post.id)
     // About two posts in five carry their section's picture; the rest are words alone.
-    if (rng() < 0.4) post.image = kindInfo(kind).art
+    if (kind !== 'poll' && rng() < 0.4) post.image = kindInfo(kind).art
     out.push(post)
     last = kind
     // Once round all the kinds, shuffle again so page two is not page one's order.

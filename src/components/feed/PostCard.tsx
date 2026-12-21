@@ -186,7 +186,7 @@ export const PostCard = memo(function PostCard({ post, ago, playing, progress, o
       ) : null}
       <View style={[s.body, { paddingHorizontal: spacing.md }]}>
         {shown.map((b, i) => (
-          <BlockView key={i} block={b} folded={!open && i === shown.length - 1} />
+          <BlockView key={i} block={b} postId={post.id} folded={!open && i === shown.length - 1} />
         ))}
         {!open ? (
           <Pressable onPress={() => setOpen(true)} hitSlop={8}>
@@ -364,6 +364,7 @@ function Wave({ seed, progress, on, off }: { seed: string; progress: number; on:
 
 function blockLength(b: Block): number {
   switch (b.type) {
+    case 'poll': return 0
     case 'quran': return b.text.length + 20
     case 'text': return b.text.length + (b.heading ? 20 : 0)
     case 'link': return 80
@@ -371,10 +372,86 @@ function blockLength(b: Block): number {
   }
 }
 
+/**
+ * A poll, as Facebook draws one: each option a glass row to tap. Once the
+ * reader has voted, every row fills to its share, the right answer marked
+ * and their own choice with it, and the note under the question appears.
+ */
+function PollView({ poll, postId }: { poll: Extract<Block, { type: 'poll' }>; postId: string }) {
+  const { colors, typography, radius } = useTokens()
+  const glass = useGlass()
+  const chosenGlass = useGlass(colors.secondary)
+  const mine = useFeedReactions((x) => x.votes?.[postId]?.i ?? null)
+  const vote = useFeedReactions((x) => x.vote)
+  const voted = mine != null
+  const right = mine === poll.correct
+  return (
+    <View style={s.poll}>
+      {poll.options.map((o, i) => {
+        const isRight = i === poll.correct
+        const isMine = i === mine
+        const fill = isRight ? alpha(colors.success, 0.28) : isMine ? alpha(colors.error, 0.24) : alpha(colors.textPrimary, 0.08)
+        return (
+          <PressableScale
+            key={i}
+            onPress={voted ? undefined : () => vote(postId, i)}
+            disabled={voted}
+            scaleTo={0.97}
+            haptic="Light"
+            accessibilityLabel={voted ? `${o}: ${toArabicNum(poll.pct[i])}٪` : `اختار: ${o}`}
+          >
+            <View
+              style={[
+                s.option,
+                {
+                  borderRadius: radius.md,
+                  backgroundColor: isMine && !voted ? chosenGlass.fill : glass.fill,
+                  borderColor: voted && isRight ? colors.success : voted && isMine ? colors.error : glass.border,
+                },
+              ]}
+            >
+              {voted ? <View style={[s.optionFill, { width: `${poll.pct[i]}%`, backgroundColor: fill }]} /> : null}
+              <View style={s.optionRow}>
+                {voted ? (
+                  <Ionicons
+                    name={isRight ? 'checkmark-circle' : isMine ? 'close-circle' : 'ellipse-outline'}
+                    size={18}
+                    color={isRight ? colors.success : isMine ? colors.error : colors.textSecondary}
+                  />
+                ) : (
+                  <View style={[s.radio, { borderColor: colors.borderControl }]} />
+                )}
+                <Text style={[s.optionText, { color: colors.textPrimary, fontFamily: isMine || (voted && isRight) ? typography.arabicUIBold : typography.arabicUI }]}>
+                  {o}
+                </Text>
+                {voted ? (
+                  <Text style={[s.optionPct, { color: colors.textPrimary, fontFamily: typography.arabicUIBold }]}>
+                    {toArabicNum(poll.pct[i])}٪
+                  </Text>
+                ) : null}
+              </View>
+            </View>
+          </PressableScale>
+        )
+      })}
+      <Text style={[s.pollMeta, { color: colors.textSecondary, fontFamily: typography.arabicUI }]}>
+        {voted
+          ? `${right ? 'إجابتك صح ✓' : 'إجابتك غلط — الصح متعلّم بالأخضر'} · ${count(poll.voters + 1)} صوت`
+          : `${count(poll.voters)} صوت · اختار إجابتك عشان تشوف النتيجة`}
+      </Text>
+      {voted && poll.explanation ? (
+        <Text style={[s.prose, { color: colors.textPrimary, fontFamily: typography.arabicUI }]}>{poll.explanation}</Text>
+      ) : null}
+    </View>
+  )
+}
+
 /** A piece of the post, as words in a plain post: the ayah in the mushaf's face, the rest as text. */
-function BlockView({ block, folded }: { block: Block; folded: boolean }) {
+function BlockView({ block, folded, postId }: { block: Block; folded: boolean; postId: string }) {
   const { colors, typography } = useTokens()
   switch (block.type) {
+    case 'poll':
+      return <PollView poll={block} postId={postId} />
     case 'quran':
       return (
         <Text style={[s.ayah, { color: colors.textPrimary, fontFamily: typography.arabicQuran }]}>
@@ -450,5 +527,13 @@ const s = StyleSheet.create({
   action: { flex: 1 },
   actionInner: { alignItems: 'center', justifyContent: 'center', paddingVertical: 8 },
   shot: { overflow: 'hidden' },
+  poll: { gap: 8 },
+  option: { borderWidth: 1, overflow: 'hidden', minHeight: 46, justifyContent: 'center' },
+  optionFill: { position: 'absolute', top: 0, bottom: 0, start: 0 },
+  optionRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10 },
+  radio: { width: 18, height: 18, borderRadius: 9, borderWidth: 1.5 },
+  optionText: { flex: 1, fontSize: type.ayahNumber + 0.5, textAlign: 'left' },
+  optionPct: { fontSize: type.ayahNumber },
+  pollMeta: { fontSize: type.caption, textAlign: 'left' },
   actionEmoji: { fontSize: type.subtitle + 2 },
 })
