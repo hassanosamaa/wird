@@ -5,7 +5,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
-import { GlassScope, Screen } from '@/components/ui'
+import { GlassScope, Screen, SkeletonBlock } from '@/components/ui'
 import { CoverBackdrop, READING_COVER } from '@/components/CoverPage'
 import { useReducedMotion } from 'react-native-reanimated'
 import { PostCard } from '@/components/feed/PostCard'
@@ -208,7 +208,15 @@ export default function FeedScreen() {
         ListHeaderComponent={header}
         ListFooterComponent={
           loading && !refreshing ? (
-            <SpringLoader />
+            // Where the next posts will stand: two posts' outlines, breathing,
+            // and the springing dots — seen the moment the reader reaches the end.
+            <View>
+              {posts.length ? <PostRule /> : null}
+              <PostSkeleton />
+              <PostRule />
+              <PostSkeleton short />
+              <SpringLoader />
+            </View>
           ) : ended ? (
             <Text style={[s.end, { color: colors.textSecondary }]}>
               {posts.length ? 'خلّصت بوستات النهارده من النوع ده — بكرة فيه جديد' : 'مفيش حاجة من النوع ده على تليفونك لسه'}
@@ -283,6 +291,32 @@ function SpringLoader() {
   )
 }
 
+/** A post's outline while it is on its way: the mark, the name, a few lines of words, the icons. */
+function PostSkeleton({ short = false }: { short?: boolean }) {
+  const { spacing } = useTokens()
+  return (
+    <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.md, gap: 10 }}>
+      <View style={s.skHead}>
+        <SkeletonBlock width={44} height={44} radius={22} />
+        <View style={s.skHeadText}>
+          <SkeletonBlock width="38%" height={13} />
+          <SkeletonBlock width="55%" height={10} />
+        </View>
+      </View>
+      <SkeletonBlock width="62%" height={14} style={{ marginTop: 6 }} />
+      <SkeletonBlock width="100%" height={11} />
+      <SkeletonBlock width="94%" height={11} />
+      {short ? null : <SkeletonBlock width="88%" height={11} />}
+      <SkeletonBlock width={short ? '50%' : '70%'} height={11} />
+      <View style={s.skIcons}>
+        <SkeletonBlock width={24} height={24} radius={12} />
+        <SkeletonBlock width={24} height={24} radius={12} />
+        <SkeletonBlock width={24} height={24} radius={12} />
+      </View>
+    </View>
+  )
+}
+
 /** The rule between one post and the next, across the whole width, as on Facebook. */
 function PostRule() {
   const { colors } = useTokens()
@@ -307,6 +341,9 @@ function DateBar({ line }: { line: string }) {
 const s = StyleSheet.create({
   rule: { height: 1, marginVertical: 14 },
   loader: { alignItems: 'center', gap: 10 },
+  skHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  skHeadText: { flex: 1, gap: 6, alignItems: 'flex-start' },
+  skIcons: { flexDirection: 'row', justifyContent: 'space-around', paddingTop: 10, paddingBottom: 4 },
   loaderDots: { flexDirection: 'row', gap: 8, height: 24, alignItems: 'flex-end' },
   loaderDot: { width: 10, height: 10, borderRadius: 5 },
   loaderText: { fontSize: type.caption },
