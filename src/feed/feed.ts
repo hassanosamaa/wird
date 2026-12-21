@@ -43,7 +43,7 @@ import {
 
 export type PostKind =
   | 'tafsir' | 'listen' | 'memorize' | 'tajweed' | 'seerah' | 'sahaba'
-  | 'sahabaMap' | 'names' | 'hadith' | 'books' | 'tadabbur' | 'dhikr' | 'surah' | 'poll'
+  | 'sahabaMap' | 'names' | 'hadith' | 'books' | 'tadabbur' | 'dhikr' | 'surah' | 'poll' | 'note'
 
 /** One piece of a post's body, drawn in order. */
 export type Block =
@@ -104,7 +104,11 @@ export const KINDS: { kind: PostKind; label: string; icon: IconName; art: ImageS
   { kind: 'tadabbur', label: 'تدبر', icon: 'bulb', art: LIBRARY_COVER },
   { kind: 'poll', label: 'استطلاع', icon: 'games', art: require('../../assets/bgStart.jpg') },
   { kind: 'dhikr', label: 'ذكر ودعاء', icon: 'salawat', art: require('../../assets/duas-cover.jpg') },
+  { kind: 'note', label: 'منشور', icon: 'bulb', art: LIBRARY_COVER },
 ]
+
+/** Kinds that are words alone and never carry a picture. */
+const NO_IMAGE: PostKind[] = ['poll', 'note']
 
 export const kindInfo = (kind: PostKind) => KINDS.find((k) => k.kind === kind)!
 
@@ -184,6 +188,15 @@ function savedFor(voice: Parameters<typeof savedAyahs>[0]) {
     listed = { voice, at: Date.now(), list: savedAyahs(voice) }
   }
   return listed.list
+}
+
+/** The written posts bundled with the app: seerah, Companions, ayat, prophets, reflections, questions. */
+type Written = { id: number; category: string; emoji: string; text: string }
+let written: Written[] | null = null
+function writtenPosts(): Written[] {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  if (!written) written = (require('../../assets/islamic_posts_1000.json') as { posts: Written[] }).posts
+  return written
 }
 
 /* ─────────────────────────────── generators ─────────────────────────────── */
@@ -502,6 +515,28 @@ const GENERATORS: Record<PostKind, Gen> = {
     }
   },
 
+  /** One of the written posts; its lead-in before the first colon becomes the bold line. */
+  note(rng) {
+    const list = writtenPosts()
+    if (!list.length) return null
+    const p = pick(rng, list)
+    const text = clean(p.text)
+    const at = text.indexOf(': ')
+    const split = at > 0 && at <= 70
+    const title = split ? text.slice(0, at).trim() : undefined
+    const body = split ? text.slice(at + 2).trim() : text
+    return {
+      // Keyed by the body: the same words under another lead-in count as the same post.
+      id: `note:${hash(body)}`,
+      kind: 'note',
+      author: p.category,
+      where: 'رفيق المسلم',
+      title: title ? `${p.emoji} ${title}` : undefined,
+      blocks: [{ type: 'text', text: split ? body : `${p.emoji} ${body}` }],
+      share: text,
+    }
+  },
+
   /** A dhikr or a dua, and what is said of its reward. */
   dhikr(rng) {
     const withVirtue = DUAS.filter((d) => d.description && d.zekr.length < 700)
@@ -564,7 +599,7 @@ export const PAGE_SIZE = 8
  */
 export async function buildPage(day: string, page: number, seen: Set<string>, only?: PostKind): Promise<Post[]> {
   const rng = mulberry32(hash(`${day}:${only ?? 'all'}:${page}`))
-  const all = only ? [only] : shuffle(rng, KINDS.map((k) => k.kind))
+  const all = only ? [only] : shuffle(rng, [...KINDS.map((k) => k.kind), 'note' as PostKind])
   const out: Post[] = []
   let last: PostKind | null = null
   let misses = 0
@@ -584,7 +619,7 @@ export async function buildPage(day: string, page: number, seen: Set<string>, on
     }
     seen.add(post.id)
     // About two posts in five carry their section's picture; the rest are words alone.
-    if (kind !== 'poll' && rng() < 0.4) post.image = kindInfo(kind).art
+    if (!NO_IMAGE.includes(kind) && rng() < 0.4) post.image = kindInfo(kind).art
     out.push(post)
     last = kind
     // Once round all the kinds, shuffle again so page two is not page one's order.
