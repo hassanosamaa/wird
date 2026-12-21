@@ -320,7 +320,7 @@ export const PostCard = memo(function PostCard({ post, ago, playing, progress, o
 })
 
 /** The tallest a post's picture stands, as a share of the page's width. */
-const IMAGE_MAX_H = 0.72
+const IMAGE_MAX_H = 0.36
 
 /**
  * A post's picture, whole and at its own proportions: a wide one across the
@@ -419,12 +419,12 @@ const s = StyleSheet.create({
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   name: { fontSize: type.body, textAlign: 'left', flexShrink: 1 },
   sub: { fontSize: type.caption, textAlign: 'left' },
-  title: { marginTop: 10, fontSize: type.subtitle, textAlign: 'left' },
+  title: { marginTop: 10, fontSize: type.body + 1, textAlign: 'left' },
   body: { paddingTop: 12, gap: 10 },
-  ayah: { fontSize: type.quranMin + 2, lineHeight: (type.quranMin + 2) * 2, textAlign: 'left' },
+  ayah: { fontSize: type.quranMin, lineHeight: type.quranMin * 2, textAlign: 'left' },
   ayahRef: { fontSize: type.caption, textAlign: 'center' },
-  prose: { fontSize: type.body, lineHeight: type.body * type.lineHeightArabic, textAlign: 'left' },
-  more: { fontSize: type.body, textAlign: 'left' },
+  prose: { fontSize: type.ayahNumber + 0.5, lineHeight: (type.ayahNumber + 0.5) * type.lineHeightArabic, textAlign: 'left' },
+  more: { fontSize: type.ayahNumber + 0.5, textAlign: 'left' },
   audio: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: StyleSheet.hairlineWidth, padding: 10, marginTop: 12, overflow: 'hidden' },
   play: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   // The triangle sits a little to its point's side to look centred; in RTL the icon is not mirrored.
