@@ -5,6 +5,7 @@ import { captureRef } from 'react-native-view-shot'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha, typography as type } from '@/theme/tokens'
 import { PressableScale } from '@/components/PressableScale'
+import { useIsSaved, useSavedTexts } from '@/store/savedTexts'
 import { REACTIONS, reactionOf, useFeedReactions, type Reaction } from '@/store/feedReactions'
 import type { Block, Post } from '@/feed/feed'
 import { CoverBackdrop, GlassLayers, READING_COVER, useGlass } from '@/components/CoverPage'
@@ -77,6 +78,14 @@ export const PostCard = memo(function PostCard({ post, ago, playing, progress, o
   const { colors, typography, radius, spacing } = useTokens()
   const glass = useGlass()
   const chosen = useGlass(colors.secondary)
+  const saved = useIsSaved(post.save?.id ?? null)
+  const addSaved = useSavedTexts((x) => x.add)
+  const removeSaved = useSavedTexts((x) => x.remove)
+  const toggleSave = () => {
+    if (!post.save) return
+    if (saved) removeSaved(post.save.id)
+    else addSaved(post.save)
+  }
   const shot = useRef<ViewInstance>(null)
   const [capturing, setCapturing] = useState(false)
   const mine = useFeedReactions((s) => s.mine[post.id]?.r ?? null)
@@ -300,6 +309,35 @@ export const PostCard = memo(function PostCard({ post, ago, playing, progress, o
             </Text>
           </View>
         </PressableScale>
+        {/* Kept in «المفضلة», under the verses or the texts, when the post has something to keep. */}
+        {post.save ? (
+          <PressableScale
+            onPress={toggleSave}
+            style={s.action}
+            scaleTo={0.92}
+            haptic="Light"
+            accessibilityLabel={saved ? 'شيله من المفضلة' : 'احفظه في المفضلة'}
+          >
+            <View
+              style={[
+                s.actionInner,
+                {
+                  backgroundColor: saved ? chosen.fill : glass.fill,
+                  borderColor: saved ? chosen.border : glass.border,
+                  borderRadius: radius.full,
+                },
+              ]}
+            >
+              <GlassLayers fill="transparent" shine={glass.shine} r={radius.full} />
+              <Ionicons name={saved ? 'heart' : 'heart-outline'} size={19} color={saved ? colors.secondary : colors.textSecondary} />
+              <Text
+                style={[s.actionLabel, { color: saved ? colors.secondary : colors.textSecondary, fontFamily: typography.arabicUIBold }]}
+              >
+                {saved ? 'محفوظ' : 'حفظ'}
+              </Text>
+            </View>
+          </PressableScale>
+        ) : null}
         <PressableScale onPress={share} style={s.action} scaleTo={0.92} haptic="Light">
           <View style={[s.actionInner, { backgroundColor: glass.fill, borderColor: glass.border, borderRadius: radius.full }]}>
             <GlassLayers fill="transparent" shine={glass.shine} r={radius.full} />
