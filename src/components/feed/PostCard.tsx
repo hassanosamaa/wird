@@ -7,6 +7,7 @@ import { alpha, typography as type } from '@/theme/tokens'
 import { PressableScale } from '@/components/PressableScale'
 import { REACTIONS, reactionOf, useFeedReactions, type Reaction } from '@/store/feedReactions'
 import type { Block, Post } from '@/feed/feed'
+import { CoverBackdrop, GlassLayers, READING_COVER, useGlass } from '@/components/CoverPage'
 
 const LOGO = require('../../../assets/logo-mark.png')
 /** The page every post is from, as a Facebook page signs its posts. */
@@ -74,6 +75,8 @@ interface Props {
  */
 export const PostCard = memo(function PostCard({ post, ago, playing, progress, onPlay }: Props) {
   const { colors, typography, radius, spacing } = useTokens()
+  const glass = useGlass()
+  const chosen = useGlass(colors.secondary)
   const shot = useRef<ViewInstance>(null)
   const [capturing, setCapturing] = useState(false)
   const mine = useFeedReactions((s) => s.mine[post.id]?.r ?? null)
@@ -101,9 +104,9 @@ export const PostCard = memo(function PostCard({ post, ago, playing, progress, o
   }
 
   /**
-   * The post as a picture: opened out in full, on the page's solid ground
-   * (glass would come out see-through), captured, and handed to the share
-   * sheet. The text sheet where a picture cannot go.
+   * The post as a picture: opened out in full, on the page's own ground —
+   * the reading picture blurred under the fog, as the feed shows it —
+   * captured, and handed to the share sheet. The text sheet where a picture cannot go.
    */
   const share = async () => {
     if (capturing) return
@@ -147,8 +150,9 @@ export const PostCard = memo(function PostCard({ post, ago, playing, progress, o
       <View
         ref={shot}
         collapsable={false}
-        style={capturing ? { backgroundColor: colors.bgFrom, paddingBottom: spacing.md } : undefined}
+        style={capturing ? [s.shot, { backgroundColor: colors.bgFrom, paddingBottom: spacing.md }] : undefined}
       >
+      {capturing ? <CoverBackdrop cover={READING_COVER} /> : null}
       {/* ── the page, what this is, and when ── */}
       <View style={[s.head, { paddingHorizontal: spacing.md, paddingTop: spacing.md }]}>
         <Image source={LOGO} style={[s.avatar, { borderColor: colors.borderControl }]} />
@@ -224,7 +228,7 @@ export const PostCard = memo(function PostCard({ post, ago, playing, progress, o
                 key={r}
                 style={[
                   s.bubble,
-                  { backgroundColor: colors.surfaceSolid, borderColor: colors.surfaceSolid, marginStart: i ? -6 : 0, zIndex: 3 - i },
+                  { backgroundColor: glass.fill, borderColor: glass.border, marginStart: i ? -6 : 0, zIndex: 3 - i },
                 ]}
               >
                 <Text style={s.bubbleEmoji}>{reactionOf(r).emoji}</Text>
@@ -245,12 +249,13 @@ export const PostCard = memo(function PostCard({ post, ago, playing, progress, o
         <View
           style={[
             s.picker,
-            { backgroundColor: colors.surfaceSolid, borderColor: colors.border, borderRadius: radius.full, start: spacing.md },
+            { backgroundColor: glass.fill, borderColor: glass.border, borderRadius: radius.full, start: spacing.md },
           ]}
         >
+          <GlassLayers fill={alpha(colors.bgFrom, 0.55)} shine={glass.shine} r={radius.full} />
           {REACTIONS.map((r) => (
             <PressableScale key={r.key} onPress={() => pick(r.key)} scaleTo={1.25} haptic="Light" accessibilityLabel={r.label}>
-              <View style={[s.pickItem, mine === r.key && { backgroundColor: alpha(colors.secondary, 0.16) }]}>
+              <View style={[s.pickItem, mine === r.key && { backgroundColor: chosen.fill, borderColor: chosen.border, borderWidth: 1 }]}>
                 <Text style={s.pickEmoji}>{r.emoji}</Text>
               </View>
             </PressableScale>
@@ -259,7 +264,7 @@ export const PostCard = memo(function PostCard({ post, ago, playing, progress, o
       ) : null}
 
       {/* ── like and share ── */}
-      <View style={[s.actions, { borderTopColor: colors.border, marginHorizontal: spacing.md }]}>
+      <View style={[s.actions, { marginHorizontal: spacing.md }]}>
         <PressableScale
           onPress={tapLike}
           onLongPress={() => setPicking((p) => !p)}
@@ -268,7 +273,18 @@ export const PostCard = memo(function PostCard({ post, ago, playing, progress, o
           haptic="Light"
           accessibilityLabel="أعجبني — اضغط مطوّلًا للتفاعلات"
         >
-          <View style={s.actionInner}>
+          {/* Glass, and glass tinted with the accent once a reaction is chosen. */}
+          <View
+            style={[
+              s.actionInner,
+              {
+                backgroundColor: myReaction ? chosen.fill : glass.fill,
+                borderColor: myReaction ? chosen.border : glass.border,
+                borderRadius: radius.full,
+              },
+            ]}
+          >
+            <GlassLayers fill="transparent" shine={glass.shine} r={radius.full} />
             {myReaction ? (
               <Text style={s.actionEmoji}>{myReaction.emoji}</Text>
             ) : (
@@ -285,7 +301,8 @@ export const PostCard = memo(function PostCard({ post, ago, playing, progress, o
           </View>
         </PressableScale>
         <PressableScale onPress={share} style={s.action} scaleTo={0.92} haptic="Light">
-          <View style={s.actionInner}>
+          <View style={[s.actionInner, { backgroundColor: glass.fill, borderColor: glass.border, borderRadius: radius.full }]}>
+            <GlassLayers fill="transparent" shine={glass.shine} r={radius.full} />
             <Ionicons name="arrow-redo-outline" size={19} color={colors.textSecondary} />
             <Text style={[s.actionLabel, { color: colors.textSecondary, fontFamily: typography.arabicUIBold }]}>مشاركة</Text>
           </View>
@@ -393,14 +410,18 @@ const s = StyleSheet.create({
   bubbleEmoji: { fontSize: type.caption - 1 },
   statText: { fontSize: type.caption },
   picker: {
-    position: 'absolute', bottom: 50, flexDirection: 'row', gap: 4, padding: 6,
-    borderWidth: StyleSheet.hairlineWidth, elevation: 6, zIndex: 10,
+    position: 'absolute', bottom: 52, overflow: 'hidden', flexDirection: 'row', gap: 4, padding: 6,
+    borderWidth: StyleSheet.hairlineWidth, zIndex: 10,
   },
   pickItem: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
   pickEmoji: { fontSize: type.title },
-  actions: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth },
+  actions: { flexDirection: 'row', gap: 10, paddingTop: 2 },
   action: { flex: 1 },
-  actionInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 11 },
+  actionInner: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10,
+    borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden',
+  },
+  shot: { overflow: 'hidden' },
   actionEmoji: { fontSize: type.subtitle },
   actionLabel: { fontSize: type.ayahNumber },
 })

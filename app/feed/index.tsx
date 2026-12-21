@@ -1,13 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ActivityIndicator, FlatList, Image, ScrollView, StyleSheet, Text, View, type ImageSourcePropType,
+  Animated, FlatList, Image, RefreshControl, ScrollView, StyleSheet, Text, View, type ImageSourcePropType,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useNavigation } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
 import { GlassScope, Screen } from '@/components/ui'
-import { CoverBackdrop, GlassLayers, READING_COVER, useGlass } from '@/components/CoverPage'
+import { CoverBackdrop, READING_COVER } from '@/components/CoverPage'
+import { useReducedMotion } from 'react-native-reanimated'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon, type IconName } from '@/components/Icons'
 import { PostCard } from '@/components/feed/PostCard'
@@ -80,6 +81,7 @@ export default function FeedScreen() {
   const [posts, setPosts] = useState<Post[]>([])
   const [loading, setLoading] = useState(false)
   const [ended, setEnded] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
   const now = useMemo(() => new Date(), [posts.length === 0]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Kept in refs so a page drawn for an older filter or day is dropped when it lands.
@@ -88,42 +90,65 @@ export default function FeedScreen() {
   const seen = useRef(new Set<string>())
   const run = useRef(0)
   const busy = useRef(false)
+  const endedRef = useRef(false)
+  /** How many times the page was pulled down today: each pull draws a fresh feed. */
+  const pulls = useRef(0)
 
   const pauseMain = useCallback(() => {
     if (player.playing) player.toggle()
   }, [player])
   const voice = useFeedVoice(pauseMain)
 
-  const reset = useCallback(() => {
+  /** Back to an empty feed. A pull keeps what was seen, so the fresh feed does not repeat it. */
+  const reset = useCallback((keepSeen = false) => {
     useTajweedPack.getState().refresh()
     run.current += 1
     busy.current = false
+    if (day.current !== dayKey()) pulls.current = 0
     day.current = dayKey()
     page.current = 0
-    seen.current = new Set()
+    if (!keepSeen) seen.current = new Set()
     voice.stop()
     setLoading(false)
-    setPosts([])
+    // A pull leaves the old posts up until the new ones land in their place.
+    if (!keepSeen) setPosts([])
+    endedRef.current = false
     setEnded(false)
   }, [voice.stop]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadMore = useCallback(async () => {
-    if (busy.current || ended) return
+    if (busy.current || endedRef.current) return
     busy.current = true
     setLoading(true)
     const mine = run.current
-    const next = await buildPage(day.current, page.current, seen.current, only ?? undefined)
+    const seed = pulls.current ? `${day.current}#${pulls.current}` : day.current
+    // The loader is given a moment to be seen, as a feed's is, rather than flashing.
+    const [next] = await Promise.all([
+      buildPage(seed, page.current, seen.current, only ?? undefined),
+      new Promise((res) => setTimeout(res, 700)),
+    ])
     if (mine !== run.current) return
+    setRefreshing(false)
+    const first = page.current === 0
     page.current += 1
-    setPosts((p) => [...p, ...next])
+    setPosts((p) => (first ? next : [...p, ...next]))
+    if (first) list.current?.scrollToOffset({ offset: 0, animated: false })
     // A kind with nothing left to draw (every hadith already shown, say) stops asking.
-    if (!next.length) setEnded(true)
+    if (!next.length) { endedRef.current = true; setEnded(true) }
     busy.current = false
     setLoading(false)
-  }, [only, ended])
+  }, [only])
 
   // A fresh start whenever the filter changes.
-  useEffect(reset, [only]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => reset(), [only]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Pulled down: a new feed for today, drawn with a new seed, the loader turning until it lands. */
+  const onRefresh = useCallback(() => {
+    pulls.current += 1
+    setRefreshing(true)
+    reset(true)
+    loadMore()
+  }, [reset, loadMore])
 
   useEffect(() => {
     if (!posts.length && !ended) loadMore()
@@ -200,8 +225,8 @@ export default function FeedScreen() {
         ItemSeparatorComponent={PostRule}
         ListHeaderComponent={header}
         ListFooterComponent={
-          loading ? (
-            <ActivityIndicator color={colors.primary} style={{ marginVertical: spacing.lg }} />
+          loading && !refreshing ? (
+            <SpringLoader />
           ) : ended ? (
             <Text style={[s.end, { color: colors.textSecondary }]}>
               {posts.length ? 'خلّصت بوستات النهارده من النوع ده — بكرة فيه جديد' : 'مفيش حاجة من النوع ده على تليفونك لسه'}
@@ -209,7 +234,16 @@ export default function FeedScreen() {
           ) : undefined
         }
         onEndReached={loadMore}
-        onEndReachedThreshold={0.6}
+        onEndReachedThreshold={0.3}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={[colors.primary]}
+            tintColor={colors.primary}
+            progressBackgroundColor={colors.surfaceSolid}
+          />
+        }
         contentContainerStyle={{ paddingBottom: insets.bottom + (player.current ? 130 : 24) }}
         showsVerticalScrollIndicator={false}
         removeClippedSubviews
@@ -217,6 +251,53 @@ export default function FeedScreen() {
       />
     </Screen>
     </GlassScope.Provider>
+  )
+}
+
+/**
+ * The loader at the foot of the feed while the next posts are drawn: three
+ * dots springing up one after another, and a line saying what is coming.
+ * Still dots where the reader has asked for less motion.
+ */
+function SpringLoader() {
+  const { colors, typography, spacing } = useTokens()
+  const reduced = useReducedMotion()
+  const dots = useRef([0, 1, 2].map(() => new Animated.Value(0))).current
+  useEffect(() => {
+    if (reduced) return
+    const jump = (v: Animated.Value) =>
+      Animated.sequence([
+        Animated.spring(v, { toValue: 1, useNativeDriver: true, speed: 18, bounciness: 14 }),
+        Animated.spring(v, { toValue: 0, useNativeDriver: true, speed: 14, bounciness: 8 }),
+      ])
+    const loop = Animated.loop(Animated.stagger(140, dots.map(jump)))
+    loop.start()
+    return () => loop.stop()
+  }, [dots, reduced])
+  return (
+    <View style={[s.loader, { marginVertical: spacing.lg }]}>
+      <View style={s.loaderDots}>
+        {dots.map((v, i) => (
+          <Animated.View
+            key={i}
+            style={[
+              s.loaderDot,
+              {
+                backgroundColor: colors.primary,
+                opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] }),
+                transform: [
+                  { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -12] }) },
+                  { scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.25] }) },
+                ],
+              },
+            ]}
+          />
+        ))}
+      </View>
+      <Text style={[s.loaderText, { color: colors.textSecondary, fontFamily: typography.arabicUI }]}>
+        بنجهّزلك بوستات جديدة…
+      </Text>
+    </View>
   )
 }
 
@@ -228,22 +309,10 @@ function PostRule() {
 
 /** «اليوم: …» — the day in both calendars, in a strip of its own. */
 function DateBar({ line }: { line: string }) {
-  const { colors, typography, radius, spacing } = useTokens()
-  const glass = useGlass()
+  const { colors, typography, spacing } = useTokens()
   return (
-    <View
-      style={[
-        s.date,
-        {
-          backgroundColor: glass.fill,
-          borderColor: glass.border,
-          borderRadius: radius.md,
-          marginHorizontal: spacing.md,
-          marginTop: spacing.md,
-        },
-      ]}
-    >
-      <GlassLayers fill="transparent" shine={glass.shine} r={radius.md} />
+    // No ground of its own: the day's line lies straight on the page.
+    <View style={[s.date, { marginHorizontal: spacing.md, marginTop: spacing.md }]}>
       <Ionicons name="calendar-outline" size={18} color={colors.secondary} />
       <Text numberOfLines={1} style={[s.dateText, { color: colors.textPrimary, fontFamily: typography.arabicUI }]}>
         <Text style={{ color: colors.secondary, fontFamily: typography.arabicUIBold }}>اليوم: </Text>
@@ -272,8 +341,10 @@ function Story({
           { borderRadius: radius.lg, borderColor: active ? colors.primary : colors.border, backgroundColor: colors.surfaceSolid },
         ]}
       >
-        <Image source={art} style={StyleSheet.absoluteFill} resizeMode="cover" />
-        <LinearGradient colors={['transparent', 'rgba(0,0,0,0.75)']} style={StyleSheet.absoluteFill} />
+        {/* The whole picture, uncropped, over a blurred copy of itself that fills the card. */}
+        <Image source={art} style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={16} />
+        <Image source={art} style={StyleSheet.absoluteFill} resizeMode="contain" />
+        <LinearGradient colors={['transparent', 'transparent', 'rgba(0,0,0,0.8)']} style={StyleSheet.absoluteFill} />
         <View style={[s.storyRing, { borderColor: active ? colors.primary : colors.borderControl, backgroundColor: colors.surfaceSolid }]}>
           <Icon name={icon} size={16} color={active ? colors.primary : colors.textPrimary} />
         </View>
@@ -285,10 +356,14 @@ function Story({
 
 const s = StyleSheet.create({
   rule: { height: 1, marginVertical: 14 },
-  date: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: StyleSheet.hairlineWidth, paddingVertical: 10, paddingHorizontal: 12 },
+  loader: { alignItems: 'center', gap: 10 },
+  loaderDots: { flexDirection: 'row', gap: 8, height: 24, alignItems: 'flex-end' },
+  loaderDot: { width: 10, height: 10, borderRadius: 5 },
+  loaderText: { fontSize: type.caption },
+  date: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingHorizontal: 4 },
   dateText: { flex: 1, fontSize: type.ayahNumber, textAlign: 'left' },
   end: { textAlign: 'center', marginVertical: 24, fontSize: type.caption, paddingHorizontal: 24 },
-  story: { width: 92, height: 140, overflow: 'hidden', borderWidth: 2, justifyContent: 'flex-end', padding: 8 },
+  story: { width: 100, height: 150, overflow: 'hidden', borderWidth: 2, justifyContent: 'flex-end', padding: 8 },
   storyRing: {
     position: 'absolute', top: 8, start: 8, width: 32, height: 32, borderRadius: 16, borderWidth: 2,
     alignItems: 'center', justifyContent: 'center',
