@@ -1,5 +1,5 @@
 import React, { memo, useMemo, useRef, useState } from 'react'
-import { Image, Pressable, Share, StyleSheet, Text, View, type ImageSourcePropType, type ViewInstance } from 'react-native'
+import { Dimensions, Image, Pressable, Share, StyleSheet, Text, View, type ImageSourcePropType, type ViewInstance } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { captureRef } from 'react-native-view-shot'
 import { useTokens } from '@/theme/ThemeProvider'
@@ -319,15 +319,23 @@ export const PostCard = memo(function PostCard({ post, ago, playing, progress, o
   )
 })
 
-/** A post's picture across the page's width, at its own proportions so nothing is cut. */
+/** The tallest a post's picture stands: a picture beside the words, not a page of its own. */
+const IMAGE_MAX_H = 200
+
+/**
+ * A post's picture, small and whole: sized to its own proportions within
+ * the post's margins and no taller than `IMAGE_MAX_H`, so none of it is cut.
+ */
 function PostImage({ source }: { source: ImageSourcePropType }) {
-  const { spacing } = useTokens()
+  const { spacing, radius } = useTokens()
   const size = Image.resolveAssetSource(source)
   const ratio = size?.width && size?.height ? size.width / size.height : 16 / 9
+  const room = Dimensions.get('window').width - spacing.md * 2
+  const width = Math.min(room, IMAGE_MAX_H * ratio)
   return (
     <Image
       source={source}
-      style={[s.image, { aspectRatio: Math.max(ratio, 0.8), marginTop: spacing.md }]}
+      style={{ width, height: width / ratio, borderRadius: radius.md, marginTop: spacing.md, marginHorizontal: spacing.md }}
       resizeMode="cover"
       accessibilityIgnoresInvertColors
     />
@@ -441,6 +449,5 @@ const s = StyleSheet.create({
   action: { flex: 1 },
   actionInner: { alignItems: 'center', justifyContent: 'center', paddingVertical: 8 },
   shot: { overflow: 'hidden' },
-  image: { width: '100%' },
   actionEmoji: { fontSize: type.subtitle + 2 },
 })

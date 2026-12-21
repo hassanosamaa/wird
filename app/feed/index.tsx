@@ -336,15 +336,21 @@ function Story({
 }) {
   const { colors, typography, radius } = useTokens()
   const glass = useGlass()
+  // The card takes the picture's own proportions, so the whole of it fills
+  // the card: nothing cut, nothing left empty around it.
+  const size = Image.resolveAssetSource(art)
+  const ratio = size?.width && size?.height ? size.width / size.height : 2 / 3
+  const width = Math.round(Math.min(STORY_H * 1.6, Math.max(STORY_H * 0.5, STORY_H * ratio)))
   return (
     <PressableScale onPress={onPress} scaleTo={0.94} haptic="Light">
       <View
         style={[
           s.story,
+          { width },
           { borderRadius: radius.lg, borderColor: active ? colors.primary : glass.border, backgroundColor: glass.fill },
         ]}
       >
-        {/* The whole picture, contained: nothing of it cut, on the card's glass. */}
+        {/* The whole picture, contained in a card of its own shape. */}
         <Image source={art} style={StyleSheet.absoluteFill} resizeMode="contain" />
         <LinearGradient colors={['transparent', 'transparent', 'rgba(0,0,0,0.8)']} style={StyleSheet.absoluteFill} />
         <View style={[s.storyRing, { borderColor: active ? colors.primary : colors.borderControl, backgroundColor: colors.surfaceSolid }]}>
@@ -356,6 +362,9 @@ function Story({
   )
 }
 
+/** The stories' height; each one's width follows its picture. */
+const STORY_H = 150
+
 const s = StyleSheet.create({
   rule: { height: 1, marginVertical: 14 },
   loader: { alignItems: 'center', gap: 10 },
@@ -365,7 +374,7 @@ const s = StyleSheet.create({
   date: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingHorizontal: 4 },
   dateText: { flex: 1, fontSize: type.ayahNumber, textAlign: 'left' },
   end: { textAlign: 'center', marginVertical: 24, fontSize: type.caption, paddingHorizontal: 24 },
-  story: { width: 100, height: 150, overflow: 'hidden', borderWidth: 2, justifyContent: 'flex-end', padding: 8 },
+  story: { height: STORY_H, overflow: 'hidden', borderWidth: 2, justifyContent: 'flex-end', padding: 8 },
   storyRing: {
     position: 'absolute', top: 8, start: 8, width: 32, height: 32, borderRadius: 16, borderWidth: 2,
     alignItems: 'center', justifyContent: 'center',
