@@ -1,5 +1,5 @@
 import React, { memo, useMemo, useRef, useState } from 'react'
-import { Image, Pressable, Share, StyleSheet, Text, View, type ViewInstance } from 'react-native'
+import { Image, Pressable, Share, StyleSheet, Text, View, type ImageSourcePropType, type ViewInstance } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { captureRef } from 'react-native-view-shot'
 import { useTokens } from '@/theme/ThemeProvider'
@@ -155,7 +155,7 @@ export const PostCard = memo(function PostCard({ post, ago, playing, progress, o
 
   return (
     <View style={s.post}>
-      {/* What the share button captures: who it is from and the words. */}
+      {/* What the share button captures: the whole post, down to its counts and icons. */}
       <View
         ref={shot}
         collapsable={false}
@@ -194,7 +194,9 @@ export const PostCard = memo(function PostCard({ post, ago, playing, progress, o
           </Pressable>
         ) : null}
       </View>
-      </View>
+
+      {/* ── the picture, on the posts that carry one: the whole of it, the page's width ── */}
+      {post.image ? <PostImage source={post.image} /> : null}
 
       {/* ── the sound ── */}
       {post.audio ? (
@@ -254,25 +256,6 @@ export const PostCard = memo(function PostCard({ post, ago, playing, progress, o
         </Text>
       </View>
 
-      {/* ── the reactions, held open by a long press ── */}
-      {picking ? (
-        <View
-          style={[
-            s.picker,
-            { backgroundColor: glass.fill, borderColor: glass.border, borderRadius: radius.full, start: spacing.md },
-          ]}
-        >
-          <GlassLayers fill={alpha(colors.bgFrom, 0.55)} shine={glass.shine} r={radius.full} />
-          {REACTIONS.map((r) => (
-            <PressableScale key={r.key} onPress={() => pick(r.key)} scaleTo={1.25} haptic="Light" accessibilityLabel={r.label}>
-              <View style={[s.pickItem, mine === r.key && { backgroundColor: chosen.fill, borderColor: chosen.border, borderWidth: 1 }]}>
-                <Text style={s.pickEmoji}>{r.emoji}</Text>
-              </View>
-            </PressableScale>
-          ))}
-        </View>
-      ) : null}
-
       {/* ── like, keep, share: icons only, as a row under the counts ── */}
       <View style={[s.actions, { marginHorizontal: spacing.md }]}>
         <PressableScale
@@ -311,9 +294,45 @@ export const PostCard = memo(function PostCard({ post, ago, playing, progress, o
           </View>
         </PressableScale>
       </View>
+      </View>
+
+      {/* ── the reactions, held open by a long press ── */}
+      {picking ? (
+        <View
+          style={[
+            s.picker,
+            { backgroundColor: glass.fill, borderColor: glass.border, borderRadius: radius.full, start: spacing.md },
+          ]}
+        >
+          <GlassLayers fill={alpha(colors.bgFrom, 0.55)} shine={glass.shine} r={radius.full} />
+          {REACTIONS.map((r) => (
+            <PressableScale key={r.key} onPress={() => pick(r.key)} scaleTo={1.25} haptic="Light" accessibilityLabel={r.label}>
+              <View style={[s.pickItem, mine === r.key && { backgroundColor: chosen.fill, borderColor: chosen.border, borderWidth: 1 }]}>
+                <Text style={s.pickEmoji}>{r.emoji}</Text>
+              </View>
+            </PressableScale>
+          ))}
+        </View>
+      ) : null}
+
     </View>
   )
 })
+
+/** A post's picture across the page's width, at its own proportions so nothing is cut. */
+function PostImage({ source }: { source: ImageSourcePropType }) {
+  const { spacing } = useTokens()
+  const size = Image.resolveAssetSource(source)
+  const ratio = size?.width && size?.height ? size.width / size.height : 16 / 9
+  return (
+    <Image
+      source={source}
+      style={[s.image, { aspectRatio: Math.max(ratio, 0.8), marginTop: spacing.md }]}
+      resizeMode="cover"
+      accessibilityIgnoresInvertColors
+    />
+  )
+}
 
 /** A recording's outline, drawn from the post so it is the same each time; filled as it plays. */
 function Wave({ seed, progress, on, off }: { seed: string; progress: number; on: string; off: string }) {
@@ -422,5 +441,6 @@ const s = StyleSheet.create({
   action: { flex: 1 },
   actionInner: { alignItems: 'center', justifyContent: 'center', paddingVertical: 8 },
   shot: { overflow: 'hidden' },
+  image: { width: '100%' },
   actionEmoji: { fontSize: type.subtitle + 2 },
 })

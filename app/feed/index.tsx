@@ -7,7 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient'
 import { useNavigation } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
 import { GlassScope, Screen } from '@/components/ui'
-import { CoverBackdrop, READING_COVER } from '@/components/CoverPage'
+import { CoverBackdrop, READING_COVER, useGlass } from '@/components/CoverPage'
 import { useReducedMotion } from 'react-native-reanimated'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon, type IconName } from '@/components/Icons'
@@ -335,16 +335,16 @@ function Story({
   onPress: () => void
 }) {
   const { colors, typography, radius } = useTokens()
+  const glass = useGlass()
   return (
     <PressableScale onPress={onPress} scaleTo={0.94} haptic="Light">
       <View
         style={[
           s.story,
-          { borderRadius: radius.lg, borderColor: active ? colors.primary : colors.border, backgroundColor: colors.surfaceSolid },
+          { borderRadius: radius.lg, borderColor: active ? colors.primary : glass.border, backgroundColor: glass.fill },
         ]}
       >
-        {/* The whole picture, uncropped, over a blurred copy of itself that fills the card. */}
-        <Image source={art} style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={16} />
+        {/* The whole picture, contained: nothing of it cut, on the card's glass. */}
         <Image source={art} style={StyleSheet.absoluteFill} resizeMode="contain" />
         <LinearGradient colors={['transparent', 'transparent', 'rgba(0,0,0,0.8)']} style={StyleSheet.absoluteFill} />
         <View style={[s.storyRing, { borderColor: active ? colors.primary : colors.borderControl, backgroundColor: colors.surfaceSolid }]}>

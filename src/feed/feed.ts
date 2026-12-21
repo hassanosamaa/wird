@@ -70,6 +70,8 @@ export interface Post {
   author: string
   /** Under the author: what part of the app it is from. */
   where: string
+  /** A picture under the words, on some posts and not others, as a feed mixes them. */
+  image?: ImageSourcePropType
   /** The post's first line, in bold. */
   title?: string
   blocks: Block[]
@@ -526,6 +528,8 @@ export async function buildPage(day: string, page: number, seen: Set<string>, on
       continue
     }
     seen.add(post.id)
+    // About two posts in five carry their section's picture; the rest are words alone.
+    if (rng() < 0.4) post.image = kindInfo(kind).art
     out.push(post)
     last = kind
     // Once round all the kinds, shuffle again so page two is not page one's order.
