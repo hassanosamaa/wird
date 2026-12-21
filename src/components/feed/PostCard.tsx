@@ -319,19 +319,24 @@ export const PostCard = memo(function PostCard({ post, ago, playing, progress, o
   )
 })
 
+/** The tallest a post's picture stands, as a share of the page's width. */
+const IMAGE_MAX_H = 0.72
+
 /**
- * A post's picture across the page's whole width, as Facebook shows one,
- * and as tall as its own proportions make it, so none of it is cut.
+ * A post's picture, whole and at its own proportions: a wide one across the
+ * page's width, a tall one no taller than `IMAGE_MAX_H` of the width and
+ * centred, so none of it is cut and none of it takes the whole screen.
  */
 function PostImage({ source }: { source: ImageSourcePropType }) {
   const { spacing } = useTokens()
   const size = Image.resolveAssetSource(source)
   const ratio = size?.width && size?.height ? size.width / size.height : 16 / 9
-  const width = Dimensions.get('window').width
+  const page = Dimensions.get('window').width
+  const width = Math.min(page, page * IMAGE_MAX_H * ratio)
   return (
     <Image
       source={source}
-      style={{ width, height: width / ratio, marginTop: spacing.md }}
+      style={{ width, height: width / ratio, marginTop: spacing.md, alignSelf: 'center' }}
       resizeMode="cover"
       accessibilityIgnoresInvertColors
     />
