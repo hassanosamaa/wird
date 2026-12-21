@@ -4,7 +4,7 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { LinearGradient } from 'expo-linear-gradient'
-import { useNavigation, useRouter } from 'expo-router'
+import { useNavigation } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
 import { GlassScope, Screen } from '@/components/ui'
 import { CoverBackdrop, GlassLayers, READING_COVER, useGlass } from '@/components/CoverPage'
@@ -174,10 +174,10 @@ export default function FeedScreen() {
 
   return (
     // The notifications page's ground: the reading picture blurred under the
-    // fog, and every card on it glass.
+    // fog. The posts lie straight on it, a rule between each, with no header
+    // over them: the system back gesture leaves the page.
     <GlassScope.Provider value>
     <Screen pattern={false} backdrop={<CoverBackdrop cover={READING_COVER} />}>
-      <TopBar />
       <FlatList
         ref={list}
         data={posts}
@@ -197,6 +197,7 @@ export default function FeedScreen() {
             />
           )
         }}
+        ItemSeparatorComponent={PostRule}
         ListHeaderComponent={header}
         ListFooterComponent={
           loading ? (
@@ -219,34 +220,10 @@ export default function FeedScreen() {
   )
 }
 
-/** The page's bar: search and the title on one side, the bell and settings on the other, as in a Facebook page. */
-function TopBar() {
-  const { colors, typography, spacing } = useTokens()
-  const router = useRouter()
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)' as never))
-  const btn = (icon: React.ComponentProps<typeof Ionicons>['name'], label: string, route: string) => (
-    <PressableScale onPress={() => router.push(route as never)} scaleTo={0.88} accessibilityLabel={label}>
-      <View style={[s.topBtn, { borderColor: colors.borderControl, backgroundColor: colors.surface }]}>
-        <Ionicons name={icon} size={20} color={colors.textPrimary} />
-      </View>
-    </PressableScale>
-  )
-  return (
-    <View style={[s.top, { paddingTop: 6, paddingHorizontal: spacing.md, borderBottomColor: colors.border }]}>
-      <PressableScale onPress={back} scaleTo={0.88} accessibilityLabel="رجوع">
-        <View style={[s.topBtn, { borderColor: colors.borderControl, backgroundColor: colors.surface }]}>
-          <Ionicons name="arrow-forward" size={20} color={colors.textPrimary} />
-        </View>
-      </PressableScale>
-      {btn('search', 'ابحث في القرآن', '/quran/search')}
-      <View style={s.topTitle}>
-        <Text style={[s.topName, { color: colors.textPrimary, fontFamily: typography.arabicUIBold }]}>النهارده</Text>
-        <Text style={[s.topSub, { color: colors.textSecondary, fontFamily: typography.arabicUI }]}>رفيق المسلم · اليومية</Text>
-      </View>
-      {btn('notifications-outline', 'الإشعارات', '/notifications')}
-      {btn('settings-outline', 'الإعدادات', '/settings')}
-    </View>
-  )
+/** The rule between one post and the next, across the whole width, as on Facebook. */
+function PostRule() {
+  const { colors } = useTokens()
+  return <View style={[s.rule, { backgroundColor: colors.borderStrong }]} />
 }
 
 /** «اليوم: …» — the day in both calendars, in a strip of its own. */
@@ -307,11 +284,7 @@ function Story({
 }
 
 const s = StyleSheet.create({
-  top: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingBottom: 10, borderBottomWidth: StyleSheet.hairlineWidth },
-  topBtn: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  topTitle: { flex: 1, alignItems: 'center' },
-  topName: { fontSize: type.subtitle + 2 },
-  topSub: { fontSize: type.caption },
+  rule: { height: 1, marginVertical: 14 },
   date: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: StyleSheet.hairlineWidth, paddingVertical: 10, paddingHorizontal: 12 },
   dateText: { flex: 1, fontSize: type.ayahNumber, textAlign: 'left' },
   end: { textAlign: 'center', marginVertical: 24, fontSize: type.caption, paddingHorizontal: 24 },

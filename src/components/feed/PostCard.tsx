@@ -1,12 +1,10 @@
-import React, { memo, useMemo, useState } from 'react'
-import { Image, Pressable, Share, StyleSheet, Text, View } from 'react-native'
+import React, { memo, useMemo, useRef, useState } from 'react'
+import { Image, Pressable, Share, StyleSheet, Text, View, type ViewInstance } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
+import { captureRef } from 'react-native-view-shot'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha, typography as type } from '@/theme/tokens'
 import { PressableScale } from '@/components/PressableScale'
-import { GlassLayers, useGlass } from '@/components/CoverPage'
-import { showAlert, type AlertButton } from '@/components/AppAlert'
-import { useIsSaved, useSavedTexts } from '@/store/savedTexts'
 import { REACTIONS, reactionOf, useFeedReactions, type Reaction } from '@/store/feedReactions'
 import type { Block, Post } from '@/feed/feed'
 
@@ -15,6 +13,18 @@ const LOGO = require('../../../assets/logo-mark.png')
 const PAGE_NAME = 'رفيق المسلم'
 /** Past this many characters the post opens folded, with «عرض المزيد». */
 const FOLD_AT = 420
+
+type SharingModule = typeof import('expo-sharing')
+
+/** expo-sharing on demand, as the ayah share card loads it: where it is missing, the text sheet instead. */
+function loadSharing(): SharingModule | null {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require('expo-sharing') as SharingModule
+  } catch {
+    return null
+  }
+}
 
 const toArabicNum = (n: number | string) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
 
@@ -56,17 +66,16 @@ interface Props {
 }
 
 /**
- * One post, as a Facebook page's post: the page's mark and name with its
- * tick, what the post is and when; the picture and the words; the sound to
- * hear; the reactions and shares; and «أعجبني» and «مشاركة» under a rule.
- * A long press on «أعجبني» opens the reactions, as it does there.
+ * One post, as a Facebook page's post: no card, laid straight on the page
+ * with a rule between it and the next — the page's mark and name with its
+ * tick, what the post is and when; the words; the sound to hear; the
+ * reactions and shares; and «أعجبني» and «مشاركة». A long press on
+ * «أعجبني» opens the reactions. «مشاركة» sends the post as a picture.
  */
 export const PostCard = memo(function PostCard({ post, ago, playing, progress, onPlay }: Props) {
   const { colors, typography, radius, spacing } = useTokens()
-  const glass = useGlass()
-  const saved = useIsSaved(post.save?.id ?? null)
-  const addSaved = useSavedTexts((s) => s.add)
-  const removeSaved = useSavedTexts((s) => s.remove)
+  const shot = useRef<ViewInstance>(null)
+  const [capturing, setCapturing] = useState(false)
   const mine = useFeedReactions((s) => s.mine[post.id]?.r ?? null)
   const sharedByMe = useFeedReactions((s) => s.shared[post.id]?.n ?? 0)
   const react = useFeedReactions((s) => s.react)
@@ -91,22 +100,34 @@ export const PostCard = memo(function PostCard({ post, ago, playing, progress, o
     }
   }
 
-  const share = () => {
-    Share.share({ message: `${post.share}\n\n— ${PAGE_NAME}` })
-      .then((r) => { if (r.action === Share.sharedAction) markShared(post.id) })
-      .catch(() => {})
-  }
-
-  const menu = () => {
-    const buttons: AlertButton[] = []
-    if (post.save) {
-      buttons.push({
-        text: saved ? 'شيله من المفضلة' : 'احفظه في المفضلة',
-        onPress: () => (saved ? removeSaved(post.save!.id) : addSaved(post.save!)),
-      })
+  /**
+   * The post as a picture: opened out in full, on the page's solid ground
+   * (glass would come out see-through), captured, and handed to the share
+   * sheet. The text sheet where a picture cannot go.
+   */
+  const share = async () => {
+    if (capturing) return
+    const message = `${post.share}\n\n— ${PAGE_NAME}`
+    setOpen(true)
+    setCapturing(true)
+    // A frame for the unfolded text and the solid ground to be drawn before the capture.
+    await new Promise((res) => setTimeout(res, 120))
+    let sent = false
+    try {
+      const uri = await captureRef(shot, { format: 'png', quality: 1 })
+      setCapturing(false)
+      const Sharing = loadSharing()
+      if (Sharing && (await Sharing.isAvailableAsync())) {
+        await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'مشاركة البوست' })
+        sent = true
+      } else {
+        sent = (await Share.share({ message })).action === Share.sharedAction
+      }
+    } catch {
+      setCapturing(false)
+      sent = (await Share.share({ message }).catch(() => null))?.action === Share.sharedAction
     }
-    buttons.push({ text: 'إلغاء', style: 'cancel' })
-    showAlert(post.title ?? post.author, post.where, buttons)
+    if (sent) markShared(post.id)
   }
 
   const tapLike = () => {
@@ -121,18 +142,13 @@ export const PostCard = memo(function PostCard({ post, ago, playing, progress, o
   const myReaction = mine ? reactionOf(mine) : null
 
   return (
-    <View
-      style={[
-        s.card,
-        {
-          backgroundColor: glass.fill,
-          borderColor: glass.border,
-          borderRadius: radius.lg,
-          marginHorizontal: spacing.md,
-        },
-      ]}
-    >
-      <GlassLayers fill="transparent" shine={glass.shine} r={radius.lg} />
+    <View style={s.post}>
+      {/* What the share button captures: who it is from and the words. */}
+      <View
+        ref={shot}
+        collapsable={false}
+        style={capturing ? { backgroundColor: colors.bgFrom, paddingBottom: spacing.md } : undefined}
+      >
       {/* ── the page, what this is, and when ── */}
       <View style={[s.head, { paddingHorizontal: spacing.md, paddingTop: spacing.md }]}>
         <Image source={LOGO} style={[s.avatar, { borderColor: colors.borderControl }]} />
@@ -147,11 +163,6 @@ export const PostCard = memo(function PostCard({ post, ago, playing, progress, o
             {post.author} · {ago}
           </Text>
         </View>
-        <PressableScale onPress={menu} scaleTo={0.85} accessibilityLabel="خيارات البوست">
-          <View style={s.dots}>
-            <Ionicons name="ellipsis-horizontal" size={20} color={colors.textSecondary} />
-          </View>
-        </PressableScale>
       </View>
 
       {/* ── the words: a plain post, its first line in bold ── */}
@@ -169,6 +180,7 @@ export const PostCard = memo(function PostCard({ post, ago, playing, progress, o
             <Text style={[s.more, { color: colors.textSecondary, fontFamily: typography.arabicUIBold }]}>عرض المزيد</Text>
           </Pressable>
         ) : null}
+      </View>
       </View>
 
       {/* ── the sound ── */}
@@ -352,14 +364,13 @@ function BlockView({ block, folded }: { block: Block; folded: boolean }) {
 }
 
 const s = StyleSheet.create({
-  card: { borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden', marginBottom: 12 },
+  post: { paddingBottom: 2 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   avatar: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5 },
   headText: { flex: 1, gap: 1 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   name: { fontSize: type.body, textAlign: 'left', flexShrink: 1 },
   sub: { fontSize: type.caption, textAlign: 'left' },
-  dots: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   title: { marginTop: 10, fontSize: type.subtitle, textAlign: 'left' },
   body: { paddingTop: 12, gap: 10 },
   ayah: { fontSize: type.quranMin + 2, lineHeight: (type.quranMin + 2) * 2, textAlign: 'left' },
