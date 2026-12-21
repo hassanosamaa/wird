@@ -10,6 +10,9 @@ import {
 } from '@/components/ui'
 import { FogScreen } from '@/components/CoverPage'
 import { PlaylistPage, TrackRow } from '@/components/Playlist'
+import { showAlert } from '@/components/AppAlert'
+import { downloadRecital, RECITALS, recitalSeconds, recitalUrl, savedRecital } from '@/services/fajrTawashih'
+import type { RecitalKind } from '@/store/fajrTawashih'
 
 const RADIO_COVER = require('../assets/bgSounds/RadioBg.jpg')
 
@@ -24,6 +27,74 @@ function makeStreamItem(id: string, title: string, url: string): AudioItem {
     parentId: '', order: 0, duration: 'مباشر', size: '—',
     description: '', published: true, version: 1, url,
   }
+}
+
+/** The two recordings of the app's own, at the head of the stations. */
+const RECITAL_ROWS: { kind: RecitalKind; cover: number }[] = [
+  { kind: 'fajr', cover: require('../assets/scenes/sceneFajr.jpg') },
+  { kind: 'maghrib', cover: require('../assets/scenes/sceneMagrb.jpg') },
+]
+
+/** «٢٣:٠٥», for the player's length. */
+function clock(seconds: number): string {
+  const m = Math.floor(seconds / 60)
+  const sec = Math.round(seconds % 60)
+  return `${m}:${String(sec).padStart(2, '0')}`
+}
+
+/**
+ * «تواشيح الفجر» or «ابتهالات قبل المغرب» as a station: played in the app's
+ * own player like any recording — not the alarm — from the file on the phone
+ * when it is there, so it plays with no connection, or streamed from R2
+ * until it is. The button at its end downloads it: the same file the
+ * reminder before the prayer plays.
+ */
+function RecitalStation({ kind, cover, index }: { kind: RecitalKind; cover: number; index: number }) {
+  const player = usePlayer()
+  const [saved, setSaved] = useState(() => savedRecital(kind) != null)
+  const [progress, setProgress] = useState<number | null>(null)
+  const r = RECITALS[kind]
+  const slug = `recital-${kind}`
+  const active = player.current?.slug === slug
+
+  const item: AudioItem = {
+    slug, title: r.title, sheikh: saved ? 'على الموبايل' : 'رفيق المسلم', category: 'lectures',
+    parentId: '', order: 0, duration: clock(recitalSeconds(kind)), size: '—',
+    description: '', published: true, version: 1,
+    url: savedRecital(kind) ?? recitalUrl(kind),
+  }
+
+  const download = () => {
+    if (progress != null) return
+    setProgress(0)
+    downloadRecital(kind, (f) => setProgress(f < 0 ? 0 : f))
+      .then(() => setSaved(true))
+      .catch(() => showAlert('التحميل ما كملش', 'اتأكد من النت وجرّب تاني.'))
+      .finally(() => setProgress(null))
+  }
+
+  return (
+    <Stagger index={index}>
+      <TrackRow
+        cover={cover}
+        title={r.title}
+        subtitle={
+          active && player.playing ? '● شغّالة دلوقتي'
+            : progress != null ? `بتتحمّل… ${toArabicNum(Math.round(progress * 100))}٪`
+              : saved ? 'متحمّلة · تشتغل من غير نت'
+                : 'حمّلها عشان تسمعها من غير نت'
+        }
+        active={active}
+        playing={active && player.playing}
+        onPress={() => (active ? player.toggle() : player.play(item))}
+        end={
+          saved
+            ? { icon: 'check', label: 'متحمّلة', soft: true, onPress: () => showAlert(r.title, 'متحمّلة على الموبايل، وبتشتغل من غير نت.') }
+            : { icon: progress != null ? 'clock' : 'download', label: 'حمّل', onPress: download }
+        }
+      />
+    </Stagger>
+  )
 }
 
 export default function RadioScreen() {
@@ -84,7 +155,14 @@ export default function RadioScreen() {
             placeholder="ابحث عن محطة…"
           />
         }
-        ListHeaderComponent={<View style={s.tools} />}
+        // The app's own two first, above the stations; out of the way of a search.
+        ListHeaderComponent={
+          <View style={s.tools}>
+            {search.trim()
+              ? null
+              : RECITAL_ROWS.map((x, i) => <RecitalStation key={x.kind} kind={x.kind} cover={x.cover} index={i} />)}
+          </View>
+        }
         ListEmptyComponent={
           loading ? (
             <SkeletonList count={7} />

@@ -132,6 +132,19 @@ interface MushafVerseProps {
   /** The page's kashida (see src/kashida.ts), and where this verse's words start in it. */
   stretch: ReadonlyMap<number, number> | null
   base: number
+  /**
+   * The part of the verse this line holds, in the verse's own text laid end
+   * to end (words, then « ﴿n﴾ », then the mark) — or all of it.
+   */
+  from?: number
+  to?: number
+}
+
+/** `[a, b)` of `text` laid from `at`, cut to the window `[from, to)`. */
+function cut(text: string, at: number, from: number, to: number): [number, number] | null {
+  const a = Math.max(from, at)
+  const b = Math.min(to, at + text.length)
+  return a < b ? [a - at, b - at] : null
 }
 
 /**
@@ -153,17 +166,25 @@ interface MushafVerseProps {
 const MushafVerse = React.memo(function MushafVerse({
   ayah, hidden, dimmed, selected, active, marked,
   fontSize, colors, typography, onPress, onReveal, segs, isDark, stretch, base,
+  from = 0, to = Number.MAX_SAFE_INTEGER,
 }: MushafVerseProps) {
-  // The tajweed runs, each drawn out where the page's kashida falls in it.
-  let at = base
-  const runs = segs && !hidden && !dimmed
-    ? segs.map((x) => {
-        const t = forDisplay(x.t)
-        const out = stretchText(t, at, stretch)
-        at += t.length
-        return { r: x.r, t: out }
-      })
-    : null
+  // The words: the tajweed runs or the plain text, each cut to this line and
+  // drawn out where the page's kashida falls in it.
+  const pieces = segs && !hidden && !dimmed
+    ? segs.map((x) => ({ r: x.r, t: forDisplay(x.t) }))
+    : [{ r: undefined as TajweedSeg['r'] | undefined, t: forDisplay(ayah.text) }]
+  let at = 0
+  const runs: { r?: TajweedSeg['r']; t: string }[] = []
+  for (const x of pieces) {
+    const c = cut(x.t, at, from, to)
+    if (c) runs.push({ r: x.r, t: stretchText(x.t.slice(c[0], c[1]), base + at + c[0], stretch) })
+    at += x.t.length
+  }
+  const tag = ' ' + ayahBracket(ayah.numberInSurah) + ' '
+  const tagCut = cut(tag, at, from, to)
+  // The mark: its one placeholder character, then a space.
+  const markAt = at + tag.length
+  const showMark = marked && from <= markAt && markAt < to
   return (
     <Text
       onPress={(e) => {
@@ -225,16 +246,14 @@ const MushafVerse = React.memo(function MushafVerse({
         letters, a run per rule. Not while hidden or blurred, where a run's
         own colour would show through the transparent ink.
       */}
-      {runs
-        ? runs.map((x, i) =>
-            x.r ? (
-              <Text key={i} style={{ color: tajweedColor(x.r, isDark), fontFamily: typography.arabicQuran }}>
-                {x.t}
-              </Text>
-            ) : (
-              <React.Fragment key={i}>{x.t}</React.Fragment>
-            ))
-        : stretchText(forDisplay(ayah.text), base, stretch)}
+      {runs.map((x, i) =>
+        x.r ? (
+          <Text key={i} style={{ color: tajweedColor(x.r, isDark), fontFamily: typography.arabicQuran }}>
+            {x.t}
+          </Text>
+        ) : (
+          <React.Fragment key={i}>{x.t}</React.Fragment>
+        ))}
       {/*
         The verse number — and, where the reader has put one down, the mark.
        *
@@ -248,24 +267,26 @@ const MushafVerse = React.memo(function MushafVerse({
        * changes the block's metrics and makes the text engine lay the whole
        * paragraph out again; a colour changes none and only repaints.
        */}
-      <Text
-        style={{
-          color: marked || selected ? colors.primary : colors.quranOrnament,
-          opacity: hidden ? 0.45 : dimmed ? 0.18 : 1,
-          fontSize: fontSize * 0.68,
-          // The ornate brackets live in the UI face, not the mushaf one —
-          // see the note on ayahBracket.
-          fontFamily: typography.arabicUI,
-        }}
-      >
-        {' '}{ayahBracket(ayah.numberInSurah)}{' '}
-      </Text>
+      {tagCut ? (
+        <Text
+          style={{
+            color: marked || selected ? colors.primary : colors.quranOrnament,
+            opacity: hidden ? 0.45 : dimmed ? 0.18 : 1,
+            fontSize: fontSize * 0.68,
+            // The ornate brackets live in the UI face, not the mushaf one —
+            // see the note on ayahBracket.
+            fontFamily: typography.arabicUI,
+          }}
+        >
+          {tag.slice(tagCut[0], tagCut[1])}
+        </Text>
+      ) : null}
       {/* The reader's own mark, the ribbon from the icon set. Inserting it
           re-lays the page once, when a verse is marked — not on every tap. */}
-      {marked ? (
+      {showMark ? (
         <Text>
           <Icon name="bookmarkFilled" size={Math.round(fontSize * 0.9)} color={colors.primary} />
-          {' '}
+          {markAt + 1 < to ? ' ' : ''}
         </Text>
       ) : null}
     </Text>
@@ -299,6 +320,12 @@ interface MushafPageProps {
 
 /** One tatweel's width in the mushaf face, by font size (see src/kashida.ts). */
 const TATWEEL_W = new Map<number, number>()
+/** How full a line is drawn out, step by step back when it runs over. */
+const FILL = [0.92, 0.6, 0]
+/** Room past a line's end, so a line drawn alone never wraps. */
+const LINE_SLACK = 8
+/** The hizb quarter's rosette, between two verses. */
+const ROSETTE = ' ۞ '
 
 /**
  * One page of the mushaf: its verses, flowing into one another.
@@ -316,15 +343,19 @@ const MushafPage = React.memo(
   }: MushafPageProps) {
     /*
      * Each verse as the page draws it, laid end to end — the same text the
-     * line measurements come back in — and where a tatweel may go in it.
+     * line measurements come back in — where each verse and each hizb
+     * rosette starts in it, and where a tatweel may go.
      */
     const layout = useMemo(() => {
       let flat = ''
       const bases: number[] = []
+      const ends: number[] = []
+      const quarters: number[] = []
       const points: number[] = []
       group.ayahs.forEach((ayah, i) => {
         const n = ayah.numberInSurah
-        if (group.quarter[i]) flat += ' ۞ '
+        quarters.push(group.quarter[i] ? flat.length : -1)
+        if (group.quarter[i]) flat += ROSETTE
         const hidden = revealed != null && !revealed.has(n)
         const dimmed = focusFrom > 0 && (n < focusFrom || n > focusTo)
         const segs = tajweed?.[n]
@@ -336,70 +367,137 @@ const MushafPage = React.memo(
         flat += text + ' ' + ayahBracket(n) + ' '
         // The mark is an inline view: one placeholder character, whatever it is.
         if (marked === n) flat += '\uFFFF '
+        ends.push(flat.length)
       })
-      return { flat, bases, points }
+      return { flat, bases, ends, quarters, points }
       // revealedHere stands for `revealed`, rebuilt on every reveal.
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [group, tajweed, marked, revealedHere, revealed == null, focusFrom, focusTo])
 
     /*
-     * Kashida, Android only (iOS justifies the page itself): measure the page
-     * flush, plan the tatweels, draw them, and check nothing moved — a line
-     * more, or one past the box, and the page goes back to flush.
+     * Android: the page as one paragraph is measured, and then drawn a line
+     * at a time, each line its own text holding exactly the words the
+     * measure put on it.
+     *
+     * As one paragraph, a page measured a hair narrower than it was drawn
+     * could break a line late, push a word down, and lose the last line under
+     * the page's foot — the end of a verse went missing. A line drawn alone
+     * cannot push its neighbour, and each has room to spare at its end, so
+     * every word stays on the page.
+     *
+     * And each line short of its box is filled with kashida (src/kashida.ts),
+     * its last word drawn out first. A line that still runs over, which only
+     * that line would show, steps its kashida back.
+     *
+     * iOS justifies the paragraph itself and keeps it whole.
      */
-    const kashidaOn = Platform.OS === 'android'
+    const byLine = Platform.OS === 'android'
     const [boxW, setBoxW] = useState(0)
-    const sig = `${fontSize}|${lineHeight}|${boxW}|${layout.flat.length}|${marked}|${revealedHere}|${focusFrom}|${focusTo}`
-    const [fit, setFit] = useState<{
-      sig: string
-      plan: Map<number, number> | null
-      lines: number
-      tries: number
-      done: boolean
-    } | null>(null)
-    const fitNow = fit?.sig === sig ? fit : null
-    const measured = useRef<{ sig: string; lines: KashidaLine[] } | null>(null)
+    const sig = `${fontSize}|${lineHeight}|${boxW}|${layout.flat}|${marked}`
+    const [measured, setMeasured] = useState<{ sig: string; lines: KashidaLine[] } | null>(null)
+    const lines = measured?.sig === sig ? measured.lines : null
+    /** How full each line is drawn out (FILL), stepped down where it ran over. */
+    const [levels, setLevels] = useState<{ sig: string; at: number[] } | null>(null)
+    const levelOf = (i: number) => (levels?.sig === sig ? levels.at[i] ?? 0 : 0)
+    const [tw, setTw] = useState(() => TATWEEL_W.get(fontSize) ?? 0)
 
-    const tryPlan = (fill: number, tries: number) => {
-      const m = measured.current
-      const tw = TATWEEL_W.get(fontSize)
-      if (!m || m.sig !== sig || !tw) return
-      const plan = planKashida(layout.flat, m.lines, layout.points, tw, fill)
-      setFit({ sig, plan: plan.size ? plan : null, lines: m.lines.length, tries, done: !plan.size })
-    }
+    const plan = useMemo(() => {
+      if (!lines || !tw) return null
+      const out = new Map<number, number>()
+      // Every line but the page's last, which ends its verse where it ends.
+      for (let i = 0; i < lines.length - 1; i++) {
+        const fill = FILL[levelOf(i)] ?? 0
+        if (!fill) continue
+        const one = planKashida(layout.flat, [lines[i], { start: lines[i].end, end: lines[i].end, gap: 0 }], layout.points, tw, fill)
+        one.forEach((v, k) => out.set(k, v))
+      }
+      return out.size ? out : null
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [lines, tw, levels, layout])
 
     const onPageLayout = (e: TextLayoutEvent) => {
-      if (!kashidaOn || boxW <= 0) return
-      const lines = e.nativeEvent.lines
-      if (!fitNow) {
-        // Flush: is this the text we think it is?
-        const drawn = lines.map((l) => l.text).join('')
-        const { flat } = layout
-        let same = drawn.length === flat.length
-        for (let i = 0; same && i < flat.length; i++) {
-          if (flat[i] !== drawn[i] && flat[i] !== '\uFFFF') same = false
-        }
-        if (!same) {
-          setFit({ sig, plan: null, lines: lines.length, tries: 0, done: true })
-          return
-        }
-        let at = 0
-        measured.current = {
-          sig,
-          lines: lines.map((l) => {
-            const line = { start: at, end: at + l.text.length, gap: boxW - l.width }
-            at = line.end
-            return line
-          }),
-        }
-        tryPlan(0.85, 0)
-      } else if (fitNow.plan && !fitNow.done) {
-        const ok = lines.length === fitNow.lines && lines.every((l) => l.width <= boxW + 0.5)
-        if (ok) setFit({ ...fitNow, done: true })
-        else if (fitNow.tries === 0) tryPlan(0.5, 1)
-        else setFit({ ...fitNow, plan: null, done: true })
+      if (!byLine || boxW <= 0 || lines) return
+      const got = e.nativeEvent.lines
+      // Is this the text we think it is? If not, the page stays whole.
+      const drawn = got.map((l) => l.text).join('')
+      const { flat } = layout
+      let same = drawn.length === flat.length
+      for (let i = 0; same && i < flat.length; i++) {
+        if (flat[i] !== drawn[i] && flat[i] !== '\uFFFF') same = false
       }
+      if (!same) return
+      let at = 0
+      setMeasured({
+        sig,
+        lines: got.map((l) => {
+          const line = { start: at, end: at + l.text.length, gap: boxW - l.width }
+          at = line.end
+          return line
+        }),
+      })
     }
+
+    /** One line ran over its box: its kashida steps back. */
+    const overran = (i: number) => {
+      if (levelOf(i) >= FILL.length - 1) return
+      setLevels((cur) => {
+        const at = cur?.sig === sig ? [...cur.at] : []
+        at[i] = (at[i] ?? 0) + 1
+        return { sig, at }
+      })
+    }
+
+    /** The verses (and rosettes) in flat-text window [a, b), as spans. */
+    const spans = (a: number, b: number, line: number) =>
+      group.ayahs.map((ayah, i) => {
+        const n = ayah.numberInSurah
+        const q = layout.quarters[i]
+        const qa = q >= 0 ? Math.max(a, q) : 0
+        const qb = q >= 0 ? Math.min(b, q + ROSETTE.length) : 0
+        const va = Math.max(a, layout.bases[i])
+        const vb = Math.min(b, layout.ends[i])
+        if (qa >= qb && va >= vb) return null
+        return (
+          <React.Fragment key={`${n}-${line}`}>
+            {qa < qb ? (
+              /*
+               * The rosette is in the stored text already, but the page strips
+               * it with the other round marks: the mushaf face leaves it at a
+               * full letter width, where it lands as a dark blob beside the
+               * words rather than an ornament between them. Set in the UI face
+               * at a fraction of the body size it reads the way a printed
+               * mushaf does.
+               */
+              <Text style={{ fontFamily: typography.arabicUI, fontSize: fontSize * 0.6, color: colors.quranOrnament }}>
+                {ROSETTE.slice(qa - q, qb - q)}
+              </Text>
+            ) : null}
+            {va < vb ? (
+              <MushafVerse
+                ayah={ayah}
+                hidden={revealed != null && !revealed.has(n)}
+                dimmed={focusFrom > 0 && (n < focusFrom || n > focusTo)}
+                selected={selected === n}
+                active={active === n}
+                marked={marked === n}
+                fontSize={fontSize}
+                colors={colors}
+                typography={typography}
+                onPress={onPress}
+                onReveal={onReveal}
+                segs={tajweed?.[n]}
+                isDark={isDark}
+                stretch={plan}
+                base={layout.bases[i]}
+                from={va - layout.bases[i]}
+                to={vb - layout.bases[i]}
+              />
+            ) : null}
+          </React.Fragment>
+        )
+      })
+
+    const face = { color: colors.quranText, fontSize, lineHeight, fontFamily: typography.arabicQuran }
 
     void revealedHere // read by the comparison below, not by the markup
     return (
@@ -407,95 +505,62 @@ const MushafPage = React.memo(
         onLayout={(e: LayoutChangeEvent) => {
           const { y, height, width } = e.nativeEvent.layout
           onMeasure(group.page, y, height)
-          if (kashidaOn && Math.abs(width - boxW) > 0.5) setBoxW(width)
+          if (byLine && Math.abs(width - boxW) > 0.5) setBoxW(width)
         }}
       >
         {/* The width of one tatweel at this size, measured once. */}
-        {kashidaOn && !TATWEEL_W.has(fontSize) ? (
+        {byLine && !tw ? (
           <Text
             style={[s.measure, { fontFamily: typography.arabicQuran, fontSize }]}
             onTextLayout={(e) => {
               const w = e.nativeEvent.lines[0]?.width ?? 0
               if (w > 0) {
                 TATWEEL_W.set(fontSize, w / 20)
-                tryPlan(0.85, 0)
+                setTw(w / 20)
               }
             }}
           >
             {TATWEEL.repeat(20)}
           </Text>
         ) : null}
-        <Text
-          onTextLayout={kashidaOn ? onPageLayout : undefined}
-          // Android measured justified pages a line short now and then, and
-          // the last line — the end of a verse and its number — was cut off.
-          // The simple breaker measures and draws alike, and the spare room
-          // below keeps a line that still overruns on the page.
-          textBreakStrategy="simple"
-          style={[
-            s.pageText,
-            {
-              color: colors.quranText,
-              fontSize,
-              lineHeight,
-              fontFamily: typography.arabicQuran,
-            },
-            Platform.OS === 'android'
-              ? { paddingBottom: lineHeight, marginBottom: -lineHeight * 0.55 }
-              : null,
-          ]}
-        >
-          {group.ayahs.map((ayah, i) => {
-            const verse = (
-              <MushafVerse
-                key={ayah.numberInSurah}
-                ayah={ayah}
-                hidden={revealed != null && !revealed.has(ayah.numberInSurah)}
-                dimmed={
-                  focusFrom > 0
-                  && (ayah.numberInSurah < focusFrom || ayah.numberInSurah > focusTo)
-                }
-                selected={selected === ayah.numberInSurah}
-                active={active === ayah.numberInSurah}
-                marked={marked === ayah.numberInSurah}
-                fontSize={fontSize}
-                colors={colors}
-                typography={typography}
-                onPress={onPress}
-                onReveal={onReveal}
-                segs={tajweed?.[ayah.numberInSurah]}
-                isDark={isDark}
-                stretch={fitNow?.plan ?? null}
-                base={layout.bases[i]}
-              />
-            )
 
-            if (!group.quarter[i]) return verse
-
-            /*
-             * The rosette is in the stored text already, but the page strips
-             * it with the other round marks: the mushaf face leaves it at a
-             * full letter width, where it lands as a dark blob beside the
-             * words rather than an ornament between them. Set in the UI face
-             * at a fraction of the body size it reads the way a printed
-             * mushaf does.
-             */
-            return (
-              <React.Fragment key={ayah.numberInSurah}>
-                <Text
-                  style={{
-                    fontFamily: typography.arabicUI,
-                    fontSize: fontSize * 0.6,
-                    color: colors.quranOrnament,
-                  }}
-                >
-                  {' ۞ '}
-                </Text>
-                {verse}
-              </React.Fragment>
-            )
-          })}
-        </Text>
+        {lines ? (
+          <View style={{ marginBottom: lineHeight * 0.45 }}>
+            {lines.map((ln, i) => (
+              <Text
+                key={i}
+                textBreakStrategy="simple"
+                onTextLayout={(e) => { if (e.nativeEvent.lines.length > 1) overran(i) }}
+                style={[
+                  s.pageText,
+                  face,
+                  // Room to spare past the end, so the line never breaks again.
+                  { width: boxW + LINE_SLACK, marginEnd: -LINE_SLACK },
+                ]}
+              >
+                {spans(ln.start, ln.end, i)}
+              </Text>
+            ))}
+          </View>
+        ) : (
+          <Text
+            onTextLayout={byLine ? onPageLayout : undefined}
+            // Android measured justified pages a line short now and then, and
+            // the last line — the end of a verse and its number — was cut off.
+            // The simple breaker measures and draws alike, and the spare room
+            // below keeps a line that still overruns on the page.
+            textBreakStrategy="simple"
+            style={[
+              s.pageText,
+              face,
+              Platform.OS === 'android'
+                ? { paddingBottom: lineHeight, marginBottom: -lineHeight * 0.55 }
+                : null,
+            ]}
+          >
+            {spans(0, layout.flat.length, 0)}
+          </Text>
+        )}
       </View>
     )
   },

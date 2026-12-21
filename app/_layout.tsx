@@ -157,6 +157,7 @@ function ThemedStack({ ready }: { ready: boolean }) {
         <Stack.Screen name="watch" options={{ headerShown: false }} />
         <Stack.Screen name="surahs/[id]" options={{ title: 'قراء السورة', headerShown: false }} />
         <Stack.Screen name="favorites/index" options={{ title: 'المفضلة', headerShown: false }} />
+        <Stack.Screen name="feed/index" options={{ title: 'النهارده', headerShown: false }} />
         <Stack.Screen name="settings/index" options={{ title: 'الإعدادات', headerShown: false }} />
         <Stack.Screen name="tv/index" options={{ title: 'البث المباشر', headerShown: false }} />
         <Stack.Screen name="videos/index" options={{ title: 'الفيديوهات', headerShown: false }} />

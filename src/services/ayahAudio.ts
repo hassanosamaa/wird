@@ -99,6 +99,28 @@ export function countSaved(voice: VoiceId): number {
   }
 }
 
+/**
+ * Every ayah of this voice already on the device, with the file it plays
+ * from — one listing of the folder, for the feed's «اسمع آية» post, which
+ * only offers what can be heard without a connection.
+ */
+export function savedAyahs(voice: VoiceId): { surah: number; ayah: number; uri: string }[] {
+  if (!canStoreFiles()) return []
+  try {
+    const dir = new Directory(Paths.document, voiceOf(voice).folder)
+    if (!dir.exists) return []
+    const out: { surah: number; ayah: number; uri: string }[] = []
+    for (const e of dir.list()) {
+      if (!(e instanceof File)) continue
+      const m = /^(\d{3})(\d{3})\.mp3$/.exec(e.name)
+      if (m) out.push({ surah: Number(m[1]), ayah: Number(m[2]), uri: e.uri })
+    }
+    return out
+  } catch {
+    return []
+  }
+}
+
 /** Every (surah, ayah) in the mushaf, in order. */
 function allAyahs(): [number, number][] {
   const out: [number, number][] = []

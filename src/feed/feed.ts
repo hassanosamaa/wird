@@ -1,0 +1,573 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// «النهارده»: a feed of posts built from what the app already holds.
+//
+// Nothing is written ahead of time and nothing is stored. Each post is drawn
+// from the app's own data — the mushaf and its easy tafsir, the memorization
+// map, the tajweed lessons, the seerah, the Companions and their map, the
+// Names, the hadith, the books, the tadabbur indexes, the adhkar — and from
+// what the reader has put on the phone: the voice they chose for the mushaf
+// and the surahs in the downloads.
+//
+// The draw is seeded by the day and the page. The same day gives the same
+// posts in the same order, so leaving and coming back finds the feed as it
+// was; the next day gives a new one, and yesterday's is simply never drawn
+// again. Scrolling to the end draws the next page from the same day.
+// ─────────────────────────────────────────────────────────────────────────────
+
+import type { ImageSourcePropType } from 'react-native'
+import type { IconName } from '@/components/Icons'
+import type { SavedText } from '@/store/savedTexts'
+import { ayahKey, textKey } from '@/store/savedTexts'
+import { getEasyAyah, hasEasyTafsir } from '@/services/easyTafsir'
+import { getPassageExplanation } from '@/services/bookExplain'
+import { ayahsIn, savedAyahs, voiceOf } from '@/services/ayahAudio'
+import { useAyahAudio } from '@/store/ayahAudio'
+import { packUri, useTajweedPack, PACK_TOTAL } from '@/services/tajweedAudio'
+import { useDownloads, type DownloadedItem } from '@/store/downloads'
+import { allThemes, sectionById, surahInfo, surahName, toArabicNum } from '@/memorizeMap'
+import { TAJWEED_BRANCHES } from '@/tajweedLessons'
+import { SEERAH, SEERAH_TITLE } from '@/seerah'
+import { SAHABA, SAHABA_TITLE } from '@/sahaba'
+import { neighboursOf, KIND_NAMES } from '@/sahabaLinks'
+import { NAMES } from '@/namesOfAllah'
+import { HADITHS } from '@/hadithNawawi'
+import { TAZKIYAH_BOOKS } from '@/tazkiyahBooks'
+import { indexGroups, type IndexKind } from '@/tadabburIndexes'
+import { DUAS, DUA_CATEGORIES } from '@/duas'
+import { artFor } from '@/soundArt'
+import {
+  BOOKS_ART, HADITH_ART, LIBRARY_COVER, NAMES_ART, SAHABA_ART, SEERAH_ART,
+} from '@/libraryArt'
+
+/* ─────────────────────────────── the post ─────────────────────────────── */
+
+export type PostKind =
+  | 'tafsir' | 'listen' | 'memorize' | 'tajweed' | 'seerah' | 'sahaba'
+  | 'sahabaMap' | 'names' | 'hadith' | 'books' | 'tadabbur' | 'dhikr' | 'surah'
+
+/** One piece of a post's body, drawn in order. */
+export type Block =
+  /** Mushaf text, on the mushaf's own paper and face. */
+  | { type: 'quran'; text: string; ref: string }
+  /** Plain prose, with an optional heading above it. */
+  | { type: 'text'; text: string; heading?: string }
+  /** Two names tied by a line: the Companions' map, the memorization map. */
+  | { type: 'link'; a: string; b: string; label: string }
+  /** A small set of letters or words, as chips. */
+  | { type: 'chips'; items: string[] }
+
+/** Something to hear, from a file already on the phone. */
+export type PostAudio =
+  /** A short clip played in the feed itself: an ayah, a tajweed example. */
+  | { type: 'clip'; uri: string; label: string }
+  /** A whole surah from the downloads, handed to the player bar. */
+  | { type: 'track'; item: DownloadedItem; label: string }
+
+export interface Post {
+  /** Unique in the day's feed; also what stops the same thing appearing twice. */
+  id: string
+  kind: PostKind
+  /** Shown beside the avatar, as a page's name is on Facebook. */
+  author: string
+  /** Under the author: what part of the app it is from. */
+  where: string
+  /** The post's picture, from the app's own art. */
+  image?: ImageSourcePropType
+  /** A line over the picture, or a heading when there is none. */
+  title?: string
+  blocks: Block[]
+  audio?: PostAudio
+  /** Opens the place in the app the post is from. */
+  route?: string
+  /** What the heart keeps in «المفضلة», when there is something to keep. */
+  save?: Omit<SavedText, 'savedAt'>
+  /** The text the share button sends. */
+  share: string
+}
+
+/** What each kind is, for the strip of circles at the top and the avatars. */
+export const KINDS: { kind: PostKind; label: string; icon: IconName; art: ImageSourcePropType }[] = [
+  { kind: 'tafsir', label: 'تفسير', icon: 'tafsir', art: require('../../assets/bgSounds/quranBg.jpg') },
+  { kind: 'listen', label: 'اسمع آية', icon: 'headphones', art: require('../../assets/bgSounds/ListenBg.jpg') },
+  { kind: 'surah', label: 'سورة', icon: 'download', art: require('../../assets/bgSounds/DownloadBg.jpg') },
+  { kind: 'memorize', label: 'خريطة الحفظ', icon: 'memorize', art: require('../../assets/bgSounds/memorizeBg.jpg') },
+  { kind: 'tajweed', label: 'تجويد', icon: 'school', art: require('../../assets/tajweed-cover.jpg') },
+  { kind: 'seerah', label: 'السيرة', icon: 'mosque', art: SEERAH_ART },
+  { kind: 'sahaba', label: 'الصحابة', icon: 'heart', art: SAHABA_ART },
+  { kind: 'sahabaMap', label: 'خريطة الصحابة', icon: 'map', art: require('../../assets/sahaba.jpeg') },
+  { kind: 'names', label: 'أسماء الله', icon: 'tahlil', art: NAMES_ART },
+  { kind: 'hadith', label: 'حديث', icon: 'scroll', art: HADITH_ART },
+  { kind: 'books', label: 'الكتب', icon: 'book', art: BOOKS_ART },
+  { kind: 'tadabbur', label: 'تدبر', icon: 'bulb', art: LIBRARY_COVER },
+  { kind: 'dhikr', label: 'ذكر ودعاء', icon: 'salawat', art: require('../../assets/duas-cover.jpg') },
+]
+
+export const kindInfo = (kind: PostKind) => KINDS.find((k) => k.kind === kind)!
+
+/* ─────────────────────────────── the draw ─────────────────────────────── */
+
+/** A small seeded generator (mulberry32): the same seed, the same draws. */
+export type Rng = () => number
+
+function mulberry32(seed: number): Rng {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+function hash(s: string): number {
+  let h = 2166136261
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619)
+  return h >>> 0
+}
+
+const pick = <T,>(rng: Rng, list: readonly T[]): T => list[Math.floor(rng() * list.length)]
+const int = (rng: Rng, n: number) => Math.floor(rng() * n)
+
+/** Today, as the key the draw is seeded by. Local time: a new feed at the reader's midnight. */
+export function dayKey(d: Date = new Date()): string {
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
+}
+
+/* ─────────────────────────────── sources ─────────────────────────────── */
+
+let quran: string[][] | null = null
+/** The mushaf text, read once the first post needs it. */
+function ayahText(surah: number, ayah: number): string {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  if (!quran) quran = require('../../assets/quran-simple.json') as string[][]
+  return quran[surah - 1]?.[ayah - 1] ?? ''
+}
+
+let tajweedAyat: Record<string, string> | null = null
+function tajweedAyah(surah: number, ayah: number): string {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  if (!tajweedAyat) tajweedAyat = require('../../assets/tajweed-ayat.json') as Record<string, string>
+  return tajweedAyat[`${surah}:${ayah}`] ?? ayahText(surah, ayah)
+}
+
+const ref = (surah: number, ayah: number) => `سورة ${surahName(surah)} · ${toArabicNum(ayah)}`
+const refRange = (surah: number, from: number, to: number) =>
+  from === to ? ref(surah, from) : `سورة ${surahName(surah)} · ${toArabicNum(from)}–${toArabicNum(to)}`
+
+/** A paragraph worth a post: long enough to say something, short enough to read in the feed. */
+function goodParagraph(rng: Rng, paragraphs: string[]): string | null {
+  const fit = paragraphs.filter((p) => p.length >= 90 && p.length <= 900)
+  const pool = fit.length ? fit : paragraphs.filter((p) => p.length >= 40)
+  return pool.length ? pick(rng, pool) : null
+}
+
+/** The first few sentences of a long text, for a post that links to the rest. */
+function lead(text: string, max = 600): string {
+  const t = text.trim()
+  if (t.length <= max) return t
+  const cut = t.slice(0, max)
+  const stop = Math.max(cut.lastIndexOf('.'), cut.lastIndexOf('،'), cut.lastIndexOf('\n'))
+  return `${(stop > max * 0.5 ? cut.slice(0, stop + 1) : cut).trim()} …`
+}
+
+/** Text from the bundled files, without stray carriage returns or edge space. */
+const clean = (s: string) => s.replace(/\r/g, '').trim()
+
+/** The chosen voice's folder, listed once a minute at most rather than on every page. */
+let listed: { voice: string; at: number; list: ReturnType<typeof savedAyahs> } | null = null
+function savedFor(voice: Parameters<typeof savedAyahs>[0]) {
+  if (!listed || listed.voice !== voice || Date.now() - listed.at > 60_000) {
+    listed = { voice, at: Date.now(), list: savedAyahs(voice) }
+  }
+  return listed.list
+}
+
+/* ─────────────────────────────── generators ─────────────────────────────── */
+
+type Gen = (rng: Rng) => Promise<Post | null> | Post | null
+
+const TOTAL_SURAHS = 114
+
+const GENERATORS: Record<PostKind, Gen> = {
+  /** An ayah and its very-simple tafsir. */
+  async tafsir(rng) {
+    for (let tries = 0; tries < 6; tries++) {
+      const surah = 1 + int(rng, TOTAL_SURAHS)
+      if (!hasEasyTafsir(surah)) continue
+      const ayah = 1 + int(rng, ayahsIn(surah))
+      const easy = await getEasyAyah(surah, ayah)
+      if (!easy) continue
+      const text = ayahText(surah, ayah)
+      const blocks: Block[] = [
+        { type: 'quran', text, ref: ref(surah, ayah) },
+        { type: 'text', heading: 'معناها ببساطة', text: clean(easy.t) },
+      ]
+      if (easy.n) blocks.push({ type: 'text', heading: 'لمسة', text: clean(easy.n) })
+      return {
+        id: `tafsir:${surah}:${ayah}`,
+        kind: 'tafsir',
+        author: 'آية وتفسيرها',
+        where: 'التفسير الميسّر جدًا',
+        blocks,
+        route: `/quran/${surah}?ayah=${ayah}`,
+        save: { id: ayahKey(surah, ayah, ayah), kind: 'ayah', text, source: ref(surah, ayah), route: `/quran/${surah}?ayah=${ayah}`, surah, from: ayah, to: ayah },
+        share: `${text}\n﴿${ref(surah, ayah)}﴾\n\n${clean(easy.t)}`,
+      }
+    }
+    return null
+  },
+
+  /** An ayah in the voice the reader chose — only what that voice has on the phone. */
+  listen(rng) {
+    const voice = useAyahAudio.getState().voice
+    const have = savedFor(voice)
+    if (!have.length) return null
+    const { surah, ayah, uri } = pick(rng, have)
+    const text = ayahText(surah, ayah)
+    return {
+      id: `listen:${surah}:${ayah}`,
+      kind: 'listen',
+      author: 'اسمع آية',
+      where: `بصوت ${voiceOf(voice).name}`,
+      blocks: [{ type: 'quran', text, ref: ref(surah, ayah) }],
+      audio: { type: 'clip', uri, label: `اسمعها بصوت ${voiceOf(voice).short}` },
+      route: `/quran/${surah}?ayah=${ayah}`,
+      save: { id: ayahKey(surah, ayah, ayah), kind: 'ayah', text, source: ref(surah, ayah), route: `/quran/${surah}?ayah=${ayah}`, surah, from: ayah, to: ayah },
+      share: `${text}\n﴿${ref(surah, ayah)}﴾`,
+    }
+  },
+
+  /** A whole surah from the downloads, played in the player bar. */
+  surah(rng) {
+    const items = useDownloads.getState().items
+    if (!items.length) return null
+    const item = pick(rng, items)
+    const info = item.surahId ? surahInfo(item.surahId) : null
+    const blocks: Block[] = []
+    if (info) {
+      blocks.push({
+        type: 'chips',
+        items: [info.place, `ترتيب نزولها ${toArabicNum(info.nuzul_order)}`, `${toArabicNum(ayahsIn(item.surahId!))} آية`],
+      })
+      if (info.thread) blocks.push({ type: 'text', heading: 'محور السورة', text: info.thread })
+    }
+    if (item.surahId) blocks.unshift({ type: 'quran', text: ayahText(item.surahId, 1), ref: ref(item.surahId, 1) })
+    return {
+      id: `surah:${item.id}`,
+      kind: 'surah',
+      author: 'من تحميلاتك',
+      where: item.reciterName ? `بصوت ${item.reciterName}` : 'التحميلات',
+      image: artFor(item.id),
+      title: item.title,
+      blocks,
+      audio: { type: 'track', item, label: 'استمع للسورة كاملة' },
+      route: item.surahId ? `/quran/${item.surahId}` : '/(tabs)/downloads',
+      share: `${item.title}${item.reciterName ? ` · ${item.reciterName}` : ''}`,
+    }
+  },
+
+  /** Two passages from two surahs, tied by the theme they share. */
+  memorize(rng) {
+    const themes = allThemes().filter((t) => new Set(t.ids.map((id) => id.split('.')[0])).size >= 2)
+    if (!themes.length) return null
+    const theme = pick(rng, themes)
+    const a = sectionById(pick(rng, theme.ids))
+    const others = theme.ids.map(sectionById).filter((s): s is NonNullable<typeof s> => !!s && !!a && s.surah !== a.surah)
+    if (!a || !others.length) return null
+    const b = pick(rng, others)
+    const ta = ayahText(a.surah, a.from)
+    const tb = ayahText(b.surah, b.from)
+    return {
+      id: `memorize:${a.id}:${b.id}`,
+      kind: 'memorize',
+      author: 'خريطة الحفظ',
+      where: `موضوع: ${theme.name}`,
+      image: require('../../assets/bgSounds/memorizeBg.jpg'),
+      title: theme.name,
+      blocks: [
+        { type: 'link', a: `سورة ${surahName(a.surah)}`, b: `سورة ${surahName(b.surah)}`, label: theme.name },
+        { type: 'text', heading: a.title, text: refRange(a.surah, a.from, a.to) },
+        { type: 'quran', text: ta, ref: ref(a.surah, a.from) },
+        { type: 'text', heading: b.title, text: refRange(b.surah, b.from, b.to) },
+        { type: 'quran', text: tb, ref: ref(b.surah, b.from) },
+      ],
+      route: `/quran/related?id=${a.id}`,
+      share: `«${theme.name}» في سورتين:\n\n${ta}\n﴿${ref(a.surah, a.from)}﴾\n\n${tb}\n﴿${ref(b.surah, b.from)}﴾`,
+    }
+  },
+
+  /** A tajweed rule, an ayah it is heard in, and Al-Husary when the pack is on the phone. */
+  tajweed(rng) {
+    const branch = pick(rng, TAJWEED_BRANCHES)
+    const lesson = pick(rng, branch.lessons)
+    const blocks: Block[] = [
+      { type: 'text', heading: 'يعني إيه', text: lesson.what },
+      { type: 'text', heading: 'بنقرأه إزاي', text: lesson.how },
+    ]
+    if (lesson.letters?.length) blocks.push({ type: 'chips', items: lesson.letters })
+    if (lesson.rhyme) blocks.push({ type: 'text', text: `«${lesson.rhyme}»` })
+    const ex = lesson.examples.length ? pick(rng, lesson.examples) : null
+    let audio: PostAudio | undefined
+    if (ex) {
+      blocks.push({ type: 'quran', text: tajweedAyah(ex.s, ex.a), ref: ref(ex.s, ex.a) })
+      blocks.push({ type: 'text', heading: 'اسمع هنا', text: ex.note })
+      const pack = useTajweedPack.getState()
+      if (pack.saved >= PACK_TOTAL) audio = { type: 'clip', uri: packUri(ex.s, ex.a), label: 'اسمعها بالحصري' }
+    }
+    return {
+      id: `tajweed:${lesson.id}:${ex ? `${ex.s}:${ex.a}` : ''}`,
+      kind: 'tajweed',
+      author: 'معلومة تجويد',
+      where: branch.title,
+      image: require('../../assets/tajweed-cover.jpg'),
+      title: lesson.title,
+      blocks,
+      audio,
+      route: `/tajweed/${lesson.id}`,
+      share: `${lesson.title}\n\n${lesson.what}\n${lesson.how}`,
+    }
+  },
+
+  /** A paragraph from the seerah. */
+  seerah(rng) {
+    const index = int(rng, SEERAH.length)
+    const chapter = SEERAH[index]
+    const section = pick(rng, chapter.sections)
+    const text = section ? goodParagraph(rng, section.paragraphs) : null
+    if (!text) return null
+    const route = `/seerah/${index}`
+    return {
+      id: `seerah:${index}:${text.length}`,
+      kind: 'seerah',
+      author: 'من السيرة',
+      where: SEERAH_TITLE,
+      image: SEERAH_ART,
+      title: chapter.title,
+      blocks: [{ type: 'text', heading: section.title ?? undefined, text }],
+      route,
+      save: { id: textKey(route, text), kind: 'seerah', text, source: `${SEERAH_TITLE} · ${chapter.title}`, route },
+      share: `${chapter.title}\n\n${text}`,
+    }
+  },
+
+  /** Who a Companion was, or a moment they are remembered by. */
+  sahaba(rng) {
+    const index = int(rng, SAHABA.length)
+    const sahabi = SAHABA[index]
+    const section = pick(rng, sahabi.sections)
+    const text = section ? goodParagraph(rng, section.paragraphs) : null
+    if (!text) return null
+    const route = `/sahaba/${index}`
+    return {
+      id: `sahaba:${index}:${text.length}`,
+      kind: 'sahaba',
+      author: 'قصص الصحابة',
+      where: sahabi.title,
+      image: SAHABA_ART,
+      title: `${sahabi.name} ${sahabi.female ? 'رضي الله عنها' : 'رضي الله عنه'}`,
+      blocks: [{ type: 'text', heading: section.title ?? undefined, text }],
+      route,
+      save: { id: textKey(route, text), kind: 'sahaba', text, source: `${SAHABA_TITLE} · ${sahabi.name}`, route },
+      share: `${sahabi.name}\n\n${text}`,
+    }
+  },
+
+  /** Two Companions and what ties them. */
+  sahabaMap(rng) {
+    for (let tries = 0; tries < 4; tries++) {
+      const sahabi = pick(rng, SAHABA)
+      const near = neighboursOf(sahabi.id)
+      if (!near.length) continue
+      const n = pick(rng, near)
+      const other = SAHABA.find((x) => x.id === n.id)
+      if (!other) continue
+      return {
+        id: `sahabaMap:${sahabi.id}:${n.id}`,
+        kind: 'sahabaMap',
+        author: 'خريطة الصحابة',
+        where: KIND_NAMES[n.kind],
+        blocks: [
+          { type: 'link', a: sahabi.name, b: other.name, label: n.label },
+          { type: 'text', text: n.why },
+        ],
+        route: `/sahaba/map?id=${sahabi.id}`,
+        share: `${sahabi.name} و${other.name}: ${n.label}\n\n${n.why}`,
+      }
+    }
+    return null
+  },
+
+  /** One of the Names, what it means, and its plain explanation. */
+  async names(rng) {
+    const name = pick(rng, NAMES)
+    const explain = await getPassageExplanation('names', String(name.id)).catch(() => null)
+    const blocks: Block[] = [{ type: 'text', heading: 'المعنى', text: name.meaningAr }]
+    if (explain) blocks.push({ type: 'text', heading: 'ببساطة', text: lead(explain) })
+    if (name.virtue) blocks.push({ type: 'text', heading: 'فضله', text: name.virtue })
+    const route = `/names/${name.id}`
+    return {
+      id: `names:${name.id}`,
+      kind: 'names',
+      author: 'أسماء الله الحسنى',
+      where: `الاسم ${toArabicNum(name.id)} من ${toArabicNum(NAMES.length)}`,
+      image: NAMES_ART,
+      title: name.name,
+      blocks,
+      route,
+      save: { id: textKey(route, name.meaningAr), kind: 'book', text: `${name.name}: ${name.meaningAr}`, source: `أسماء الله الحسنى · ${name.name}`, route },
+      share: `${name.name}\n\n${name.meaningAr}`,
+    }
+  },
+
+  /** A hadith from the Forty and its plain explanation. */
+  async hadith(rng) {
+    const h = pick(rng, HADITHS)
+    const explain = await getPassageExplanation('nawawi', String(h.index)).catch(() => null)
+    const route = `/hadith/${h.index}`
+    return {
+      id: `hadith:${h.index}`,
+      kind: 'hadith',
+      author: 'حديث وشرحه',
+      where: `الأربعون النووية · ${h.title}`,
+      image: HADITH_ART,
+      blocks: [
+        { type: 'text', text: lead(h.text, 700) },
+        { type: 'text', heading: 'ببساطة', text: lead(explain ?? h.description) },
+      ],
+      route,
+      save: { id: textKey(route, h.text), kind: 'hadith', text: h.text, source: `الأربعون النووية · ${h.title}`, route },
+      share: `${h.text}\n\n${lead(explain ?? h.description)}`,
+    }
+  },
+
+  /** A passage from one of the books. */
+  books(rng) {
+    const books = TAZKIYAH_BOOKS.filter((b) => b.id !== 'riyad_al_salihin')
+    const book = pick(rng, books)
+    const index = int(rng, book.chapters.length)
+    const chapter = book.chapters[index]
+    const text = chapter ? goodParagraph(rng, chapter.entries) : null
+    if (!text) return null
+    const route = `/books/${book.id}/${index}`
+    return {
+      id: `books:${book.id}:${index}:${text.length}`,
+      kind: 'books',
+      author: book.titleAr,
+      where: book.authorAr,
+      image: BOOKS_ART,
+      title: chapter.titleAr,
+      blocks: [{ type: 'text', text: lead(text, 700) }],
+      route,
+      save: { id: textKey(route, text), kind: 'book', text, source: `${book.titleAr} · ${chapter.titleAr}`, route },
+      share: `${text}\n\n— ${book.titleAr}`,
+    }
+  },
+
+  /** From the tadabbur indexes: ayat for how you feel, the Quran's duas, the prophets, names and places. */
+  tadabbur(rng) {
+    const kinds: { kind: IndexKind; sub?: string; author: string }[] = [
+      { kind: 'needs', author: 'آيات لحالك' },
+      { kind: 'duas', author: 'أدعية القرآن' },
+      { kind: 'timeline', author: 'قصص الأنبياء' },
+      { kind: 'entities', sub: 'persons', author: 'أعلام القرآن' },
+      { kind: 'entities', sub: 'places', author: 'أماكن في القرآن' },
+    ]
+    const k = pick(rng, kinds)
+    const groups = indexGroups(k.kind, k.sub).filter((g) => g.items.length)
+    if (!groups.length) return null
+    const group = pick(rng, groups)
+    const item = pick(rng, group.items)
+    const text = item.ayahText ?? ayahText(item.surah, item.from)
+    const blocks: Block[] = []
+    if (k.kind === 'needs') blocks.push({ type: 'text', text: `لو حاسس بـ«${group.title}»، اقرا دي:` })
+    blocks.push({ type: 'quran', text, ref: ref(item.surah, item.from) })
+    blocks.push({ type: 'text', heading: item.title, text: item.note ?? refRange(item.surah, item.from, item.to) })
+    if (group.subtitle && k.kind !== 'needs') blocks.push({ type: 'chips', items: [group.subtitle] })
+    const params = `kind=${k.kind}&key=${encodeURIComponent(group.key)}${k.sub ? `&sub=${k.sub}` : ''}`
+    return {
+      id: `tadabbur:${k.kind}:${group.key}:${item.surah}:${item.from}`,
+      kind: 'tadabbur',
+      author: k.author,
+      where: 'فهارس التدبر',
+      image: LIBRARY_COVER,
+      title: group.title.replace(/^[\d٠-٩]+\.\s*/, ''),
+      blocks,
+      route: `/tadabbur/group?${params}`,
+      save: { id: ayahKey(item.surah, item.from, item.from), kind: 'ayah', text, source: ref(item.surah, item.from), route: `/quran/${item.surah}?ayah=${item.from}`, surah: item.surah, from: item.from, to: item.from },
+      share: `${text}\n﴿${ref(item.surah, item.from)}﴾`,
+    }
+  },
+
+  /** A dhikr or a dua, and what is said of its reward. */
+  dhikr(rng) {
+    const withVirtue = DUAS.filter((d) => d.description && d.zekr.length < 700)
+    if (!withVirtue.length) return null
+    const d = pick(rng, withVirtue)
+    const blocks: Block[] = [{ type: 'text', text: clean(d.zekr) }]
+    if (d.count && d.count > 1) blocks.push({ type: 'chips', items: [`${toArabicNum(d.count)} مرات`] })
+    blocks.push({ type: 'text', heading: 'فضله', text: clean(d.description) })
+    if (d.reference) blocks.push({ type: 'chips', items: [d.reference] })
+    const cat = DUA_CATEGORIES.indexOf(d.category)
+    return {
+      id: `dhikr:${hash(d.zekr)}`,
+      kind: 'dhikr',
+      author: 'ذكر وفضله',
+      where: d.category,
+      image: require('../../assets/duas-cover.jpg'),
+      blocks,
+      route: `/duas/${cat}?title=${encodeURIComponent(d.category)}`,
+      share: `${clean(d.zekr)}\n\n${clean(d.description)}`,
+    }
+  },
+}
+
+/* ─────────────────────────────── pages ─────────────────────────────── */
+
+export const PAGE_SIZE = 8
+
+/**
+ * One page of the feed: `PAGE_SIZE` posts drawn for this day and page.
+ *
+ * The kinds go round in a shuffled order so the feed mixes, never the same
+ * kind twice running. `seen` carries what earlier pages showed, so nothing
+ * comes back the same day. A kind that has nothing to offer — no voice on
+ * the phone, no downloads — is passed over and the next one takes its place.
+ * With `only`, every post is of that one kind.
+ */
+export async function buildPage(day: string, page: number, seen: Set<string>, only?: PostKind): Promise<Post[]> {
+  const rng = mulberry32(hash(`${day}:${only ?? 'all'}:${page}`))
+  const all = only ? [only] : shuffle(rng, KINDS.map((k) => k.kind))
+  const out: Post[] = []
+  let last: PostKind | null = null
+  let misses = 0
+  let i = 0
+  while (out.length < PAGE_SIZE && misses < PAGE_SIZE * 4) {
+    const kind = all[i++ % all.length]
+    if (!only && kind === last) continue
+    let post: Post | null = null
+    try {
+      post = await GENERATORS[kind](rng)
+    } catch {
+      post = null
+    }
+    if (!post || seen.has(post.id)) {
+      misses++
+      continue
+    }
+    seen.add(post.id)
+    out.push(post)
+    last = kind
+    // Once round all the kinds, shuffle again so page two is not page one's order.
+    if (!only && i % all.length === 0) all.splice(0, all.length, ...shuffle(rng, all))
+  }
+  return out
+}
+
+function shuffle<T>(rng: Rng, list: T[]): T[] {
+  const a = [...list]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1))
+    ;[a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}

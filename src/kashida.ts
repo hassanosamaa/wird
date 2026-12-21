@@ -52,13 +52,17 @@ export interface KashidaLine {
   gap: number
 }
 
+/** The most tatweels one join is drawn out by: the line's last word, the others. */
+const LAST_WORD_MAX = 8
+const WORD_MAX = 4
+
 /**
  * How many tatweels go where, for a page measured flush.
  *
  * `points` are the flat-text offsets a tatweel may go before (only inside the
- * Quran's own words — never in a verse number). One point per word, its last,
- * and the room shared out over the longest words of the line first, a few at
- * a time, so no single word is pulled out of shape.
+ * Quran's own words — never in a verse number). One point per word, its last;
+ * the line's last word drawn out first, then the longest of the rest, each
+ * within a cap so no word is pulled out of shape.
  */
 export function planKashida(
   flat: string,
@@ -92,15 +96,28 @@ export function planKashida(
     if (!words.length) continue
     let count = Math.floor((line.gap * fill) / tatweelWidth)
     if (count <= 0) continue
-    const perWord = 4
-    count = Math.min(count, words.length * perWord)
-    const order = [...words].sort((a, b) => b.len - a.len)
-    for (let round = 0; count > 0 && round < perWord; round++) {
+    // The line's last word is drawn out first and furthest, the way a
+    // printed mushaf closes a short line; what is left goes to the longest
+    // of the rest, a few at a time.
+    const last = words[words.length - 1]
+    const rest = words.slice(0, -1).sort((a, b) => b.len - a.len)
+    const cap = (w: { at: number }) => (w === last ? LAST_WORD_MAX : WORD_MAX)
+    count = Math.min(count, LAST_WORD_MAX + rest.length * WORD_MAX)
+    const order = [last, ...rest]
+    while (count > 0) {
+      let gave = false
       for (const w of order) {
         if (count <= 0) break
-        plan.set(w.at, (plan.get(w.at) ?? 0) + 1)
-        count--
+        const have = plan.get(w.at) ?? 0
+        // The last word takes two to everyone else's one, up to its cap.
+        const want = w === last ? 2 : 1
+        const take = Math.min(want, cap(w) - have, count)
+        if (take <= 0) continue
+        plan.set(w.at, have + take)
+        count -= take
+        gave = true
       }
+      if (!gave) break
     }
   }
   return plan
