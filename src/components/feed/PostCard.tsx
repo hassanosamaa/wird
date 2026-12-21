@@ -323,20 +323,20 @@ export const PostCard = memo(function PostCard({ post, ago, playing, progress, o
 const IMAGE_MAX_H = 0.36
 
 /**
- * A post's picture, whole and at its own proportions: a wide one across the
- * page's width, a tall one no taller than `IMAGE_MAX_H` of the width and
- * centred, so none of it is cut and none of it takes the whole screen.
+ * A post's picture across the phone's whole width, edge to edge. A wide one
+ * shows whole; a taller one is held to `IMAGE_MAX_H` of the width and
+ * filled from its middle, so the post stays short.
  */
 function PostImage({ source }: { source: ImageSourcePropType }) {
   const { spacing } = useTokens()
   const size = Image.resolveAssetSource(source)
   const ratio = size?.width && size?.height ? size.width / size.height : 16 / 9
-  const page = Dimensions.get('window').width
-  const width = Math.min(page, page * IMAGE_MAX_H * ratio)
+  const width = Dimensions.get('window').width
+  const height = Math.min(width / ratio, width * IMAGE_MAX_H)
   return (
     <Image
       source={source}
-      style={{ width, height: width / ratio, marginTop: spacing.md, alignSelf: 'center' }}
+      style={{ width, height, marginTop: spacing.md }}
       resizeMode="cover"
       accessibilityIgnoresInvertColors
     />
