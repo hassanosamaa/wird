@@ -204,12 +204,13 @@ export const PostCard = memo(function PostCard({ post, ago, playing, progress, o
               s.audio,
               {
                 marginHorizontal: spacing.md,
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
+                backgroundColor: glass.fill,
+                borderColor: glass.border,
                 borderRadius: radius.md,
               },
             ]}
           >
+            <GlassLayers fill="transparent" shine={glass.shine} r={radius.md} />
             <View style={[s.play, { borderColor: colors.borderControl, backgroundColor: alpha(colors.secondary, 0.16) }]}>
               <Ionicons name={playing ? 'pause' : 'play'} size={18} color={colors.secondary} style={playing ? undefined : s.playNudge} />
             </View>
@@ -272,41 +273,22 @@ export const PostCard = memo(function PostCard({ post, ago, playing, progress, o
         </View>
       ) : null}
 
-      {/* ── like and share ── */}
+      {/* ── like, keep, share: icons only, as a row under the counts ── */}
       <View style={[s.actions, { marginHorizontal: spacing.md }]}>
         <PressableScale
           onPress={tapLike}
           onLongPress={() => setPicking((p) => !p)}
           style={s.action}
-          scaleTo={0.92}
+          scaleTo={0.85}
           haptic="Light"
-          accessibilityLabel="أعجبني — اضغط مطوّلًا للتفاعلات"
+          accessibilityLabel={myReaction ? myReaction.label : 'أعجبني — اضغط مطوّلًا للتفاعلات'}
         >
-          {/* Glass, and glass tinted with the accent once a reaction is chosen. */}
-          <View
-            style={[
-              s.actionInner,
-              {
-                backgroundColor: myReaction ? chosen.fill : glass.fill,
-                borderColor: myReaction ? chosen.border : glass.border,
-                borderRadius: radius.full,
-              },
-            ]}
-          >
-            <GlassLayers fill="transparent" shine={glass.shine} r={radius.full} />
+          <View style={s.actionInner}>
             {myReaction ? (
               <Text style={s.actionEmoji}>{myReaction.emoji}</Text>
             ) : (
-              <Ionicons name="thumbs-up-outline" size={19} color={colors.textSecondary} />
+              <Ionicons name="thumbs-up-outline" size={23} color={colors.textSecondary} />
             )}
-            <Text
-              style={[
-                s.actionLabel,
-                { color: myReaction ? colors.secondary : colors.textSecondary, fontFamily: typography.arabicUIBold },
-              ]}
-            >
-              {myReaction ? myReaction.label : 'أعجبني'}
-            </Text>
           </View>
         </PressableScale>
         {/* Kept in «المفضلة», under the verses or the texts, when the post has something to keep. */}
@@ -314,35 +296,18 @@ export const PostCard = memo(function PostCard({ post, ago, playing, progress, o
           <PressableScale
             onPress={toggleSave}
             style={s.action}
-            scaleTo={0.92}
+            scaleTo={0.85}
             haptic="Light"
             accessibilityLabel={saved ? 'شيله من المفضلة' : 'احفظه في المفضلة'}
           >
-            <View
-              style={[
-                s.actionInner,
-                {
-                  backgroundColor: saved ? chosen.fill : glass.fill,
-                  borderColor: saved ? chosen.border : glass.border,
-                  borderRadius: radius.full,
-                },
-              ]}
-            >
-              <GlassLayers fill="transparent" shine={glass.shine} r={radius.full} />
-              <Ionicons name={saved ? 'heart' : 'heart-outline'} size={19} color={saved ? colors.secondary : colors.textSecondary} />
-              <Text
-                style={[s.actionLabel, { color: saved ? colors.secondary : colors.textSecondary, fontFamily: typography.arabicUIBold }]}
-              >
-                {saved ? 'محفوظ' : 'حفظ'}
-              </Text>
+            <View style={s.actionInner}>
+              <Ionicons name={saved ? 'heart' : 'heart-outline'} size={23} color={saved ? colors.secondary : colors.textSecondary} />
             </View>
           </PressableScale>
         ) : null}
-        <PressableScale onPress={share} style={s.action} scaleTo={0.92} haptic="Light">
-          <View style={[s.actionInner, { backgroundColor: glass.fill, borderColor: glass.border, borderRadius: radius.full }]}>
-            <GlassLayers fill="transparent" shine={glass.shine} r={radius.full} />
-            <Ionicons name="arrow-redo-outline" size={19} color={colors.textSecondary} />
-            <Text style={[s.actionLabel, { color: colors.textSecondary, fontFamily: typography.arabicUIBold }]}>مشاركة</Text>
+        <PressableScale onPress={share} style={s.action} scaleTo={0.85} haptic="Light" accessibilityLabel="مشاركة">
+          <View style={s.actionInner}>
+            <Ionicons name="arrow-redo-outline" size={23} color={colors.textSecondary} />
           </View>
         </PressableScale>
       </View>
@@ -432,7 +397,7 @@ const s = StyleSheet.create({
   ayahRef: { fontSize: type.caption, textAlign: 'center' },
   prose: { fontSize: type.body, lineHeight: type.body * type.lineHeightArabic, textAlign: 'left' },
   more: { fontSize: type.body, textAlign: 'left' },
-  audio: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: StyleSheet.hairlineWidth, padding: 10, marginTop: 12 },
+  audio: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: StyleSheet.hairlineWidth, padding: 10, marginTop: 12, overflow: 'hidden' },
   play: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   // The triangle sits a little to its point's side to look centred; in RTL the icon is not mirrored.
   playNudge: { marginLeft: 3 },
@@ -455,11 +420,7 @@ const s = StyleSheet.create({
   pickEmoji: { fontSize: type.title },
   actions: { flexDirection: 'row', gap: 10, paddingTop: 2 },
   action: { flex: 1 },
-  actionInner: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10,
-    borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden',
-  },
+  actionInner: { alignItems: 'center', justifyContent: 'center', paddingVertical: 8 },
   shot: { overflow: 'hidden' },
-  actionEmoji: { fontSize: type.subtitle },
-  actionLabel: { fontSize: type.ayahNumber },
+  actionEmoji: { fontSize: type.subtitle + 2 },
 })

@@ -175,7 +175,7 @@ export default function FeedScreen() {
   }, [voice, player])
 
   const header = (
-    <View style={{ gap: spacing.md, marginBottom: spacing.md }}>
+    <View style={{ gap: spacing.md }}>
       <DateBar line={todayLine(now)} />
       <ScrollView
         horizontal
@@ -194,6 +194,8 @@ export default function FeedScreen() {
           />
         ))}
       </ScrollView>
+      {/* The same rule as between posts: the stories above, the feed below. */}
+      <PostRule />
     </View>
   )
 
