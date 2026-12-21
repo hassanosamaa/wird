@@ -587,6 +587,8 @@ function pollSplit(rng: Rng, n: number, correct: number, difficulty: number): nu
 /* ─────────────────────────────── pages ─────────────────────────────── */
 
 export const PAGE_SIZE = 8
+/** After a post of any other kind, how often the next is a written post. */
+const NOTE_SHARE = 0.6
 
 /**
  * One page of the feed: `PAGE_SIZE` posts drawn for this day and page.
@@ -599,13 +601,16 @@ export const PAGE_SIZE = 8
  */
 export async function buildPage(day: string, page: number, seen: Set<string>, only?: PostKind): Promise<Post[]> {
   const rng = mulberry32(hash(`${day}:${only ?? 'all'}:${page}`))
-  const all = only ? [only] : shuffle(rng, [...KINDS.map((k) => k.kind), 'note' as PostKind])
+  const all = only ? [only] : shuffle(rng, KINDS.map((k) => k.kind).filter((k) => k !== 'note'))
   const out: Post[] = []
   let last: PostKind | null = null
   let misses = 0
   let i = 0
   while (out.length < PAGE_SIZE && misses < PAGE_SIZE * 4) {
-    const kind = all[i++ % all.length]
+    // The written posts come most: after any other post, the next is one of
+    // them three times in five — about three posts in eight — never two running.
+    const takeNote: boolean = !only && last !== 'note' && rng() < NOTE_SHARE
+    const kind: PostKind = takeNote ? 'note' : all[i++ % all.length]
     if (!only && kind === last) continue
     let post: Post | null = null
     try {
@@ -623,7 +628,7 @@ export async function buildPage(day: string, page: number, seen: Set<string>, on
     out.push(post)
     last = kind
     // Once round all the kinds, shuffle again so page two is not page one's order.
-    if (!only && i % all.length === 0) all.splice(0, all.length, ...shuffle(rng, all))
+    if (!only && !takeNote && i % all.length === 0) all.splice(0, all.length, ...shuffle(rng, all))
   }
   return out
 }
