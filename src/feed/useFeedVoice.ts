@@ -13,6 +13,8 @@ export function useFeedVoice(pauseMain: () => void) {
   const playerRef = useRef<Player | null>(null)
   const subRef = useRef<{ remove: () => void } | null>(null)
   const [playing, setPlaying] = useState<string | null>(null)
+  /** How far through the clip, 0–1, for the waveform. */
+  const [progress, setProgress] = useState(0)
 
   const stop = useCallback(() => {
     subRef.current?.remove()
@@ -24,6 +26,7 @@ export function useFeedVoice(pauseMain: () => void) {
       try { p.remove() } catch { /* released */ }
     }
     setPlaying(null)
+    setProgress(0)
   }, [])
 
   useEffect(() => stop, [stop])
@@ -36,11 +39,12 @@ export function useFeedVoice(pauseMain: () => void) {
     let armed = false
     subRef.current = player.addListener('playbackStatusUpdate', (st: AudioStatus) => {
       if (st.playing) armed = true
+      if (st.duration > 0) setProgress(Math.min(1, st.currentTime / st.duration))
       if (st.didJustFinish && armed) stop()
     })
     setPlaying(key)
     player.play()
   }, [stop, pauseMain])
 
-  return { playing, play, stop }
+  return { playing, progress, play, stop }
 }

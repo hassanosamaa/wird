@@ -21,13 +21,15 @@ import * as Haptics from 'expo-haptics'
 import { useRouter } from 'expo-router'
 import { Icon, type IconName } from '@/components/Icons'
 
-/** The app's mark, on the button over the middle tab that opens «النهارده». */
+/** The app's mark: the middle tab's face, the one that opens «النهارده». */
 const LOGO = require('../../assets/logo-mark.png')
-/** The mark's button, and the room left between it and the gold disc under it. */
-const LOGO_SIZE = 42
-const LOGO_GAP = 6
 /** How far the middle disc rises out of the bar (its negative top margin). */
 const DISC_RISE = 26
+
+/** The middle tab's face: the app's mark filling the disc. */
+export function FeedTabIcon() {
+  return <Image source={LOGO} style={s.logoImg} resizeMode="cover" accessibilityIgnoresInvertColors />
+}
 
 /** The picture the bar is frosted from when nothing is playing. */
 const BAR_ART = require('../../assets/bgSounds/ListenBg.jpg')
@@ -139,10 +141,7 @@ export function GlassTabBar({
 
   const BAR_HEIGHT = 64
   const BOTTOM_PAD = Math.max(insets.bottom, 8)
-  // The logo over the disc is counted in, so the player card and the
-  // pages' bottom padding clear it rather than sit over it.
-  const TOTAL_HEIGHT = BAR_HEIGHT + BOTTOM_PAD + 6 + DISC_RISE + LOGO_GAP + LOGO_SIZE
-  const router = useRouter()
+  const TOTAL_HEIGHT = BAR_HEIGHT + BOTTOM_PAD + 6
 
   /**
    * Tells whatever stacks on top how tall this is.
@@ -164,24 +163,6 @@ export function GlassTabBar({
     // Floats over the page rather than taking a strip of its own, so the
     // screen runs on underneath it as it does in the picture it is modelled on.
     <View style={[s.wrapper, { paddingBottom: BOTTOM_PAD }]} pointerEvents="box-none">
-      {/* «النهارده» — the day's feed — opened from the app's mark, set over
-          the middle tab. Laid out in the wrapper rather than inside the disc,
-          so the whole of it is inside something that takes touches. */}
-      <View style={s.logoRow} pointerEvents="box-none">
-        <Pressable
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
-            router.push('/feed' as never)
-          }}
-          accessibilityRole="button"
-          accessibilityLabel="النهارده: بوستات اليوم"
-          hitSlop={6}
-        >
-          <View style={[s.logo, { backgroundColor: colors.surfaceSolid, borderColor: colors.borderControl, ...shadows.md }]}>
-            <Image source={LOGO} style={s.logoImg} resizeMode="contain" />
-          </View>
-        </Pressable>
-      </View>
       <View style={[s.bar, { height: BAR_HEIGHT, ...shadows.md }]}>
         {/* Dark: the picture frosted under a dark veil. Light: the same
             frost under a white one — a pane of milk glass with a bright edge. */}
@@ -236,17 +217,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 12,
   },
   bar: { borderRadius: 30 },
-  logoRow: { alignItems: 'center', marginBottom: DISC_RISE + LOGO_GAP },
-  logo: {
-    width: LOGO_SIZE,
-    height: LOGO_SIZE,
-    borderRadius: LOGO_SIZE / 2,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  logoImg: { width: LOGO_SIZE - 10, height: LOGO_SIZE - 10 },
+  logoImg: { width: 58, height: 58, borderRadius: 29 },
   glass: {
     borderRadius: 30,
     overflow: 'hidden',
@@ -284,12 +255,12 @@ const s = StyleSheet.create({
 })
 
 /** The five tabs, as the tabs layout declares them, for the bar shown outside it. */
-const TABS: { name: string; title: string; icon: IconName }[] = [
+const TABS: { name: string; title: string; icon: IconName | null }[] = [
   { name: 'index', title: 'الرئيسية', icon: 'home' },
   { name: 'surahs', title: 'القرآن', icon: 'mushaf' },
+  { name: 'feed', title: 'النهارده', icon: null },
   { name: 'reciters', title: 'الاستماع', icon: 'headphones' },
   { name: 'library', title: 'المكتبة', icon: 'book' },
-  { name: 'downloads', title: 'التحميلات', icon: 'download' },
 ]
 
 /**
@@ -306,7 +277,8 @@ export function StandaloneTabBar() {
     descriptors: Object.fromEntries(TABS.map((tab) => [tab.name, {
       options: {
         title: tab.title,
-        tabBarIcon: ({ color }: { color: string }) => <Icon name={tab.icon} size={22} color={String(color)} />,
+        tabBarIcon: ({ color }: { color: string }) =>
+          tab.icon ? <Icon name={tab.icon} size={22} color={String(color)} /> : <FeedTabIcon />,
       },
     }])),
     emitter: { emit: () => ({ defaultPrevented: false }) },

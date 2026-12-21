@@ -59,15 +59,15 @@ export type Block =
 /** Something to hear, from a file already on the phone. */
 export type PostAudio =
   /** A short clip played in the feed itself: an ayah, a tajweed example. */
-  | { type: 'clip'; uri: string; label: string }
+  | { type: 'clip'; uri: string; label: string; sub?: string }
   /** A whole surah from the downloads, handed to the player bar. */
-  | { type: 'track'; item: DownloadedItem; label: string }
+  | { type: 'track'; item: DownloadedItem; label: string; sub?: string }
 
 export interface Post {
   /** Unique in the day's feed; also what stops the same thing appearing twice. */
   id: string
   kind: PostKind
-  /** Shown beside the avatar, as a page's name is on Facebook. */
+  /** What the post is, under the page's name — «آية اليوم وتفسيرها الميسر». */
   author: string
   /** Under the author: what part of the app it is from. */
   where: string
@@ -206,7 +206,7 @@ const GENERATORS: Record<PostKind, Gen> = {
       return {
         id: `tafsir:${surah}:${ayah}`,
         kind: 'tafsir',
-        author: 'آية وتفسيرها',
+        author: 'آية اليوم وتفسيرها الميسر',
         where: 'التفسير الميسّر جدًا',
         blocks,
         route: `/quran/${surah}?ayah=${ayah}`,
@@ -230,7 +230,7 @@ const GENERATORS: Record<PostKind, Gen> = {
       author: 'اسمع آية',
       where: `بصوت ${voiceOf(voice).name}`,
       blocks: [{ type: 'quran', text, ref: ref(surah, ayah) }],
-      audio: { type: 'clip', uri, label: `اسمعها بصوت ${voiceOf(voice).short}` },
+      audio: { type: 'clip', uri, label: `استمع بصوت الشيخ ${voiceOf(voice).name}`, sub: 'قارئك المفضّل' },
       route: `/quran/${surah}?ayah=${ayah}`,
       save: { id: ayahKey(surah, ayah, ayah), kind: 'ayah', text, source: ref(surah, ayah), route: `/quran/${surah}?ayah=${ayah}`, surah, from: ayah, to: ayah },
       share: `${text}\n﴿${ref(surah, ayah)}﴾`,
@@ -260,8 +260,8 @@ const GENERATORS: Record<PostKind, Gen> = {
       image: artFor(item.id),
       title: item.title,
       blocks,
-      audio: { type: 'track', item, label: 'استمع للسورة كاملة' },
-      route: item.surahId ? `/quran/${item.surahId}` : '/(tabs)/downloads',
+      audio: { type: 'track', item, label: `استمع لسورة ${item.surahId ? surahName(item.surahId) : item.title} كاملة`, sub: item.reciterName ? `بصوت ${item.reciterName}` : 'من تحميلاتك' },
+      route: item.surahId ? `/quran/${item.surahId}` : '/downloads',
       share: `${item.title}${item.reciterName ? ` · ${item.reciterName}` : ''}`,
     }
   },
@@ -312,7 +312,7 @@ const GENERATORS: Record<PostKind, Gen> = {
       blocks.push({ type: 'quran', text: tajweedAyah(ex.s, ex.a), ref: ref(ex.s, ex.a) })
       blocks.push({ type: 'text', heading: 'اسمع هنا', text: ex.note })
       const pack = useTajweedPack.getState()
-      if (pack.saved >= PACK_TOTAL) audio = { type: 'clip', uri: packUri(ex.s, ex.a), label: 'اسمعها بالحصري' }
+      if (pack.saved >= PACK_TOTAL) audio = { type: 'clip', uri: packUri(ex.s, ex.a), label: 'الشيخ محمود خليل الحصري', sub: 'اسمع الحكم في الآية' }
     }
     return {
       id: `tajweed:${lesson.id}:${ex ? `${ex.s}:${ex.a}` : ''}`,
@@ -427,7 +427,7 @@ const GENERATORS: Record<PostKind, Gen> = {
     return {
       id: `hadith:${h.index}`,
       kind: 'hadith',
-      author: 'حديث وشرحه',
+      author: 'الحديث الشريف · شرح الحديث',
       where: `الأربعون النووية · ${h.title}`,
       image: HADITH_ART,
       blocks: [

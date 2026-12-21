@@ -116,7 +116,7 @@ export default function DownloadsScreen() {
   if (items.length === 0) {
     return (
       <Screen>
-        <ScreenHeader title="التحميلات" subtitle="تعمل بدون إنترنت" onBack={false} />
+        <ScreenHeader title="التحميلات" subtitle="تعمل بدون إنترنت" />
         <EmptyState
           icon="download"
           title="لا توجد مقاطع محمَّلة بعد"
