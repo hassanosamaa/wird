@@ -13,8 +13,7 @@ import { useReadingStyle } from '@/store/readingPrefs'
  * The shell for reading pages — the hadith, the Names, the reader's book,
  * Riyad as-Salihin.
  *
- * A sheet of plain cream paper (`bgReading.jpg`) held still behind the
- * page while the text scrolls over it: the explanation in Amiri, the titles
+ * A plain white page behind the text: the explanation in Amiri, the titles
  * in Cairo Bold and dark green, small headings in brown, ayat and hadith on
  * a pale green ground — the book's own type (BOOK_PT), scaled together to
  * the size the reader chose. Colours, faces and sizes come from theme/vintage.ts.
@@ -36,13 +35,8 @@ function Shell({ children }: { children: React.ReactNode }) {
     <Screen
       pattern={false}
       backdrop={
-        <View style={[StyleSheet.absoluteFill, s.backdrop]} pointerEvents="none">
-          {/* The paper is the page: nothing over it. Sized to the whole
-              physical screen so it runs on under the navigation buttons.
-              Stretched to the screen: the paper is an even cream, so any
-              stretch on a tall phone cannot show. */}
-          <Image source={READING_PAPER} style={s.paperImage} resizeMode="stretch" />
-        </View>
+        // A white page, run on under the navigation buttons.
+        <View style={[StyleSheet.absoluteFill, s.backdrop]} pointerEvents="none" />
       }
     >
       {children}
@@ -235,8 +229,7 @@ export function VintageButton({
 const SCREEN = Dimensions.get('screen')
 
 const s = StyleSheet.create({
-  // The paper's own cream, so nothing else flashes while the picture loads.
-  backdrop: { backgroundColor: '#F9F1E5' },
+  backdrop: { backgroundColor: '#FFFFFF' },
   paperImage: {
     position: 'absolute', top: 0, left: 0,
     width: SCREEN.width,
