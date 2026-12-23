@@ -6,7 +6,7 @@ import { openSave, useSaveSource } from '@/components/SaveSheet'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon, type IconName } from '@/components/Icons'
 import { ThemeOverride } from '@/theme/ThemeProvider'
-import { VINTAGE, VINTAGE_FONTS, VINTAGE_TYPE, vintageTheme } from '@/theme/vintage'
+import { BODY_LEADING, BOOK_PT, VINTAGE, VINTAGE_FONTS, VINTAGE_TYPE, vintageTheme } from '@/theme/vintage'
 import { useReadingStyle } from '@/store/readingPrefs'
 
 /**
@@ -14,9 +14,10 @@ import { useReadingStyle } from '@/store/readingPrefs'
  * Riyad as-Salihin.
  *
  * A sheet of plain cream paper (`bgReading.jpg`) held still behind the
- * page while the text scrolls over it: Amiri in dark brown, titles in dark
- * red — the page of an old Arabic novel. Only the size is the reader's.
- * Colours, faces and sizes all come from theme/vintage.ts.
+ * page while the text scrolls over it: the explanation in Amiri, the titles
+ * in Cairo Bold and dark green, small headings in brown, ayat and hadith on
+ * a pale green ground — the book's own type (BOOK_PT), scaled together to
+ * the size the reader chose. Colours, faces and sizes come from theme/vintage.ts.
  */
 export function BookScreen({ children }: { children: React.ReactNode; pattern?: unknown }) {
   return (
@@ -74,8 +75,8 @@ export const INK = VINTAGE.ink
 /** Back and «Aa»: frosted glass on the paper, the icon in the headings' red. */
 const INK_BUTTONS = { bg: 'rgba(255,250,240,0.38)', fg: VINTAGE.heading, glass: true, border: 'rgba(255,255,255,0.8)' }
 
-/** Line height as a multiple of size: 19/35. */
-export const LEADING = 35 / 19
+/** Line height as a multiple of size. */
+export const LEADING = BODY_LEADING
 
 /** A first-line indent, the way a novel opens each paragraph. */
 const INDENT = '  '
@@ -120,29 +121,22 @@ export function BookText({ children }: { children: React.ReactNode; size?: numbe
   )
 }
 
-/** Commentary under the text: the same face, a step smaller and softer. */
+/** The explanation under a text: the same face and size as the text. */
 export function BookProse({ children }: { children: React.ReactNode }) {
-  const r = useReadingStyle()
-  const size = r.fontSize - 1
-  return (
-    <Paragraphs
-      text={children}
-      style={{ color: r.color, fontSize: size, lineHeight: Math.round(size * LEADING), fontFamily: r.fontFamily, textAlign: JUSTIFY }}
-    />
-  )
+  return <BookText>{children}</BookText>
 }
 
 /**
- * A heading: on the reading side, in the bold cut, with a hairline in
- * antique gold running on from it to the far margin. `big` is an entry's
- * title (24), otherwise a section (20).
+ * A heading in Cairo Bold and dark green, with a hairline running on from it
+ * to the far margin. `big` is the chapter's title (عنوان الباب), otherwise
+ * a lesson's (عنوان الدرس).
  */
 export function BookHeading({ children, big = false }: { children: React.ReactNode; big?: boolean }) {
   const r = useReadingStyle()
-  const type = big ? VINTAGE_TYPE.entryTitle : VINTAGE_TYPE.section
+  const size = r.pt(big ? BOOK_PT.chapter : BOOK_PT.lesson)
   return (
     <View style={s.headingRow}>
-      <Text style={[s.heading, type, { color: VINTAGE.heading, fontFamily: r.boldFamily }]}>
+      <Text style={[s.heading, { fontSize: size, lineHeight: Math.round(size * 1.6), color: VINTAGE.heading, fontFamily: VINTAGE_FONTS.uiBold }]}>
         {children}
       </Text>
       <View style={[s.headingRule, { backgroundColor: VINTAGE.divider }]} />
@@ -150,10 +144,52 @@ export function BookHeading({ children, big = false }: { children: React.ReactNo
   )
 }
 
-/** Dates, sources, «الحديث ٣ من ٤٢» — small and in the softer brown. */
-export function BookMeta({ children, center = false }: { children: React.ReactNode; center?: boolean }) {
+/** A small heading inside the text — «مثال من الحياة», «تعمق أكثر», «ببساطة»: Cairo Bold in brown. */
+export function BookLabel({ children }: { children: React.ReactNode }) {
+  const r = useReadingStyle()
+  const size = r.pt(BOOK_PT.label)
   return (
-    <Text style={[s.meta, center && s.center, { color: VINTAGE.secondary, fontFamily: VINTAGE_FONTS.amiri }]}>
+    <Text style={[s.label, { fontSize: size, lineHeight: Math.round(size * 1.7), color: VINTAGE.secondary, fontFamily: VINTAGE_FONTS.uiBold }]}>
+      {children}
+    </Text>
+  )
+}
+
+/**
+ * An ayah or a hadith quoted in the text: Amiri Bold, a size above the
+ * explanation, on a pale green ground, its reference under it in small Cairo.
+ */
+export function BookQuote({ children, source }: { children: React.ReactNode; source?: React.ReactNode }) {
+  const r = useReadingStyle()
+  const size = r.pt(BOOK_PT.quote)
+  const ref = r.pt(BOOK_PT.ref)
+  const from = useSaveSource()
+  const text = typeof children === 'string' ? children.trim() : children
+  return (
+    <View style={[s.quote, { backgroundColor: VINTAGE.quoteBg }]}>
+      <Text
+        selectable
+        onPress={from && typeof text === 'string' ? () => openSave({ ...from, text }) : undefined}
+        suppressHighlighting
+        style={[s.matn, { color: VINTAGE.ink, fontSize: size, lineHeight: Math.round(size * BODY_LEADING), fontFamily: VINTAGE_FONTS.amiriBold, textAlign: JUSTIFY }]}
+      >
+        {text}
+      </Text>
+      {source ? (
+        <Text style={[s.quoteRef, { fontSize: ref, lineHeight: Math.round(ref * 1.6), color: VINTAGE.muted, fontFamily: VINTAGE_FONTS.ui }]}>
+          {source}
+        </Text>
+      ) : null}
+    </View>
+  )
+}
+
+/** Dates, sources, «الحديث ٣ من ٤٢» — small Cairo, as a page number is set. */
+export function BookMeta({ children, center = false }: { children: React.ReactNode; center?: boolean }) {
+  const r = useReadingStyle()
+  const size = r.pt(BOOK_PT.pageNumber)
+  return (
+    <Text style={[s.meta, center && s.center, { fontSize: size, lineHeight: Math.round(size * 1.6), color: VINTAGE.muted, fontFamily: VINTAGE_FONTS.ui }]}>
       {children}
     </Text>
   )
@@ -213,7 +249,10 @@ const s = StyleSheet.create({
   headingRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
   headingRule: { flex: 1, height: StyleSheet.hairlineWidth * 2, minWidth: 40 },
   heading: { textAlign: 'left', writingDirection: 'rtl', flexShrink: 1 },
-  meta: { ...VINTAGE_TYPE.meta, textAlign: 'left', writingDirection: 'rtl' },
+  meta: { textAlign: 'left', writingDirection: 'rtl' },
+  label: { textAlign: 'left', writingDirection: 'rtl', marginTop: 4 },
+  quote: { borderRadius: 10, paddingVertical: 12, paddingHorizontal: 14, gap: 4 },
+  quoteRef: { textAlign: 'left', writingDirection: 'rtl' },
   center: { textAlign: 'center' },
   divider: { flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 14, paddingHorizontal: 24 },
   dividerLine: { flex: 1, height: StyleSheet.hairlineWidth * 2 },

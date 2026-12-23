@@ -11,7 +11,8 @@ import { Explanation } from '@/components/AyahFooter'
 import { explainQuote, findQuotes, type ExplainedVerse, type Quote } from '@/services/explainSection'
 import { getPassageExplanation } from '@/services/bookExplain'
 import { useReadingStyle } from '@/store/readingPrefs'
-import { VINTAGE, VINTAGE_FONTS } from '@/theme/vintage'
+import { VINTAGE } from '@/theme/vintage'
+import { BookLabel } from '@/components/BookScreen'
 
 function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
@@ -254,17 +255,17 @@ export function InlineExplain({ book, explainKey, always = false }: {
         // A margin note on the same paper: a gold rule down the reading
         // side and a small label, no card behind it.
         <View style={[s.inline, { borderColor: VINTAGE.divider }]}>
-          <Text style={[s.inlineLabel, { color: VINTAGE.accent }]}>ببساطة</Text>
+          <BookLabel>ببساطة</BookLabel>
           {text === undefined ? (
             <ActivityIndicator color={VINTAGE.accent} style={s.spinner} />
           ) : (
             <Text
               selectable
               style={[s.plain, {
-                color: VINTAGE.secondary,
+                color: VINTAGE.ink,
                 fontFamily: r.fontFamily,
-                fontSize: r.fontSize - 1,
-                lineHeight: Math.round((r.fontSize - 1) * (35 / 19)),
+                fontSize: r.fontSize,
+                lineHeight: r.lineHeight,
               }]}
             >
               {text ?? 'الشرح مش متاح للجزء ده لسه.'}
@@ -282,7 +283,6 @@ const INK_EXPLAIN = VINTAGE.heading
 const s = StyleSheet.create({
   flex: { flex: 1 },
   inline: { borderStartWidth: 2, paddingStart: 12, paddingVertical: 2, gap: 4, marginTop: 12 },
-  inlineLabel: { fontFamily: VINTAGE_FONTS.uiBold, fontSize: 13, lineHeight: 20, textAlign: 'left' },
   overlay: { flex: 1, justifyContent: 'flex-end' },
   sheet: { paddingTop: 8 },
   grip: { width: 40, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 8 },

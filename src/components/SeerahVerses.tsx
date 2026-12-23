@@ -5,7 +5,7 @@ import type { SeerahVerse } from '@/seerah'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { useReadingStyle } from '@/store/readingPrefs'
-import { VINTAGE, VINTAGE_FONTS } from '@/theme/vintage'
+import { BODY_LEADING, BOOK_PT, VINTAGE, VINTAGE_FONTS } from '@/theme/vintage'
 
 function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
@@ -13,7 +13,8 @@ function toArabicNum(n: number) {
 
 /**
  * «من القرآن» under a seerah section: each verse connected to the event, in
- * the headings' red, with its place and one line on how it connects. A tap
+ * Amiri Bold on the pale green of a quotation, with its place in small Cairo
+ * and one line on how it connects. A tap
  * opens the mushaf on it, for what comes before and after and its tafsir.
  */
 export function SeerahVerses({ verses }: { verses: SeerahVerse[] }) {
@@ -22,8 +23,8 @@ export function SeerahVerses({ verses }: { verses: SeerahVerse[] }) {
   if (!verses.length) return null
 
   return (
-    <View style={[s.wrap, { borderColor: VINTAGE.divider }]}>
-      <Text style={[s.label, { color: VINTAGE.accent }]}>من القرآن</Text>
+    <View style={s.wrap}>
+      <Text style={[s.label, { color: VINTAGE.secondary, fontSize: r.pt(BOOK_PT.label), lineHeight: Math.round(r.pt(BOOK_PT.label) * 1.7) }]}>من القرآن</Text>
       {verses.map((v, i) => {
         const where = v.from === v.to
           ? `${v.name}: ${toArabicNum(v.from)}`
@@ -35,25 +36,25 @@ export function SeerahVerses({ verses }: { verses: SeerahVerse[] }) {
             haptic="Light"
             scaleTo={0.98}
           >
-            <View style={s.verse}>
+            <View style={[s.verse, { backgroundColor: VINTAGE.quoteBg }]}>
               <Text
                 selectable
                 style={[s.text, {
-                  color: VINTAGE.heading,
+                  color: VINTAGE.ink,
                   fontFamily: r.boldFamily,
-                  fontSize: r.fontSize + 1,
-                  lineHeight: Math.round((r.fontSize + 1) * 1.95),
+                  fontSize: r.pt(BOOK_PT.quote),
+                  lineHeight: Math.round(r.pt(BOOK_PT.quote) * BODY_LEADING),
                 }]}
               >
                 ﴿{v.text}﴾
               </Text>
               <View style={s.meta}>
-                <Icon name="mushaf" size={13} color={VINTAGE.accent} />
-                <Text style={[s.where, { color: VINTAGE.accent }]}>{where}</Text>
-                <Text style={[s.open, { color: VINTAGE.secondary }]}>· افتحها في المصحف</Text>
+                <Icon name="mushaf" size={13} color={VINTAGE.muted} />
+                <Text style={[s.where, { color: VINTAGE.muted, fontSize: r.pt(BOOK_PT.ref) }]}>{where}</Text>
+                <Text style={[s.open, { color: VINTAGE.muted, fontSize: r.pt(BOOK_PT.ref) }]}>· افتحها في المصحف</Text>
               </View>
               {v.note ? (
-                <Text style={[s.note, { color: VINTAGE.secondary, fontFamily: r.fontFamily }]}>{v.note}</Text>
+                <Text style={[s.note, { color: VINTAGE.ink, fontFamily: r.fontFamily, fontSize: r.fontSize, lineHeight: r.lineHeight }]}>{v.note}</Text>
               ) : null}
             </View>
           </PressableScale>
@@ -64,12 +65,12 @@ export function SeerahVerses({ verses }: { verses: SeerahVerse[] }) {
 }
 
 const s = StyleSheet.create({
-  wrap: { borderStartWidth: 2, paddingStart: 12, paddingVertical: 2, gap: 6, marginTop: 14 },
-  label: { fontFamily: VINTAGE_FONTS.uiBold, fontSize: 13, lineHeight: 20, textAlign: 'left' },
-  verse: { gap: 4, paddingVertical: 2 },
+  wrap: { gap: 8, marginTop: 14 },
+  label: { fontFamily: VINTAGE_FONTS.uiBold, textAlign: 'left' },
+  verse: { gap: 4, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 10 },
   text: { textAlign: 'left', writingDirection: 'rtl' },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  where: { fontFamily: VINTAGE_FONTS.uiBold, fontSize: 12.5 },
-  open: { fontFamily: VINTAGE_FONTS.ui, fontSize: 12 },
-  note: { fontSize: 15, lineHeight: 26, textAlign: 'left', writingDirection: 'rtl' },
+  where: { fontFamily: VINTAGE_FONTS.ui },
+  open: { fontFamily: VINTAGE_FONTS.ui },
+  note: { textAlign: 'left', writingDirection: 'rtl' },
 })

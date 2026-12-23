@@ -12,7 +12,7 @@ import { Icon } from '@/components/Icons'
 import { ThemeScope, useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 import type { IconName } from '@/components/Icons'
-import { VINTAGE_FONTS } from '@/theme/vintage'
+import { BOOK_PT, VINTAGE_FONTS, bookPx } from '@/theme/vintage'
 import { SEERAH, SEERAH_KEY, SEERAH_TITLE } from '@/seerah'
 import { quizFor, shuffled, useSeerahGate, useSeerahQuiz, type QuizItem } from '@/seerahQuiz'
 import { useSeerahVideos } from '@/seerahVideos'
@@ -149,7 +149,8 @@ function QuizBody() {
     count: { fontFamily: VINTAGE_FONTS.uiBold, fontSize: 14, color: colors.textSecondary, textAlign: 'left' },
     dots: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, flexShrink: 1, justifyContent: 'flex-end' },
     dot: { width: 8, height: 8, borderRadius: radius.full },
-    question: { fontFamily: VINTAGE_FONTS.amiriBold, fontSize: 23, lineHeight: 40, color: '#FFFFFF', textAlign: 'left' },
+    // The book's quiz type: the question in Cairo Bold, the options in Amiri.
+    question: { fontFamily: VINTAGE_FONTS.uiBold, fontSize: bookPx(BOOK_PT.quizQuestion), lineHeight: Math.round(bookPx(BOOK_PT.quizQuestion) * 1.7), color: '#FFFFFF', textAlign: 'left' },
     rightAnswer: { fontFamily: VINTAGE_FONTS.amiriBold, fontSize: 19, lineHeight: 32, color: '#FFFFFF', textAlign: 'left', marginTop: 4 },
     meta: { fontFamily: VINTAGE_FONTS.uiMedium, fontSize: 13, color: colors.textSecondary, textAlign: 'center' },
     options: { gap: spacing.sm + 2 },
@@ -160,7 +161,7 @@ function QuizBody() {
     },
     badge: { width: 28, height: 28, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
     badgeTxt: { fontFamily: VINTAGE_FONTS.uiBold, fontSize: 13 },
-    optionTxt: { flex: 1, fontFamily: VINTAGE_FONTS.uiMedium, fontSize: 15.5, lineHeight: 26, color: colors.textPrimary, textAlign: 'left' },
+    optionTxt: { flex: 1, fontFamily: VINTAGE_FONTS.amiri, fontSize: bookPx(BOOK_PT.quizOption), lineHeight: Math.round(bookPx(BOOK_PT.quizOption) * 1.6), color: colors.textPrimary, textAlign: 'left' },
     verdict: { fontFamily: VINTAGE_FONTS.uiBold, fontSize: 16, textAlign: 'left' },
     note: { fontFamily: VINTAGE_FONTS.amiri, fontSize: 17, lineHeight: 30, color: colors.textPrimary, textAlign: 'left' },
     after: { gap: spacing.sm + 4 },

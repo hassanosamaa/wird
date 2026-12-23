@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { READING_SIZES, VINTAGE, VINTAGE_FONTS, bodyLeading, type ReadingSize } from '@/theme/vintage'
+import { READING_SIZES, VINTAGE, VINTAGE_FONTS, bodyLeading, bookSize, type ReadingSize } from '@/theme/vintage'
 
 /** How big the reader likes the books set — for older eyes above all. */
 interface ReadingPrefsState {
@@ -33,5 +33,7 @@ export function useReadingStyle() {
     fontFamily: VINTAGE_FONTS.amiri,
     boldFamily: VINTAGE_FONTS.amiriBold,
     color: VINTAGE.ink,
+    /** Any part of the book (BOOK_PT) at the size the reader chose. */
+    pt: (n: number) => bookSize(n, px),
   }
 }

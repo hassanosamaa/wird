@@ -11,18 +11,22 @@ import { sepiaTheme, type Theme } from './tokens'
 
 /** The palette. No pure black, no pure white. */
 export const VINTAGE = {
-  /** The text itself — dark brown, always. */
-  ink: '#382C22',
-  /** Titles, headings, the main buttons — dark red, as rubricated in old books. */
-  heading: '#7A1E1E',
-  /** Dates, labels, the line under a title. */
-  secondary: '#765334',
-  /** Icons, ornaments, labels like «ببساطة» — a softer dark red. */
-  accent: '#8E3A2E',
-  /** The paper's own colour — for text set on the red. */
+  /** The text itself — a green-black. */
+  ink: '#1D2523',
+  /** Titles, headings, the main buttons — dark green. */
+  heading: '#14514A',
+  /** The small headings and labels — «ببساطة», «مثال من الحياة» — in brown. */
+  secondary: '#8A5A12',
+  /** Icons, ornaments, labels — the same brown. */
+  accent: '#8A5A12',
+  /** References, page numbers, dates: the ink, softened. */
+  muted: '#4F5D59',
+  /** The paper's own colour — for text set on the green. */
   paper: '#F1DDB3',
-  /** Hairline rules, a faded red. */
-  divider: '#B4796B',
+  /** Hairline rules, a faded green. */
+  divider: '#9DBAB1',
+  /** Behind an ayah or a hadith quoted in the text. */
+  quoteBg: '#EEF4F1',
 } as const
 
 /** Registered font names (app/_layout.tsx). */
@@ -39,15 +43,60 @@ export const VINTAGE_TYPE = {
   pageTitle: { fontSize: 28, lineHeight: 42 },
   entryTitle: { fontSize: 24, lineHeight: 38 },
   section: { fontSize: 20, lineHeight: 32 },
-  body: { fontSize: 19, lineHeight: 35 },
+  body: { fontSize: 19, lineHeight: 33 },
   meta: { fontSize: 15, lineHeight: 24 },
   small: { fontSize: 14, lineHeight: 22 },
   button: { fontSize: 16, lineHeight: 24 },
 } as const
 
-/** Body line height for any size: the 19/35 proportion, kept. */
+/**
+ * The book's type, as printed: each part's face, weight and size in points.
+ * On the phone every size is scaled together so the body lands on the size
+ * the reader chose — the proportions between them are the book's.
+ */
+export const BOOK_PT = {
+  /** اسم الكتاب على الغلاف — Cairo Bold */
+  coverTitle: 36,
+  /** العنوان الفرعي على الغلاف — Amiri */
+  coverSub: 16,
+  /** عنوان الباب — Cairo Bold */
+  chapter: 21,
+  /** عنوان الدرس — Cairo Bold */
+  lesson: 14.5,
+  /** سؤال الباب — Cairo Bold */
+  question: 12.5,
+  /** «مثال من الحياة» و«تعمق أكثر» — Cairo Bold, brown */
+  label: 10.5,
+  /** نص الشرح — Amiri */
+  body: 12.5,
+  /** الآيات والأحاديث — Amiri Bold, on quoteBg */
+  quote: 13.5,
+  /** مرجع الآية أو الحديث — Cairo */
+  ref: 9,
+  /** أسئلة الاختبار — Cairo Bold */
+  quizQuestion: 11,
+  /** اختيارات الأسئلة — Amiri */
+  quizOption: 12.5,
+  /** الفهرس — Cairo */
+  index: 11,
+  /** رقم الصفحة — Cairo */
+  pageNumber: 9,
+} as const
+
+/** Line spacing of the explanation text. */
+export const BODY_LEADING = 1.75
+
+/** A part of the book at a given body size: `pt` scaled so `BOOK_PT.body` becomes `body`. */
+export function bookSize(pt: number, body: number) {
+  return Math.round((pt * body) / BOOK_PT.body * 2) / 2
+}
+
+/** The size of a part at the default reading size, for pages the reader's choice does not reach. */
+export const bookPx = (pt: number) => bookSize(pt, VINTAGE_TYPE.body.fontSize)
+
+/** Body line height for any size. */
 export function bodyLeading(size: number) {
-  return Math.round(size * (35 / 19))
+  return Math.round(size * BODY_LEADING)
 }
 
 /** The reader's one choice: how big. The face is Amiri and the ink dark brown, fixed. */

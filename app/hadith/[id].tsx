@@ -11,7 +11,7 @@ import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { ThemeScope, useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
-import { BookScreen, BookPaper, BookText, BookProse, BookHeading, BookMeta, VintageButton } from '@/components/BookScreen'
+import { BookScreen, BookPaper, BookQuote, BookProse, BookHeading, BookMeta, VintageButton } from '@/components/BookScreen'
 import { SaveSource } from '@/components/SaveSheet'
 import { ReadingPrefsAction } from '@/components/ReadingPrefs'
 import { ExplainButton, ExplainSheet, EXPLAIN_ON, InlineExplain, type ExplainNote } from '@/components/ExplainSheet'
@@ -71,7 +71,7 @@ function HadithDetailScreenContent() {
         <BookPaper>
           <View style={s.paperBody}>
             <BookHeading big>{hadith.title}</BookHeading>
-            <BookText>{hadith.text}</BookText>
+            <BookQuote>{hadith.text}</BookQuote>
             {/* The plain explanation, read right under the hadith. */}
             <InlineExplain always book="nawawi" explainKey={String(hadith.index)} />
           </View>
