@@ -35,3 +35,7 @@ modules/*/android/build/
 # The upload key, downloaded from EAS for local builds. Never committed.
 /credentials.json
 /credentials/
+
+# The whole «علوم شرعية» books: the source of scripts/build-science-books.mjs,
+# never committed — the paid chapters go to R2 only.
+/content/sciences/

@@ -1,6 +1,8 @@
 // Splits each «علوم شرعية» book into what ships in the app and what is sold.
 //
-//   content/sciences/<id>/book.json        the whole book, as written (source)
+//   content/sciences/<id>/book.json        the whole book, as written (source —
+//                                          kept out of the repo: put it back here
+//                                          to rebuild, then delete it again)
 //   assets/sciences/<id>/book.json         in the app: the first chapter whole,
 //                                          the rest as titles only (offline, free)
 //   r2/sciences/<id>/v<N>/chapters.json    the rest of the book, uploaded to R2
@@ -15,6 +17,12 @@ import { join } from 'node:path'
 
 const VERSION = 1
 const FREE = 1 // chapters free, by order
+
+import { existsSync } from 'node:fs'
+if (!existsSync('content/sciences')) {
+  console.error('Put each whole book at content/sciences/<id>/book.json first.')
+  process.exit(1)
+}
 
 for (const id of readdirSync('content/sciences')) {
   const book = JSON.parse(readFileSync(join('content/sciences', id, 'book.json'), 'utf8'))
