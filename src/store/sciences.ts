@@ -1,0 +1,87 @@
+import { create } from 'zustand'
+import { persist, createJSONStorage } from 'zustand/middleware'
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import type { ReadingPathId } from '@/sciences/types'
+
+/** The reader's place in one book of «علوم شرعية», kept on the device. */
+export interface SciProgress {
+  /** Lessons read to the end. */
+  done: string[]
+  /** The lesson last opened. */
+  last?: string
+  /** How deep they read: سريع، فهم، تعمق. */
+  path: ReadingPathId
+  /** The day the book was first opened, for the thirty-day plan. */
+  startedAt?: number
+  /** What they wrote under «تأمل». */
+  reflections: Record<string, string>
+  /** Lessons whose «مهمة» is ticked. */
+  tasks: string[]
+}
+
+const EMPTY: SciProgress = { done: [], path: 'understand', reflections: {}, tasks: [] }
+
+interface SciState {
+  books: Record<string, SciProgress>
+  /**
+   * Books bought. Filled from Google Play once purchases are wired in;
+   * until then nothing past the first chapter opens.
+   */
+  owned: string[]
+  open: (book: string, lesson: string) => void
+  finish: (book: string, lesson: string) => void
+  setPath: (book: string, path: ReadingPathId) => void
+  setReflection: (book: string, lesson: string, text: string) => void
+  toggleTask: (book: string, lesson: string) => void
+  setOwned: (owned: string[]) => void
+}
+
+export const useSciences = create<SciState>()(
+  persist(
+    (set) => {
+      const edit = (book: string, fn: (p: SciProgress) => SciProgress) =>
+        set((s) => ({ books: { ...s.books, [book]: fn(s.books[book] ?? EMPTY) } }))
+      return {
+        books: {},
+        owned: [],
+        open: (book, lesson) =>
+          edit(book, (p) => ({ ...p, last: lesson, startedAt: p.startedAt ?? Date.now() })),
+        finish: (book, lesson) =>
+          edit(book, (p) => (p.done.includes(lesson) ? p : { ...p, done: [...p.done, lesson] })),
+        setPath: (book, path) => edit(book, (p) => ({ ...p, path })),
+        setReflection: (book, lesson, text) =>
+          edit(book, (p) => ({ ...p, reflections: { ...p.reflections, [lesson]: text } })),
+        toggleTask: (book, lesson) =>
+          edit(book, (p) => ({
+            ...p,
+            tasks: p.tasks.includes(lesson) ? p.tasks.filter((t) => t !== lesson) : [...p.tasks, lesson],
+          })),
+        setOwned: (owned) => set({ owned }),
+      }
+    },
+    {
+      name: 'islamic-sciences',
+      storage: createJSONStorage(() => AsyncStorage),
+    }
+  )
+)
+
+/** One book's progress, never undefined. */
+export function useSciProgress(book: string): SciProgress {
+  return useSciences((s) => s.books[book]) ?? EMPTY
+}
+
+/** The first chapter is free; the rest open once the book is bought. */
+export function useChapterOpen(book: string) {
+  const owned = useSciences((s) => s.owned.includes(book))
+  return (chapterOrder: number) => owned || chapterOrder <= 1
+}
+
+/** Which day of the thirty-day plan today is, from 1. */
+export function planDay(startedAt: number | undefined, days: number) {
+  if (!startedAt) return 1
+  const start = new Date(startedAt)
+  start.setHours(0, 0, 0, 0)
+  const n = Math.floor((Date.now() - start.getTime()) / 86_400_000) + 1
+  return Math.min(Math.max(n, 1), days)
+}

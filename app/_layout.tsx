@@ -193,6 +193,8 @@ export default function RootLayout() {
     // The book face: Naskh as religious books are printed in (OFL, aliftype/amiri).
     'Amiri-Regular': require('../assets/fonts/Amiri-Regular.ttf'),
     'Amiri-Bold': require('../assets/fonts/Amiri-Bold.ttf'),
+    // Ayat quoted in «علوم شرعية», with their full vocalization.
+    'AmiriQuran-Regular': require('../assets/fonts/AmiriQuran-Regular.ttf'),
     // The reading pages' controls.
     'Cairo-Regular': require('@expo-google-fonts/cairo/400Regular/Cairo_400Regular.ttf'),
     'Cairo-Medium': require('@expo-google-fonts/cairo/500Medium/Cairo_500Medium.ttf'),

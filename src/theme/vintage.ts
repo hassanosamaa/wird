@@ -29,6 +29,19 @@ export const VINTAGE = {
   quoteBg: '#EEF4F1',
 } as const
 
+/**
+ * The extra colours of «علوم شرعية»: the story's warm card, the purple of
+ * «تعمق», and the gold thread that marks how far the reader has come.
+ */
+export const SCIENCE = {
+  storyBg: '#FBF5E9',
+  deep: '#6B3A6E',
+  thread: '#C9A24B',
+  /** «الخطأ الشائع» — a muted red, never alarming. */
+  wrong: '#9A3B2E',
+  wrongBg: '#FBEEEA',
+} as const
+
 /** Registered font names (app/_layout.tsx). */
 export const VINTAGE_FONTS = {
   amiri: 'Amiri-Regular',
@@ -36,6 +49,8 @@ export const VINTAGE_FONTS = {
   ui: 'Cairo-Regular',
   uiMedium: 'Cairo-Medium',
   uiBold: 'Cairo-Bold',
+  /** Ayat quoted as evidence, vocalized. */
+  quran: 'AmiriQuran-Regular',
 } as const
 
 /** The type scale. Body is the default; the reader can move it (readingPrefs). */

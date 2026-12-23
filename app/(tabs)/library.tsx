@@ -7,6 +7,7 @@ import { HADITHS } from '@/hadithNawawi'
 import { NAMES } from '@/namesOfAllah'
 import { TAZKIYAH_BOOKS } from '@/tazkiyahBooks'
 import { SAHABA, SAHABA_TITLE } from '@/sahaba'
+import { SCIENCE_BOOKS, SCIENCES_ART, SCIENCES_TITLE } from '@/sciences'
 import { BOOKS_ART, HADITH_ART, LIBRARY_COVER, NAMES_ART, SAHABA_ART, SEERAH_ART } from '@/libraryArt'
 import { Stagger } from '@/components/ui'
 import { PlaylistPage } from '@/components/Playlist'
@@ -32,7 +33,7 @@ interface Shelf {
 
 /**
  * The reading library, as a tab: picture cards, two by two — the seerah,
- * the Companions, the Names, the forty hadith and the books — each opening on its
+ * the Companions, the Names, the forty hadith, the books and the sciences — each opening on its
  * own list under the same picture.
  */
 export default function LibraryScreen() {
@@ -44,6 +45,7 @@ export default function LibraryScreen() {
     { key: 'names', title: 'أسماء الله الحسنى', subtitle: `${toArabicNum(NAMES.length)} اسمًا بمعانيها`, art: NAMES_ART, route: '/names' },
     { key: 'hadith', title: 'الأربعون النووية', subtitle: `${toArabicNum(HADITHS.length)} حديثًا وشرحها`, art: HADITH_ART, route: '/hadith' },
     { key: 'books', title: 'الكتب', subtitle: `${toArabicNum(TAZKIYAH_BOOKS.length)} كتابًا`, art: BOOKS_ART, route: '/books' },
+    { key: 'sciences', title: SCIENCES_TITLE, subtitle: SCIENCE_BOOKS.map((b) => b.science).join(' · '), art: SCIENCES_ART, route: '/sciences' },
   ]
 
   return (
@@ -52,7 +54,7 @@ export default function LibraryScreen() {
           cover={LIBRARY_COVER}
           fog
           title="المكتبة"
-          meta="السيرة · الصحابة · أسماء الله · الأحاديث · الكتب"
+          meta="السيرة · الصحابة · أسماء الله · الأحاديث · الكتب · العلوم الشرعية"
           data={rows}
           keyExtractor={(r) => r.key}
           numColumns={2}

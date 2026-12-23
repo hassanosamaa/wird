@@ -10,7 +10,7 @@ import Animated, {
   withSpring,
   useReducedMotion,
 } from 'react-native-reanimated'
-import { Pressable } from 'react-native'
+import { Pressable, type AccessibilityRole, type AccessibilityState } from 'react-native'
 import * as Haptics from 'expo-haptics'
 import { spring } from '@/animations/motion'
 
@@ -26,6 +26,9 @@ interface PressableScaleProps {
   disabled?: boolean
   activeOpacity?: number
   accessibilityLabel?: string
+  /** What a screen reader calls it: a button unless said otherwise. */
+  accessibilityRole?: AccessibilityRole
+  accessibilityState?: AccessibilityState
 }
 
 /**
@@ -59,6 +62,8 @@ export function PressableScale({
   disabled = false,
   activeOpacity,
   accessibilityLabel,
+  accessibilityRole = 'button',
+  accessibilityState,
 }: PressableScaleProps) {
   const scale = useSharedValue(1)
   const reducedMotion = useReducedMotion()
@@ -96,7 +101,8 @@ export function PressableScale({
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
         disabled={disabled}
-        accessibilityRole="button"
+        accessibilityRole={accessibilityRole}
+        accessibilityState={accessibilityState}
         accessibilityLabel={accessibilityLabel}
         style={fill}
       >
