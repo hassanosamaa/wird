@@ -13,7 +13,7 @@
 // native module, buying says it is unavailable and nothing else changes.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { Alert, Platform } from 'react-native'
+import { Alert, NativeModules, Platform } from 'react-native'
 import Purchases, { PRODUCT_CATEGORY, PURCHASES_ERROR_CODE, type CustomerInfo, type PurchasesStoreProduct } from 'react-native-purchases'
 import { useSciences } from '@/store/sciences'
 import { SCIENCE_BOOKS, type SciBookEntry } from './index'
@@ -38,6 +38,8 @@ function apply(info: CustomerInfo) {
 /** Called once when the app opens: connects to Google Play and reads what is owned. */
 export function initPurchases() {
   if (ready || Platform.OS !== 'android' || !KEY) return
+  // 1.0.0 builds have no billing module: an update reaching one leaves buying off.
+  if (!NativeModules.RNPurchases) return
   try {
     Purchases.configure({ apiKey: KEY })
     ready = true
