@@ -22,7 +22,10 @@ export interface SciBookEntry {
   lessons: number
   /** The Google Play product that opens the whole book. */
   productId: string
+  /** The wide picture at the top of the book's home. */
   cover: ImageSourcePropType
+  /** The book's own cover, upright, as it stands on the shelf. */
+  bookCover: ImageSourcePropType
   /** A picture per chapter id. */
   images: Record<string, ImageSourcePropType>
   /** The book itself, read from the app the first time it is opened. */
@@ -30,18 +33,18 @@ export interface SciBookEntry {
 }
 
 const AQEEDAH_IMAGES: Record<string, ImageSourcePropType> = {
-  ch01: require('../../assets/sciences/aqeedah/ch01.png'),
-  ch02: require('../../assets/sciences/aqeedah/ch02.png'),
-  ch03: require('../../assets/sciences/aqeedah/ch03.png'),
-  ch04: require('../../assets/sciences/aqeedah/ch04.png'),
-  ch05: require('../../assets/sciences/aqeedah/ch05.png'),
-  ch06: require('../../assets/sciences/aqeedah/ch06.png'),
-  ch07: require('../../assets/sciences/aqeedah/ch07.png'),
-  ch08: require('../../assets/sciences/aqeedah/ch08.png'),
-  ch09: require('../../assets/sciences/aqeedah/ch09.png'),
-  ch10: require('../../assets/sciences/aqeedah/ch10.png'),
-  ch11: require('../../assets/sciences/aqeedah/ch11.png'),
-  ch12: require('../../assets/sciences/aqeedah/ch12.png'),
+  ch01: require('../../assets/sciences/aqeedah/ch01.jpg'),
+  ch02: require('../../assets/sciences/aqeedah/ch02.jpg'),
+  ch03: require('../../assets/sciences/aqeedah/ch03.jpg'),
+  ch04: require('../../assets/sciences/aqeedah/ch04.jpg'),
+  ch05: require('../../assets/sciences/aqeedah/ch05.jpg'),
+  ch06: require('../../assets/sciences/aqeedah/ch06.jpg'),
+  ch07: require('../../assets/sciences/aqeedah/ch07.jpg'),
+  ch08: require('../../assets/sciences/aqeedah/ch08.jpg'),
+  ch09: require('../../assets/sciences/aqeedah/ch09.jpg'),
+  ch10: require('../../assets/sciences/aqeedah/ch10.jpg'),
+  ch11: require('../../assets/sciences/aqeedah/ch11.jpg'),
+  ch12: require('../../assets/sciences/aqeedah/ch12.jpg'),
 }
 
 export const SCIENCE_BOOKS: SciBookEntry[] = [
@@ -54,13 +57,14 @@ export const SCIENCE_BOOKS: SciBookEntry[] = [
     lessons: 31,
     productId: 'book_aqeedah',
     cover: AQEEDAH_IMAGES.ch01,
+    bookCover: require('../../assets/sciences/aqeedah/cover.jpg'),
     images: AQEEDAH_IMAGES,
     load: () => require('../../assets/sciences/aqeedah/book.json') as SciBook,
   },
 ]
 
-/** The shelf's own picture. */
-export const SCIENCES_ART = SCIENCE_BOOKS[0].cover
+/** The shelf's own picture: its card in the library, and the cover its list opens under. */
+export const SCIENCES_ART = require('../../assets/sciences/cover.jpg')
 
 export function sciEntry(id: string): SciBookEntry | undefined {
   return SCIENCE_BOOKS.find((b) => b.id === id)

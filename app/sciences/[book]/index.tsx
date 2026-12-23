@@ -3,17 +3,17 @@ import { StyleSheet, Text, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { allLessons, hasWholeBook, sciEntry, toArabicNum, type Chapter } from '@/sciences'
 import { useBookDownload, useSciBook } from '@/sciences/useBook'
-import { planDay, useChapterOpen, useSciProgress, useSciences } from '@/store/sciences'
+import { useChapterOpen, useSciProgress, useSciences } from '@/store/sciences'
 import { CoverScrollPage, GlassNum, GlassRow } from '@/components/CoverPage'
 import { EmptyState, ScreenHeader, Screen, SectionHeading, Stagger, useFogPalette } from '@/components/ui'
 import { BuyBookSheet } from '@/components/BuyBookSheet'
 import { Icon } from '@/components/Icons'
+import { useTokens } from '@/theme/ThemeProvider'
 
 /**
- * A book's home: where the reader left off, today's lesson from the
- * thirty-day plan, then the chapters one after another — the first open,
- * the rest locked until the book is bought. A locked chapter never opens:
- * a tap on it asks for the purchase instead.
+ * A book's home: its chapters one after another — the first open, the rest
+ * locked until the book is bought, each ticked once read through. A locked
+ * chapter never opens: a tap on it asks for the purchase instead.
  */
 export default function SciBookHome() {
   const router = useRouter()
@@ -26,6 +26,7 @@ export default function SciBookHome() {
   const download = useBookDownload(String(id))
   const whole = !book || hasWholeBook(book)
   const fog = useFogPalette()
+  const { colors } = useTokens()
   const lessons = useMemo(() => (book ? allLessons(book) : []), [book])
   const [locked, setLocked] = useState<string | null>(null)
 
@@ -48,19 +49,7 @@ export default function SciBookHome() {
     if (!isOpen(chapter.order)) setLocked(chapter.title)
     else router.push(`/sciences/${entry.id}/${lessonId}` as never)
   }
-  const chapterOf = (lessonId: string) => lessons.find((r) => r.lesson.id === lessonId)?.chapter
   const done = new Set(progress.done)
-
-  // Where to pick up: the lesson last opened, else the first not yet read.
-  const last = lessons.find((r) => r.lesson.id === progress.last)
-  const next = lessons.find((r) => !done.has(r.lesson.id))
-  const resume = last && !done.has(last.lesson.id) ? last : next
-
-  const plan = book.plan30 ?? []
-  const day = planDay(progress.startedAt, plan.length || 30)
-  const today = plan[day - 1]
-  const todayLesson = today ? today.lessonIds.find((l) => !done.has(l)) ?? today.lessonIds[0] : undefined
-  const todayChapter = todayLesson ? chapterOf(todayLesson) : undefined
 
   return (
     <CoverScrollPage
@@ -69,17 +58,6 @@ export default function SciBookHome() {
       meta={`${book.book.subtitle ?? ''} · ${toArabicNum(book.chapters.length)} بابًا · ${toArabicNum(lessons.length)} درسًا`}
     >
       <View style={s.page}>
-        {resume ? (
-          <GlassRow
-            active
-            title={resume.lesson.title}
-            subtitle={`${progress.last ? 'تابع القراءة' : 'ابدأ من هنا'} · ${resume.chapter.title}`}
-            leading={<GlassNum value={toArabicNum(resume.chapter.order)} today />}
-            trailing={<Icon name="arrowLeft" size={18} color={fog.ON_FOG.muted} />}
-            onPress={() => go(resume.chapter, resume.lesson.id)}
-          />
-        ) : null}
-
         {owned && !whole ? (
           <GlassRow
             title={download.busy ? 'بيتحمّل باقي الكتاب…' : 'حمّل باقي الكتاب'}
@@ -90,23 +68,11 @@ export default function SciBookHome() {
           />
         ) : null}
 
-        {today && todayLesson && todayChapter ? (
-          <>
-            <SectionHeading title="درس اليوم" meta={`اليوم ${toArabicNum(day)} من ${toArabicNum(plan.length)}`} />
-            <GlassRow
-              title={today.title}
-              subtitle={today.task}
-              subtitleLines={2}
-              leading={<GlassNum value={toArabicNum(day)} />}
-              onPress={() => go(todayChapter, todayLesson)}
-            />
-          </>
-        ) : null}
-
         <SectionHeading title="الأبواب" meta={`${toArabicNum(book.chapters.length)} بابًا`} />
         {book.chapters.map((c, i) => {
           const open = isOpen(c.order)
           const read = c.lessons.filter((l) => done.has(l.id)).length
+          const finished = read === c.lessons.length
           return (
             <Stagger key={c.id} index={i}>
               <GlassRow
@@ -115,13 +81,18 @@ export default function SciBookHome() {
                 subtitleLines={1}
                 leading={<GlassNum value={toArabicNum(c.order)} locked={!open} />}
                 trailing={
-                  open ? (
+                  finished ? (
+                    // Read through: marked, as a page is ticked off.
+                    <View style={[s.tick, { backgroundColor: colors.primary }]} accessibilityLabel="اتقرا">
+                      <Icon name="check" size={15} color={colors.textOnPrimary} />
+                    </View>
+                  ) : open && read > 0 ? (
                     <Text style={[s.count, { color: fog.ON_FOG.muted }]}>
                       {toArabicNum(read)}/{toArabicNum(c.lessons.length)}
                     </Text>
                   ) : null
                 }
-                onPress={() => go(c, c.lessons[0].id)}
+                onPress={() => go(c, (c.lessons.find((l) => !done.has(l.id)) ?? c.lessons[0]).id)}
               />
             </Stagger>
           )
@@ -135,5 +106,6 @@ export default function SciBookHome() {
 
 const s = StyleSheet.create({
   page: { gap: 12 },
+  tick: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   count: { fontSize: 13, fontWeight: '700' },
 })
