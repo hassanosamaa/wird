@@ -28,12 +28,15 @@ interface SciState {
    * until then nothing past the first chapter opens.
    */
   owned: string[]
+  /** The paid chapters' version kept on the phone, per book. */
+  downloaded: Record<string, number>
   open: (book: string, lesson: string) => void
   finish: (book: string, lesson: string) => void
   setPath: (book: string, path: ReadingPathId) => void
   setReflection: (book: string, lesson: string, text: string) => void
   toggleTask: (book: string, lesson: string) => void
   setOwned: (owned: string[]) => void
+  markDownloaded: (book: string, version: number) => void
 }
 
 export const useSciences = create<SciState>()(
@@ -44,6 +47,7 @@ export const useSciences = create<SciState>()(
       return {
         books: {},
         owned: [],
+        downloaded: {},
         open: (book, lesson) =>
           edit(book, (p) => ({ ...p, last: lesson, startedAt: p.startedAt ?? Date.now() })),
         finish: (book, lesson) =>
@@ -57,6 +61,7 @@ export const useSciences = create<SciState>()(
             tasks: p.tasks.includes(lesson) ? p.tasks.filter((t) => t !== lesson) : [...p.tasks, lesson],
           })),
         setOwned: (owned) => set({ owned }),
+        markDownloaded: (book, version) => set((s) => ({ downloaded: { ...s.downloaded, [book]: version } })),
       }
     },
     {

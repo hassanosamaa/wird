@@ -1,5 +1,6 @@
 import type { ImageSourcePropType } from 'react-native'
 import type { Chapter, Lesson, SciBook } from './types'
+import { readPaid } from './remote'
 
 export type { SciBook, Chapter, Lesson } from './types'
 
@@ -65,17 +66,50 @@ export function sciEntry(id: string): SciBookEntry | undefined {
   return SCIENCE_BOOKS.find((b) => b.id === id)
 }
 
-const loaded = new Map<string, SciBook>()
+const base = new Map<string, SciBook>()
+const whole = new Map<string, SciBook>()
 
-/** The book's content, kept once read. */
+/**
+ * The book as far as this phone has it: the app's part, and the paid
+ * chapters too once they are downloaded. Kept once read; `forgetBook` after
+ * a download reads it again.
+ */
 export function sciBook(id: string): SciBook | undefined {
-  const hit = loaded.get(id)
+  const hit = whole.get(id)
   if (hit) return hit
+  const book = assemble(id)
+  if (book) whole.set(id, book)
+  return book
+}
+
+export function forgetBook(id: string) {
+  whole.delete(id)
+}
+
+function assemble(id: string): SciBook | undefined {
   const entry = sciEntry(id)
   if (!entry) return undefined
-  const book = entry.load()
-  loaded.set(id, book)
-  return book
+  let book = base.get(id)
+  if (!book) {
+    book = entry.load()
+    base.set(id, book)
+  }
+  const version = book.paidVersion
+  if (!version || !book.chapters.some((c) => c.locked)) return book
+  const paid = readPaid(id, version)
+  if (!paid) return book
+  const byId = new Map(paid.chapters.map((c) => [c.id, c]))
+  return {
+    ...book,
+    chapters: book.chapters.map((c) => (c.locked && byId.has(c.id) ? byId.get(c.id)! : c)),
+    glossary: paid.glossary ?? book.glossary,
+    relations: paid.relations ?? book.relations,
+  }
+}
+
+/** Whether the whole book is on the phone. */
+export function hasWholeBook(book: SciBook) {
+  return !book.chapters.some((c) => c.locked)
 }
 
 export interface LessonRef {

@@ -1,15 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Image, LayoutAnimation, ScrollView, StyleSheet, Text, TextInput, View,
+  Image, ScrollView, StyleSheet, Text, TextInput, View,
   type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance,
 } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { allLessons, sciBook, sciEntry, toArabicNum, type SciBookEntry } from '@/sciences'
-import type { Comparison, Evidence, Lesson, LessonField, ReadingPathId } from '@/sciences/types'
-import { buyBook, restorePurchases } from '@/sciences/purchase'
-import { useChapterOpen, useSciProgress, useSciences } from '@/store/sciences'
+import { allLessons, sciEntry, toArabicNum, type SciBookEntry } from '@/sciences'
+import { useBookDownload, useSciBook } from '@/sciences/useBook'
+import type { Comparison, Evidence, Lesson } from '@/sciences/types'
+import { BuyBookSheet } from '@/components/BuyBookSheet'
+import { useChapterOpen, useSciences } from '@/store/sciences'
 import { useReadingStyle } from '@/store/readingPrefs'
-import { ScreenHeader, EmptyState, SegmentedControl } from '@/components/ui'
+import { ScreenHeader, EmptyState } from '@/components/ui'
 import { ThemeScope } from '@/theme/ThemeProvider'
 import {
   BookScreen, BookPaper, BookText, BookHeading, BookLabel, BookMeta, BookQuote, JUSTIFY, VintageButton,
@@ -23,23 +24,24 @@ import { BODY_LEADING, BOOK_PT, SCIENCE, VINTAGE, VINTAGE_FONTS } from '@/theme/
  * One lesson of a «علوم شرعية» book, in the book's order: the story, the
  * idea simply, an example, the explanation, the common mistake and its
  * correction, a comparison, «تعمق أكثر», the evidence, the thread to the
- * next lesson, then a question to reflect on and a small task. The reading
- * path the reader chose decides which of these are shown. Every text is the
- * book's, unchanged.
+ * next lesson, a question to reflect on and a small task — all of it, every
+ * text the book's, unchanged. A locked chapter does not open: it asks for
+ * the book's purchase.
  */
 function SciLessonContent() {
   const router = useRouter()
   const { book: bookId, lesson: lessonId } = useLocalSearchParams<{ book: string; lesson: string }>()
   const entry = sciEntry(String(bookId))
-  const book = entry ? sciBook(entry.id) : undefined
+  const book = useSciBook(String(bookId))
   const lessons = useMemo(() => (book ? allLessons(book) : []), [book])
   const ref = lessons.find((r) => r.lesson.id === lessonId)
-  const progress = useSciProgress(String(bookId))
-  const { open, finish, setPath } = useSciences.getState()
+  const { open, finish } = useSciences.getState()
   const isOpen = useChapterOpen(String(bookId))
   const scroll = useRef<ScrollViewInstance>(null)
+  const [locked, setLocked] = useState<string | null>(null)
 
-  const unlocked = !!ref && isOpen(ref.chapter.order)
+  // Open, and its text on the phone — not only its titles.
+  const unlocked = !!ref && isOpen(ref.chapter.order) && !ref.chapter.locked
 
   useEffect(() => {
     if (entry && ref && unlocked) open(entry.id, ref.lesson.id)
@@ -56,15 +58,13 @@ function SciLessonContent() {
   }
 
   const { chapter, lesson, index, inChapter } = ref
-  const paths = book.book.readingPaths
-  const path = paths.find((p) => p.id === progress.path) ?? paths[0]
-  const shows = (f: LessonField) => path.fields.includes(f)
   const next = lessons[index + 1]
 
   const goNext = () => {
     finish(entry.id, lesson.id)
-    if (next) router.replace(`/sciences/${entry.id}/${next.lesson.id}` as never)
-    else router.back()
+    if (!next) router.back()
+    else if (!isOpen(next.chapter.order)) setLocked(next.chapter.title)
+    else router.replace(`/sciences/${entry.id}/${next.lesson.id}` as never)
   }
 
   // Read to the foot of the page: the lesson counts as read.
@@ -76,8 +76,11 @@ function SciLessonContent() {
   return (
     <BookScreen>
       <ScreenHeader title={lesson.title} subtitle={`${book.book.title} · ${chapter.title}`} right={<ReadingPrefsAction />} />
-      {!unlocked ? (
-        <Paywall entry={entry} chapterId={chapter.id} onBack={() => router.replace(`/sciences/${entry.id}/${lessons[0].lesson.id}` as never)} />
+      {isOpen(chapter.order) && chapter.locked ? (
+        <Download entry={entry} chapterId={chapter.id} />
+      ) : !unlocked ? (
+        // Reached without the home's lock (a link, the plan): ask, then step back.
+        <BuyBookSheet entry={entry} chapter={chapter.title} onClose={() => router.back()} />
       ) : (
         <ScrollView
           ref={scroll}
@@ -86,13 +89,6 @@ function SciLessonContent() {
           onScroll={onScroll}
           scrollEventThrottle={400}
         >
-          <SegmentedControl<ReadingPathId>
-            compact
-            segments={paths.map((p) => ({ value: p.id, label: `${p.title} · ${toArabicNum(p.minutesPerLesson)} د` }))}
-            selected={path.id}
-            onSelect={(p) => setPath(entry.id, p)}
-          />
-
           {inChapter === 0 && entry.images[chapter.id] ? (
             <Image
               source={entry.images[chapter.id]}
@@ -109,35 +105,43 @@ function SciLessonContent() {
               </BookMeta>
               <BookHeading big>{lesson.title}</BookHeading>
 
-              {shows('story') && lesson.story?.length ? <Story lines={lesson.story} /> : null}
+              {lesson.story?.length ? <Story lines={lesson.story} /> : null}
 
-              {shows('simple') && lesson.simple ? (
+              {lesson.simple ? (
                 <Part label="ببساطة"><BookText>{lesson.simple}</BookText></Part>
               ) : null}
 
-              {shows('example') && lesson.example ? (
+              {lesson.example ? (
                 <Part label="مثال من الحياة"><BookText>{lesson.example}</BookText></Part>
               ) : null}
 
-              {shows('explanation') && lesson.explanation?.length ? (
+              {lesson.explanation?.length ? (
                 <Part label="الشرح"><BookText>{lesson.explanation.join('\n')}</BookText></Part>
               ) : null}
 
-              {shows('misconception') && lesson.misconception ? <Misconception {...lesson.misconception} /> : null}
+              {lesson.misconception ? <Misconception {...lesson.misconception} /> : null}
 
-              {shows('comparison') && lesson.comparison ? <Table table={lesson.comparison} /> : null}
+              {lesson.comparison ? <Table table={lesson.comparison} /> : null}
 
-              {shows('deeper') && lesson.deeper ? <Deeper text={lesson.deeper} /> : null}
+              {lesson.deeper ? <Deeper text={lesson.deeper} /> : null}
 
-              {shows('evidence') && lesson.evidence?.length ? (
+              {lesson.evidence?.length ? (
                 <Part label="الدليل">
                   {lesson.evidence.map((e, i) => <EvidenceBlock key={i} e={e} />)}
                 </Part>
               ) : null}
 
-              {shows('thread') && lesson.thread ? <ThreadNote text={lesson.thread} /> : null}
+              {lesson.thread ? <ThreadNote text={lesson.thread} /> : null}
             </View>
           </BookPaper>
+
+          {lesson.reflection ? (
+            <BookPaper>
+              <Reflection book={entry.id} lesson={lesson} />
+            </BookPaper>
+          ) : null}
+
+          {lesson.task ? <Task book={entry.id} lesson={lesson} /> : null}
 
           <VintageButton
             solid
@@ -151,16 +155,9 @@ function SciLessonContent() {
             }
             onPress={goNext}
           />
-
-          {shows('reflection') && lesson.reflection ? (
-            <BookPaper>
-              <Reflection book={entry.id} lesson={lesson} />
-            </BookPaper>
-          ) : null}
-
-          {shows('task') && lesson.task ? <Task book={entry.id} lesson={lesson} /> : null}
         </ScrollView>
       )}
+      <BuyBookSheet entry={entry} chapter={locked} onClose={() => setLocked(null)} />
     </BookScreen>
   )
 }
@@ -249,29 +246,16 @@ function Table({ table }: { table: Comparison }) {
   )
 }
 
-/** «تعمق أكثر»: closed until asked for, in the deep path's purple. */
+/** «تعمق أكثر»: open like the rest, set apart in the deep path's purple. */
 function Deeper({ text }: { text: string }) {
-  const [open, setOpen] = useState(false)
   const r = useReadingStyle()
   const label = r.pt(BOOK_PT.label)
   return (
-    <View style={[s.deeper, { borderColor: SCIENCE.deep }]}>
-      <PressableScale
-        onPress={() => {
-          LayoutAnimation.configureNext(LayoutAnimation.create(220, 'easeInEaseOut', 'opacity'))
-          setOpen((o) => !o)
-        }}
-        haptic="Light"
-        scaleTo={0.98}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-      >
-        <View style={s.deeperHead}>
-          <Text style={[s.rtl, { color: SCIENCE.deep, fontSize: label + 1, fontFamily: VINTAGE_FONTS.uiBold }]}>تعمق أكثر</Text>
-          <View style={open ? s.flip : undefined}><Icon name="chevron" size={18} color={SCIENCE.deep} /></View>
-        </View>
-      </PressableScale>
-      {open ? <View style={s.deeperBody}><BookText>{text}</BookText></View> : null}
+    <View style={[s.deeper, { borderStartColor: SCIENCE.deep }]}>
+      <Text style={[s.rtl, { color: SCIENCE.deep, fontSize: label, lineHeight: Math.round(label * 1.7), fontFamily: VINTAGE_FONTS.uiBold }]}>
+        تعمق أكثر
+      </Text>
+      <BookText>{text}</BookText>
     </View>
   )
 }
@@ -361,22 +345,21 @@ function Task({ book, lesson }: { book: string; lesson: Lesson }) {
   )
 }
 
-/** A chapter past the first, before the book is bought. */
-function Paywall({ entry, chapterId, onBack }: { entry: SciBookEntry; chapterId: string; onBack: () => void }) {
+/** A bought chapter whose text is not on the phone yet: fetch it, once. */
+function Download({ entry, chapterId }: { entry: SciBookEntry; chapterId: string }) {
+  const { busy, error, start } = useBookDownload(entry.id)
   return (
     <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
-      {entry.images[chapterId] ? <Image source={entry.images[chapterId]} style={[s.art, s.dim]} resizeMode="cover" /> : null}
+      {entry.images[chapterId] ? <Image source={entry.images[chapterId]} style={s.art} resizeMode="cover" /> : null}
       <BookPaper>
         <View style={s.paper}>
-          <BookHeading big>الباب ده من الكتاب الكامل</BookHeading>
+          <BookHeading big>حمّل باقي الكتاب</BookHeading>
           <BookText>
-            {`الباب الأول من «${entry.title}» ببلاش. اشترِ الكتاب مرة واحدة من متجر Google Play، يفتحلك الـ${toArabicNum(entry.chapters)} باب كلهم، ويفضل معاك من غير نت.`}
+            {error ?? `الكتاب بتاعك. حمّل باقي أبوابه مرة واحدة بالنت، وبعدها تقرا «${entry.title}» كله من غير نت.`}
           </BookText>
         </View>
       </BookPaper>
-      <VintageButton solid icon="lock" label="اشترِ الكتاب" onPress={() => buyBook(entry)} />
-      <VintageButton label="استعادة الشراء" onPress={restorePurchases} />
-      <VintageButton label="ارجع للباب الأول" onPress={onBack} />
+      <VintageButton solid icon="download" label={busy ? 'بيتحمّل…' : error ? 'جرّب تاني' : 'حمّل الكتاب'} onPress={busy ? () => {} : start} />
     </ScrollView>
   )
 }
@@ -393,10 +376,7 @@ const s = StyleSheet.create({
   table: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, overflow: 'hidden' },
   tr: { flexDirection: 'row' },
   td: { flex: 1, paddingVertical: 8, paddingHorizontal: 6 },
-  deeper: { borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
-  deeperHead: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14 },
-  deeperBody: { paddingHorizontal: 14, paddingBottom: 12 },
-  flip: { transform: [{ rotate: '180deg' }] },
+  deeper: { borderStartWidth: 3, paddingStart: 12, gap: 2 },
   quote: { borderRadius: 10, paddingVertical: 12, paddingHorizontal: 14, gap: 4, marginTop: 6 },
   ayah: { textAlign: 'center' },
   thread: { borderStartWidth: 3, paddingStart: 12, gap: 2 },

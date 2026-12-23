@@ -80,6 +80,8 @@ export interface Chapter {
   faq?: { question: string; answer: string }[]
   practice?: string[]
   image?: { file?: string; svg?: string; alt?: string }
+  /** Only its titles are on the phone: the rest comes with the book's purchase. */
+  locked?: boolean
 }
 
 export interface PlanDay {
@@ -105,4 +107,15 @@ export interface SciBook {
   relations?: { id: string; from: string; to: string; label: string; explanation?: string }[]
   glossary?: { term: string; definition: string; chapterId?: string }[]
   plan30?: PlanDay[]
+  /** The version of the paid chapters on R2 this app reads. */
+  paidVersion?: number
+}
+
+/** The paid chapters, as kept on R2 and downloaded after purchase. */
+export interface PaidPart {
+  bookId: string
+  version: number
+  chapters: Chapter[]
+  glossary?: SciBook['glossary']
+  relations?: SciBook['relations']
 }
