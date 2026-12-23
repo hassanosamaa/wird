@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { startTasbihBubble } from '@/tasbihBubble'
+import { initPurchases } from '@/sciences/purchase'
 import { AppState, I18nManager, StyleSheet, View } from 'react-native'
 import { Stack, router } from 'expo-router'
 import { DarkTheme, DefaultTheme, ThemeProvider as NavThemeProvider } from '@react-navigation/native'
@@ -77,6 +78,9 @@ function ThemedStack({ ready }: { ready: boolean }) {
    * nothing when no reminder is switched on.
    */
   useEffect(() => { void syncReminders() }, [])
+
+  // Google Play, through RevenueCat: which books of «علوم شرعية» are bought.
+  useEffect(() => { initPurchases() }, [])
 
   // The points ledger: written as the reader reads, beads, memorizes and plays.
   useEffect(() => startPointsSync(), [])
