@@ -1,11 +1,13 @@
 import React from 'react'
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native'
-import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated'
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native'
+import Animated, { Extrapolation, FadeIn, SlideInDown, interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated'
+import { LinearGradient } from 'expo-linear-gradient'
+import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon, type IconName } from '@/components/Icons'
 import type { Evidence } from '@/sciences/types'
-import { evidenceText, interactiveFor, SCI_FONTS, useSciLook } from '@/sciences/interactive'
+import { evidenceText, glass, interactiveFor, SCI_FONTS, useSciLook } from '@/sciences/interactive'
 
 /** Arabic text set right to left in a forced-RTL app. */
 export const rtl = { writingDirection: 'rtl', textAlign: 'left' } as const
@@ -63,7 +65,7 @@ export function EvidenceCard({
   const text = meaning ?? tafsir
   const label = meaning ? 'المعنى' : 'التفسير'
   return (
-    <View style={[s.card, { backgroundColor: c.card }]}>
+    <View style={[s.card, glass(c)]}>
       <Text style={[rtl, s.kind, { color: c.muted }]}>{e.type === 'quran' ? 'آية' : 'حديث'}</Text>
       <EvidenceText e={e} size={22} />
       <Text style={[rtl, s.ref, { color: c.muted }]}>{e.reference}</Text>
@@ -174,3 +176,39 @@ const s = StyleSheet.create({
   source: { flex: 1, fontFamily: SCI_FONTS.uiMedium, fontSize: 14 },
   note: { fontFamily: SCI_FONTS.body, fontSize: 18, lineHeight: 33, borderRadius: 16, paddingVertical: 14, paddingHorizontal: 16, overflow: 'hidden' },
 })
+
+/**
+ * The page under the glass: paper running into a cooler tint, and two soft
+ * glows — gold and blue — that drift slowly as the page scrolls, so the
+ * frosted cards above have light to catch. Fixed behind the scroll; drawn
+ * once, moved on the UI thread.
+ */
+export function GlassBackdrop({ y }: { y?: SharedValue<number> }) {
+  const c = useSciLook()
+  const { width: W, height: H } = useWindowDimensions()
+  const drift = useAnimatedStyle(() => ({
+    transform: [{ translateY: y ? interpolate(y.value, [0, 6000], [0, -H * 0.35], Extrapolation.CLAMP) : 0 }],
+  }))
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <LinearGradient colors={[c.bg, c.bg2]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+      <Animated.View style={[{ position: 'absolute', top: 0, left: 0, width: W, height: H * 1.4 }, drift]}>
+        <Svg width={W} height={H * 1.4}>
+          <Defs>
+            <RadialGradient id="ga" cx="50%" cy="50%" r="50%">
+              <Stop offset="0" stopColor={c.glowA} stopOpacity={0.42} />
+              <Stop offset="1" stopColor={c.glowA} stopOpacity={0} />
+            </RadialGradient>
+            <RadialGradient id="gb" cx="50%" cy="50%" r="50%">
+              <Stop offset="0" stopColor={c.glowB} stopOpacity={0.36} />
+              <Stop offset="1" stopColor={c.glowB} stopOpacity={0} />
+            </RadialGradient>
+          </Defs>
+          <Circle cx={W * 0.85} cy={H * 0.28} r={W * 0.75} fill="url(#ga)" />
+          <Circle cx={W * 0.1} cy={H * 0.85} r={W * 0.8} fill="url(#gb)" />
+          <Circle cx={W * 0.9} cy={H * 1.25} r={W * 0.6} fill="url(#ga)" />
+        </Svg>
+      </Animated.View>
+    </View>
+  )
+}

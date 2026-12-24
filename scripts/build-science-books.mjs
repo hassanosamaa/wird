@@ -125,7 +125,7 @@ for (const id of readdirSync('content/sciences')) {
     paidVersion: VERSION,
     chapters: book.chapters.map((c) => (free(c) ? c : shell(c))),
     glossary: (book.glossary ?? []).filter((g) => !g.chapterId || freeIds.has(g.chapterId)),
-    relations: (book.relations ?? []).filter((r) => freeIds.has(r.from) && freeIds.has(r.to)),
+    relations: (book.relations ?? []).filter((r) => freeIds.has(r.from) || freeIds.has(r.to)),
   }
   const paid = {
     bookId: book.book.id,

@@ -8,7 +8,7 @@ import Animated, { FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, w
 import { allLessons, sciEntry } from '@/sciences'
 import { useSciBook } from '@/sciences/useBook'
 import { interactiveFor, SCI_FONTS, useSciLook, type BuildExercise, type SciLook } from '@/sciences/interactive'
-import { EvidenceSheet, SciButton, rtl } from '@/components/sciences/SciParts'
+import { EvidenceSheet, GlassBackdrop, SciButton, rtl } from '@/components/sciences/SciParts'
 import { EmptyState, Screen, ScreenHeader } from '@/components/ui'
 import { useSciences } from '@/store/sciences'
 
@@ -63,6 +63,7 @@ function Build({ book, ex, reference, lessons }: { book: string; ex: BuildExerci
 
   return (
     <View style={[s.fill, { backgroundColor: c.bg }]}>
+      <GlassBackdrop />
       <StatusBar style={night ? 'light' : 'dark'} />
       <View style={[s.head, { paddingTop: insets.top + 6, borderBottomColor: c.line }]}>
         <SciButton kind="quiet" icon="arrowRight" onPress={() => router.back()} accessibilityLabel="ارجع إلى القراءة" />
@@ -175,7 +176,7 @@ function Chip({
   return (
     <GestureDetector gesture={Gesture.Exclusive(pan, tap)}>
       <Animated.View
-        style={[s.chip, { backgroundColor: c.bg, borderColor: c.control, opacity: dim ? 0.6 : 1 }, style]}
+        style={[s.chip, { backgroundColor: c.card, borderColor: c.control, opacity: dim ? 0.6 : 1 }, style]}
         accessible
         accessibilityRole="button"
         accessibilityLabel={text}

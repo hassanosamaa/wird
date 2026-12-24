@@ -8,9 +8,15 @@ export type { Journey } from './types'
  */
 export const SCI_DAY = {
   bg: '#F8F2E4',
+  /** The backdrop's far end and its two glows, under the glass. */
+  bg2: '#EAE6F2',
+  glowA: '#E3BE6A',
+  glowB: '#7F9BD6',
   text: '#24262D',
   muted: '#595A60',
-  card: '#EDE4CF',
+  /** Frosted glass: translucent, with a bright edge. */
+  card: 'rgba(255,255,255,0.58)',
+  edge: 'rgba(255,255,255,0.95)',
   primary: '#1F4287',
   onPrimary: '#FFFFFF',
   ayah: '#6A4708',
@@ -25,9 +31,13 @@ export const SCI_DAY = {
 
 export const SCI_NIGHT: typeof SCI_DAY = {
   bg: '#1C2029',
+  bg2: '#121A2E',
+  glowA: '#C9A24B',
+  glowB: '#3E63B8',
   text: '#E6E2D8',
   muted: '#B3B4B8',
-  card: '#282E3A',
+  card: 'rgba(255,255,255,0.075)',
+  edge: 'rgba(255,255,255,0.16)',
   primary: '#A9C3F2',
   onPrimary: '#1C2029',
   ayah: '#E9CF94',
@@ -41,6 +51,9 @@ export const SCI_NIGHT: typeof SCI_DAY = {
 }
 
 export type SciLook = typeof SCI_DAY
+
+/** A glass surface: the frosted fill and its light edge. */
+export const glass = (c: SciLook) => ({ backgroundColor: c.card, borderColor: c.edge, borderWidth: 1 })
 
 export function useSciLook(): SciLook {
   return useSciences((s) => s.night) ? SCI_NIGHT : SCI_DAY
