@@ -149,6 +149,33 @@ export function EvidenceSheet({
   )
 }
 
+/** A term of the book's glossary, opened from the text: the word and its definition, as the book gives them. */
+export function GlossSheet({ item, onClose }: { item: { term: string; definition: string } | null; onClose: () => void }) {
+  const c = useSciLook()
+  const insets = useSafeAreaInsets()
+  return (
+    <Modal visible={!!item} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]} onPress={onClose} accessibilityLabel="إغلاق المصطلح" accessibilityRole="button" />
+      {item ? (
+        <Animated.View
+          entering={SlideInDown.duration(280)}
+          accessibilityViewIsModal
+          style={[s.sheet, { backgroundColor: c.bg, paddingBottom: 24 + insets.bottom }]}
+        >
+          <View style={s.sheetHead}>
+            <Text style={[rtl, s.sheetKind, { color: c.primary }]}>من معجم الكتاب</Text>
+            <SciButton kind="quiet" icon="x" onPress={onClose} accessibilityLabel="إغلاق" />
+          </View>
+          <View style={[s.sheetBody, { paddingBottom: 8 }]}>
+            <Text style={[rtl, { color: c.primary, fontFamily: SCI_FONTS.bodyBold, fontSize: 28, lineHeight: 48 }]}>{item.term}</Text>
+            <Text selectable style={[rtl, { color: c.text, fontFamily: SCI_FONTS.body, fontSize: 21, lineHeight: 38 }]}>{item.definition}</Text>
+          </View>
+        </Animated.View>
+      ) : null}
+    </Modal>
+  )
+}
+
 const s = StyleSheet.create({
   flex: { flex: 1 },
   row: { flexDirection: 'row', gap: 8 },
@@ -196,11 +223,11 @@ export function GlassBackdrop({ y }: { y?: SharedValue<number> }) {
         <Svg width={W} height={H * 1.4}>
           <Defs>
             <RadialGradient id="ga" cx="50%" cy="50%" r="50%">
-              <Stop offset="0" stopColor={c.glowA} stopOpacity={0.42} />
+              <Stop offset="0" stopColor={c.glowA} stopOpacity={c.glowAlphaA} />
               <Stop offset="1" stopColor={c.glowA} stopOpacity={0} />
             </RadialGradient>
             <RadialGradient id="gb" cx="50%" cy="50%" r="50%">
-              <Stop offset="0" stopColor={c.glowB} stopOpacity={0.36} />
+              <Stop offset="0" stopColor={c.glowB} stopOpacity={c.glowAlphaB} />
               <Stop offset="1" stopColor={c.glowB} stopOpacity={0} />
             </RadialGradient>
           </Defs>

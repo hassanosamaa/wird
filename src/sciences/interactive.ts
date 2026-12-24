@@ -12,8 +12,10 @@ export const SCI_DAY = {
   bg2: '#EAE6F2',
   glowA: '#E3BE6A',
   glowB: '#7F9BD6',
+  glowAlphaA: 0.42,
+  glowAlphaB: 0.3,
   text: '#24262D',
-  muted: '#595A60',
+  muted: '#4E4F55',
   /** Frosted glass: translucent, with a bright edge. */
   card: 'rgba(255,255,255,0.58)',
   edge: 'rgba(255,255,255,0.95)',
@@ -21,11 +23,15 @@ export const SCI_DAY = {
   onPrimary: '#FFFFFF',
   ayah: '#6A4708',
   gold: '#C9A24B',
+  /** Gold for words: the fill above does not clear 3:1 on paper. */
+  goldText: '#6A4708',
+  /** The chapter's close sits on its own faint band. */
+  band: 'rgba(31,66,135,0.06)',
   line: 'rgba(36,38,45,0.12)',
   control: 'rgba(36,38,45,0.45)',
   soft: 'rgba(31,66,135,0.10)',
   lit: 'rgba(233,190,80,0.55)',
-  wrong: '#9A3B2E',
+  wrong: '#8A3022',
   scrim: 'rgba(0,0,0,0.45)',
 }
 
@@ -34,14 +40,18 @@ export const SCI_NIGHT: typeof SCI_DAY = {
   bg2: '#121A2E',
   glowA: '#C9A24B',
   glowB: '#3E63B8',
+  glowAlphaA: 0.24,
+  glowAlphaB: 0.36,
   text: '#E6E2D8',
-  muted: '#B3B4B8',
+  muted: '#C2C3C7',
   card: 'rgba(255,255,255,0.075)',
   edge: 'rgba(255,255,255,0.16)',
   primary: '#A9C3F2',
   onPrimary: '#1C2029',
   ayah: '#E9CF94',
   gold: '#E9CF94',
+  goldText: '#E9CF94',
+  band: 'rgba(169,195,242,0.06)',
   line: 'rgba(230,226,216,0.14)',
   control: 'rgba(230,226,216,0.5)',
   soft: 'rgba(169,195,242,0.14)',
@@ -215,4 +225,52 @@ export function storyDialogue(lines: string[]): StoryLine[] {
     if (again) last = named(again[0]) ?? other(who)
     return { who, text }
   })
+}
+
+/* ───────────── the book's glossary in its text ───────────── */
+
+export interface Term { term: string; definition: string }
+export interface GlossPart { text: string; term?: Term }
+
+const LETTER = /[\u0621-\u064A]/
+/** The one-letter words Arabic joins to the next: و، ب، ف، ل، ك. */
+const JOINED = /[وبفلك]/
+
+/**
+ * Cuts a paragraph at the glossary's terms, each marked once only — `used`
+ * carries the terms already marked earlier in the lesson. A term counts as
+ * a whole word, or with a joined letter before it (بالعقيدة، والغيب).
+ */
+export function glossSplit(text: string, terms: Term[], used: Set<string>): GlossPart[] {
+  const hits: { at: number; len: number; t: Term }[] = []
+  const longest = [...terms].sort((a, b) => b.term.length - a.term.length)
+  for (const t of longest) {
+    if (used.has(t.term)) continue
+    for (let from = 0; ;) {
+      const at = text.indexOf(t.term, from)
+      if (at < 0) break
+      const end = at + t.term.length
+      const before = at === 0 || !LETTER.test(text[at - 1]) ||
+        (JOINED.test(text[at - 1]) && (at === 1 || !LETTER.test(text[at - 2])))
+      const after = end >= text.length || !LETTER.test(text[end])
+      const free = !hits.some((h) => at < h.at + h.len && h.at < end)
+      if (before && after && free) {
+        hits.push({ at, len: t.term.length, t })
+        used.add(t.term)
+        break
+      }
+      from = at + 1
+    }
+  }
+  if (!hits.length) return [{ text }]
+  hits.sort((a, b) => a.at - b.at)
+  const parts: GlossPart[] = []
+  let i = 0
+  for (const h of hits) {
+    if (h.at > i) parts.push({ text: text.slice(i, h.at) })
+    parts.push({ text: text.slice(h.at, h.at + h.len), term: h.t })
+    i = h.at + h.len
+  }
+  if (i < text.length) parts.push({ text: text.slice(i) })
+  return parts
 }

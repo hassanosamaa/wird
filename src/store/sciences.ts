@@ -25,6 +25,8 @@ export interface SciProgress {
   layer?: number
   /** Where the reader stopped in each chapter's page, in points from its top. */
   offsets?: Record<string, number>
+  /** «طبّقها» ticked, as `<chapterId>#<index>`. */
+  practice?: string[]
 }
 
 export type IdeaMark = 'got' | 'again'
@@ -56,6 +58,10 @@ interface SciState {
   toggleNote: (book: string, key: string) => void
   setLayer: (book: string, layer: number) => void
   setOffset: (book: string, chapter: string, y: number) => void
+  /** «وضع التركيز»: the passage at the middle of the screen clear, the rest faded. */
+  focus: boolean
+  setFocus: (on: boolean) => void
+  togglePractice: (book: string, key: string) => void
 }
 
 /** «المتن» opens at 25, and the reader moves it from 19 to 33. */
@@ -102,6 +108,13 @@ export const useSciences = create<SciState>()(
           }),
         setLayer: (book, layer) => edit(book, (p) => ({ ...p, layer })),
         setOffset: (book, chapter, y) => edit(book, (p) => ({ ...p, offsets: { ...p.offsets, [chapter]: Math.round(y) } })),
+        focus: false,
+        setFocus: (focus) => set({ focus }),
+        togglePractice: (book, key) =>
+          edit(book, (p) => {
+            const list = p.practice ?? []
+            return { ...p, practice: list.includes(key) ? list.filter((k) => k !== key) : [...list, key] }
+          }),
       }
     },
     {
