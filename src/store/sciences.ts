@@ -17,7 +17,15 @@ export interface SciProgress {
   reflections: Record<string, string>
   /** Lessons whose «مهمة» is ticked. */
   tasks: string[]
+  /** How each idea (lesson) was left: understood, or to come back to. */
+  marks?: Record<string, IdeaMark>
+  /** Evidence kept in «دفتري», as `<lessonId>#<index>`. */
+  notebook?: string[]
+  /** The layer last open — المتن ٠، الشرح ١، الدليل ٢. */
+  layer?: number
 }
+
+export type IdeaMark = 'got' | 'again'
 
 const EMPTY: SciProgress = { done: [], path: 'understand', reflections: {}, tasks: [] }
 
@@ -37,7 +45,19 @@ interface SciState {
   toggleTask: (book: string, lesson: string) => void
   setOwned: (owned: string[]) => void
   markDownloaded: (book: string, version: number) => void
+  /** The interactive reader's own night page and text size, for every book. */
+  night: boolean
+  fontPx: number
+  setNight: (night: boolean) => void
+  setFontPx: (px: number) => void
+  mark: (book: string, lesson: string, mark: IdeaMark) => void
+  toggleNote: (book: string, key: string) => void
+  setLayer: (book: string, layer: number) => void
 }
+
+/** «المتن» opens at 25, and the reader moves it from 19 to 33. */
+export const FONT_MIN = 19
+export const FONT_MAX = 33
 
 export const useSciences = create<SciState>()(
   persist(
@@ -62,6 +82,22 @@ export const useSciences = create<SciState>()(
           })),
         setOwned: (owned) => set({ owned }),
         markDownloaded: (book, version) => set((s) => ({ downloaded: { ...s.downloaded, [book]: version } })),
+        night: false,
+        fontPx: 25,
+        setNight: (night) => set({ night }),
+        setFontPx: (px) => set({ fontPx: Math.min(FONT_MAX, Math.max(FONT_MIN, px)) }),
+        mark: (book, lesson, mark) =>
+          edit(book, (p) => ({
+            ...p,
+            marks: { ...p.marks, [lesson]: mark },
+            done: p.done.includes(lesson) ? p.done : [...p.done, lesson],
+          })),
+        toggleNote: (book, key) =>
+          edit(book, (p) => {
+            const list = p.notebook ?? []
+            return { ...p, notebook: list.includes(key) ? list.filter((k) => k !== key) : [...list, key] }
+          }),
+        setLayer: (book, layer) => edit(book, (p) => ({ ...p, layer })),
       }
     },
     {

@@ -9,6 +9,7 @@ import { EmptyState, ScreenHeader, Screen, SectionHeading, Stagger, useFogPalett
 import { BuyBookSheet } from '@/components/BuyBookSheet'
 import { Icon } from '@/components/Icons'
 import { useTokens } from '@/theme/ThemeProvider'
+import { interactiveFor } from '@/sciences/interactive'
 
 /**
  * A book's home: its chapters one after another — the first open, the rest
@@ -65,6 +66,17 @@ export default function SciBookHome() {
             subtitleLines={2}
             leading={<GlassNum value="↓" />}
             onPress={download.busy ? undefined : download.start}
+          />
+        ) : null}
+
+ {interactiveFor(entry.id).journey ? (
+          // The opening, read by scrolling: the sky, the question, the six pillars.
+          <GlassRow
+            title="رحلة الافتتاح"
+            subtitle="انظر، تفكّر، آمن، تدبّر — ثم ابدأ الدرس الأول"
+            subtitleLines={2}
+            leading={<GlassNum value="✦" />}
+            onPress={() => router.push(`/sciences/${entry.id}/journey` as never)}
           />
         ) : null}
 
