@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Image, ScrollView, StyleSheet, Text, TextInput, View,
+  ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions,
   type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance,
 } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
@@ -13,7 +13,7 @@ import { useReadingStyle } from '@/store/readingPrefs'
 import { ScreenHeader, EmptyState } from '@/components/ui'
 import { ThemeScope } from '@/theme/ThemeProvider'
 import {
-  BookScreen, BookPaper, BookText, BookHeading, BookLabel, BookMeta, BookQuote, JUSTIFY, VintageButton,
+  BookScreen, BookPaper, BookText, BookHeading, BookLabel, BookMeta, BookQuote, JUSTIFY, VintageButton, WhitePage,
 } from '@/components/BookScreen'
 import { ReadingPrefsAction } from '@/components/ReadingPrefs'
 import { PressableScale } from '@/components/PressableScale'
@@ -21,14 +21,17 @@ import { Icon } from '@/components/Icons'
 import { BODY_LEADING, BOOK_PT, SCIENCE, VINTAGE, VINTAGE_FONTS } from '@/theme/vintage'
 
 /**
- * One lesson of a «علوم شرعية» book, in the book's order: the story, the
- * idea simply, an example, the explanation, the common mistake and its
- * correction, a comparison, «تعمق أكثر», the evidence, the thread to the
- * next lesson, a question to reflect on and a small task — all of it, every
- * text the book's, unchanged. A locked chapter does not open: it asks for
- * the book's purchase.
+ * A whole chapter of a «علوم شرعية» book on one white page, over the
+ * book's cover: its lessons one after another, each in the book's
+ * order — the story, the idea simply, an example, the explanation, the
+ * common mistake and its correction, a comparison, «تعمق أكثر», the
+ * evidence, the thread, a question to reflect on and a small task — every
+ * text the book's, unchanged. At the foot, the next chapter; a locked one
+ * asks for the book's purchase instead of opening.
+ *
+ * The route names any lesson of the chapter; the page is the chapter.
  */
-function SciLessonContent() {
+function SciChapterContent() {
   const router = useRouter()
   const { book: bookId, lesson: lessonId } = useLocalSearchParams<{ book: string; lesson: string }>()
   const entry = sciEntry(String(bookId))
@@ -39,47 +42,50 @@ function SciLessonContent() {
   const isOpen = useChapterOpen(String(bookId))
   const scroll = useRef<ScrollViewInstance>(null)
   const [locked, setLocked] = useState<string | null>(null)
+  const win = useWindowDimensions()
 
   // Open, and its text on the phone — not only its titles.
   const unlocked = !!ref && isOpen(ref.chapter.order) && !ref.chapter.locked
 
   useEffect(() => {
-    if (entry && ref && unlocked) open(entry.id, ref.lesson.id)
+    if (entry && ref && unlocked) open(entry.id, ref.chapter.lessons[0].id)
     scroll.current?.scrollTo({ y: 0, animated: false })
-  }, [entry?.id, ref?.lesson.id, unlocked])
+  }, [entry?.id, ref?.chapter.id, unlocked])
 
   if (!entry || !book || !ref) {
     return (
       <BookScreen>
-        <ScreenHeader title="درس" />
-        <EmptyState icon="book" title="تعذّر العثور على هذا الدرس" />
+        <ScreenHeader title="باب" />
+        <EmptyState icon="book" title="تعذّر العثور على هذا الباب" />
       </BookScreen>
     )
   }
 
-  const { chapter, lesson, index, inChapter } = ref
-  const next = lessons[index + 1]
+  const { chapter } = ref
+  const next = book.chapters[book.chapters.findIndex((c) => c.id === chapter.id) + 1]
+  const finishChapter = () => chapter.lessons.forEach((l) => finish(entry.id, l.id))
 
   const goNext = () => {
-    finish(entry.id, lesson.id)
+    finishChapter()
     if (!next) router.back()
-    else if (!isOpen(next.chapter.order)) setLocked(next.chapter.title)
-    else router.replace(`/sciences/${entry.id}/${next.lesson.id}` as never)
+    else if (!isOpen(next.order)) setLocked(next.title)
+    else router.replace(`/sciences/${entry.id}/${next.lessons[0].id}` as never)
   }
 
-  // Read to the foot of the page: the lesson counts as read.
+  // Read to the foot of the page: the chapter counts as read.
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent
-    if (contentOffset.y + layoutMeasurement.height >= contentSize.height - 160) finish(entry.id, lesson.id)
+    if (contentOffset.y + layoutMeasurement.height >= contentSize.height - 160) finishChapter()
   }
 
   return (
-    <BookScreen>
-      <ScreenHeader title={lesson.title} subtitle={`${book.book.title} · ${chapter.title}`} right={<ReadingPrefsAction />} />
+    <BookScreen backdrop={entry.bookCover}>
+      {/* Over the book's cover: back and «Aa» only; the titles are on the page. */}
+      <ScreenHeader title="" right={<ReadingPrefsAction />} />
       {isOpen(chapter.order) && chapter.locked ? (
         <Download entry={entry} chapterId={chapter.id} />
       ) : !unlocked ? (
-        // Reached without the home's lock (a link, the plan): ask, then step back.
+        // Reached without the home's lock (a link): ask, then step back.
         <BuyBookSheet entry={entry} chapter={chapter.title} onClose={() => router.back()} />
       ) : (
         <ScrollView
@@ -89,76 +95,81 @@ function SciLessonContent() {
           onScroll={onScroll}
           scrollEventThrottle={400}
         >
-          {inChapter === 0 && entry.images[chapter.id] ? (
-            <Image
-              source={entry.images[chapter.id]}
-              style={s.art}
-              resizeMode="cover"
-              accessibilityLabel={chapter.image?.alt}
-            />
-          ) : null}
+          {/* The book's cover shows here, above the page. */}
+          <View style={{ height: Math.round(win.height * 0.28) }} />
 
-          <BookPaper>
-            <View style={s.paper}>
-              <BookMeta>
-                الباب {toArabicNum(chapter.order)} · الدرس {toArabicNum(inChapter + 1)} من {toArabicNum(chapter.lessons.length)}
-              </BookMeta>
-              <BookHeading big>{lesson.title}</BookHeading>
-
-              {lesson.story?.length ? <Story lines={lesson.story} /> : null}
-
-              {lesson.simple ? (
-                <Part label="ببساطة"><BookText>{lesson.simple}</BookText></Part>
-              ) : null}
-
-              {lesson.example ? (
-                <Part label="مثال من الحياة"><BookText>{lesson.example}</BookText></Part>
-              ) : null}
-
-              {lesson.explanation?.length ? (
-                <Part label="الشرح"><BookText>{lesson.explanation.join('\n')}</BookText></Part>
-              ) : null}
-
-              {lesson.misconception ? <Misconception {...lesson.misconception} /> : null}
-
-              {lesson.comparison ? <Table table={lesson.comparison} /> : null}
-
-              {lesson.deeper ? <Deeper text={lesson.deeper} /> : null}
-
-              {lesson.evidence?.length ? (
-                <Part label="الدليل">
-                  {lesson.evidence.map((e, i) => <EvidenceBlock key={i} e={e} />)}
-                </Part>
-              ) : null}
-
-              {lesson.thread ? <ThreadNote text={lesson.thread} /> : null}
-            </View>
-          </BookPaper>
-
-          {lesson.reflection ? (
+          <WhitePage>
             <BookPaper>
-              <Reflection book={entry.id} lesson={lesson} />
+              <View style={s.paper}>
+                <BookMeta>الباب {toArabicNum(chapter.order)} من {toArabicNum(book.chapters.length)}</BookMeta>
+                <BookHeading big>{chapter.title}</BookHeading>
+                {chapter.question ? <BookLabel>{chapter.question}</BookLabel> : null}
+              </View>
             </BookPaper>
-          ) : null}
 
-          {lesson.task ? <Task book={entry.id} lesson={lesson} /> : null}
+            {chapter.lessons.map((lesson, i) => (
+              <LessonBlock key={lesson.id} book={entry.id} lesson={lesson} n={i + 1} of={chapter.lessons.length} />
+            ))}
 
-          <VintageButton
-            solid
-            icon="arrowLeft"
-            label={
-              next
-                ? next.chapter.id === chapter.id
-                  ? `الدرس التالي: ${next.lesson.title}`
-                  : `الباب التالي: ${next.chapter.title}`
-                : 'أتممت الكتاب'
-            }
-            onPress={goNext}
-          />
+            <View style={s.foot}>
+              <VintageButton
+                solid
+                icon="arrowLeft"
+                label={next ? `الباب التالي: ${next.title}` : 'أتممت الكتاب'}
+                onPress={goNext}
+              />
+            </View>
+          </WhitePage>
         </ScrollView>
       )}
       <BuyBookSheet entry={entry} chapter={locked} onClose={() => setLocked(null)} />
     </BookScreen>
+  )
+}
+
+/** One lesson inside its chapter's page, every part of it, then its reflection and task. */
+function LessonBlock({ book, lesson, n, of }: { book: string; lesson: Lesson; n: number; of: number }) {
+  return (
+    <View style={s.lesson}>
+      <BookPaper>
+        <View style={s.paper}>
+          <BookMeta>الدرس {toArabicNum(n)} من {toArabicNum(of)}</BookMeta>
+          <BookHeading>{lesson.title}</BookHeading>
+
+          {lesson.story?.length ? <Story lines={lesson.story} /> : null}
+
+          {lesson.simple ? (
+            <Part label="ببساطة"><BookText>{lesson.simple}</BookText></Part>
+          ) : null}
+
+          {lesson.example ? (
+            <Part label="مثال من الحياة"><BookText>{lesson.example}</BookText></Part>
+          ) : null}
+
+          {lesson.explanation?.length ? (
+            <Part label="الشرح"><BookText>{lesson.explanation.join('\n')}</BookText></Part>
+          ) : null}
+
+          {lesson.misconception ? <Misconception {...lesson.misconception} /> : null}
+
+          {lesson.comparison ? <Table table={lesson.comparison} /> : null}
+
+          {lesson.deeper ? <Deeper text={lesson.deeper} /> : null}
+
+          {lesson.evidence?.length ? (
+            <Part label="الدليل">
+              {lesson.evidence.map((e, i) => <EvidenceBlock key={i} e={e} />)}
+            </Part>
+          ) : null}
+
+          {lesson.thread ? <ThreadNote text={lesson.thread} /> : null}
+
+          {lesson.reflection ? <Reflection book={book} lesson={lesson} /> : null}
+        </View>
+      </BookPaper>
+
+      {lesson.task ? <View style={s.foot}><Task book={book} lesson={lesson} /></View> : null}
+    </View>
   )
 }
 
@@ -348,9 +359,11 @@ function Task({ book, lesson }: { book: string; lesson: Lesson }) {
 /** A bought chapter whose text is not on the phone yet: fetch it, once. */
 function Download({ entry, chapterId }: { entry: SciBookEntry; chapterId: string }) {
   const { busy, error, start } = useBookDownload(entry.id)
+  const win = useWindowDimensions()
   return (
     <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
-      {entry.images[chapterId] ? <Image source={entry.images[chapterId]} style={s.art} resizeMode="cover" /> : null}
+      <View style={{ height: Math.round(win.height * 0.28) }} />
+      <WhitePage>
       <BookPaper>
         <View style={s.paper}>
           <BookHeading big>حمّل باقي الكتاب</BookHeading>
@@ -359,17 +372,21 @@ function Download({ entry, chapterId }: { entry: SciBookEntry; chapterId: string
           </BookText>
         </View>
       </BookPaper>
-      <VintageButton solid icon="download" label={busy ? 'بيتحمّل…' : error ? 'جرّب تاني' : 'حمّل الكتاب'} onPress={busy ? () => {} : start} />
+      <View style={s.foot}>
+        <VintageButton solid icon="download" label={busy ? 'بيتحمّل…' : error ? 'جرّب تاني' : 'حمّل الكتاب'} onPress={busy ? () => {} : start} />
+      </View>
+      </WhitePage>
     </ScrollView>
   )
 }
 
 const s = StyleSheet.create({
-  body: { paddingHorizontal: 16, paddingBottom: 200, gap: 14 },
+  body: { paddingHorizontal: 12, paddingBottom: 200 },
+  foot: { gap: 14, paddingHorizontal: 8, paddingBottom: 14 },
+  lesson: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: VINTAGE.divider },
   paper: { gap: 14 },
   part: { gap: 4 },
   rtl: { writingDirection: 'rtl', textAlign: 'left' },
-  art: { width: '100%', aspectRatio: 16 / 9, borderRadius: 14 },
   dim: { opacity: 0.6 },
   card: { borderRadius: 14, paddingVertical: 14, paddingHorizontal: 16, gap: 6 },
   tag: { marginTop: 2 },
@@ -390,7 +407,7 @@ const s = StyleSheet.create({
 export default function SciLessonScreen() {
   return (
     <ThemeScope mode="sepia">
-      <SciLessonContent />
+      <SciChapterContent />
     </ThemeScope>
   )
 }

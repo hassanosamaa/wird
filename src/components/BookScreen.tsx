@@ -1,5 +1,6 @@
 import React from 'react'
-import { Dimensions, Image, Platform, StyleSheet, Text, View, type TextStyle } from 'react-native'
+import { Dimensions, Image, Platform, StyleSheet, Text, View, type ImageSourcePropType, type TextStyle } from 'react-native'
+import { LinearGradient } from 'expo-linear-gradient'
 import { StatusBar } from 'expo-status-bar'
 import { Screen, HeaderButtonToneContext } from '@/components/ui'
 import { openSave, useSaveSource } from '@/components/SaveSheet'
@@ -18,30 +19,56 @@ import { useReadingStyle } from '@/store/readingPrefs'
  * a pale green ground — the book's own type (BOOK_PT), scaled together to
  * the size the reader chose. Colours, faces and sizes come from theme/vintage.ts.
  */
-export function BookScreen({ children }: { children: React.ReactNode; pattern?: unknown }) {
+export function BookScreen({ children, backdrop }: {
+  children: React.ReactNode
+  pattern?: unknown
+  /** A picture behind the page — a chapter's own — instead of plain white. */
+  backdrop?: ImageSourcePropType
+}) {
   return (
     <ThemeOverride theme={vintageTheme}>
-      <StatusBar style="dark" />
+      <StatusBar style={backdrop ? 'light' : 'dark'} />
       {/* Back and «Aa» as small panes of frosted glass. */}
       <HeaderButtonToneContext.Provider value={INK_BUTTONS}>
-        <Shell>{children}</Shell>
+        <Shell backdrop={backdrop}>{children}</Shell>
       </HeaderButtonToneContext.Provider>
     </ThemeOverride>
   )
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ children, backdrop }: { children: React.ReactNode; backdrop?: ImageSourcePropType }) {
   return (
     <Screen
       pattern={false}
       backdrop={
-        // A white page, run on under the navigation buttons.
-        <View style={[StyleSheet.absoluteFill, s.backdrop]} pointerEvents="none" />
+        backdrop ? (
+          // The chapter's picture over the whole screen, darkened toward the foot
+          // where the white page rises over it.
+          <View style={[StyleSheet.absoluteFill, s.picture]} pointerEvents="none">
+            <Image source={backdrop} style={s.paperImage} resizeMode="cover" />
+            <LinearGradient
+              colors={['rgba(0,0,0,0.25)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.55)']}
+              locations={[0, 0.25, 1]}
+              style={StyleSheet.absoluteFill}
+            />
+          </View>
+        ) : (
+          // A white page, run on under the navigation buttons.
+          <View style={[StyleSheet.absoluteFill, s.backdrop]} pointerEvents="none" />
+        )
       }
     >
       {children}
     </Screen>
   )
+}
+
+/**
+ * A white page standing over a picture backdrop: the reading itself, with
+ * the picture showing above it and around its edge.
+ */
+export function WhitePage({ children }: { children: React.ReactNode }) {
+  return <View style={s.whitePage}>{children}</View>
 }
 
 /** The paper behind every reading page, and under every shared card. */
@@ -230,10 +257,16 @@ const SCREEN = Dimensions.get('screen')
 
 const s = StyleSheet.create({
   backdrop: { backgroundColor: '#FFFFFF' },
+  picture: { backgroundColor: VINTAGE.ink },
   paperImage: {
     position: 'absolute', top: 0, left: 0,
     width: SCREEN.width,
     height: SCREEN.height,
+  },
+  whitePage: {
+    backgroundColor: '#FFFFFF', borderRadius: 20,
+    paddingVertical: 8, paddingHorizontal: 10,
+    shadowColor: '#000000', shadowOpacity: 0.25, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 6,
   },
   // Book margins: about 22 a side with the screen's own padding.
   paper: { paddingTop: 18, paddingBottom: 10, paddingHorizontal: 8 },

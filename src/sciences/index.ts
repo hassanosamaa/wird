@@ -22,29 +22,12 @@ export interface SciBookEntry {
   lessons: number
   /** The Google Play product that opens the whole book. */
   productId: string
-  /** The wide picture at the top of the book's home. */
+  /** The picture at the top of the book's home: the book's cover. */
   cover: ImageSourcePropType
   /** The book's own cover, upright, as it stands on the shelf. */
   bookCover: ImageSourcePropType
-  /** A picture per chapter id. */
-  images: Record<string, ImageSourcePropType>
   /** The book itself, read from the app the first time it is opened. */
   load: () => SciBook
-}
-
-const AQEEDAH_IMAGES: Record<string, ImageSourcePropType> = {
-  ch01: require('../../assets/sciences/aqeedah/ch01.jpg'),
-  ch02: require('../../assets/sciences/aqeedah/ch02.jpg'),
-  ch03: require('../../assets/sciences/aqeedah/ch03.jpg'),
-  ch04: require('../../assets/sciences/aqeedah/ch04.jpg'),
-  ch05: require('../../assets/sciences/aqeedah/ch05.jpg'),
-  ch06: require('../../assets/sciences/aqeedah/ch06.jpg'),
-  ch07: require('../../assets/sciences/aqeedah/ch07.jpg'),
-  ch08: require('../../assets/sciences/aqeedah/ch08.jpg'),
-  ch09: require('../../assets/sciences/aqeedah/ch09.jpg'),
-  ch10: require('../../assets/sciences/aqeedah/ch10.jpg'),
-  ch11: require('../../assets/sciences/aqeedah/ch11.jpg'),
-  ch12: require('../../assets/sciences/aqeedah/ch12.jpg'),
 }
 
 export const SCIENCE_BOOKS: SciBookEntry[] = [
@@ -56,9 +39,8 @@ export const SCIENCE_BOOKS: SciBookEntry[] = [
     chapters: 12,
     lessons: 31,
     productId: 'book_aqeedah',
-    cover: AQEEDAH_IMAGES.ch01,
+    cover: require('../../assets/sciences/aqeedah/cover.jpg'),
     bookCover: require('../../assets/sciences/aqeedah/cover.jpg'),
-    images: AQEEDAH_IMAGES,
     load: () => require('../../assets/sciences/aqeedah/book.json') as SciBook,
   },
 ]

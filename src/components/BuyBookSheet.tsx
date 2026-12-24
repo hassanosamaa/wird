@@ -7,14 +7,20 @@ import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { toArabicNum, type SciBookEntry } from '@/sciences'
 import { bookPrice, buyBook, restorePurchases } from '@/sciences/purchase'
-import { VINTAGE, VINTAGE_FONTS } from '@/theme/vintage'
+import { VINTAGE_FONTS } from '@/theme/vintage'
+import { alpha, darkTheme } from '@/theme/tokens'
+
+/** The app's own dark: the sheet reads the same on the shelf and on a reading page. */
+const C = darkTheme.colors
 
 /**
  * A locked chapter of a «علوم شرعية» book: it does not open — this sheet says
  * the book must be bought, and buys it or restores an earlier purchase.
  *
- * Glass, as the text-size sheet is: the page frosted behind it, a pale veil,
- * a white edge and a shine along its top.
+ * Dark glass in the app's theme: the page frosted behind it under a deep,
+ * nearly opaque veil — so nothing behind shows through where blur is not
+ * available — a faint light edge and a soft shine along its top, and the
+ * one gold button.
  */
 export function BuyBookSheet({ entry, chapter, onClose }: {
   entry: SciBookEntry
@@ -51,14 +57,14 @@ export function BuyBookSheet({ entry, chapter, onClose }: {
       <Pressable style={s.overlay} onPress={onClose} accessibilityLabel="إغلاق">
         <Pressable style={[s.sheet, { paddingBottom: 18 + insets.bottom }]} onPress={() => {}}>
           <BlurView
-            intensity={40}
-            tint="light"
+            intensity={50}
+            tint="dark"
             experimentalBlurMethod={Platform.OS === 'android' ? 'dimezisBlurView' : undefined}
             style={StyleSheet.absoluteFill}
           />
           <View style={[StyleSheet.absoluteFill, s.veil]} />
           <LinearGradient
-            colors={['rgba(255,255,255,0.9)', 'rgba(255,255,255,0)']}
+            colors={[alpha('#FFFFFF', 0.1), alpha('#FFFFFF', 0)]}
             style={[StyleSheet.absoluteFill, s.shine]}
             pointerEvents="none"
           />
@@ -66,7 +72,7 @@ export function BuyBookSheet({ entry, chapter, onClose }: {
 
           <View style={s.head}>
             <View style={s.lock}>
-              <Icon name="lock" size={20} color={VINTAGE.heading} />
+              <Icon name="lock" size={20} color={C.primary} />
             </View>
             <View style={s.flex}>
               <Text style={s.title}>الباب ده مقفول</Text>
@@ -80,8 +86,8 @@ export function BuyBookSheet({ entry, chapter, onClose }: {
 
           <PressableScale onPress={() => run('buy')} haptic="Medium" scaleTo={0.97} disabled={busy != null}>
             <View style={[s.btn, s.main, busy ? s.dim : null]}>
-              <Icon name="lock" size={16} color="#FFFFFF" />
-              <Text style={[s.btnTxt, { color: '#FFFFFF' }]}>
+              <Icon name="lock" size={16} color={C.textOnPrimary} />
+              <Text style={[s.btnTxt, { color: C.textOnPrimary }]}>
                 {busy === 'buy' ? 'لحظة…' : price ? `اشترِ الكتاب · ${price}` : 'اشترِ الكتاب'}
               </Text>
             </View>
@@ -107,28 +113,28 @@ export function BuyBookSheet({ entry, chapter, onClose }: {
 
 const s = StyleSheet.create({
   flex: { flex: 1 },
-  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(29,37,35,0.25)' },
+  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: alpha('#000000', 0.5) },
   sheet: {
     borderTopLeftRadius: 22, borderTopRightRadius: 22,
-    borderWidth: 1, borderBottomWidth: 0, borderColor: 'rgba(255,255,255,0.95)',
+    borderWidth: 1, borderBottomWidth: 0, borderColor: alpha('#FFFFFF', 0.14),
     overflow: 'hidden',
     paddingHorizontal: 20, paddingTop: 10, gap: 14,
   },
-  veil: { backgroundColor: 'rgba(238,244,241,0.6)' },
+  veil: { backgroundColor: alpha(C.surfaceSolid, 0.92) },
   shine: { height: 60 },
-  grip: { width: 40, height: 4, borderRadius: 2, alignSelf: 'center', backgroundColor: VINTAGE.divider },
+  grip: { width: 40, height: 4, borderRadius: 2, alignSelf: 'center', backgroundColor: C.borderStrong },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   lock: {
     width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.7)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)',
+    backgroundColor: alpha(C.primary, 0.14), borderWidth: 1, borderColor: alpha(C.primary, 0.35),
   },
-  title: { fontFamily: VINTAGE_FONTS.uiBold, fontSize: 17, lineHeight: 28, color: VINTAGE.heading, textAlign: 'left' },
-  sub: { fontFamily: VINTAGE_FONTS.ui, fontSize: 13, lineHeight: 20, color: VINTAGE.muted, textAlign: 'left' },
-  body: { fontFamily: VINTAGE_FONTS.amiri, fontSize: 16, lineHeight: 28, color: VINTAGE.ink, textAlign: 'left', writingDirection: 'rtl' },
+  title: { fontFamily: VINTAGE_FONTS.uiBold, fontSize: 17, lineHeight: 28, color: C.textPrimary, textAlign: 'left' },
+  sub: { fontFamily: VINTAGE_FONTS.ui, fontSize: 13, lineHeight: 20, color: C.textSecondary, textAlign: 'left' },
+  body: { fontFamily: VINTAGE_FONTS.amiri, fontSize: 16, lineHeight: 28, color: C.textPrimary, textAlign: 'left', writingDirection: 'rtl' },
   actions: { flexDirection: 'row', gap: 10 },
   btn: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12, borderRadius: 12 },
-  main: { backgroundColor: VINTAGE.heading },
-  ghost: { borderWidth: 1, borderColor: VINTAGE.accent, backgroundColor: 'rgba(255,255,255,0.45)' },
+  main: { backgroundColor: C.primary },
+  ghost: { borderWidth: 1, borderColor: C.borderControl, backgroundColor: alpha('#FFFFFF', 0.04) },
   dim: { opacity: 0.6 },
-  btnTxt: { fontFamily: VINTAGE_FONTS.uiBold, fontSize: 15, color: VINTAGE.heading },
+  btnTxt: { fontFamily: VINTAGE_FONTS.uiBold, fontSize: 15, color: C.textPrimary },
 })
