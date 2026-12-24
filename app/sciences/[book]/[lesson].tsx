@@ -20,11 +20,11 @@ const LAYERS = ['المتن', 'الشرح', 'الدليل'] as const
 
 /**
  * One idea of a «علوم شرعية» book — a lesson — read in three layers of the
- * same idea: «المتن», «الشرح» and «الدليل». A tap on a layer's name or a
- * sideways swipe moves between them: right for the next, left for the one
- * before. Underlined words in «المتن» open their evidence in a sheet. At
- * the foot the reader says «فهمت» or «محتاج أرجع لها», and the next idea
- * appears; after a chapter's last idea comes «مراجعتي». Every text is the
+ * same idea: «المتن», «الشرح» and «الدليل». The chapter's lessons are
+ * tabs at the top; under them a tap on a layer's name or a sideways swipe
+ * moves between layers: right for the next, left for the one before.
+ * Underlined words in «المتن» open their evidence in a sheet. At the foot,
+ * the next lesson — or, after the last, the next chapter. Every text is the
  * book's, unchanged.
  */
 export default function SciIdeaScreen() {
@@ -74,7 +74,6 @@ function Idea({ entry, lesson, chapterId }: { entry: SciBookEntry; lesson: Lesso
   const night = store.night
   const fs = store.fontPx
   const progress = store.books[entry.id]
-  const mark = progress?.marks?.[lesson.id]
   const [layer, setLayerState] = useState(progress?.last === lesson.id ? progress?.layer ?? 0 : 0)
   const [sheet, setSheet] = useState<number | null>(null)
   const scroll = useRef<ScrollViewInstance>(null)
@@ -105,9 +104,27 @@ function Idea({ entry, lesson, chapterId }: { entry: SciBookEntry; lesson: Lesso
     opacity: 1 - Math.min(Math.abs(tx.value) / 400, 0.35),
   }))
 
+  const isOpen = useChapterOpen(entry.id)
+  const [locked, setLocked] = useState<string | null>(null)
+  const ci = book.chapters.findIndex((x) => x.id === chapter.id)
+  const nextChapter = book.chapters[ci + 1]
+  /** Another lesson of this chapter, in place. */
+  const toLesson = (id: string) => {
+    if (id === lesson.id) return
+    store.finish(entry.id, lesson.id)
+    router.setParams({ lesson: id })
+  }
   const goNext = () => {
-    if (!last) router.replace(`/sciences/${entry.id}/${chapter.lessons[at + 1].id}` as never)
-    else router.replace(`/sciences/${entry.id}/review/${chapter.id}` as never)
+    store.finish(entry.id, lesson.id)
+    if (!last) return router.setParams({ lesson: chapter.lessons[at + 1].id })
+    if (!nextChapter) return router.back()
+    if (!isOpen(nextChapter.order)) return setLocked(nextChapter.title)
+    const started = nextChapter.lessons.some((l) => progress?.done.includes(l.id))
+    router.replace(
+      (nextChapter.journey && !started
+        ? `/sciences/${entry.id}/journey?chapter=${nextChapter.id}`
+        : `/sciences/${entry.id}/${nextChapter.lessons[0].id}`) as never,
+    )
   }
   const evidence = lesson.evidence ?? []
   const build = extra.build[lesson.id]
@@ -121,8 +138,8 @@ function Idea({ entry, lesson, chapterId }: { entry: SciBookEntry; lesson: Lesso
         <View style={s.headRow}>
           <View style={s.headText}>
             <Text style={[rtl, s.headTitle, { color: c.text }]} numberOfLines={1}>{lesson.title}</Text>
-            <Text style={[rtl, s.headMeta, { color: c.muted }]}>
-              الباب {toArabicNum(chapter.order)}، الفكرة {toArabicNum(at + 1)} من {toArabicNum(n)}
+            <Text style={[rtl, s.headMeta, { color: c.muted }]} numberOfLines={1}>
+              الباب {toArabicNum(chapter.order)}: {chapter.title}
             </Text>
           </View>
           <HeadButton label="أ" small c={c} onPress={() => store.setFontPx(fs - 2)} disabled={fs <= FONT_MIN} a11y="تصغير الخط" />
@@ -136,6 +153,20 @@ function Idea({ entry, lesson, chapterId }: { entry: SciBookEntry; lesson: Lesso
         <View style={[s.track, { backgroundColor: c.line }]}>
           <View style={[s.trackFill, { width: `${Math.round(done * 100)}%`, backgroundColor: c.primary }]} />
         </View>
+        {/* The chapter's lessons, each a tab. */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.lessons} accessibilityRole="tablist">
+          {chapter.lessons.map((l, i) => {
+            const on = l.id === lesson.id
+            return (
+              <PressableScale key={l.id} onPress={() => toLesson(l.id)} haptic={null} scaleTo={0.98} accessibilityRole="tab" accessibilityState={{ selected: on }}>
+                <View style={[s.lessonTab, { borderColor: on ? c.primary : c.line }, on && { backgroundColor: c.soft }]}>
+                  <Text style={[s.lessonNum, { color: on ? c.primary : c.muted }]}>{toArabicNum(i + 1)}</Text>
+                  <Text style={[s.lessonText, { color: on ? c.primary : c.text }]} numberOfLines={1}>{l.title}</Text>
+                </View>
+              </PressableScale>
+            )
+          })}
+        </ScrollView>
         <View style={[s.tabs, { backgroundColor: c.card }]} accessibilityRole="tablist">
           {LAYERS.map((l, i) => (
             <PressableScale key={l} onPress={() => setLayer(i)} haptic={null} scaleTo={0.98} accessibilityRole="tab" accessibilityState={{ selected: i === layer }} style={s.tabWrap}>
@@ -187,17 +218,13 @@ function Idea({ entry, lesson, chapterId }: { entry: SciBookEntry; lesson: Lesso
 
       {/* ─── the foot: how it was left, then the next idea ─── */}
       <View style={[s.foot, { paddingBottom: insets.bottom + 12, borderTopColor: c.line, backgroundColor: c.bg }]}>
-        {mark ? (
-          <Animated.View entering={reduced ? undefined : FadeIn}>
-            <SciButton label={last ? 'مراجعة الباب' : 'الفكرة التالية'} onPress={goNext} />
-          </Animated.View>
-        ) : null}
-        <View style={s.footRow}>
-          <SciButton kind="outline" label="محتاج أرجع لها" selected={mark === 'again'} onPress={() => store.mark(entry.id, lesson.id, 'again')} style={s.flex} />
-          <SciButton kind="outline" label="فهمت" selected={mark === 'got'} onPress={() => store.mark(entry.id, lesson.id, 'got')} style={s.flex} />
-        </View>
+        <SciButton
+          label={!last ? `التالي: ${chapter.lessons[at + 1].title}` : nextChapter ? `الباب التالي: ${nextChapter.title}` : 'أتممت الكتاب'}
+          onPress={goNext}
+        />
       </View>
 
+      <BuyBookSheet entry={entry} chapter={locked} onClose={() => setLocked(null)} />
       <EvidenceSheet
         book={entry.id}
         lessonId={lesson.id}
@@ -395,6 +422,9 @@ const s = StyleSheet.create({
   check: { width: 26, height: 26, borderRadius: 6, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   hint: { fontFamily: SCI_FONTS.ui, fontSize: 12, textAlign: 'center', marginTop: 4 },
   foot: { paddingHorizontal: 16, paddingTop: 12, gap: 10, borderTopWidth: StyleSheet.hairlineWidth },
-  footRow: { flexDirection: 'row', gap: 10 },
+  lessons: { gap: 8 },
+  lessonTab: { minHeight: 44, borderRadius: 22, borderWidth: 1, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: 260 },
+  lessonNum: { fontFamily: SCI_FONTS.uiBold, fontSize: 13 },
+  lessonText: { fontFamily: SCI_FONTS.uiBold, fontSize: 14, flexShrink: 1 },
   download: { paddingHorizontal: 24, gap: 18 },
 })

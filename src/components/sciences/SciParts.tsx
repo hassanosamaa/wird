@@ -4,7 +4,6 @@ import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon, type IconName } from '@/components/Icons'
-import { useSciences } from '@/store/sciences'
 import type { Evidence } from '@/sciences/types'
 import { evidenceText, interactiveFor, SCI_FONTS, useSciLook } from '@/sciences/interactive'
 
@@ -103,7 +102,7 @@ export function EvidenceText({ e, size }: { e: Evidence; size: number }) {
 
 /**
  * «نافذة الدليل»: rises from the foot without leaving the page — the text,
- * its source, a short meaning where the book has one, and «احفظ في دفتري».
+ * its source, its tafsir, and a short meaning where the book has one.
  * A tap outside or on × closes it.
  */
 export function EvidenceSheet({
@@ -112,8 +111,6 @@ export function EvidenceSheet({
   const c = useSciLook()
   const insets = useSafeAreaInsets()
   const key = `${lessonId}#${index}`
-  const saved = useSciences((st) => !!st.books[book]?.notebook?.includes(key))
-  const toggleNote = useSciences((st) => st.toggleNote)
   const meaning = interactiveFor(book).meanings[key]
   return (
     <Modal visible={!!e} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
@@ -143,12 +140,6 @@ export function EvidenceSheet({
               <Text selectable style={[rtl, s.tafsir, { color: c.text }]}>{e.tafsir}</Text>
             </View>
           ) : null}
-          <SciButton
-            kind={saved ? 'outline' : 'solid'}
-            label={saved ? 'محفوظ في دفتري' : 'احفظ في دفتري'}
-            selected={saved}
-            onPress={() => toggleNote(book, key)}
-          />
           </ScrollView>
         </Animated.View>
       ) : null}
