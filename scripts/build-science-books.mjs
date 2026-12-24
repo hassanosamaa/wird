@@ -23,7 +23,7 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const VERSION = 2
+const VERSION = 1
 const FREE = 1 // chapters free, by order
 
 import { existsSync } from 'node:fs'

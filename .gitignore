@@ -39,3 +39,6 @@ modules/*/android/build/
 # The whole «علوم شرعية» books: the source of scripts/build-science-books.mjs,
 # never committed — the paid chapters go to R2 only.
 /content/sciences/
+
+# The paid chapters, uploaded to R2 by hand — never in the repo.
+/r2/
