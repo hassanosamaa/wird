@@ -60,13 +60,73 @@ export const SCI_NIGHT: typeof SCI_DAY = {
   scrim: 'rgba(0,0,0,0.6)',
 }
 
+/**
+ * «سراج»: night read by lamplight — warm browns and amber, easier on the
+ * eye before sleep than the blue night.
+ */
+export const SCI_LAMP: typeof SCI_DAY = {
+  bg: '#231A12',
+  bg2: '#1A130D',
+  glowA: '#C98A3E',
+  glowB: '#8A4E2A',
+  glowAlphaA: 0.22,
+  glowAlphaB: 0.3,
+  text: '#EADBC4',
+  muted: '#C8B79E',
+  card: 'rgba(255,236,210,0.07)',
+  edge: 'rgba(255,230,200,0.15)',
+  primary: '#E6B877',
+  onPrimary: '#231A12',
+  ayah: '#F0D29A',
+  gold: '#D9A35A',
+  goldText: '#E8C48A',
+  band: 'rgba(230,184,119,0.06)',
+  line: 'rgba(234,219,196,0.14)',
+  control: 'rgba(234,219,196,0.5)',
+  soft: 'rgba(230,184,119,0.14)',
+  lit: 'rgba(240,210,154,0.28)',
+  wrong: '#F0A894',
+  scrim: 'rgba(0,0,0,0.6)',
+}
+
 export type SciLook = typeof SCI_DAY
+export type SciPage = 'day' | 'night' | 'lamp'
+
+/**
+ * Each chapter's own light behind the glass: two glows, by its order. Every
+ * pair keeps the text above it at 4.5:1 or more on the day and night pages.
+ */
+const CHAPTER_GLOWS: [string, string][] = [
+  ['#E3BE6A', '#7F9BD6'], ['#8CC6A0', '#E3BE6A'], ['#7EC4C1', '#E3BE6A'], ['#E6A6A0', '#7F9BD6'],
+  ['#B6A3DE', '#E3BE6A'], ['#B9C57A', '#7EC4C1'], ['#8EC1E8', '#E3BE6A'], ['#E2C79A', '#8CC6A0'],
+  ['#EBB08F', '#7F9BD6'], ['#9AD4B8', '#B6A3DE'], ['#EFC27A', '#E6A6A0'], ['#8F9BE0', '#E3BE6A'],
+]
+
+const mixHex = (a: string, b: string, t: number) =>
+  '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t)
+    .toString(16).padStart(2, '0')).join('')
+
+/** The look with a chapter's glows in it. The lamp keeps its own warm light. */
+export function withChapter(c: SciLook, order: number): SciLook {
+  if (c === SCI_LAMP) return c
+  const [a, b] = CHAPTER_GLOWS[(Math.max(order, 1) - 1) % CHAPTER_GLOWS.length]
+  // At night a glow is drawn darker, so it lights the page without paling the text.
+  return c === SCI_NIGHT
+    ? { ...c, glowA: mixHex(a, '#1C2029', 0.35), glowB: mixHex(b, '#1C2029', 0.35) }
+    : { ...c, glowA: a, glowB: b }
+}
 
 /** A glass surface: the frosted fill and its light edge. */
 export const glass = (c: SciLook) => ({ backgroundColor: c.card, borderColor: c.edge, borderWidth: 1 })
 
 export function useSciLook(): SciLook {
-  return useSciences((s) => s.night) ? SCI_NIGHT : SCI_DAY
+  const page = useSciPage()
+  return page === 'lamp' ? SCI_LAMP : page === 'night' ? SCI_NIGHT : SCI_DAY
+}
+
+/** Which page the reader chose: day, night or «سراج». */
+export function useSciPage(): SciPage {
+  return useSciences((s) => (s.night ? (s.lamp ? 'lamp' : 'night') : 'day'))
 }
 
 export const SCI_FONTS = {

@@ -1,5 +1,5 @@
 import React from 'react'
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native'
+import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native'
 import Animated, { Extrapolation, FadeIn, SlideInDown, interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated'
 import { LinearGradient } from 'expo-linear-gradient'
 import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg'
@@ -7,7 +7,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon, type IconName } from '@/components/Icons'
 import type { Evidence } from '@/sciences/types'
-import { evidenceText, glass, interactiveFor, SCI_FONTS, useSciLook } from '@/sciences/interactive'
+import { evidenceText, glass, interactiveFor, SCI_FONTS, useSciLook, useSciPage, type SciLook } from '@/sciences/interactive'
+
+const PAPER = require('../../../assets/sciences/paper.png')
 
 /** Arabic text set right to left in a forced-RTL app. */
 export const rtl = { writingDirection: 'rtl', textAlign: 'left' } as const
@@ -210,8 +212,10 @@ const s = StyleSheet.create({
  * frosted cards above have light to catch. Fixed behind the scroll; drawn
  * once, moved on the UI thread.
  */
-export function GlassBackdrop({ y }: { y?: SharedValue<number> }) {
-  const c = useSciLook()
+export function GlassBackdrop({ y, look }: { y?: SharedValue<number>; look?: SciLook }) {
+  const base = useSciLook()
+  const c = look ?? base
+  const paper = useSciPage() === 'day'
   const { width: W, height: H } = useWindowDimensions()
   const drift = useAnimatedStyle(() => ({
     transform: [{ translateY: y ? interpolate(y.value, [0, 6000], [0, -H * 0.35], Extrapolation.CLAMP) : 0 }],
@@ -219,6 +223,8 @@ export function GlassBackdrop({ y }: { y?: SharedValue<number> }) {
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <LinearGradient colors={[c.bg, c.bg2]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+      {/* By day, the grain of paper under the glass: a small tile, repeated. */}
+      {paper ? <Image source={PAPER} resizeMode="repeat" style={StyleSheet.absoluteFill} /> : null}
       <Animated.View style={[{ position: 'absolute', top: 0, left: 0, width: W, height: H * 1.4 }, drift]}>
         <Svg width={W} height={H * 1.4}>
           <Defs>

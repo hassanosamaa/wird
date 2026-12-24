@@ -27,6 +27,16 @@ export interface SciProgress {
   offsets?: Record<string, number>
   /** «طبّقها» ticked, as `<chapterId>#<index>`. */
   practice?: string[]
+  /** Sentences kept from the reading, newest first. */
+  quotes?: SciQuote[]
+}
+
+/** A sentence the reader kept, with the lesson it came from. */
+export interface SciQuote {
+  id: string
+  lesson: string
+  text: string
+  at: number
 }
 
 export type IdeaMark = 'got' | 'again'
@@ -62,6 +72,11 @@ interface SciState {
   focus: boolean
   setFocus: (on: boolean) => void
   togglePractice: (book: string, key: string) => void
+  /** «سراج»: the warm night page, when `night` is on. */
+  lamp: boolean
+  setPage: (page: 'day' | 'night' | 'lamp') => void
+  addQuote: (book: string, lesson: string, text: string) => void
+  removeQuote: (book: string, id: string) => void
 }
 
 /** «المتن» opens at 25, and the reader moves it from 19 to 33. */
@@ -109,6 +124,15 @@ export const useSciences = create<SciState>()(
         setLayer: (book, layer) => edit(book, (p) => ({ ...p, layer })),
         setOffset: (book, chapter, y) => edit(book, (p) => ({ ...p, offsets: { ...p.offsets, [chapter]: Math.round(y) } })),
         focus: false,
+        lamp: false,
+        setPage: (page) => set({ night: page !== 'day', lamp: page === 'lamp' }),
+        addQuote: (book, lesson, text) =>
+          edit(book, (p) => {
+            const list = p.quotes ?? []
+            if (list.some((q) => q.lesson === lesson && q.text === text)) return p
+            return { ...p, quotes: [{ id: `${Date.now().toString(36)}${list.length}`, lesson, text, at: Date.now() }, ...list] }
+          }),
+        removeQuote: (book, id) => edit(book, (p) => ({ ...p, quotes: (p.quotes ?? []).filter((q) => q.id !== id) })),
         setFocus: (focus) => set({ focus }),
         togglePractice: (book, key) =>
           edit(book, (p) => {

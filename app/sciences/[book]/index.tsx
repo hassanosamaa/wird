@@ -47,7 +47,7 @@ export default function SciBookHome() {
   const done = new Set(progress.done)
   const notes =
     Object.values(progress.reflections).filter((t) => t.trim()).length +
-    progress.tasks.length + (progress.practice?.length ?? 0)
+    progress.tasks.length + (progress.practice?.length ?? 0) + (progress.quotes?.length ?? 0)
   /**
    * Opens a chapter — its opening, then its lessons, on one page that
    * remembers where it was left — or, if locked, says the book must be bought.
@@ -76,7 +76,7 @@ export default function SciBookHome() {
 
         <GlassRow
           title="دفتري"
-          subtitle={notes ? `${toArabicNum(notes)} من تأملاتك ومهامك` : 'تأملاتك ومهامك وما طبّقته، في مكان واحد'}
+          subtitle={notes ? `${toArabicNum(notes)} من تأملاتك ومهامك وجملك` : 'تأملاتك ومهامك والجمل التي حفظتها، في مكان واحد'}
           leading={<Icon name="edit" size={20} color={colors.textOnGlass} />}
           onPress={() => router.push(`/sciences/${entry.id}/notebook` as never)}
         />

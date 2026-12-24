@@ -66,7 +66,16 @@ export function useInView(span = 0.2, at = 0.9) {
     const far = Math.max(0, start - mid, mid - (start + tall.value))
     return 1 - f * 0.8 * Math.min(far / (ctx.H * 0.3), 1)
   }
-  return { p, clear, y: ctx.y, onLayout }
+  /** 1 while the block holds the middle of the screen, falling to 0 as it moves off it. */
+  const near = (v: number) => {
+    'worklet'
+    if (ctx.reduced) return 1
+    const mid = v + ctx.H * 0.5
+    const start = top.value + local.value
+    const far = Math.max(0, start - mid, mid - (start + tall.value))
+    return 1 - Math.min(far / (ctx.H * 0.45), 1)
+  }
+  return { p, clear, near, y: ctx.y, onLayout }
 }
 
 /** A block that rises into place — or, for a voice in the dialogue, comes in from its side. */

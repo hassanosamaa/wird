@@ -1,23 +1,23 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native'
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Animated, {
   Extrapolation, interpolate, runOnJS, useAnimatedReaction, useAnimatedRef, useAnimatedScrollHandler,
-  FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue,
+  FadeIn, SlideInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue,
 } from 'react-native-reanimated'
 import { allLessons, sciEntry, toArabicNum, type SciBookEntry } from '@/sciences'
 import { useBookDownload, useSciBook } from '@/sciences/useBook'
 import type { Chapter, Comparison, Evidence, Lesson } from '@/sciences/types'
 import {
-  glass, glossSplit, interactiveFor, SCI_FONTS, type GlossPart, type Term, splitLinks, storyDialogue, useSciLook, type SciLook, type StoryLine,
+  glass, glossSplit, interactiveFor, SCI_FONTS, useSciPage, withChapter, type SciPage, type GlossPart, type Term, splitLinks, storyDialogue, useSciLook, type SciLook, type StoryLine,
 } from '@/sciences/interactive'
 import { BuyBookSheet } from '@/components/BuyBookSheet'
 import { EvidenceSheet, GlassBackdrop, GlossSheet, SciButton, rtl } from '@/components/sciences/SciParts'
 import { CloseHead, LookBack, MindMap, Practice, TestYourself, Threads } from '@/components/sciences/ChapterEnd'
 import { useAyahVoice } from '@/hooks/useAyahVoice'
-import { BAR, Believe, GOLD, Look, Pinned, Think } from '@/components/sciences/Scenes'
+import { BAR, Believe, GOLD, Look, NAVY, Pinned, Think } from '@/components/sciences/Scenes'
 import { Reveal, ScrollContext, Section, useInView, useSideInset } from '@/components/sciences/Scroll'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
@@ -36,7 +36,7 @@ import { FONT_MAX, FONT_MIN, useChapterOpen, useSciences } from '@/store/science
  */
 export default function SciChapterScreen() {
   const router = useRouter()
-  const { book: bookId, lesson: lessonId } = useLocalSearchParams<{ book: string; lesson: string }>()
+  const { book: bookId, lesson: lessonId, enter } = useLocalSearchParams<{ book: string; lesson: string; enter?: string }>()
   const entry = sciEntry(String(bookId))
   const book = useSciBook(String(bookId))
   const lessons = useMemo(() => (book ? allLessons(book) : []), [book])
@@ -62,7 +62,7 @@ export default function SciChapterScreen() {
     )
   }
   if (chapter.locked) return <Download entry={entry} />
-  return <ChapterPage key={chapter.id} entry={entry} chapter={chapter} focus={ref.lesson.id} />
+  return <ChapterPage key={chapter.id} entry={entry} chapter={chapter} focus={ref.lesson.id} enter={enter === '1'} />
 }
 
 /** The bar over the page: dark glass, the text behind it faintly through. */
@@ -70,17 +70,19 @@ const BAR_GLASS = 'rgba(22,27,40,0.82)'
 
 /* ───────────────────────────── the page ───────────────────────────── */
 
-function ChapterPage({ entry, chapter, focus }: { entry: SciBookEntry; chapter: Chapter; focus: string }) {
+function ChapterPage({ entry, chapter, focus, enter }: { entry: SciBookEntry; chapter: Chapter; focus: string; enter: boolean }) {
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const { width: W, height: H } = useWindowDimensions()
   const reduced = useReducedMotion()
-  const c = useSciLook()
+  const base = useSciLook()
+  // The chapter's own light behind the glass.
+  const c = useMemo(() => withChapter(base, chapter.order), [base, chapter.order])
   const book = useSciBook(entry.id)!
   // Only what the page shows: the size and the night. Progress is read
   // and written straight on the store, so scrolling never re-renders it.
   const fs = useSciences((st) => st.fontPx)
-  const night = useSciences((st) => st.night)
+  const page = useSciPage()
   const isOpen = useChapterOpen(entry.id)
   const [saved] = useState(() => useSciences.getState().books[entry.id]?.offsets?.[chapter.id])
   const read = useRef<Set<string>>(null as never)
@@ -150,19 +152,33 @@ function ChapterPage({ entry, chapter, focus }: { entry: SciBookEntry; chapter: 
 
   const ci = book.chapters.findIndex((x) => x.id === chapter.id)
   const next = book.chapters[ci + 1]
+  // Between chapters the page goes dark into the next one's night sky, and
+  // the next page comes up out of it — the journey carries straight on.
+  const veil = useSharedValue(enter && !reduced ? 1 : 0)
+  useEffect(() => {
+    if (enter && !reduced) veil.value = withTiming(0, { duration: 520 })
+  }, [])
+  const go = (target: Chapter) => router.replace(`/sciences/${entry.id}/${target.lessons[0].id}?enter=1` as never)
+  const leave = (target: Chapter) => {
+    if (reduced) return go(target)
+    veil.value = withTiming(1, { duration: 420 }, (done) => { if (done) runOnJS(go)(target) })
+  }
+  const veilStyle = useAnimatedStyle(() => ({ opacity: veil.value }))
   const openChapter = useCallback((target: Chapter) => {
     if (!isOpen(target.order)) return setLocked(target.title)
-    router.replace(`/sciences/${entry.id}/${target.lessons[0].id}` as never)
-  }, [isOpen, entry.id])
+    leave(target)
+  }, [isOpen, entry.id, reduced])
   const goNext = () => {
     chapter.lessons.forEach((l) => useSciences.getState().finish(entry.id, l.id))
     if (!next) return router.back()
     if (!isOpen(next.order)) return setLocked(next.title)
-    router.replace(`/sciences/${entry.id}/${next.lessons[0].id}` as never)
+    leave(next)
   }
 
   const terms = useMemo(() => book.glossary ?? [], [book])
   const [term, setTerm] = useState<Term | null>(null)
+  const [quote, setQuote] = useState<{ lesson: string; text: string } | null>(null)
+  const openQuote = useCallback((lesson: string, text: string) => setQuote({ lesson, text }), [])
   const openEvidence = useCallback((lesson: Lesson, index: number) => setSheet({ lesson, index }), [])
   const openBuild = useCallback((lesson: string) => router.push(`/sciences/${entry.id}/dalil/${lesson}` as never), [entry.id])
   const onTops = useMemo(
@@ -192,7 +208,7 @@ function ChapterPage({ entry, chapter, focus }: { entry: SciBookEntry; chapter: 
     <ScrollContext.Provider value={ctx}>
      <AyahVoice>
       <View style={[s.fill, { backgroundColor: c.bg }]}>
-        <GlassBackdrop y={y} />
+        <GlassBackdrop y={y} look={c} />
         <StatusBar style="light" />
         <Animated.ScrollView
           ref={scroller}
@@ -238,6 +254,7 @@ function ChapterPage({ entry, chapter, focus }: { entry: SciBookEntry; chapter: 
                 onBuild={openBuild}
                 terms={terms}
                 onTerm={setTerm}
+                onQuote={openQuote}
               />
             </Section>
           ))}
@@ -268,7 +285,7 @@ function ChapterPage({ entry, chapter, focus }: { entry: SciBookEntry; chapter: 
           <BarButton text="Aa" on={panel} onPress={() => setPanel(!panel)} label="إعدادات القراءة" />
           <Animated.View style={[s.barLine, progress]} />
         </View>
-        {panel ? <Settings top={insets.top + 64} fs={fs} night={night} focus={focusOn} onClose={() => setPanel(false)} /> : null}
+        {panel ? <Settings top={insets.top + 64} fs={fs} page={page} focus={focusOn} onClose={() => setPanel(false)} /> : null}
 
         <EvidenceSheet
           book={entry.id}
@@ -279,6 +296,8 @@ function ChapterPage({ entry, chapter, focus }: { entry: SciBookEntry; chapter: 
         />
         <BuyBookSheet entry={entry} chapter={locked} onClose={() => setLocked(null)} />
         <GlossSheet item={term} onClose={() => setTerm(null)} />
+        <QuoteSheet book={entry.id} item={quote} c={c} onClose={() => setQuote(null)} />
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: NAVY }, veilStyle]} />
       </View>
      </AyahVoice>
     </ScrollContext.Provider>
@@ -296,7 +315,7 @@ function StageLabel({ first, set }: { first: string; set: React.MutableRefObject
  * The reading settings, opened from «Aa»: the text's size, day or night,
  * and «وضع التركيز» — kept off the bar so the chapter's name has room.
  */
-function Settings({ top, fs, night, focus, onClose }: { top: number; fs: number; night: boolean; focus: boolean; onClose: () => void }) {
+function Settings({ top, fs, page, focus, onClose }: { top: number; fs: number; page: SciPage; focus: boolean; onClose: () => void }) {
   const st = useSciences.getState()
   return (
     <>
@@ -310,8 +329,9 @@ function Settings({ top, fs, night, focus, onClose }: { top: number; fs: number;
         </View>
         <Text style={[rtl, s.panelLabel]}>الصفحة</Text>
         <View style={s.panelRow}>
-          <PanelButton label="نهار" on={!night} onPress={() => st.setNight(false)} />
-          <PanelButton label="ليل" on={night} onPress={() => st.setNight(true)} />
+          <PanelButton label="نهار" on={page === 'day'} onPress={() => st.setPage('day')} />
+          <PanelButton label="ليل" on={page === 'night'} onPress={() => st.setPage('night')} />
+          <PanelButton label="سراج" hint="سراج: ألوان دافئة للقراءة قبل النوم" on={page === 'lamp'} onPress={() => st.setPage('lamp')} />
         </View>
         <Text style={[rtl, s.panelLabel]}>وضع التركيز</Text>
         <View style={s.panelRow}>
@@ -359,13 +379,14 @@ function BarButton({ icon, text, small, on, onPress, disabled, label }: {
 /* ───────────────────────────── a lesson ───────────────────────────── */
 
 const LessonBlocks = React.memo(function LessonBlocks({
-  book, lesson, n, of, fs, c, links, meanings, hasBuild, onEvidence, onBuild, terms, onTerm,
+  book, lesson, n, of, fs, c, links, meanings, hasBuild, onEvidence, onBuild, terms, onTerm, onQuote,
 }: {
   book: string; lesson: Lesson; n: number; of: number; fs: number; c: SciLook
   links?: { text: string; evidence: number }[]; meanings: Record<string, string>
   hasBuild: boolean; onEvidence: (lesson: Lesson, i: number) => void; onBuild: (lesson: string) => void
-  terms: Term[]; onTerm: (t: Term) => void
+  terms: Term[]; onTerm: (t: Term) => void; onQuote: (lesson: string, text: string) => void
 }) {
+  const keep = useCallback((text: string) => onQuote(lesson.id, text), [lesson.id, onQuote])
   const evidence = useCallback((i: number) => onEvidence(lesson, i), [lesson, onEvidence])
   // The glossary's terms, each marked the first time the lesson uses it.
   const gloss = useMemo(() => {
@@ -398,7 +419,7 @@ const LessonBlocks = React.memo(function LessonBlocks({
       </Reveal>
 
       {dialogue.map((d, i) => (
-        <Bubble key={i} line={d} c={c} first={dialogue[i - 1]?.who !== d.who} />
+        <Bubble key={i} line={d} c={c} first={dialogue[i - 1]?.who !== d.who} onKeep={keep} />
       ))}
 
       {lesson.simple ? (
@@ -411,13 +432,13 @@ const LessonBlocks = React.memo(function LessonBlocks({
       {lesson.example ? (
         <>
           <PartTitle text="مثال من الحياة" c={c} />
-          <Reveal><Glossed parts={gloss.example} style={body} c={c} onTerm={onTerm} /></Reveal>
+          <Reveal><Glossed parts={gloss.example} style={body} c={c} onTerm={onTerm} onKeep={keep} /></Reveal>
         </>
       ) : null}
 
       {lesson.explanation?.length ? <PartTitle text="الشرح" c={c} /> : null}
       {lesson.explanation?.map((p, i) => (
-        <Reveal key={i}><Glossed parts={gloss.explanation[i]} style={body} c={c} onTerm={onTerm} /></Reveal>
+        <Reveal key={i}><Glossed parts={gloss.explanation[i]} style={body} c={c} onTerm={onTerm} onKeep={keep} /></Reveal>
       ))}
 
       {lesson.misconception ? (
@@ -446,11 +467,10 @@ const LessonBlocks = React.memo(function LessonBlocks({
       {lesson.deeper ? (
         <Reveal style={[s.thread, { borderStartColor: c.primary }]}>
           <Text style={[rtl, s.label, { color: c.primary }]}>تعمق أكثر</Text>
-          <Glossed parts={gloss.deeper} style={body} c={c} onTerm={onTerm} />
+          <Glossed parts={gloss.deeper} style={body} c={c} onTerm={onTerm} onKeep={keep} />
         </Reveal>
       ) : null}
 
-      {lesson.reflection ? <Reveal><Pause book={book} lesson={lesson} c={c} /></Reveal> : null}
       {lesson.task ? <Reveal><Task book={book} lesson={lesson} c={c} /></Reveal> : null}
 
       {lesson.thread ? (
@@ -459,14 +479,21 @@ const LessonBlocks = React.memo(function LessonBlocks({
           <Text style={[rtl, s.ui, { color: c.text }]}>{lesson.thread}</Text>
         </Reveal>
       ) : null}
+
+      {lesson.reflection ? <Breath book={book} lesson={lesson} c={c} /> : null}
     </>
   )
 })
 
 /** A paragraph whose glossary terms are dotted and open their definition. */
-function Glossed({ parts, style, c, onTerm }: { parts: GlossPart[]; style: object; c: SciLook; onTerm: (t: Term) => void }) {
+function Glossed({ parts, style, c, onTerm, onKeep }: { parts: GlossPart[]; style: object; c: SciLook; onTerm: (t: Term) => void; onKeep: (text: string) => void }) {
+  // Set like a printed page: both edges straight. A long press keeps a sentence of it.
   return (
-    <Text selectable style={[rtl, style]}>
+    <Text
+      style={[justify, style]}
+      onLongPress={() => onKeep(parts.map((x) => x.text).join(''))}
+      accessibilityHint="اضغط مطولًا لتحفظ جملة منها في دفتري"
+    >
       {parts.map((x, i) =>
         x.term ? (
           <Text
@@ -502,7 +529,7 @@ const NAMES = { hassan: 'الحسن', essam: 'الشيخ عصام' } as const
  * the end; the narrator's lines sit between them. A line that only opens
  * with its speaker («قال الحسن:») drops that opening — the bubble says who.
  */
-function Bubble({ line, c, first }: { line: StoryLine; c: SciLook; first: boolean }) {
+function Bubble({ line, c, first, onKeep }: { line: StoryLine; c: SciLook; first: boolean; onKeep: (text: string) => void }) {
   if (line.who === 'narrator') {
     return (
       <Reveal style={s.narration}>
@@ -540,7 +567,7 @@ function Bubble({ line, c, first }: { line: StoryLine; c: SciLook; first: boolea
           accessible
           accessibilityLabel={`${NAMES[line.who]}: ${text}`}
         >
-          <Text selectable style={[rtl, s.bubbleText, { color: c.text }]}>{text}</Text>
+          <Text style={[rtl, s.bubbleText, { color: c.text }]} onLongPress={() => onKeep(text)}>{text}</Text>
         </View>
       </View>
       {sheikh ? null : mark}
@@ -557,19 +584,25 @@ function ClearWords({
   // Phrases of three words come clear together: a third as many moving
   // parts as word by word, and the same light running along the line.
   const words = useMemo(() => {
-    const out: { w: string; evidence?: number }[] = []
+    const out: { w: string; evidence?: number; lead?: boolean }[] = []
     for (const part of splitLinks(text, links)) {
       const ws = part.text.split(/\s+/).filter(Boolean)
       if (part.evidence !== undefined) { out.push({ w: ws.join(' '), evidence: part.evidence }); continue }
+      // The paragraph opens on its first word set large, as old books did.
+      if (!out.length && ws.length) out.push({ w: ws.shift()!, lead: true })
       for (let i = 0; i < ws.length; i += 3) out.push({ w: ws.slice(i, i + 3).join(' ') })
     }
     return out
   }, [text, links])
   const style = useMemo(() => ({ fontFamily: SCI_FONTS.body, fontSize: fs, lineHeight: Math.round(fs * 1.95), color: c.text }), [fs, c])
+  const lead = useMemo(
+    () => ({ fontFamily: SCI_FONTS.bodyBold, fontSize: Math.round(fs * 1.55), lineHeight: Math.round(fs * 2.3), color: c.goldText }),
+    [fs, c],
+  )
   return (
     <Animated.View onLayout={onLayout} style={[s.words, dim]} accessible accessibilityLabel={text}>
       {words.map((x, i) => (
-        <Word key={i} p={p} y={y} i={i} n={words.length} style={style}>
+        <Word key={i} p={p} y={y} i={i} n={words.length} style={x.lead ? lead : style}>
           {x.evidence === undefined ? (
             x.w + ' '
           ) : (
@@ -619,13 +652,75 @@ function AyahBlock({ e, c, fs, meaning, onOpen }: { e: Extract<Evidence, { type:
         <Listen e={e} c={c} />
       </View>
       {meaning ? <Text style={[rtl, s.ui, { color: c.text }]}>{meaning}</Text> : null}
-      {e.tafsir ? (
-        <View style={[s.tafsir, { borderTopColor: c.line }]}>
-          <Text style={[rtl, s.kind, { color: c.primary }]}>التفسير الميسر</Text>
-          <Text selectable style={[rtl, s.ui, { color: c.text }]}>{e.tafsir}</Text>
-        </View>
-      ) : null}
+      {e.tafsir ? <Tafsir text={e.tafsir} c={c} /> : null}
     </Animated.View>
+  )
+}
+
+/** «التفسير الميسر» folded under the ayah, opened with a tap, so the page stays short for whoever does not need it. */
+function Tafsir({ text, c }: { text: string; c: SciLook }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <View style={[s.tafsir, { borderTopColor: c.line }]}>
+      <Pressable
+        onPress={() => setOpen(!open)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={open ? 'إخفاء التفسير الميسر' : 'اعرض التفسير الميسر'}
+        style={s.tafsirHead}
+      >
+        <Text style={[rtl, s.kind, s.flex, { color: c.primary }]}>التفسير الميسر</Text>
+        <Text style={[s.tafsirToggle, { color: c.primary }]}>{open ? 'إخفاء' : 'اعرض'}</Text>
+        <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}>
+          <Icon name="chevron" size={16} color={c.primary} />
+        </View>
+      </Pressable>
+      {open ? (
+        <Animated.Text entering={FadeIn.duration(200)} selectable style={[justify, s.ui, { color: c.text }]}>{text}</Animated.Text>
+      ) : null}
+    </View>
+  )
+}
+
+/** A long-pressed paragraph cut into its sentences: tap one to keep it in «دفتري». */
+function QuoteSheet({ book, item, c, onClose }: { book: string; item: { lesson: string; text: string } | null; c: SciLook; onClose: () => void }) {
+  const insets = useSafeAreaInsets()
+  const kept = useSciences((st) => st.books[book]?.quotes)
+  const sentences = useMemo(
+    () => (item?.text.match(/[^.؟!؛]+[.؟!؛]*/g) ?? []).map((t) => t.trim()).filter((t) => t.length > 3),
+    [item],
+  )
+  return (
+    <Modal visible={!!item} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]} onPress={onClose} accessibilityRole="button" accessibilityLabel="إغلاق" />
+      {item ? (
+        <Animated.View entering={SlideInDown.duration(280)} accessibilityViewIsModal style={[s.quoteSheet, { backgroundColor: c.bg, paddingBottom: 24 + insets.bottom }]}>
+          <View style={s.quoteHead}>
+            <Text style={[rtl, s.flex, s.label, { color: c.primary }]}>احفظ جملة في دفتري</Text>
+            <SciButton kind="quiet" icon="x" onPress={onClose} accessibilityLabel="إغلاق" />
+          </View>
+          <Text style={[rtl, s.panelHint, { color: c.muted }]}>اختر الجملة التي تريد أن تحتفظ بها.</Text>
+          <ScrollView contentContainerStyle={s.quoteList} showsVerticalScrollIndicator={false}>
+            {sentences.map((t, i) => {
+              const done = !!kept?.some((q) => q.lesson === item.lesson && q.text === t)
+              return (
+                <Pressable
+                  key={i}
+                  disabled={done}
+                  onPress={() => useSciences.getState().addQuote(book, item.lesson, t)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: done }}
+                  style={[s.quoteItem, glass(c), done && { borderColor: c.primary, backgroundColor: c.soft }]}
+                >
+                  <Text style={[justify, s.quoteText, { color: c.text }]}>{t}</Text>
+                  <Text style={[s.kind, { color: done ? c.primary : c.muted }]}>{done ? 'اتحفظت في دفتري ✓' : 'احفظها'}</Text>
+                </Pressable>
+              )
+            })}
+          </ScrollView>
+        </Animated.View>
+      ) : null}
+    </Modal>
   )
 }
 
@@ -774,14 +869,25 @@ function Row({ i, n, p, y, head, line, children }: {
   return <Animated.View style={[s.tr, !head && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line }, a]}>{children}</Animated.View>
 }
 
-/** «وقفة تدبّر»: the question, and room to answer it, kept on the device. */
-function Pause({ book, lesson, c }: { book: string; lesson: Lesson; c: SciLook }) {
+/**
+ * «وقفة تدبّر» as a breath between lessons: a quiet screen with the
+ * question alone at its middle, coming clear as it reaches the middle of the
+ * screen and fading as it leaves; room under it to answer, kept on the device.
+ */
+function Breath({ book, lesson, c }: { book: string; lesson: Lesson; c: SciLook }) {
+  const { H } = useContext(ScrollContext)!
+  const { near, clear, y, onLayout } = useInView()
   const saved = useSciences((st) => st.books[book]?.reflections[lesson.id] ?? '')
   const setReflection = useSciences((st) => st.setReflection)
+  const a = useAnimatedStyle(() => {
+    const v = near(y.value)
+    return { opacity: (0.2 + 0.8 * v) * clear(y.value), transform: [{ scale: 0.96 + 0.04 * v }] }
+  })
   return (
-    <View style={[s.pause, { borderColor: c.control, backgroundColor: c.card }]}>
-      <Text style={[rtl, s.label, { color: c.primary }]}>وقفة تدبّر</Text>
-      <Text style={[rtl, { color: c.text, fontFamily: SCI_FONTS.body, fontSize: 21, lineHeight: 38 }]}>{lesson.reflection}</Text>
+    <Animated.View onLayout={onLayout} style={[s.breath, { minHeight: H * 0.72 }, a]}>
+      <View style={[s.diamond, { backgroundColor: c.gold }]} />
+      <Text style={[s.breathLabel, { color: c.goldText }]}>وقفة تدبّر</Text>
+      <Text style={[s.breathAsk, { color: c.text }]}>{lesson.reflection}</Text>
       <TextInput
         defaultValue={saved}
         onChangeText={(t) => setReflection(book, lesson.id, t)}
@@ -789,9 +895,9 @@ function Pause({ book, lesson, c }: { book: string; lesson: Lesson; c: SciLook }
         placeholderTextColor={c.muted}
         multiline
         accessibilityLabel="إجابتك على وقفة التدبّر"
-        style={[rtl, s.input, { borderColor: c.line, color: c.text }]}
+        style={[rtl, s.input, s.breathInput, glass(c), { color: c.text }]}
       />
-    </View>
+    </Animated.View>
   )
 }
 
@@ -828,6 +934,9 @@ function Download({ entry }: { entry: SciBookEntry }) {
     </View>
   )
 }
+
+/** Text set to both edges, as a printed page, right to left. */
+const justify = { writingDirection: 'rtl', textAlign: 'justify' } as const
 
 const s = StyleSheet.create({
   fill: { flex: 1 },
@@ -901,7 +1010,18 @@ const s = StyleSheet.create({
   table: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, overflow: 'hidden' },
   tr: { flexDirection: 'row' },
   td: { flex: 1, paddingVertical: 9, paddingHorizontal: 6, fontSize: 13, lineHeight: 20 },
-  pause: { borderWidth: 1, borderStyle: 'dashed', borderRadius: 18, padding: 16, gap: 6 },
+  breath: { justifyContent: 'center', alignItems: 'center', gap: 14, paddingVertical: 40, marginTop: 20 },
+  breathLabel: { fontFamily: SCI_FONTS.uiBold, fontSize: 13, letterSpacing: 0.5 },
+  breathAsk: { fontFamily: SCI_FONTS.bodyBold, fontSize: 26, lineHeight: 46, textAlign: 'center', writingDirection: 'rtl', paddingHorizontal: 6 },
+  breathInput: { alignSelf: 'stretch', marginTop: 12 },
+  tafsirHead: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
+  tafsirToggle: { fontFamily: SCI_FONTS.uiBold, fontSize: 12 },
+  quoteSheet: { position: 'absolute', bottom: 0, left: 0, right: 0, maxHeight: '80%', borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 10, paddingHorizontal: 18, gap: 6 },
+  quoteHead: { flexDirection: 'row', alignItems: 'center' },
+  panelHint: { fontFamily: SCI_FONTS.ui, fontSize: 13 },
+  quoteList: { gap: 10, paddingVertical: 10 },
+  quoteItem: { borderRadius: 16, padding: 14, gap: 6 },
+  quoteText: { fontFamily: SCI_FONTS.body, fontSize: 18, lineHeight: 32 },
   input: { minHeight: 90, borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, textAlignVertical: 'top', fontFamily: SCI_FONTS.body, fontSize: 18, marginTop: 6 },
   task: { flexDirection: 'row', gap: 12, borderWidth: 1, borderRadius: 14, padding: 14, alignItems: 'flex-start' },
   check: { width: 26, height: 26, borderRadius: 6, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', marginTop: 4 },

@@ -33,8 +33,12 @@ export default function SciNotebook() {
       notes: ch.lessons.filter((l) => l.reflection && progress.reflections[l.id]?.trim()),
       done: ch.lessons.filter((l) => l.task && tasks.has(l.id)),
       applied: (ch.practice ?? []).filter((_, i) => practice.has(`${ch.id}#${i}`)),
+      kept: (progress.quotes ?? []).flatMap((q) => {
+        const lesson = ch.lessons.find((l) => l.id === q.lesson)
+        return lesson ? [{ q, lesson }] : []
+      }),
     }))
-    .filter((p) => p.notes.length || p.done.length || p.applied.length)
+    .filter((p) => p.notes.length || p.done.length || p.applied.length || p.kept.length)
 
   const open = (lesson: Lesson) => router.push(`/sciences/${id}/${lesson.id}` as never)
 
@@ -54,12 +58,25 @@ export default function SciNotebook() {
           <View style={[s.empty, glass(c)]}>
             <Text style={[rtl, s.emptyTitle, { color: c.text }]}>الدفتر لسه فاضي</Text>
             <Text style={[rtl, s.text, { color: c.muted }]}>
-              اللي تكتبه في «وقفة تدبّر»، والمهام و«طبّقها» اللي تعلّم عليها وانت بتقرا، هتلاقيها هنا مترتبة بالأبواب.
+              اللي تكتبه في «وقفة تدبّر»، والمهام و«طبّقها» اللي تعلّم عليها، والجمل اللي تحفظها بضغطة طويلة وانت بتقرا، هتلاقيها هنا مترتبة بالأبواب.
             </Text>
           </View>
         ) : (
-          pages.map(({ ch, notes, done, applied }) => (
+          pages.map(({ ch, notes, done, applied, kept }) => (
             <Page key={ch.id} ch={ch} c={c}>
+              {kept.map(({ q, lesson }) => (
+                <Entry key={`q${q.id}`} c={c} kind="جملة احتفظت بها" lesson={lesson} onOpen={open}>
+                  <Text selectable style={[s.quote, { color: c.text, borderStartColor: c.gold }]}>{q.text}</Text>
+                  <Pressable
+                    onPress={() => useSciences.getState().removeQuote(String(id), q.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel="احذف الجملة من الدفتر"
+                    style={s.remove}
+                  >
+                    <Text style={[s.removeText, { color: c.muted }]}>احذفها</Text>
+                  </Pressable>
+                </Entry>
+              ))}
               {notes.map((l) => (
                 <Entry key={`n${l.id}`} c={c} kind="وقفة تدبّر" lesson={l} onOpen={open}>
                   <Text style={[rtl, s.ask, { color: c.muted }]}>{l.reflection}</Text>
@@ -131,6 +148,9 @@ const s = StyleSheet.create({
   ask: { fontFamily: SCI_FONTS.ui, fontSize: 14, lineHeight: 24 },
   answer: { fontFamily: SCI_FONTS.body, fontSize: 19, lineHeight: 34 },
   text: { fontFamily: SCI_FONTS.ui, fontSize: 15.5, lineHeight: 27 },
+  quote: { fontFamily: SCI_FONTS.body, fontSize: 19, lineHeight: 34, writingDirection: 'rtl', textAlign: 'justify', borderStartWidth: 3, paddingStart: 12 },
+  remove: { alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
+  removeText: { fontFamily: SCI_FONTS.uiBold, fontSize: 12 },
   empty: { borderRadius: 18, padding: 20, gap: 8, marginTop: 24 },
   emptyTitle: { fontFamily: SCI_FONTS.bodyBold, fontSize: 22, lineHeight: 38 },
 })
