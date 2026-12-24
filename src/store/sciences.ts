@@ -23,6 +23,8 @@ export interface SciProgress {
   notebook?: string[]
   /** The layer last open — المتن ٠، الشرح ١، الدليل ٢. */
   layer?: number
+  /** Where the reader stopped in each chapter's page, in points from its top. */
+  offsets?: Record<string, number>
 }
 
 export type IdeaMark = 'got' | 'again'
@@ -53,6 +55,7 @@ interface SciState {
   mark: (book: string, lesson: string, mark: IdeaMark) => void
   toggleNote: (book: string, key: string) => void
   setLayer: (book: string, layer: number) => void
+  setOffset: (book: string, chapter: string, y: number) => void
 }
 
 /** «المتن» opens at 25, and the reader moves it from 19 to 33. */
@@ -98,6 +101,7 @@ export const useSciences = create<SciState>()(
             return { ...p, notebook: list.includes(key) ? list.filter((k) => k !== key) : [...list, key] }
           }),
         setLayer: (book, layer) => edit(book, (p) => ({ ...p, layer })),
+        setOffset: (book, chapter, y) => edit(book, (p) => ({ ...p, offsets: { ...p.offsets, [chapter]: Math.round(y) } })),
       }
     },
     {

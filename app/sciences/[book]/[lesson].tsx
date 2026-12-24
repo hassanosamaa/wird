@@ -1,33 +1,37 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native'
+import React, { createContext, useContext, useMemo, useRef, useState } from 'react'
+import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Gesture, GestureDetector } from 'react-native-gesture-handler'
-import Animated, { FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
+import Animated, {
+  Extrapolation, interpolate, runOnJS, useAnimatedReaction, useAnimatedRef, useAnimatedScrollHandler,
+  useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue,
+} from 'react-native-reanimated'
 import { allLessons, sciEntry, toArabicNum, type SciBookEntry } from '@/sciences'
 import { useBookDownload, useSciBook } from '@/sciences/useBook'
-import type { Comparison, Lesson } from '@/sciences/types'
-import { interactiveFor, SCI_FONTS, splitLinks, useSciLook, type SciLook } from '@/sciences/interactive'
+import type { Chapter, Comparison, Evidence, Lesson } from '@/sciences/types'
+import {
+  interactiveFor, SCI_FONTS, splitLinks, storyDialogue, useSciLook, type SciLook, type StoryLine,
+} from '@/sciences/interactive'
 import { BuyBookSheet } from '@/components/BuyBookSheet'
-import { EvidenceCard, EvidenceSheet, SciButton, rtl } from '@/components/sciences/SciParts'
+import { EvidenceSheet, SciButton, rtl } from '@/components/sciences/SciParts'
+import { BAR, Believe, GOLD, Look, Pinned, Think } from '@/components/sciences/Scenes'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { EmptyState, Screen, ScreenHeader } from '@/components/ui'
 import { FONT_MAX, FONT_MIN, useChapterOpen, useSciences } from '@/store/sciences'
 
-const LAYERS = ['المتن', 'الشرح', 'الدليل'] as const
-
 /**
- * One idea of a «علوم شرعية» book — a lesson — read in three layers of the
- * same idea: «المتن», «الشرح» and «الدليل». The chapter's lessons are
- * tabs at the top; under them a tap on a layer's name or a sideways swipe
- * moves between layers: right for the next, left for the one before.
- * Underlined words in «المتن» open their evidence in a sheet. At the foot,
- * the next lesson — or, after the last, the next chapter. Every text is the
- * book's, unchanged.
+ * A chapter of a «علوم شرعية» book as one page, read by scrolling. At the
+ * top its opening — the sky, the question, the columns — then its lessons
+ * one under another: the story as a dialogue between الحسن and الشيخ عصام,
+ * «ببساطة» coming clear word by word, the explanation, the common mistake,
+ * the evidence with its ayah lit and its tafsir, the reflection and the
+ * task. Every block rises into place as it scrolls in and sinks back when
+ * the reader scrolls up; with «تقليل الحركة» on, everything is simply there.
+ * At the foot, the next chapter. Every text is the book's, unchanged.
  */
-export default function SciIdeaScreen() {
+export default function SciChapterScreen() {
   const router = useRouter()
   const { book: bookId, lesson: lessonId } = useLocalSearchParams<{ book: string; lesson: string }>()
   const entry = sciEntry(String(bookId))
@@ -40,8 +44,8 @@ export default function SciIdeaScreen() {
   if (!entry || !book || !ref) {
     return (
       <Screen>
-        <ScreenHeader title="درس" />
-        <EmptyState icon="book" title="تعذّر العثور على هذا الدرس" />
+        <ScreenHeader title="باب" />
+        <EmptyState icon="book" title="تعذّر العثور على هذا الباب" />
       </Screen>
     )
   }
@@ -55,288 +59,430 @@ export default function SciIdeaScreen() {
     )
   }
   if (chapter.locked) return <Download entry={entry} />
-  return <Idea key={ref.lesson.id} entry={entry} lesson={ref.lesson} chapterId={chapter.id} />
+  return <ChapterPage key={chapter.id} entry={entry} chapter={chapter} focus={ref.lesson.id} />
 }
 
-function Idea({ entry, lesson, chapterId }: { entry: SciBookEntry; lesson: Lesson; chapterId: string }) {
+/* ───────────────────────────── scroll context ───────────────────────────── */
+
+interface ScrollCtx { y: SharedValue<number>; H: number; reduced: boolean }
+const ScrollContext = createContext<ScrollCtx | null>(null)
+/** The top of the section a block sits in, in points from the page's top. */
+const SectionTop = createContext<SharedValue<number> | null>(null)
+
+/** A section: its blocks measure themselves from its top. */
+function Section({ children, onTop, style }: { children: React.ReactNode; onTop?: (y: number, h: number) => void; style?: object }) {
+  const top = useSharedValue(0)
+  return (
+    <SectionTop.Provider value={top}>
+      <View
+        style={style}
+        onLayout={(e) => {
+          top.value = e.nativeEvent.layout.y
+          onTop?.(e.nativeEvent.layout.y, e.nativeEvent.layout.height)
+        }}
+      >
+        {children}
+      </View>
+    </SectionTop.Provider>
+  )
+}
+
+/**
+ * How far a block has come into view, 0 to 1, from the scroll: 0 while it
+ * is below the screen, 1 once it has risen a fifth of the way up.
+ */
+function useInView(span = 0.2, at = 0.9) {
+  const ctx = useContext(ScrollContext)!
+  const top = useContext(SectionTop)!
+  const local = useSharedValue(0)
+  const onLayout = (e: LayoutChangeEvent) => { local.value = e.nativeEvent.layout.y }
+  const p = (v: number) => {
+    'worklet'
+    if (ctx.reduced) return 1
+    return Math.min(Math.max((v + ctx.H * at - (top.value + local.value)) / (ctx.H * span), 0), 1)
+  }
+  return { p, y: ctx.y, onLayout }
+}
+
+/** A block that rises into place — or, for a voice in the dialogue, comes in from its side. */
+function Reveal({ children, from = 'below', style }: { children: React.ReactNode; from?: 'below' | 'start' | 'end'; style?: object }) {
+  const { p, y, onLayout } = useInView()
+  const a = useAnimatedStyle(() => {
+    const v = p(y.value)
+    const shift = (1 - v) * 28
+    return {
+      opacity: v,
+      transform: from === 'below' ? [{ translateY: shift }] : [{ translateX: from === 'start' ? shift : -shift }],
+    }
+  })
+  return <Animated.View onLayout={onLayout} style={[style, a]}>{children}</Animated.View>
+}
+
+/* ───────────────────────────── the page ───────────────────────────── */
+
+function ChapterPage({ entry, chapter, focus }: { entry: SciBookEntry; chapter: Chapter; focus: string }) {
   const router = useRouter()
   const insets = useSafeAreaInsets()
-  const c = useSciLook()
+  const { width: W, height: H } = useWindowDimensions()
   const reduced = useReducedMotion()
+  const c = useSciLook()
   const book = useSciBook(entry.id)!
-  const chapter = book.chapters.find((x) => x.id === chapterId)!
-  const at = chapter.lessons.findIndex((l) => l.id === lesson.id)
-  const n = chapter.lessons.length
-  const last = at === n - 1
-  const extra = interactiveFor(entry.id)
-
   const store = useSciences()
-  const night = store.night
+  const isOpen = useChapterOpen(entry.id)
   const fs = store.fontPx
-  const progress = store.books[entry.id]
-  const [layer, setLayerState] = useState(progress?.last === lesson.id ? progress?.layer ?? 0 : 0)
-  const [sheet, setSheet] = useState<number | null>(null)
-  const scroll = useRef<ScrollViewInstance>(null)
+  const saved = store.books[entry.id]?.offsets?.[chapter.id]
+  const extra = interactiveFor(entry.id)
+  const journey = chapter.journey
 
-  useEffect(() => { store.open(entry.id, lesson.id) }, [lesson.id])
+  const y = useSharedValue(0)
+  const scroller = useAnimatedRef<Animated.ScrollView>()
+  const [sheet, setSheet] = useState<{ lesson: Lesson; index: number } | null>(null)
+  const [locked, setLocked] = useState<string | null>(null)
 
-  const setLayer = (l: number) => {
-    if (l < 0 || l > 2 || l === layer) return
-    setLayerState(l)
-    store.setLayer(entry.id, l)
-    scroll.current?.scrollTo({ y: 0, animated: false })
+  // The opening's three scenes: three screens to watch the sky, two to
+  // read, three to build. Without motion, one screen each.
+  const LA = journey ? (reduced ? H : H * 3) : 0
+  const LB = journey ? (reduced ? H : H * 2) : 0
+  const LC = journey ? (reduced ? H : H * 3) : 0
+  const opening = LA + LB + LC
+
+  // Where each lesson lies, for the bar's label and for ticking it read.
+  const places = useRef<Record<string, { top: number; height: number }>>({})
+  const [label, setLabel] = useState(journey ? 'انظر' : chapter.lessons[0].title)
+  const [contentH, setContentH] = useState(1)
+  const height = useRef(1)
+  const onPlace = (v: number) => {
+    let now = v < LA - H / 2 ? 'انظر' : v < LA + LB - H / 2 ? 'تفكّر' : v < opening - H / 2 ? 'آمن' : ''
+    for (const l of chapter.lessons) {
+      const at = places.current[l.id]
+      if (!at) continue
+      if (!now && v + H * 0.35 >= at.top) now = l.title
+      // Read to its end: the lesson counts as read.
+      if (v + H >= at.top + at.height) store.finish(entry.id, l.id)
+    }
+    if (now) setLabel(now)
+  }
+  const save = (v: number) => store.setOffset(entry.id, chapter.id, v)
+  const onScroll = useAnimatedScrollHandler({
+    onScroll: (e) => { y.value = e.contentOffset.y },
+    onEndDrag: (e) => { runOnJS(save)(e.contentOffset.y) },
+    onMomentumEnd: (e) => { runOnJS(save)(e.contentOffset.y) },
+  })
+  useAnimatedReaction(
+    () => Math.round(y.value / 40),
+    (v, prev) => { if (v !== prev) runOnJS(onPlace)(v * 40) },
+  )
+
+  // Back where the reader stopped — or at the lesson they came for.
+  const restored = useRef(false)
+  const restore = () => {
+    if (restored.current) return
+    const target = saved ?? (focus !== chapter.lessons[0].id ? places.current[focus]?.top : undefined)
+    if (target === undefined) { restored.current = true; return }
+    if (height.current < target + H) return
+    restored.current = true
+    scroller.current?.scrollTo({ y: target, animated: false })
   }
 
-  // The swipe: sideways only, so the page still scrolls up and down.
-  const tx = useSharedValue(0)
-  const swipe = Gesture.Pan()
-    .activeOffsetX([-24, 24])
-    .failOffsetY([-14, 14])
-    .runOnJS(true)
-    .onUpdate((e) => { if (!reduced) tx.value = Math.max(-140, Math.min(140, e.translationX)) })
-    .onEnd((e) => {
-      if (e.translationX > 70) setLayer(layer + 1)
-      else if (e.translationX < -70) setLayer(layer - 1)
-      tx.value = reduced ? 0 : withTiming(0, { duration: 180 })
-    })
-  const slide = useAnimatedStyle(() => ({
-    transform: [{ translateX: tx.value }],
-    opacity: 1 - Math.min(Math.abs(tx.value) / 400, 0.35),
+  const barW = W - 24
+  const progress = useAnimatedStyle(() => ({
+    width: interpolate(y.value, [0, Math.max(contentH - H, 1)], [0, barW], Extrapolation.CLAMP),
   }))
 
-  const isOpen = useChapterOpen(entry.id)
-  const [locked, setLocked] = useState<string | null>(null)
   const ci = book.chapters.findIndex((x) => x.id === chapter.id)
-  const nextChapter = book.chapters[ci + 1]
-  /** Another lesson of this chapter, in place. */
-  const toLesson = (id: string) => {
-    if (id === lesson.id) return
-    store.finish(entry.id, lesson.id)
-    router.setParams({ lesson: id })
-  }
+  const next = book.chapters[ci + 1]
   const goNext = () => {
-    store.finish(entry.id, lesson.id)
-    if (!last) return router.setParams({ lesson: chapter.lessons[at + 1].id })
-    if (!nextChapter) return router.back()
-    if (!isOpen(nextChapter.order)) return setLocked(nextChapter.title)
-    const started = nextChapter.lessons.some((l) => progress?.done.includes(l.id))
-    router.replace(
-      (nextChapter.journey && !started
-        ? `/sciences/${entry.id}/journey?chapter=${nextChapter.id}`
-        : `/sciences/${entry.id}/${nextChapter.lessons[0].id}`) as never,
-    )
+    chapter.lessons.forEach((l) => store.finish(entry.id, l.id))
+    if (!next) return router.back()
+    if (!isOpen(next.order)) return setLocked(next.title)
+    router.replace(`/sciences/${entry.id}/${next.lessons[0].id}` as never)
   }
-  const evidence = lesson.evidence ?? []
-  const build = extra.build[lesson.id]
-  const done = (at + (layer + 1) / 3) / n
 
+  const ctx = useMemo(() => ({ y, H, reduced }), [H, reduced])
   return (
-    <View style={[s.fill, { backgroundColor: c.bg }]}>
-      <StatusBar style={night ? 'light' : 'dark'} />
-      {/* ─── head: the lesson, where in it, the size, the night ─── */}
-      <View style={[s.head, { paddingTop: insets.top + 6, borderBottomColor: c.line }]}>
-        <View style={s.headRow}>
-          <View style={s.headText}>
-            <Text style={[rtl, s.headTitle, { color: c.text }]} numberOfLines={1}>{lesson.title}</Text>
-            <Text style={[rtl, s.headMeta, { color: c.muted }]} numberOfLines={1}>
-              الباب {toArabicNum(chapter.order)}: {chapter.title}
-            </Text>
-          </View>
-          <HeadButton label="أ" small c={c} onPress={() => store.setFontPx(fs - 2)} disabled={fs <= FONT_MIN} a11y="تصغير الخط" />
-          <HeadButton label="أ" c={c} onPress={() => store.setFontPx(fs + 2)} disabled={fs >= FONT_MAX} a11y="تكبير الخط" />
-          <PressableScale onPress={() => store.setNight(!night)} accessibilityLabel={night ? 'الوضع النهاري' : 'الوضع الليلي'} accessibilityState={{ selected: night }}>
-            <View style={[s.round, { backgroundColor: c.card }]}>
-              <Icon name={night ? 'sun' : 'moon'} size={20} color={c.text} />
-            </View>
-          </PressableScale>
-        </View>
-        <View style={[s.track, { backgroundColor: c.line }]}>
-          <View style={[s.trackFill, { width: `${Math.round(done * 100)}%`, backgroundColor: c.primary }]} />
-        </View>
-        {/* The chapter's lessons, each a tab. */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.lessons} accessibilityRole="tablist">
-          {chapter.lessons.map((l, i) => {
-            const on = l.id === lesson.id
-            return (
-              <PressableScale key={l.id} onPress={() => toLesson(l.id)} haptic={null} scaleTo={0.98} accessibilityRole="tab" accessibilityState={{ selected: on }}>
-                <View style={[s.lessonTab, { borderColor: on ? c.primary : c.line }, on && { backgroundColor: c.soft }]}>
-                  <Text style={[s.lessonNum, { color: on ? c.primary : c.muted }]}>{toArabicNum(i + 1)}</Text>
-                  <Text style={[s.lessonText, { color: on ? c.primary : c.text }]} numberOfLines={1}>{l.title}</Text>
-                </View>
-              </PressableScale>
-            )
-          })}
-        </ScrollView>
-        <View style={[s.tabs, { backgroundColor: c.card }]} accessibilityRole="tablist">
-          {LAYERS.map((l, i) => (
-            <PressableScale key={l} onPress={() => setLayer(i)} haptic={null} scaleTo={0.98} accessibilityRole="tab" accessibilityState={{ selected: i === layer }} style={s.tabWrap}>
-              <View style={[s.tab, i === layer && { backgroundColor: c.primary }]}>
-                <Text style={[s.tabText, { color: i === layer ? c.onPrimary : c.text }]}>{l}</Text>
-              </View>
-            </PressableScale>
-          ))}
-        </View>
-      </View>
-
-      {/* ─── the layer ─── */}
-      <GestureDetector gesture={swipe}>
-        <Animated.View style={[s.fill, slide]}>
-          <ScrollView ref={scroll} contentContainerStyle={s.body} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-            <Animated.View key={layer} entering={reduced ? undefined : FadeIn.duration(220)} style={s.layer}>
-              <Text style={[rtl, s.title, { color: c.primary }]}>{lesson.title}</Text>
-              {layer === 0 ? (
-                <Matn lesson={lesson} fs={fs} c={c} links={extra.links[lesson.id]} onEvidence={setSheet} book={entry.id} />
-              ) : layer === 1 ? (
-                <Sharh lesson={lesson} fs={fs} c={c} book={entry.id} />
-              ) : (
-                <>
-                  {evidence.length ? (
-                    evidence.map((e, i) => (
-                      <EvidenceCard key={i} e={e} meaning={extra.meanings[`${lesson.id}#${i}`]} onOpen={() => setSheet(i)} />
-                    ))
-                  ) : (
-                    <Text style={[rtl, s.small, { color: c.muted }]}>لا يذكر الكتاب دليلًا لهذه الفكرة.</Text>
-                  )}
-                  {build ? (
-                    <SciButton kind="outline" label="ابنِ الدليل بنفسك" onPress={() => router.push(`/sciences/${entry.id}/dalil/${lesson.id}` as never)} />
-                  ) : null}
-                </>
-              )}
-              {lesson.thread && layer === 2 ? (
-                <View style={[s.thread, { borderStartColor: c.gold }]}>
-                  <Text style={[rtl, s.label, { color: c.muted }]}>الخيط</Text>
-                  <Text style={[rtl, s.ui, { color: c.text }]}>{lesson.thread}</Text>
-                </View>
-              ) : null}
-              <Text style={[s.hint, { color: c.muted }]}>
-                {layer < 2 ? `اسحب يمينًا إلى ${LAYERS[layer + 1]}` : 'اسحب يسارًا للرجوع'}
-              </Text>
-            </Animated.View>
-          </ScrollView>
-        </Animated.View>
-      </GestureDetector>
-
-      {/* ─── the foot: how it was left, then the next idea ─── */}
-      <View style={[s.foot, { paddingBottom: insets.bottom + 12, borderTopColor: c.line, backgroundColor: c.bg }]}>
-        <SciButton
-          label={!last ? `التالي: ${chapter.lessons[at + 1].title}` : nextChapter ? `الباب التالي: ${nextChapter.title}` : 'أتممت الكتاب'}
-          onPress={goNext}
-        />
-      </View>
-
-      <BuyBookSheet entry={entry} chapter={locked} onClose={() => setLocked(null)} />
-      <EvidenceSheet
-        book={entry.id}
-        lessonId={lesson.id}
-        index={sheet ?? 0}
-        e={sheet === null ? undefined : evidence[sheet]}
-        onClose={() => setSheet(null)}
-      />
-    </View>
-  )
-}
-
-function HeadButton({ label, small, c, onPress, disabled, a11y }: { label: string; small?: boolean; c: SciLook; onPress: () => void; disabled: boolean; a11y: string }) {
-  return (
-    <PressableScale onPress={disabled ? undefined : onPress} accessibilityLabel={a11y} accessibilityState={{ disabled }}>
-      <View style={[s.round, disabled && { opacity: 0.35 }]}>
-        <Text style={{ color: c.text, fontFamily: SCI_FONTS.bodyBold, fontSize: small ? 15 : 21 }}>{label}</Text>
-      </View>
-    </PressableScale>
-  )
-}
-
-/* ───────────────────────────── المتن ───────────────────────────── */
-
-function Matn({
-  lesson, fs, c, links, onEvidence, book,
-}: { lesson: Lesson; fs: number; c: SciLook; links?: { text: string; evidence: number }[]; onEvidence: (i: number) => void; book: string }) {
-  const body = { fontFamily: SCI_FONTS.body, fontSize: fs, lineHeight: Math.round(fs * 1.95), color: c.text }
-  const main = lesson.simple ?? lesson.story?.join('\n') ?? ''
-  return (
-    <>
-      <Text selectable style={[rtl, body]}>
-        {splitLinks(main, links).map((p, i) =>
-          p.evidence === undefined ? (
-            p.text
+    <ScrollContext.Provider value={ctx}>
+      <View style={[s.fill, { backgroundColor: c.bg }]}>
+        <StatusBar style="light" />
+        <Animated.ScrollView
+          ref={scroller}
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          onContentSizeChange={(_w, h) => { height.current = h; setContentH(h); requestAnimationFrame(restore) }}
+        >
+          {journey ? (
+            <>
+              <Pinned y={y} start={0} len={LA} H={H}>
+                <Look y={y} len={LA} H={H} W={W} reduced={reduced} look={journey.look} />
+              </Pinned>
+              <Pinned y={y} start={LA} len={LB} H={H}>
+                <Think y={y} start={LA} len={LB} H={H} reduced={reduced} journey={journey} top={insets.top} />
+              </Pinned>
+              <Pinned y={y} start={LA + LB} len={LC} H={H}>
+                <Believe y={y} start={LA + LB} len={LC} H={H} W={W} reduced={reduced} journey={journey} top={insets.top} />
+              </Pinned>
+            </>
           ) : (
-            <Text
-              key={i}
-              onPress={() => onEvidence(p.evidence!)}
-              accessibilityRole="link"
-              accessibilityHint="يفتح الدليل"
-              style={{ textDecorationLine: 'underline', textDecorationColor: c.primary, color: c.primary }}
+            <View style={{ height: insets.top + 70 }} />
+          )}
+
+          {chapter.lessons.map((l, i) => (
+            <Section
+              key={l.id}
+              style={[s.lesson, i > 0 && { borderTopColor: c.line, borderTopWidth: StyleSheet.hairlineWidth }]}
+              onTop={(top, height) => { places.current[l.id] = { top, height }; requestAnimationFrame(restore) }}
             >
-              {p.text}
-            </Text>
-          ),
-        )}
-      </Text>
-      {lesson.example ? (
-        <View style={s.part}>
-          <Text style={[rtl, s.label, { color: c.primary }]}>مثال من الحياة</Text>
-          <Text selectable style={[rtl, body, { fontSize: fs - 2, lineHeight: Math.round((fs - 2) * 1.95) }]}>{lesson.example}</Text>
+              <LessonBlocks
+                book={entry.id}
+                lesson={l}
+                n={i + 1}
+                of={chapter.lessons.length}
+                fs={fs}
+                c={c}
+                links={extra.links[l.id]}
+                meanings={extra.meanings}
+                hasBuild={!!extra.build[l.id]}
+                onEvidence={(index) => setSheet({ lesson: l, index })}
+                onBuild={() => router.push(`/sciences/${entry.id}/dalil/${l.id}` as never)}
+              />
+            </Section>
+          ))}
+
+          <View style={[s.end, { paddingBottom: insets.bottom + 32, borderTopColor: c.line }]}>
+            <SciButton label={next ? `الباب التالي: ${next.title}` : 'أتممت الكتاب'} onPress={goNext} />
+          </View>
+        </Animated.ScrollView>
+
+        {/* The bar over the page: the chapter, where in it, the size, the night. */}
+        <View style={[s.bar, { top: insets.top + 8, width: barW, backgroundColor: BAR }]}>
+          <BarButton icon="x" onPress={() => router.back()} label="إغلاق الباب" />
+          <View style={s.barText}>
+            <Text style={[rtl, s.barTitle]} numberOfLines={1}>الباب {toArabicNum(chapter.order)}: {chapter.title}</Text>
+            <Text style={[rtl, s.barStage]} numberOfLines={1} accessibilityLiveRegion="polite">{label}</Text>
+          </View>
+          <BarButton text="أ" small onPress={() => store.setFontPx(fs - 2)} disabled={fs <= FONT_MIN} label="تصغير الخط" />
+          <BarButton text="أ" onPress={() => store.setFontPx(fs + 2)} disabled={fs >= FONT_MAX} label="تكبير الخط" />
+          <BarButton icon={store.night ? 'sun' : 'moon'} onPress={() => store.setNight(!store.night)} label={store.night ? 'الوضع النهاري' : 'الوضع الليلي'} />
+          <Animated.View style={[s.barLine, progress]} />
         </View>
-      ) : null}
-      {lesson.reflection ? <Pause book={book} lesson={lesson} c={c} /> : null}
-    </>
+
+        <EvidenceSheet
+          book={entry.id}
+          lessonId={sheet?.lesson.id ?? ''}
+          index={sheet?.index ?? 0}
+          e={sheet ? sheet.lesson.evidence?.[sheet.index] : undefined}
+          onClose={() => setSheet(null)}
+        />
+        <BuyBookSheet entry={entry} chapter={locked} onClose={() => setLocked(null)} />
+      </View>
+    </ScrollContext.Provider>
   )
 }
 
-/** «وقفة تدبّر»: the question, and room to answer it, kept on the device. */
-function Pause({ book, lesson, c }: { book: string; lesson: Lesson; c: SciLook }) {
-  const saved = useSciences((st) => st.books[book]?.reflections[lesson.id] ?? '')
-  const setReflection = useSciences((st) => st.setReflection)
+function BarButton({ icon, text, small, onPress, disabled, label }: {
+  icon?: 'x' | 'sun' | 'moon'; text?: string; small?: boolean; onPress: () => void; disabled?: boolean; label: string
+}) {
   return (
-    <View style={[s.pause, { borderTopColor: c.line }]}>
-      <Text style={[rtl, s.label, { color: c.primary }]}>وقفة تدبّر</Text>
-      <Text style={[rtl, { color: c.text, fontFamily: SCI_FONTS.body, fontSize: 21, lineHeight: 38 }]}>{lesson.reflection}</Text>
-      <TextInput
-        defaultValue={saved}
-        onChangeText={(t) => setReflection(book, lesson.id, t)}
-        placeholder="اكتب هنا إن شئت… يُحفظ على جهازك"
-        placeholderTextColor={c.muted}
-        multiline
-        accessibilityLabel="إجابتك على وقفة التدبّر"
-        style={[rtl, s.input, { borderColor: c.control, color: c.text }]}
-      />
-    </View>
+    <Pressable
+      onPress={disabled ? undefined : onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!disabled }}
+      style={[s.barButton, disabled && { opacity: 0.35 }]}
+    >
+      {icon ? <Icon name={icon} size={18} color="#E6E2D8" /> : (
+        <Text style={{ color: '#E6E2D8', fontFamily: SCI_FONTS.bodyBold, fontSize: small ? 14 : 19 }}>{text}</Text>
+      )}
+    </Pressable>
   )
 }
 
-/* ───────────────────────────── الشرح ───────────────────────────── */
+/* ───────────────────────────── a lesson ───────────────────────────── */
 
-function Sharh({ lesson, fs, c, book }: { lesson: Lesson; fs: number; c: SciLook; book: string }) {
-  const size = Math.max(fs - 4, 17)
-  const body = { fontFamily: SCI_FONTS.body, fontSize: size, lineHeight: Math.round(size * 1.9), color: c.text }
+function LessonBlocks({
+  book, lesson, n, of, fs, c, links, meanings, hasBuild, onEvidence, onBuild,
+}: {
+  book: string; lesson: Lesson; n: number; of: number; fs: number; c: SciLook
+  links?: { text: string; evidence: number }[]; meanings: Record<string, string>
+  hasBuild: boolean; onEvidence: (i: number) => void; onBuild: () => void
+}) {
+  const body = { fontFamily: SCI_FONTS.body, fontSize: fs - 3, lineHeight: Math.round((fs - 3) * 1.9), color: c.text }
+  const dialogue = useMemo(() => storyDialogue(lesson.story ?? []), [lesson.story])
   return (
     <>
-      {lesson.story?.length ? (
-        <View style={[s.box, { backgroundColor: c.card }]}>
-          <Text style={[rtl, s.label, { color: c.muted }]}>القصة</Text>
-          {lesson.story.map((line, i) => <Text key={i} selectable style={[rtl, body]}>{line}</Text>)}
-        </View>
+      <Reveal style={s.head}>
+        <Text style={[rtl, s.kicker, { color: c.gold }]}>الدرس {toArabicNum(n)} من {toArabicNum(of)}</Text>
+        <Text style={[rtl, s.title, { color: c.primary }]}>{lesson.title}</Text>
+      </Reveal>
+
+      {dialogue.map((d, i) => <Bubble key={i} line={d} c={c} />)}
+
+      {lesson.simple ? (
+        <>
+          <Reveal><Text style={[rtl, s.label, { color: c.primary }]}>ببساطة</Text></Reveal>
+          <ClearWords text={lesson.simple} links={links} fs={fs} c={c} onEvidence={onEvidence} />
+        </>
       ) : null}
-      {lesson.explanation?.map((p, i) => <Text key={i} selectable style={[rtl, body]}>{p}</Text>)}
+
+      {lesson.example ? (
+        <Reveal style={s.part}>
+          <Text style={[rtl, s.label, { color: c.primary }]}>مثال من الحياة</Text>
+          <Text selectable style={[rtl, body]}>{lesson.example}</Text>
+        </Reveal>
+      ) : null}
+
+      {lesson.explanation?.length ? <Reveal><Text style={[rtl, s.label, { color: c.primary }]}>الشرح</Text></Reveal> : null}
+      {lesson.explanation?.map((p, i) => (
+        <Reveal key={i}><Text selectable style={[rtl, body]}>{p}</Text></Reveal>
+      ))}
+
       {lesson.misconception ? (
-        <View style={[s.box, { backgroundColor: c.card }]}>
+        <Reveal style={[s.box, { backgroundColor: c.card }]}>
           <Text style={[rtl, s.label, { color: c.wrong }]}>خطأ شائع</Text>
           <Text style={[rtl, body, { textDecorationLine: 'line-through', textDecorationColor: c.muted }]}>{lesson.misconception.wrong}</Text>
           <Text style={[rtl, s.label, { color: c.primary }]}>والصحيح</Text>
           <Text style={[rtl, body]}>{lesson.misconception.right}</Text>
-        </View>
+        </Reveal>
       ) : null}
-      {lesson.comparison ? <Table t={lesson.comparison} c={c} /> : null}
+
+      {lesson.comparison ? <Reveal><Table t={lesson.comparison} c={c} /></Reveal> : null}
+
+      {lesson.evidence?.length ? <Reveal><Text style={[rtl, s.label, { color: c.primary }]}>الدليل</Text></Reveal> : null}
+      {lesson.evidence?.map((e, i) =>
+        e.type === 'quran' ? (
+          <AyahBlock key={i} e={e} c={c} meaning={meanings[`${lesson.id}#${i}`]} onOpen={() => onEvidence(i)} />
+        ) : (
+          <Reveal key={i} style={[s.box, { backgroundColor: c.card }]}>
+            <Text style={[rtl, s.kind, { color: c.muted }]}>حديث</Text>
+            <Text selectable style={[rtl, { color: c.text, fontFamily: SCI_FONTS.body, fontSize: fs - 3, lineHeight: Math.round((fs - 3) * 1.85) }]}>«{e.text}»</Text>
+            <Text style={[rtl, s.ref, { color: c.muted }]}>{e.reference}</Text>
+            {meanings[`${lesson.id}#${i}`] ? (
+              <Text style={[rtl, s.ui, { color: c.text }]}>{meanings[`${lesson.id}#${i}`]}</Text>
+            ) : null}
+          </Reveal>
+        ),
+      )}
+      {hasBuild ? <Reveal><SciButton kind="outline" label="ابنِ الدليل بنفسك" onPress={onBuild} /></Reveal> : null}
+
       {lesson.deeper ? (
-        <View style={[s.thread, { borderStartColor: c.primary }]}>
+        <Reveal style={[s.thread, { borderStartColor: c.primary }]}>
           <Text style={[rtl, s.label, { color: c.primary }]}>تعمق أكثر</Text>
           <Text selectable style={[rtl, body]}>{lesson.deeper}</Text>
-        </View>
+        </Reveal>
       ) : null}
-      {lesson.task ? <Task book={book} lesson={lesson} c={c} /> : null}
+
+      {lesson.reflection ? <Reveal><Pause book={book} lesson={lesson} c={c} /></Reveal> : null}
+      {lesson.task ? <Reveal><Task book={book} lesson={lesson} c={c} /></Reveal> : null}
+
+      {lesson.thread ? (
+        <Reveal style={[s.thread, { borderStartColor: c.gold }]}>
+          <Text style={[rtl, s.label, { color: c.muted }]}>الخيط</Text>
+          <Text style={[rtl, s.ui, { color: c.text }]}>{lesson.thread}</Text>
+        </Reveal>
+      ) : null}
     </>
   )
 }
+
+const NAMES = { hassan: 'الحسن', essam: 'الشيخ عصام' } as const
+
+/**
+ * A line of the story. الشيخ عصام speaks from the start side, الحسن from
+ * the end; the narrator's lines sit between them. A line that only opens
+ * with its speaker («قال الحسن:») drops that opening — the bubble says who.
+ */
+function Bubble({ line, c }: { line: StoryLine; c: SciLook }) {
+  if (line.who === 'narrator') {
+    return (
+      <Reveal style={s.narration}>
+        <Text style={[s.narrationText, { color: c.muted }]}>{line.text}</Text>
+      </Reveal>
+    )
+  }
+  const colon = line.text.indexOf(':')
+  const head = line.text.slice(0, colon)
+  const plain = colon > 0 && /^ف?(قال|سأل|أجاب|رد|ابتسم|ضحك)(\s+(الشيخ|الحسن|عصام))?(\s+\S+)?$/.test(head.trim())
+  const text = plain ? line.text.slice(colon + 1).trim() : line.text
+  const sheikh = line.who === 'essam'
+  return (
+    <Reveal from={sheikh ? 'start' : 'end'} style={[s.bubbleRow, { alignItems: sheikh ? 'flex-start' : 'flex-end' }]}>
+      <Text style={[s.who, { color: sheikh ? c.gold : c.primary }]}>{NAMES[line.who]}</Text>
+      <View
+        style={[
+          s.bubble,
+          sheikh
+            ? { backgroundColor: c.card, borderTopStartRadius: 4 }
+            : { backgroundColor: c.soft, borderTopEndRadius: 4 },
+        ]}
+      >
+        <Text selectable style={[rtl, s.bubbleText, { color: c.text }]}>{text}</Text>
+      </View>
+    </Reveal>
+  )
+}
+
+/** «ببساطة»: a paragraph whose faint words come clear one after another; its linked words open their evidence. */
+function ClearWords({
+  text, links, fs, c, onEvidence,
+}: { text: string; links?: { text: string; evidence: number }[]; fs: number; c: SciLook; onEvidence: (i: number) => void }) {
+  const { p, y, onLayout } = useInView(0.5, 0.85)
+  const words = useMemo(
+    () => splitLinks(text, links).flatMap((part) => part.text.split(/\s+/).filter(Boolean).map((w) => ({ w, evidence: part.evidence }))),
+    [text, links],
+  )
+  const style = { fontFamily: SCI_FONTS.body, fontSize: fs, lineHeight: Math.round(fs * 1.95), color: c.text }
+  return (
+    <Animated.View onLayout={onLayout} style={s.words} accessible accessibilityLabel={text}>
+      {words.map((x, i) => (
+        <Word key={i} p={p} y={y} i={i} n={words.length} style={style}>
+          {x.evidence === undefined ? (
+            x.w + ' '
+          ) : (
+            <Text onPress={() => onEvidence(x.evidence!)} style={{ color: c.primary, textDecorationLine: 'underline' }}>{x.w + ' '}</Text>
+          )}
+        </Word>
+      ))}
+    </Animated.View>
+  )
+}
+
+function Word({ p, y, i, n, style, children }: { p: (v: number) => number; y: SharedValue<number>; i: number; n: number; style: object; children: React.ReactNode }) {
+  const a = useAnimatedStyle(() => ({ opacity: 0.18 + 0.82 * Math.min(Math.max(p(y.value) * (n + 3) - i, 0), 1) }))
+  return <Animated.Text style={[style, a]}>{children}</Animated.Text>
+}
+
+/** An ayah lit word by word as it scrolls in, then its source and its tafsir. */
+function AyahBlock({ e, c, meaning, onOpen }: { e: Extract<Evidence, { type: 'quran' }>; c: SciLook; meaning?: string; onOpen: () => void }) {
+  const { p, y, onLayout } = useInView(0.35, 0.85)
+  const words = (e.textVocalized ?? e.text).split(/\s+/)
+  return (
+    <Animated.View onLayout={onLayout} style={[s.box, { backgroundColor: c.card }]}>
+      <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`${e.text}، ${e.reference}`} accessibilityHint="يفتح الدليل">
+        <View style={s.ayah}>
+          <Text style={[s.ayahWord, { color: c.ayah }]}>﴿</Text>
+          {words.map((w, i) => <AyahWord key={i} p={p} y={y} i={i} n={words.length} color={c.ayah}>{w}</AyahWord>)}
+          <Text style={[s.ayahWord, { color: c.ayah }]}>﴾</Text>
+        </View>
+      </Pressable>
+      <Text style={[s.ref, s.center, { color: c.muted }]}>{e.reference}</Text>
+      {meaning ? <Text style={[rtl, s.ui, { color: c.text }]}>{meaning}</Text> : null}
+      {e.tafsir ? (
+        <View style={[s.tafsir, { borderTopColor: c.line }]}>
+          <Text style={[rtl, s.kind, { color: c.primary }]}>التفسير الميسر</Text>
+          <Text selectable style={[rtl, s.ui, { color: c.text }]}>{e.tafsir}</Text>
+        </View>
+      ) : null}
+    </Animated.View>
+  )
+}
+
+function AyahWord({ p, y, i, n, color, children }: { p: (v: number) => number; y: SharedValue<number>; i: number; n: number; color: string; children: string }) {
+  const a = useAnimatedStyle(() => ({ opacity: 0.22 + 0.78 * Math.min(Math.max(p(y.value) * (n + 2) - i, 0), 1) }))
+  return <Animated.Text style={[s.ayahWord, { color }, a]}>{children + ' '}</Animated.Text>
+}
+
+/* ───────────────────────────── the small parts ───────────────────────────── */
 
 function Table({ t, c }: { t: Comparison; c: SciLook }) {
   return (
@@ -351,6 +497,27 @@ function Table({ t, c }: { t: Comparison; c: SciLook }) {
           </View>
         ))}
       </View>
+    </View>
+  )
+}
+
+/** «وقفة تدبّر»: the question, and room to answer it, kept on the device. */
+function Pause({ book, lesson, c }: { book: string; lesson: Lesson; c: SciLook }) {
+  const saved = useSciences((st) => st.books[book]?.reflections[lesson.id] ?? '')
+  const setReflection = useSciences((st) => st.setReflection)
+  return (
+    <View style={[s.pause, { borderColor: c.control }]}>
+      <Text style={[rtl, s.label, { color: c.primary }]}>وقفة تدبّر</Text>
+      <Text style={[rtl, { color: c.text, fontFamily: SCI_FONTS.body, fontSize: 21, lineHeight: 38 }]}>{lesson.reflection}</Text>
+      <TextInput
+        defaultValue={saved}
+        onChangeText={(t) => setReflection(book, lesson.id, t)}
+        placeholder="اكتب هنا إن شئت… يُحفظ على جهازك"
+        placeholderTextColor={c.muted}
+        multiline
+        accessibilityLabel="إجابتك على وقفة التدبّر"
+        style={[rtl, s.input, { borderColor: c.line, color: c.text }]}
+      />
     </View>
   )
 }
@@ -392,39 +559,44 @@ function Download({ entry }: { entry: SciBookEntry }) {
 const s = StyleSheet.create({
   fill: { flex: 1 },
   flex: { flex: 1 },
-  head: { paddingHorizontal: 14, borderBottomWidth: StyleSheet.hairlineWidth, gap: 10, paddingBottom: 12 },
-  headRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  headText: { flex: 1, gap: 2 },
-  headTitle: { fontFamily: SCI_FONTS.uiBold, fontSize: 16 },
-  headMeta: { fontFamily: SCI_FONTS.ui, fontSize: 12 },
-  round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  track: { height: 3, borderRadius: 2, overflow: 'hidden' },
-  trackFill: { height: 3, borderRadius: 2 },
-  tabs: { flexDirection: 'row', borderRadius: 24, padding: 4, gap: 4 },
-  tabWrap: { flex: 1 },
-  tab: { minHeight: 44, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  tabText: { fontFamily: SCI_FONTS.uiBold, fontSize: 14 },
-  body: { paddingHorizontal: 22, paddingTop: 20, paddingBottom: 40 },
-  layer: { gap: 18 },
-  title: { fontFamily: SCI_FONTS.bodyBold, fontSize: 28, lineHeight: 48 },
+  bar: {
+    position: 'absolute', alignSelf: 'center', height: 50, borderRadius: 25, overflow: 'hidden',
+    flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4, gap: 2,
+  },
+  barText: { flex: 1, paddingHorizontal: 4 },
+  barTitle: { color: '#FFFFFF', fontFamily: SCI_FONTS.uiBold, fontSize: 13 },
+  barStage: { color: '#B3B4B8', fontFamily: SCI_FONTS.ui, fontSize: 11 },
+  barButton: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
+  barLine: { position: 'absolute', bottom: 0, start: 0, height: 3, backgroundColor: GOLD },
+  lesson: { paddingHorizontal: 22, paddingTop: 36, paddingBottom: 28, gap: 18 },
+  head: { gap: 2, marginBottom: 6 },
+  kicker: { fontFamily: SCI_FONTS.uiBold, fontSize: 13 },
+  title: { fontFamily: SCI_FONTS.bodyBold, fontSize: 30, lineHeight: 52 },
   part: { gap: 6 },
-  label: { fontFamily: SCI_FONTS.uiBold, fontSize: 13 },
-  ui: { fontFamily: SCI_FONTS.ui, fontSize: 16, lineHeight: 29 },
-  small: { fontFamily: SCI_FONTS.ui, fontSize: 14, lineHeight: 24 },
-  pause: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 16, gap: 6 },
-  input: { minHeight: 90, borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, textAlignVertical: 'top', fontFamily: SCI_FONTS.body, fontSize: 18, marginTop: 6 },
-  box: { borderRadius: 18, padding: 16, gap: 6 },
+  label: { fontFamily: SCI_FONTS.uiBold, fontSize: 14 },
+  kind: { fontFamily: SCI_FONTS.uiBold, fontSize: 12 },
+  ref: { fontFamily: SCI_FONTS.ui, fontSize: 13 },
+  center: { textAlign: 'center' },
+  ui: { fontFamily: SCI_FONTS.ui, fontSize: 15.5, lineHeight: 28 },
+  narration: { paddingHorizontal: 12 },
+  narrationText: { fontFamily: SCI_FONTS.body, fontSize: 17, lineHeight: 30, textAlign: 'center', writingDirection: 'rtl', fontStyle: 'italic' },
+  bubbleRow: { gap: 4 },
+  who: { fontFamily: SCI_FONTS.uiBold, fontSize: 12, paddingHorizontal: 6 },
+  bubble: { maxWidth: '86%', borderRadius: 20, paddingVertical: 10, paddingHorizontal: 14 },
+  bubbleText: { fontFamily: SCI_FONTS.body, fontSize: 19, lineHeight: 34 },
+  words: { flexDirection: 'row', flexWrap: 'wrap' },
+  box: { borderRadius: 18, padding: 16, gap: 8 },
+  ayah: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
+  ayahWord: { fontFamily: SCI_FONTS.quran, fontSize: 24, lineHeight: 52 },
+  tafsir: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, gap: 4 },
   thread: { borderStartWidth: 3, paddingStart: 12, gap: 4 },
   table: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, overflow: 'hidden' },
   tr: { flexDirection: 'row' },
   td: { flex: 1, paddingVertical: 9, paddingHorizontal: 6, fontSize: 13, lineHeight: 20 },
+  pause: { borderWidth: 1, borderStyle: 'dashed', borderRadius: 18, padding: 16, gap: 6 },
+  input: { minHeight: 90, borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, textAlignVertical: 'top', fontFamily: SCI_FONTS.body, fontSize: 18, marginTop: 6 },
   task: { flexDirection: 'row', gap: 12, borderWidth: 1, borderRadius: 14, padding: 14, alignItems: 'flex-start' },
   check: { width: 26, height: 26, borderRadius: 6, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
-  hint: { fontFamily: SCI_FONTS.ui, fontSize: 12, textAlign: 'center', marginTop: 4 },
-  foot: { paddingHorizontal: 16, paddingTop: 12, gap: 10, borderTopWidth: StyleSheet.hairlineWidth },
-  lessons: { gap: 8 },
-  lessonTab: { minHeight: 44, borderRadius: 22, borderWidth: 1, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: 260 },
-  lessonNum: { fontFamily: SCI_FONTS.uiBold, fontSize: 13 },
-  lessonText: { fontFamily: SCI_FONTS.uiBold, fontSize: 14, flexShrink: 1 },
+  end: { paddingHorizontal: 20, paddingTop: 24, borderTopWidth: StyleSheet.hairlineWidth },
   download: { paddingHorizontal: 24, gap: 18 },
 })

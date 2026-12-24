@@ -46,15 +46,12 @@ export default function SciBookHome() {
 
   const done = new Set(progress.done)
   /**
-   * Opens a chapter: its opening journey the first time, then its first
-   * unread lesson — or, in a locked chapter, says the book must be bought.
+   * Opens a chapter — its opening, then its lessons, on one page that
+   * remembers where it was left — or, if locked, says the book must be bought.
    */
   const go = (chapter: Chapter) => {
     if (!isOpen(chapter.order)) return setLocked(chapter.title)
-    const started = chapter.lessons.some((l) => done.has(l.id) || l.id === progress.last)
-    if (chapter.journey && !started) return router.push(`/sciences/${entry.id}/journey?chapter=${chapter.id}` as never)
-    const next = chapter.lessons.find((l) => !done.has(l.id)) ?? chapter.lessons[0]
-    router.push(`/sciences/${entry.id}/${next.id}` as never)
+    router.push(`/sciences/${entry.id}/${chapter.lessons[0].id}` as never)
   }
 
   return (

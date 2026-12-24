@@ -1,139 +1,32 @@
-import React, { useMemo, useRef, useState } from 'react'
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
-import { useLocalSearchParams, useRouter } from 'expo-router'
-import { StatusBar } from 'expo-status-bar'
+import React, { useMemo, useState } from 'react'
+import { StyleSheet, Text, View } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
 import Svg, { Circle, Defs, Mask, Path, Polygon, Rect } from 'react-native-svg'
 import Animated, {
-  Extrapolation, interpolate, runOnJS, useAnimatedReaction, useAnimatedRef, useAnimatedScrollHandler,
-  useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue,
+  Extrapolation, interpolate, runOnJS, useAnimatedReaction, useAnimatedStyle, type SharedValue,
 } from 'react-native-reanimated'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { SCI_DAY, SCI_FONTS } from '@/sciences/interactive'
 import type { Journey } from '@/sciences/types'
 import { toArabicNum } from '@/sciences'
-import { useSciBook } from '@/sciences/useBook'
-import { useChapterOpen } from '@/store/sciences'
-import { EmptyState, Screen, ScreenHeader } from '@/components/ui'
-import { SciButton, rtl } from '@/components/sciences/SciParts'
-import { Icon } from '@/components/Icons'
+import { rtl } from '@/components/sciences/SciParts'
 
-const NAVY = '#1E3A7A'
-const BAR = '#121A33'
-const GOLD = '#F2CF6E'
-const CREAM = '#FBEFCF'
-const STAGES = ['انظر', 'تفكّر', 'آمن', 'تدبّر'] as const
+export const NAVY = '#1E3A7A'
+export const BAR = '#121A33'
+export const GOLD = '#F2CF6E'
+export const CREAM = '#FBEFCF'
 
-/**
- * A book's opening, read by scrolling. Every movement follows the scroll
- * and runs back when the reader scrolls up; each scene holds the screen
- * until its movement is done.
+/*
+ * The scenes of a chapter's opening, read by scrolling. Every movement
+ * follows the scroll and runs back when the reader scrolls up; each scene
+ * holds the screen until its movement is done.
  *  أ) انظر — the night turns to day over the mountains, the ayah lights word by word.
  *  ب) تفكّر — a paragraph whose faint words come clear one after another.
- *  ج) آمن — six columns rise from the right, then the dome comes down.
- *  د) تدبّر — a question, and the way into the lesson.
+ *  ج) آمن — the columns rise from the right, then the dome comes down.
  * With «تقليل الحركة» on, every scene is shown whole, at once.
  */
-export default function JourneyScreen() {
-  const { book, chapter: chapterId } = useLocalSearchParams<{ book: string; chapter?: string }>()
-  const sci = useSciBook(String(book))
-  const isOpen = useChapterOpen(String(book))
-  const chapter = sci?.chapters.find((c) => c.id === chapterId) ?? sci?.chapters[0]
-  // Only a chapter that is open and on the phone has its opening.
-  const journey = chapter && isOpen(chapter.order) && !chapter.locked ? chapter.journey : undefined
-  if (!journey) {
-    return (
-      <Screen>
-        <ScreenHeader title="الافتتاح" />
-        <EmptyState icon="book" title="هذا الباب ليس له افتتاح" />
-      </Screen>
-    )
-  }
-  return <JourneyContent book={String(book)} journey={journey} />
-}
-
-function JourneyContent({ book, journey }: { book: string; journey: Journey }) {
-  const router = useRouter()
-  const insets = useSafeAreaInsets()
-  const { width: W, height: H } = useWindowDimensions()
-  const reduced = useReducedMotion()
-  const y = useSharedValue(0)
-  const scroller = useAnimatedRef<Animated.ScrollView>()
-  const onScroll = useAnimatedScrollHandler((e) => { y.value = e.contentOffset.y })
-
-  // Each scene's length of scroll: three screens to watch the sky, two to
-  // read, three to build. Without motion, one screen each.
-  const LA = reduced ? H : H * 3
-  const LB = reduced ? H : H * 2
-  const LC = reduced ? H : H * 3
-  const B0 = LA
-  const C0 = LA + LB
-  const D0 = LA + LB + LC
-
-  const [stage, setStage] = useState(0)
-  useAnimatedReaction(
-    () => (y.value < B0 - H / 2 ? 0 : y.value < C0 - H / 2 ? 1 : y.value < D0 - H / 2 ? 2 : 3),
-    (v, prev) => { if (v !== prev) runOnJS(setStage)(v) },
-  )
-
-  const barW = W - 24
-  const progress = useAnimatedStyle(() => ({
-    width: interpolate(y.value, [0, D0], [0, barW], Extrapolation.CLAMP),
-  }))
-
-  const replay = () => scroller.current?.scrollTo({ y: 0, animated: !reduced })
-  const toLesson = () => router.replace(`/sciences/${book}/${journey.firstLesson}` as never)
-
-  return (
-    <View style={[s.fill, { backgroundColor: SCI_DAY.bg }]}>
-      <StatusBar style="light" />
-      <Animated.ScrollView
-        ref={scroller}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
-        showsVerticalScrollIndicator={false}
-      >
-        <Pinned y={y} start={0} len={LA} H={H}>
-          <Look y={y} len={LA} H={H} W={W} reduced={reduced} look={journey.look} />
-        </Pinned>
-        <Pinned y={y} start={B0} len={LB} H={H}>
-          <Think y={y} start={B0} len={LB} H={H} reduced={reduced} journey={journey} top={insets.top} />
-        </Pinned>
-        <Pinned y={y} start={C0} len={LC} H={H}>
-          <Believe y={y} start={C0} len={LC} H={H} W={W} reduced={reduced} journey={journey} top={insets.top} />
-        </Pinned>
-        <View style={[s.reflect, { minHeight: H, paddingTop: insets.top + 120, paddingBottom: insets.bottom + 32 }]}>
-          <Text style={[rtl, s.label, { color: SCI_DAY.primary }]}>وقفة تدبّر</Text>
-          <Text style={[rtl, s.question, { color: SCI_DAY.text }]}>{journey.reflect}</Text>
-          <View style={s.actions}>
-            <SciButton label="تابع إلى الدرس" onPress={toLesson} />
-            <SciButton kind="outline" label="أعد الرحلة" onPress={replay} />
-          </View>
-        </View>
-      </Animated.ScrollView>
-
-      {/* The bar over every scene: where you are, and how far. */}
-      <View style={[s.bar, { top: insets.top + 8, width: barW, backgroundColor: BAR }]}>
-        <Text style={[rtl, s.barTitle]} numberOfLines={1}>{journey.title}</Text>
-        <Text style={s.barStage} accessibilityLiveRegion="polite">{STAGES[stage]}</Text>
-        <SciButtonBare onPress={() => router.back()} />
-        <Animated.View style={[s.barLine, progress]} />
-      </View>
-    </View>
-  )
-}
-
-/** Close, on the dark bar. */
-function SciButtonBare({ onPress }: { onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="إغلاق الافتتاح" style={s.close} hitSlop={4}>
-      <Icon name="x" size={18} color="#E6E2D8" />
-    </Pressable>
-  )
-}
 
 /** Holds a scene on the screen while its stretch of scroll goes by. */
-function Pinned({ y, start, len, H, children }: { y: SharedValue<number>; start: number; len: number; H: number; children: React.ReactNode }) {
+export function Pinned({ y, start, len, H, children }: { y: SharedValue<number>; start: number; len: number; H: number; children: React.ReactNode }) {
   const pin = useAnimatedStyle(() => ({
     transform: [{ translateY: Math.min(Math.max(y.value - start, 0), len - H) }],
   }))
@@ -145,7 +38,7 @@ function Pinned({ y, start, len, H, children }: { y: SharedValue<number>; start:
 }
 
 /** A scene's progress, 0 to 1, from the scroll. Without motion, always done. */
-function useProgress(y: SharedValue<number>, start: number, len: number, H: number, reduced: boolean) {
+export function useProgress(y: SharedValue<number>, start: number, len: number, H: number, reduced: boolean) {
   return (v: number) => {
     'worklet'
     return reduced ? 1 : Math.min(Math.max((v - start) / Math.max(len - H, 1), 0), 1)
@@ -154,7 +47,7 @@ function useProgress(y: SharedValue<number>, start: number, len: number, H: numb
 
 /* ───────────────────────────── أ) انظر ───────────────────────────── */
 
-function Look({ y, len, H, W, reduced, look }: { y: SharedValue<number>; len: number; H: number; W: number; reduced: boolean; look: Journey['look'] }) {
+export function Look({ y, len, H, W, reduced, look }: { y: SharedValue<number>; len: number; H: number; W: number; reduced: boolean; look: Journey['look'] }) {
   const p = useProgress(y, 0, len, H, reduced)
   const groundTop = Math.round(H * 0.5)
   const hillsH = Math.round(H * 0.2)
@@ -274,7 +167,7 @@ function Hills({ W, top, h, far, wave, ground }: { W: number; top: number; h: nu
 }
 
 /** A word that comes clear as the scroll passes its stretch. */
-function LitWord({
+export function LitWord({
   y, p, from, to, style, children,
 }: { y: SharedValue<number>; p: (v: number) => number; from: number; to: number; style: object; children: string }) {
   const a = useAnimatedStyle(() => ({ opacity: interpolate(p(y.value), [from, to], [0.2, 1], Extrapolation.CLAMP) }))
@@ -283,7 +176,7 @@ function LitWord({
 
 /* ───────────────────────────── ب) تفكّر ───────────────────────────── */
 
-function Think({ y, start, len, H, reduced, journey, top }: { y: SharedValue<number>; start: number; len: number; H: number; reduced: boolean; journey: Journey; top: number }) {
+export function Think({ y, start, len, H, reduced, journey, top }: { y: SharedValue<number>; start: number; len: number; H: number; reduced: boolean; journey: Journey; top: number }) {
   const p = useProgress(y, start, len, H, reduced)
   const words = journey.think.text.split(' ')
   const n = words.length
@@ -303,7 +196,7 @@ function Think({ y, start, len, H, reduced, journey, top }: { y: SharedValue<num
 
 /* ───────────────────────────── ج) آمن ───────────────────────────── */
 
-function Believe({
+export function Believe({
   y, start, len, H, W, reduced, journey, top,
 }: { y: SharedValue<number>; start: number; len: number; H: number; W: number; reduced: boolean; journey: Journey; top: number }) {
   const p = useProgress(y, start, len, H, reduced)

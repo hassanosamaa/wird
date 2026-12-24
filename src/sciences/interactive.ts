@@ -171,3 +171,35 @@ export function evidenceText(e: Evidence) {
 export function hasExplain(l: Lesson) {
   return !!(l.story?.length || l.explanation?.length || l.deeper || l.misconception || l.comparison)
 }
+
+/** A line of a lesson's story, as a dialogue: who says it, or the narrator. */
+export interface StoryLine {
+  who: 'hassan' | 'essam' | 'narrator'
+  text: string
+}
+
+/**
+ * The story read as a dialogue between الحسن and الشيخ عصام. A line that
+ * names its speaker («قال الحسن»، «قال الشيخ») is his; a bare «قال» answers
+ * whoever spoke last; a line without «قال» is told by the narrator. The
+ * words are the book's, unchanged.
+ */
+export function storyDialogue(lines: string[]): StoryLine[] {
+  let last: StoryLine['who'] = 'essam'
+  const other = (w: StoryLine['who']) => (w === 'hassan' ? 'essam' : 'hassan')
+  const named = (head: string): StoryLine['who'] | null =>
+    /الشيخ|عصام/.test(head) ? 'essam' : /الحسن/.test(head) ? 'hassan' : null
+  return lines.map((text) => {
+    // Speech is what follows a colon near the start: «قال الشيخ:», «ابتسم الشيخ:».
+    const colon = text.indexOf(':')
+    if (colon < 0 || colon > 70) return { who: 'narrator' as const, text }
+    const head = text.slice(0, colon)
+    const who: StoryLine['who'] =
+      named(head) ?? (/^ف?(قال|سأل|أجاب|رد)/.test(text) ? other(last) : last)
+    last = who
+    // «قال الشيخ: … قال: لا.» — the line ends in another voice.
+    const again = text.slice(colon + 1).match(/([^.؟!:]{0,30})قال[^:]{0,12}:/)
+    if (again) last = named(again[0]) ?? other(who)
+    return { who, text }
+  })
+}
