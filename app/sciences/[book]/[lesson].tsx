@@ -5,7 +5,7 @@ import { StatusBar } from 'expo-status-bar'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Animated, {
   Extrapolation, interpolate, runOnJS, useAnimatedReaction, useAnimatedRef, useAnimatedScrollHandler,
-  FadeIn, SlideInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue,
+  FadeIn, SlideInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming, type SharedValue,
 } from 'react-native-reanimated'
 import { allLessons, sciEntry, toArabicNum, type SciBookEntry } from '@/sciences'
 import { useBookDownload, useSciBook } from '@/sciences/useBook'
@@ -14,7 +14,8 @@ import {
   glass, glossSplit, interactiveFor, SCI_FONTS, useSciPage, withChapter, type SciPage, type GlossPart, type Term, splitLinks, storyDialogue, useSciLook, type SciLook, type StoryLine,
 } from '@/sciences/interactive'
 import { BuyBookSheet } from '@/components/BuyBookSheet'
-import { EvidenceSheet, GlassBackdrop, GlossSheet, SciButton, rtl } from '@/components/sciences/SciParts'
+import { DrawnCheck, EvidenceSheet, GlassBackdrop, GlossSheet, SciButton, rtl } from '@/components/sciences/SciParts'
+import Svg, { Path } from 'react-native-svg'
 import { CloseHead, LookBack, MindMap, Practice, TestYourself, Threads } from '@/components/sciences/ChapterEnd'
 import { useAyahVoice } from '@/hooks/useAyahVoice'
 import { BAR, Believe, GOLD, Look, NAVY, Pinned, Think } from '@/components/sciences/Scenes'
@@ -177,6 +178,7 @@ function ChapterPage({ entry, chapter, focus, enter }: { entry: SciBookEntry; ch
 
   const terms = useMemo(() => book.glossary ?? [], [book])
   const [term, setTerm] = useState<Term | null>(null)
+  const ids = useMemo(() => chapter.lessons.map((l) => l.id), [chapter])
   const [quote, setQuote] = useState<{ lesson: string; text: string } | null>(null)
   const openQuote = useCallback((lesson: string, text: string) => setQuote({ lesson, text }), [])
   const openEvidence = useCallback((lesson: Lesson, index: number) => setSheet({ lesson, index }), [])
@@ -255,6 +257,7 @@ function ChapterPage({ entry, chapter, focus, enter }: { entry: SciBookEntry; ch
                 terms={terms}
                 onTerm={setTerm}
                 onQuote={openQuote}
+                ids={ids}
               />
             </Section>
           ))}
@@ -379,12 +382,13 @@ function BarButton({ icon, text, small, on, onPress, disabled, label }: {
 /* ───────────────────────────── a lesson ───────────────────────────── */
 
 const LessonBlocks = React.memo(function LessonBlocks({
-  book, lesson, n, of, fs, c, links, meanings, hasBuild, onEvidence, onBuild, terms, onTerm, onQuote,
+  book, lesson, n, of, fs, c, links, meanings, hasBuild, onEvidence, onBuild, terms, onTerm, onQuote, ids,
 }: {
   book: string; lesson: Lesson; n: number; of: number; fs: number; c: SciLook
   links?: { text: string; evidence: number }[]; meanings: Record<string, string>
   hasBuild: boolean; onEvidence: (lesson: Lesson, i: number) => void; onBuild: (lesson: string) => void
   terms: Term[]; onTerm: (t: Term) => void; onQuote: (lesson: string, text: string) => void
+  ids: string[]
 }) {
   const keep = useCallback((text: string) => onQuote(lesson.id, text), [lesson.id, onQuote])
   const evidence = useCallback((i: number) => onEvidence(lesson, i), [lesson, onEvidence])
@@ -406,9 +410,7 @@ const LessonBlocks = React.memo(function LessonBlocks({
         <View style={[s.dividerPill, glass(c)]} accessible accessibilityLabel={`الدرس ${toArabicNum(n)} من ${toArabicNum(of)}`}>
           <Text style={[s.kind, { color: c.muted }]}>الدرس {toArabicNum(n)} من {toArabicNum(of)}</Text>
           <View style={s.dots}>
-            {Array.from({ length: of }, (_, i) => (
-              <View key={i} style={[s.dot, { backgroundColor: i < n ? c.primary : c.line }]} />
-            ))}
+            {ids.map((id, i) => <Dot key={id} book={book} lesson={id} here={i === n - 1} c={c} />)}
           </View>
         </View>
         <View style={[s.dividerRule, { backgroundColor: c.line }]} />
@@ -511,6 +513,37 @@ function Glossed({ parts, style, c, onTerm, onKeep }: { parts: GlossPart[]; styl
   )
 }
 
+/**
+ * One lesson of the chapter in the divider's row: a ring for the lesson
+ * here, filled once read — and the moment it is read, a small gold pulse.
+ * No score: only the sense of a lesson finished.
+ */
+function Dot({ book, lesson, here, c }: { book: string; lesson: string; here: boolean; c: SciLook }) {
+  const read = useSciences((st) => !!st.books[book]?.done.includes(lesson))
+  const reduced = useReducedMotion()
+  const pulse = useSharedValue(0)
+  const was = useRef(read)
+  useEffect(() => {
+    if (read && !was.current && !reduced) {
+      pulse.value = withSequence(withTiming(1, { duration: 260 }), withTiming(0, { duration: 520 }))
+    }
+    was.current = read
+  }, [read, reduced])
+  const ring = useAnimatedStyle(() => ({ opacity: pulse.value, transform: [{ scale: 1 + pulse.value * 1.6 }] }))
+  return (
+    <View style={s.dotBox}>
+      <Animated.View style={[s.dotPulse, { backgroundColor: c.gold }, ring]} />
+      <View
+        style={[
+          s.dot,
+          { backgroundColor: read ? c.primary : 'transparent', borderColor: read || here ? c.primary : c.line },
+          here && !read && { borderWidth: 1.5 },
+        ]}
+      />
+    </View>
+  )
+}
+
 /** A part of the lesson begins: a small diamond, its name, and a rule running to the end of the line. */
 function PartTitle({ text, c }: { text: string; c: SciLook }) {
   return (
@@ -567,6 +600,21 @@ function Bubble({ line, c, first, onKeep }: { line: StoryLine; c: SciLook; first
           accessible
           accessibilityLabel={`${NAMES[line.who]}: ${text}`}
         >
+          {/* At a turn's first line, a small tail toward whoever speaks. */}
+          {first ? (
+            <Svg width={11} height={15} style={[s.tail, sheikh ? s.tailStart : s.tailEnd]} pointerEvents="none">
+              <Path
+                d={sheikh ? 'M0 0.5 L10.5 0.5 Q3 4 0 14.5 Z' : 'M11 0.5 L0.5 0.5 Q8 4 11 14.5 Z'}
+                fill={sheikh ? c.card : c.soft}
+              />
+              <Path
+                d={sheikh ? 'M0 0.5 L10.5 0.5 Q3 4 0 14.5' : 'M11 0.5 L0.5 0.5 Q8 4 11 14.5'}
+                stroke={c.edge}
+                strokeWidth={1}
+                fill="none"
+              />
+            </Svg>
+          ) : null}
           <Text style={[rtl, s.bubbleText, { color: c.text }]} onLongPress={() => onKeep(text)}>{text}</Text>
         </View>
       </View>
@@ -600,7 +648,10 @@ function ClearWords({
     [fs, c],
   )
   return (
-    <Animated.View onLayout={onLayout} style={[s.words, dim]} accessible accessibilityLabel={text}>
+    <Animated.View onLayout={onLayout} style={[s.words, s.keyCard, glass(c), dim]} accessible accessibilityLabel={text}>
+      {/* The lesson's own sentence to keep, set between large faint quotes. */}
+      <Text style={[s.keyQuote, s.keyOpen, { color: c.primary }]} importantForAccessibility="no">«</Text>
+      <Text style={[s.keyQuote, s.keyClose, { color: c.primary }]} importantForAccessibility="no">»</Text>
       {words.map((x, i) => (
         <Word key={i} p={p} y={y} i={i} n={words.length} style={x.lead ? lead : style}>
           {x.evidence === undefined ? (
@@ -825,14 +876,52 @@ function WhichIsRight({ id, m, fs, c }: { id: string; m: { wrong: string; right:
 /* ───────────────────────────── the small parts ───────────────────────────── */
 
 /**
- * The book's comparison, built row by row as it comes into view, each
- * column carrying its own tint so the difference reads across.
+ * The book's comparison. On a phone each column is its own glass card —
+ * its name at the head, the row names down its side — swiped through one
+ * by one, the next peeking at the edge; a wide screen keeps the table, built
+ * row by row as it comes into view.
  */
 function Table({ t, c }: { t: Comparison; c: SciLook }) {
+  const { width: W } = useWindowDimensions()
+  const inset = useSideInset()
   const { p, clear, y, onLayout } = useInView(0.4, 0.85)
   const rows = [t.columns, ...t.rows]
   const tints = [c.soft, c.lit, c.card]
   const box = useAnimatedStyle(() => ({ opacity: Math.min(p(y.value) * 4, 1) * clear(y.value) }))
+  const wide = W - inset * 2 >= 560
+  if (!wide) {
+    const cols = t.columns.slice(1)
+    const cardW = Math.min(W * 0.74, 320)
+    return (
+      <Animated.View onLayout={onLayout} style={[s.part, box]}>
+        <Text style={[rtl, s.label, { color: c.primary }]}>{t.title}</Text>
+        <Text style={[rtl, s.swipeHint, { color: c.muted }]}>اسحب للمقارنة بين {cols.length > 2 ? `${toArabicNum(cols.length)} أعمدة` : "العمودين"}</Text>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          snapToInterval={cardW + 12}
+          decelerationRate="fast"
+          style={{ marginHorizontal: -inset }}
+          contentContainerStyle={{ paddingHorizontal: inset, gap: 12 }}
+        >
+          {cols.map((name, k) => (
+            <ColumnCard
+              key={k}
+              k={k}
+              n={cols.length}
+              p={p}
+              y={y}
+              width={cardW}
+              c={c}
+              tint={tints[k % 3]}
+              name={name}
+              cells={t.rows.map((r) => ({ label: r[0], value: r[k + 1] }))}
+            />
+          ))}
+        </ScrollView>
+      </Animated.View>
+    )
+  }
   return (
     <Animated.View onLayout={onLayout} style={[s.part, box]}>
       <Text style={[rtl, s.label, { color: c.primary }]}>{t.title}</Text>
@@ -855,6 +944,31 @@ function Table({ t, c }: { t: Comparison; c: SciLook }) {
           </Row>
         ))}
       </View>
+    </Animated.View>
+  )
+}
+
+function ColumnCard({ k, n, p, y, width, c, tint, name, cells }: {
+  k: number; n: number; p: (v: number) => number; y: SharedValue<number>; width: number; c: SciLook
+  tint: string; name: string; cells: { label: string; value: string }[]
+}) {
+  // The cards come in one after another, the first as the table reaches view.
+  const a = useAnimatedStyle(() => {
+    const v = Math.min(Math.max(p(y.value) * (n + 1) - k, 0), 1)
+    return { opacity: v, transform: [{ translateY: (1 - v) * 18 }] }
+  })
+  return (
+    <Animated.View style={[s.colCard, glass(c), { width }, a]} accessible accessibilityLabel={`${name}: ${cells.map((x) => `${x.label} ${x.value}`).join('، ')}`}>
+      <View style={[s.colHead, { backgroundColor: tint }]}>
+        <Text style={[rtl, s.colName, { color: c.primary }]}>{name}</Text>
+        <Text style={[s.kind, { color: c.muted }]}>{toArabicNum(k + 1)} من {toArabicNum(n)}</Text>
+      </View>
+      {cells.map((x, i) => (
+        <View key={i} style={[s.colRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
+          <Text style={[rtl, s.kind, { color: c.muted }]}>{x.label}</Text>
+          <Text style={[rtl, s.colValue, { color: c.text }]}>{x.value}</Text>
+        </View>
+      ))}
     </Animated.View>
   )
 }
@@ -907,9 +1021,7 @@ function Task({ book, lesson, c }: { book: string; lesson: Lesson; c: SciLook })
   return (
     <PressableScale onPress={() => toggleTask(book, lesson.id)} accessibilityRole="checkbox" accessibilityState={{ checked: done }} scaleTo={0.98}>
       <View style={[s.task, { borderColor: done ? c.primary : c.control, backgroundColor: done ? c.soft : c.card }]}>
-        <View style={[s.check, { borderColor: c.primary, backgroundColor: done ? c.primary : 'transparent' }]}>
-          {done ? <Icon name="check" size={15} color={c.onPrimary} /> : null}
-        </View>
+        <View style={s.checkAt}><DrawnCheck on={done} color={c.primary} ink={c.onPrimary} /></View>
         <View style={s.flex}>
           <Text style={[rtl, s.label, { color: c.primary }]}>مهمة</Text>
           <Text style={[rtl, s.ui, { color: c.text }]}>{lesson.task}</Text>
@@ -958,7 +1070,23 @@ const s = StyleSheet.create({
   dividerRule: { flex: 1, height: StyleSheet.hairlineWidth },
   dividerPill: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6, alignItems: 'center', gap: 5 },
   dots: { flexDirection: 'row', gap: 5 },
-  dot: { width: 6, height: 6, borderRadius: 3 },
+  dot: { width: 7, height: 7, borderRadius: 3.5, borderWidth: 1 },
+  dotBox: { width: 7, height: 7, alignItems: 'center', justifyContent: 'center' },
+  dotPulse: { position: 'absolute', width: 7, height: 7, borderRadius: 3.5 },
+  tail: { position: 'absolute', top: -0.5 },
+  tailStart: { start: -10 },
+  tailEnd: { end: -10 },
+  checkAt: { marginTop: 4 },
+  keyCard: { borderRadius: 22, paddingHorizontal: 18, paddingTop: 30, paddingBottom: 22, marginTop: 4 },
+  keyQuote: { position: 'absolute', fontFamily: SCI_FONTS.bodyBold, fontSize: 58, lineHeight: 70, opacity: 0.16 },
+  keyOpen: { top: -12, start: 12 },
+  keyClose: { bottom: -34, end: 12 },
+  swipeHint: { fontFamily: SCI_FONTS.ui, fontSize: 12.5, marginBottom: 4 },
+  colCard: { borderRadius: 18, overflow: 'hidden' },
+  colHead: { paddingHorizontal: 14, paddingVertical: 12, gap: 2 },
+  colName: { fontFamily: SCI_FONTS.bodyBold, fontSize: 20, lineHeight: 34 },
+  colRow: { paddingHorizontal: 14, paddingVertical: 10, gap: 2 },
+  colValue: { fontFamily: SCI_FONTS.uiMedium, fontSize: 15, lineHeight: 25 },
   partTitle: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 20 },
   diamond: { width: 7, height: 7, transform: [{ rotate: '45deg' }] },
   partText: { fontFamily: SCI_FONTS.uiBold, fontSize: 15 },

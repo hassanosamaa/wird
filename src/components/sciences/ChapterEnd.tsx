@@ -8,7 +8,7 @@ import { useSciences } from '@/store/sciences'
 import { Icon } from '@/components/Icons'
 import { toArabicNum } from '@/sciences'
 import { glass, SCI_FONTS, type SciLook } from '@/sciences/interactive'
-import { rtl } from '@/components/sciences/SciParts'
+import { DrawnCheck, rtl } from '@/components/sciences/SciParts'
 import { Reveal, Section, useInView, useSideInset } from '@/components/sciences/Scroll'
 
 /*
@@ -232,9 +232,7 @@ export function Practice({ book, chapter, c }: { book: string; chapter: Chapter;
               accessibilityState={{ checked: done }}
               style={[s.practice, glass(c), done && { borderColor: c.primary, backgroundColor: c.soft }]}
             >
-              <View style={[s.check, { borderColor: c.primary, backgroundColor: done ? c.primary : 'transparent' }]}>
-                {done ? <Icon name="check" size={15} color={c.onPrimary} /> : null}
-              </View>
+              <View style={s.checkAt}><DrawnCheck on={done} color={c.primary} ink={c.onPrimary} /></View>
               <Text style={[rtl, s.flex, s.optionText, { color: c.text }]}>{t}</Text>
             </Pressable>
           </Reveal>
@@ -349,5 +347,5 @@ const s = StyleSheet.create({
   again: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 },
   againText: { fontFamily: SCI_FONTS.uiBold, fontSize: 14 },
   practice: { flexDirection: 'row', gap: 12, borderRadius: 14, padding: 14, alignItems: 'flex-start' },
-  check: { width: 26, height: 26, borderRadius: 6, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
+  checkAt: { marginTop: 2 },
 })

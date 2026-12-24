@@ -1,8 +1,8 @@
 import React from 'react'
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native'
-import Animated, { Extrapolation, FadeIn, SlideInDown, interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated'
+import Animated, { Extrapolation, FadeIn, SlideInDown, interpolate, useAnimatedProps, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated'
 import { LinearGradient } from 'expo-linear-gradient'
-import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg'
+import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon, type IconName } from '@/components/Icons'
@@ -242,6 +242,31 @@ export function GlassBackdrop({ y, look }: { y?: SharedValue<number>; look?: Sci
           <Circle cx={W * 0.9} cy={H * 1.25} r={W * 0.6} fill="url(#ga)" />
         </Svg>
       </Animated.View>
+    </View>
+  )
+}
+
+const APath = Animated.createAnimatedComponent(Path)
+
+/**
+ * A tick box whose tick is drawn as a stroke when it is checked — pen to
+ * paper rather than a mark that appears. Without motion it is simply there.
+ */
+export function DrawnCheck({ on, color, ink, size = 26 }: { on: boolean; color: string; ink: string; size?: number }) {
+  const reduced = useReducedMotion()
+  const LEN = 22
+  const drawn = useSharedValue(on ? 1 : 0)
+  React.useEffect(() => {
+    drawn.value = reduced ? (on ? 1 : 0) : withTiming(on ? 1 : 0, { duration: on ? 320 : 120 })
+  }, [on, reduced])
+  const props = useAnimatedProps(() => ({ strokeDashoffset: LEN * (1 - drawn.value) }))
+  const fill = useAnimatedStyle(() => ({ opacity: drawn.value }))
+  return (
+    <View style={{ width: size, height: size, borderRadius: 6, borderWidth: 1.5, borderColor: color, overflow: 'hidden' }}>
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: color }, fill]} />
+      <Svg width={size - 3} height={size - 3} viewBox="0 0 24 24">
+        <APath d="M5 12.5l4.5 4.5L19 7.5" stroke={ink} strokeWidth={2.6} fill="none" strokeLinecap="round" strokeLinejoin="round" strokeDasharray={LEN} animatedProps={props} />
+      </Svg>
     </View>
   )
 }
