@@ -167,7 +167,7 @@ function Idea({ entry, lesson, chapterId }: { entry: SciBookEntry; lesson: Lesso
                     <Text style={[rtl, s.small, { color: c.muted }]}>لا يذكر الكتاب دليلًا لهذه الفكرة.</Text>
                   )}
                   {build ? (
-                    <SciButton kind="outline" label="ابنِ الدليل بنفسك" onPress={() => router.push(`/sciences/${entry.id}/build/${lesson.id}` as never)} />
+                    <SciButton kind="outline" label="ابنِ الدليل بنفسك" onPress={() => router.push(`/sciences/${entry.id}/dalil/${lesson.id}` as never)} />
                   ) : null}
                 </>
               )}
