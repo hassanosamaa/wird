@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useMemo, useRef, useState } from 'react'
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
@@ -127,10 +127,14 @@ function ChapterPage({ entry, chapter, focus }: { entry: SciBookEntry; chapter: 
   const reduced = useReducedMotion()
   const c = useSciLook()
   const book = useSciBook(entry.id)!
-  const store = useSciences()
+  // Only what the page shows: the size and the night. Progress is read
+  // and written straight on the store, so scrolling never re-renders it.
+  const fs = useSciences((st) => st.fontPx)
+  const night = useSciences((st) => st.night)
   const isOpen = useChapterOpen(entry.id)
-  const fs = store.fontPx
-  const saved = store.books[entry.id]?.offsets?.[chapter.id]
+  const [saved] = useState(() => useSciences.getState().books[entry.id]?.offsets?.[chapter.id])
+  const read = useRef<Set<string>>(null as never)
+  if (!read.current) read.current = new Set(useSciences.getState().books[entry.id]?.done ?? [])
   const extra = interactiveFor(entry.id)
   const journey = chapter.journey
 
@@ -148,8 +152,8 @@ function ChapterPage({ entry, chapter, focus }: { entry: SciBookEntry; chapter: 
 
   // Where each lesson lies, for the bar's label and for ticking it read.
   const places = useRef<Record<string, { top: number; height: number }>>({})
-  const [label, setLabel] = useState(journey ? 'انظر' : chapter.lessons[0].title)
-  const [contentH, setContentH] = useState(1)
+  const label = useRef<(t: string) => void>(() => {})
+  const contentH = useSharedValue(1)
   const height = useRef(1)
   const onPlace = (v: number) => {
     let now = v < LA - H / 2 ? 'انظر' : v < LA + LB - H / 2 ? 'تفكّر' : v < opening - H / 2 ? 'آمن' : ''
@@ -158,11 +162,14 @@ function ChapterPage({ entry, chapter, focus }: { entry: SciBookEntry; chapter: 
       if (!at) continue
       if (!now && v + H * 0.35 >= at.top) now = l.title
       // Read to its end: the lesson counts as read.
-      if (v + H >= at.top + at.height) store.finish(entry.id, l.id)
+      if (v + H >= at.top + at.height && !read.current.has(l.id)) {
+        read.current.add(l.id)
+        useSciences.getState().finish(entry.id, l.id)
+      }
     }
-    if (now) setLabel(now)
+    if (now) label.current(now)
   }
-  const save = (v: number) => store.setOffset(entry.id, chapter.id, v)
+  const save = (v: number) => useSciences.getState().setOffset(entry.id, chapter.id, v)
   const onScroll = useAnimatedScrollHandler({
     onScroll: (e) => { y.value = e.contentOffset.y },
     onEndDrag: (e) => { runOnJS(save)(e.contentOffset.y) },
@@ -186,17 +193,38 @@ function ChapterPage({ entry, chapter, focus }: { entry: SciBookEntry; chapter: 
 
   const barW = W - 24
   const progress = useAnimatedStyle(() => ({
-    width: interpolate(y.value, [0, Math.max(contentH - H, 1)], [0, barW], Extrapolation.CLAMP),
+    width: interpolate(y.value, [0, Math.max(contentH.value - H, 1)], [0, barW], Extrapolation.CLAMP),
   }))
 
   const ci = book.chapters.findIndex((x) => x.id === chapter.id)
   const next = book.chapters[ci + 1]
   const goNext = () => {
-    chapter.lessons.forEach((l) => store.finish(entry.id, l.id))
+    chapter.lessons.forEach((l) => useSciences.getState().finish(entry.id, l.id))
     if (!next) return router.back()
     if (!isOpen(next.order)) return setLocked(next.title)
     router.replace(`/sciences/${entry.id}/${next.lessons[0].id}` as never)
   }
+
+  const openEvidence = useCallback((lesson: Lesson, index: number) => setSheet({ lesson, index }), [])
+  const openBuild = useCallback((lesson: string) => router.push(`/sciences/${entry.id}/dalil/${lesson}` as never), [entry.id])
+  const onTops = useMemo(
+    () => Object.fromEntries(chapter.lessons.map((l) => [l.id, (top: number, h: number) => {
+      places.current[l.id] = { top, height: h }
+      requestAnimationFrame(restore)
+    }])),
+    [chapter],
+  )
+
+  // The page opens on what it needs — its opening and first lesson, or
+  // every lesson when it must scroll back down — and adds the rest a
+  // frame at a time, so the screen comes up at once.
+  const all = chapter.lessons.length
+  const [shown, setShown] = useState(() => (saved !== undefined || focus !== chapter.lessons[0].id ? all : 1))
+  useEffect(() => {
+    if (shown >= all) return
+    const t = setTimeout(() => setShown((n) => n + 1), 60)
+    return () => clearTimeout(t)
+  }, [shown, all])
 
   const ctx = useMemo(() => ({ y, H, reduced }), [H, reduced])
   return (
@@ -209,7 +237,7 @@ function ChapterPage({ entry, chapter, focus }: { entry: SciBookEntry; chapter: 
           scrollEventThrottle={16}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          onContentSizeChange={(_w, h) => { height.current = h; setContentH(h); requestAnimationFrame(restore) }}
+          onContentSizeChange={(_w, h) => { height.current = h; contentH.value = h; requestAnimationFrame(restore) }}
         >
           {journey ? (
             <>
@@ -227,11 +255,11 @@ function ChapterPage({ entry, chapter, focus }: { entry: SciBookEntry; chapter: 
             <View style={{ height: insets.top + 70 }} />
           )}
 
-          {chapter.lessons.map((l, i) => (
+          {chapter.lessons.slice(0, shown).map((l, i) => (
             <Section
               key={l.id}
               style={[s.lesson, i > 0 && { borderTopColor: c.line, borderTopWidth: StyleSheet.hairlineWidth }]}
-              onTop={(top, height) => { places.current[l.id] = { top, height }; requestAnimationFrame(restore) }}
+              onTop={onTops[l.id]}
             >
               <LessonBlocks
                 book={entry.id}
@@ -243,8 +271,8 @@ function ChapterPage({ entry, chapter, focus }: { entry: SciBookEntry; chapter: 
                 links={extra.links[l.id]}
                 meanings={extra.meanings}
                 hasBuild={!!extra.build[l.id]}
-                onEvidence={(index) => setSheet({ lesson: l, index })}
-                onBuild={() => router.push(`/sciences/${entry.id}/dalil/${l.id}` as never)}
+                onEvidence={openEvidence}
+                onBuild={openBuild}
               />
             </Section>
           ))}
@@ -259,11 +287,11 @@ function ChapterPage({ entry, chapter, focus }: { entry: SciBookEntry; chapter: 
           <BarButton icon="x" onPress={() => router.back()} label="إغلاق الباب" />
           <View style={s.barText}>
             <Text style={[rtl, s.barTitle]} numberOfLines={1}>الباب {toArabicNum(chapter.order)}: {chapter.title}</Text>
-            <Text style={[rtl, s.barStage]} numberOfLines={1} accessibilityLiveRegion="polite">{label}</Text>
+            <StageLabel first={journey ? 'انظر' : chapter.lessons[0].title} set={label} />
           </View>
-          <BarButton text="أ" small onPress={() => store.setFontPx(fs - 2)} disabled={fs <= FONT_MIN} label="تصغير الخط" />
-          <BarButton text="أ" onPress={() => store.setFontPx(fs + 2)} disabled={fs >= FONT_MAX} label="تكبير الخط" />
-          <BarButton icon={store.night ? 'sun' : 'moon'} onPress={() => store.setNight(!store.night)} label={store.night ? 'الوضع النهاري' : 'الوضع الليلي'} />
+          <BarButton text="أ" small onPress={() => useSciences.getState().setFontPx(fs - 2)} disabled={fs <= FONT_MIN} label="تصغير الخط" />
+          <BarButton text="أ" onPress={() => useSciences.getState().setFontPx(fs + 2)} disabled={fs >= FONT_MAX} label="تكبير الخط" />
+          <BarButton icon={night ? 'sun' : 'moon'} onPress={() => useSciences.getState().setNight(!night)} label={night ? 'الوضع النهاري' : 'الوضع الليلي'} />
           <Animated.View style={[s.barLine, progress]} />
         </View>
 
@@ -278,6 +306,13 @@ function ChapterPage({ entry, chapter, focus }: { entry: SciBookEntry; chapter: 
       </View>
     </ScrollContext.Provider>
   )
+}
+
+/** Where in the chapter the reader is: its own state, so the page does not re-render as it scrolls. */
+function StageLabel({ first, set }: { first: string; set: React.MutableRefObject<(t: string) => void> }) {
+  const [text, setText] = useState(first)
+  set.current = setText
+  return <Text style={[rtl, s.barStage]} numberOfLines={1} accessibilityLiveRegion="polite">{text}</Text>
 }
 
 function BarButton({ icon, text, small, onPress, disabled, label }: {
@@ -300,13 +335,14 @@ function BarButton({ icon, text, small, onPress, disabled, label }: {
 
 /* ───────────────────────────── a lesson ───────────────────────────── */
 
-function LessonBlocks({
+const LessonBlocks = React.memo(function LessonBlocks({
   book, lesson, n, of, fs, c, links, meanings, hasBuild, onEvidence, onBuild,
 }: {
   book: string; lesson: Lesson; n: number; of: number; fs: number; c: SciLook
   links?: { text: string; evidence: number }[]; meanings: Record<string, string>
-  hasBuild: boolean; onEvidence: (i: number) => void; onBuild: () => void
+  hasBuild: boolean; onEvidence: (lesson: Lesson, i: number) => void; onBuild: (lesson: string) => void
 }) {
+  const evidence = useCallback((i: number) => onEvidence(lesson, i), [lesson, onEvidence])
   const body = { fontFamily: SCI_FONTS.body, fontSize: fs - 3, lineHeight: Math.round((fs - 3) * 1.9), color: c.text }
   const dialogue = useMemo(() => storyDialogue(lesson.story ?? []), [lesson.story])
   return (
@@ -321,7 +357,7 @@ function LessonBlocks({
       {lesson.simple ? (
         <>
           <Reveal><Text style={[rtl, s.label, { color: c.primary }]}>ببساطة</Text></Reveal>
-          <ClearWords text={lesson.simple} links={links} fs={fs} c={c} onEvidence={onEvidence} />
+          <ClearWords text={lesson.simple} links={links} fs={fs} c={c} onEvidence={evidence} />
         </>
       ) : null}
 
@@ -351,7 +387,7 @@ function LessonBlocks({
       {lesson.evidence?.length ? <Reveal><Text style={[rtl, s.label, { color: c.primary }]}>الدليل</Text></Reveal> : null}
       {lesson.evidence?.map((e, i) =>
         e.type === 'quran' ? (
-          <AyahBlock key={i} e={e} c={c} meaning={meanings[`${lesson.id}#${i}`]} onOpen={() => onEvidence(i)} />
+          <AyahBlock key={i} e={e} c={c} meaning={meanings[`${lesson.id}#${i}`]} onOpen={() => evidence(i)} />
         ) : (
           <Reveal key={i} style={[s.box, { backgroundColor: c.card }]}>
             <Text style={[rtl, s.kind, { color: c.muted }]}>حديث</Text>
@@ -363,7 +399,7 @@ function LessonBlocks({
           </Reveal>
         ),
       )}
-      {hasBuild ? <Reveal><SciButton kind="outline" label="ابنِ الدليل بنفسك" onPress={onBuild} /></Reveal> : null}
+      {hasBuild ? <Reveal><SciButton kind="outline" label="ابنِ الدليل بنفسك" onPress={() => onBuild(lesson.id)} /></Reveal> : null}
 
       {lesson.deeper ? (
         <Reveal style={[s.thread, { borderStartColor: c.primary }]}>
@@ -383,7 +419,7 @@ function LessonBlocks({
       ) : null}
     </>
   )
-}
+})
 
 const NAMES = { hassan: 'الحسن', essam: 'الشيخ عصام' } as const
 
@@ -427,11 +463,18 @@ function ClearWords({
   text, links, fs, c, onEvidence,
 }: { text: string; links?: { text: string; evidence: number }[]; fs: number; c: SciLook; onEvidence: (i: number) => void }) {
   const { p, y, onLayout } = useInView(0.5, 0.85)
-  const words = useMemo(
-    () => splitLinks(text, links).flatMap((part) => part.text.split(/\s+/).filter(Boolean).map((w) => ({ w, evidence: part.evidence }))),
-    [text, links],
-  )
-  const style = { fontFamily: SCI_FONTS.body, fontSize: fs, lineHeight: Math.round(fs * 1.95), color: c.text }
+  // Phrases of three words come clear together: a third as many moving
+  // parts as word by word, and the same light running along the line.
+  const words = useMemo(() => {
+    const out: { w: string; evidence?: number }[] = []
+    for (const part of splitLinks(text, links)) {
+      const ws = part.text.split(/\s+/).filter(Boolean)
+      if (part.evidence !== undefined) { out.push({ w: ws.join(' '), evidence: part.evidence }); continue }
+      for (let i = 0; i < ws.length; i += 3) out.push({ w: ws.slice(i, i + 3).join(' ') })
+    }
+    return out
+  }, [text, links])
+  const style = useMemo(() => ({ fontFamily: SCI_FONTS.body, fontSize: fs, lineHeight: Math.round(fs * 1.95), color: c.text }), [fs, c])
   return (
     <Animated.View onLayout={onLayout} style={s.words} accessible accessibilityLabel={text}>
       {words.map((x, i) => (
@@ -455,7 +498,14 @@ function Word({ p, y, i, n, style, children }: { p: (v: number) => number; y: Sh
 /** An ayah lit word by word as it scrolls in, then its source and its tafsir. */
 function AyahBlock({ e, c, meaning, onOpen }: { e: Extract<Evidence, { type: 'quran' }>; c: SciLook; meaning?: string; onOpen: () => void }) {
   const { p, y, onLayout } = useInView(0.35, 0.85)
-  const words = (e.textVocalized ?? e.text).split(/\s+/)
+  const words = useMemo(() => {
+    const ws = (e.textVocalized ?? e.text).split(/\s+/)
+    // A long ayah lights two words at a time.
+    if (ws.length <= 18) return ws
+    const out: string[] = []
+    for (let i = 0; i < ws.length; i += 2) out.push(ws.slice(i, i + 2).join(' '))
+    return out
+  }, [e])
   return (
     <Animated.View onLayout={onLayout} style={[s.box, { backgroundColor: c.card }]}>
       <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`${e.text}، ${e.reference}`} accessibilityHint="يفتح الدليل">
