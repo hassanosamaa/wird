@@ -1,5 +1,6 @@
 import { useSciences } from '@/store/sciences'
 import type { Evidence, Lesson } from './types'
+export type { Journey } from './types'
 
 /**
  * The interactive reader's own page: calm and grave, the text first. Two
@@ -55,35 +56,11 @@ export const SCI_FONTS = {
 }
 
 /* ───────────────────────────── the book's own words ─────────────────────────────
- * Everything below is quoted from the book as it stands — the opening, the
- * links from a word to its evidence, the short meanings and the exercises —
+ * Everything below is quoted from the book as it stands — the links from a
+ * word to its evidence, the short meanings and the exercises —
  * nothing written for it. Where the book has no text for a part, the part
  * says «[نص يُراجع]» until it is supplied.
  */
-
-/** The scroll-driven opening of a book: look, think, believe, reflect. */
-export interface Journey {
-  /** Shown in the bar over every scene. */
-  title: string
-  look: {
-    /** The ayah lit word by word over the dark ground. */
-    words: string[]
-    reference: string
-    /** What ties the ayah to the sky the reader just watched turn. */
-    line: string
-  }
-  think: { title: string; text: string }
-  believe: {
-    title: string
-    /** Each pillar: its name on the column, its name in full, one line. */
-    pillars: { short: string; name: string; line: string }[]
-    done: string
-    doneSource: string
-  }
-  reflect: string
-  /** The lesson «تابع إلى الدرس» opens. */
-  firstLesson: string
-}
 
 /** A word in «المتن» that opens its evidence. */
 export interface WordLink {
@@ -114,7 +91,6 @@ export interface BuildExercise {
 }
 
 export interface BookInteractive {
-  journey?: Journey
   links: Record<string, WordLink[]>
   /** A short meaning under an evidence, `<lessonId>#<index>`. */
   meanings: Record<string, string>
@@ -124,33 +100,6 @@ export interface BookInteractive {
 const AN_NAML_65 = ['قُل', 'لَّا', 'يَعۡلَمُ', 'مَن', 'فِي', 'ٱلسَّمَٰوَٰتِ', 'وَٱلۡأَرۡضِ', 'ٱلۡغَيۡبَ', 'إِلَّا', 'ٱللَّهُ']
 
 const AQEEDAH: BookInteractive = {
-  journey: {
-    title: 'الباب الأول: ما هي العقيدة؟',
-    look: {
-      words: AN_NAML_65,
-      reference: 'سورة النمل: ٦٥',
-      line: 'بالحس والعقل تنظر في الكون فتعرف أن له خالقا. فالغيب لا نعرف تفاصيله بالتخمين، بل بخبر من الله ورسوله.',
-    },
-    think: {
-      title: 'لماذا أبدأ بالعقيدة أصلا؟',
-      text: 'كل إنسان له عقيدة، حتى من يقول إنه لا يؤمن بشيء؛ لأنه يحمل في داخله جوابا ما عن أصل الكون ومعنى الحياة ومصيره بعد الموت. فالسؤال ليس: هل لك عقيدة؟ بل: هل عقيدتك صحيحة، وهل تعرف دليلها؟',
-    },
-    believe: {
-      title: 'أركان الإيمان ستة، وهي قصة واحدة مترابطة.',
-      pillars: [
-        { short: 'الله', name: 'الإيمان بالله', line: 'الله خلقك لغاية' },
-        { short: 'الملائكة', name: 'وملائكته', line: 'وأرسل ملكا' },
-        { short: 'الكتب', name: 'وكتبه', line: 'بكتاب' },
-        { short: 'الرسل', name: 'ورسله', line: 'إلى رسول ليدلك عليها' },
-        { short: 'اليوم الآخر', name: 'واليوم الآخر', line: 'ثم يحاسبك في اليوم الآخر' },
-        { short: 'القدر', name: 'والقدر خيره وشره', line: 'وكل ذلك بعلمه وتقديره' },
-      ],
-      done: 'جاءت الأركان الستة مجتمعة في حديث جبريل المشهور.',
-      doneSource: 'صحيح مسلم، حديث جبريل',
-    },
-    reflect: 'ما الشيء الذي أؤمن به يقينا، ويظهر أثره في تصرفاتي؟',
-    firstLesson: 'ch01-l01',
-  },
   links: {
     'ch01-l02': [{ text: 'بخبر من الله ورسوله', evidence: 0 }],
     'ch01-l03': [{ text: 'ستة أركان', evidence: 0 }],

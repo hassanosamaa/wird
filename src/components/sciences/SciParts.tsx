@@ -1,5 +1,5 @@
 import React from 'react'
-import { Modal, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native'
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native'
 import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { PressableScale } from '@/components/PressableScale'
@@ -59,19 +59,24 @@ export function EvidenceCard({
 }: { e: Evidence; meaning?: string; onOpen: () => void }) {
   const c = useSciLook()
   const [shown, setShown] = React.useState(false)
+  const tafsir = e.type === 'quran' ? e.tafsir : undefined
+  // The book's own short meaning first; for an ayah without one, its tafsir.
+  const text = meaning ?? tafsir
+  const label = meaning ? 'المعنى' : 'التفسير'
   return (
     <View style={[s.card, { backgroundColor: c.card }]}>
       <Text style={[rtl, s.kind, { color: c.muted }]}>{e.type === 'quran' ? 'آية' : 'حديث'}</Text>
       <EvidenceText e={e} size={22} />
       <Text style={[rtl, s.ref, { color: c.muted }]}>{e.reference}</Text>
-      {shown && meaning ? (
-        <Animated.Text entering={FadeIn} style={[rtl, s.meaning, { color: c.text, borderTopColor: c.line }]}>
-          {meaning}
-        </Animated.Text>
+      {shown && text ? (
+        <Animated.View entering={FadeIn} style={[s.meaningBox, { borderTopColor: c.line }]}>
+          {!meaning && tafsir ? <Text style={[rtl, s.kind, { color: c.primary }]}>التفسير الميسر</Text> : null}
+          <Text style={[rtl, s.meaning, { color: c.text }]}>{text}</Text>
+        </Animated.View>
       ) : null}
       <View style={s.row}>
-        {meaning ? (
-          <SciButton kind="quiet" label={shown ? 'أخفِ المعنى' : 'اعرض المعنى'} onPress={() => setShown(!shown)} style={s.flex} />
+        {text ? (
+          <SciButton kind="quiet" label={shown ? `أخفِ ${label}` : `اعرض ${label}`} onPress={() => setShown(!shown)} style={s.flex} />
         ) : null}
         <SciButton kind="outline" label="التفاصيل" onPress={onOpen} style={s.flex} />
       </View>
@@ -123,6 +128,7 @@ export function EvidenceSheet({
             <Text style={[rtl, s.sheetKind, { color: c.primary }]}>{e.type === 'quran' ? 'الدليل من القرآن' : 'الدليل من السنة'}</Text>
             <SciButton kind="quiet" icon="x" onPress={onClose} accessibilityLabel="إغلاق" />
           </View>
+          <ScrollView contentContainerStyle={s.sheetBody} showsVerticalScrollIndicator={false}>
           <EvidenceText e={e} size={24} />
           <View style={s.sourceRow}>
             <Text style={[s.sourceLabel, { color: c.muted }]}>المصدر</Text>
@@ -131,12 +137,19 @@ export function EvidenceSheet({
           {meaning ? (
             <Text style={[rtl, s.note, { color: c.text, backgroundColor: c.card }]}>{meaning}</Text>
           ) : null}
+          {e.type === 'quran' && e.tafsir ? (
+            <View style={[s.tafsirBox, { backgroundColor: c.card }]}>
+              <Text style={[rtl, s.sheetKind, { color: c.primary }]}>التفسير الميسر</Text>
+              <Text selectable style={[rtl, s.tafsir, { color: c.text }]}>{e.tafsir}</Text>
+            </View>
+          ) : null}
           <SciButton
             kind={saved ? 'outline' : 'solid'}
             label={saved ? 'محفوظ في دفتري' : 'احفظ في دفتري'}
             selected={saved}
             onPress={() => toggleNote(book, key)}
           />
+          </ScrollView>
         </Animated.View>
       ) : null}
     </Modal>
@@ -153,12 +166,16 @@ const s = StyleSheet.create({
   card: { borderRadius: 18, padding: 18, gap: 10 },
   kind: { fontFamily: SCI_FONTS.uiBold, fontSize: 12 },
   ref: { fontFamily: SCI_FONTS.ui, fontSize: 13 },
-  meaning: { fontFamily: SCI_FONTS.ui, fontSize: 15, lineHeight: 27, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10 },
+  meaningBox: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, gap: 4 },
+  meaning: { fontFamily: SCI_FONTS.ui, fontSize: 15, lineHeight: 27 },
   sheet: {
     position: 'absolute', start: 0, end: 0, bottom: 0, maxHeight: '82%',
     borderTopStartRadius: 26, borderTopEndRadius: 26, paddingTop: 10, paddingHorizontal: 22, gap: 14,
     shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 20, shadowOffset: { width: 0, height: -8 }, elevation: 16,
   },
+  tafsirBox: { borderRadius: 16, paddingVertical: 12, paddingHorizontal: 16, gap: 4 },
+  tafsir: { fontFamily: SCI_FONTS.ui, fontSize: 15, lineHeight: 27 },
+  sheetBody: { gap: 14, paddingBottom: 4 },
   sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sheetKind: { fontFamily: SCI_FONTS.uiBold, fontSize: 14 },
   sourceRow: { flexDirection: 'row', gap: 12, alignItems: 'baseline' },

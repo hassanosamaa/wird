@@ -105,6 +105,9 @@ export default function ReviewScreen() {
           onPress={() => target && open(target.id)}
         />
         {!target ? <Text style={[s.center, s.small, { color: c.muted }]}>فهمت كل أفكار هذا الباب.</Text> : null}
+        {chapter.journey ? (
+          <SciButton kind="quiet" label="أعد رحلة الباب" onPress={() => router.push(`/sciences/${id}/journey?chapter=${chapter.id}` as never)} />
+        ) : null}
 
         <Text style={[rtl, s.section, { color: c.primary }]}>دفتري</Text>
         {notes.length ? (

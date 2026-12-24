@@ -27,7 +27,11 @@ export interface ReadingPath {
 }
 
 export type Evidence =
-  | { type: 'quran'; text: string; textVocalized?: string; reference: string; surah?: number; ayahFrom?: number; ayahTo?: number }
+  | {
+      type: 'quran'; text: string; textVocalized?: string; reference: string; surah?: number; ayahFrom?: number; ayahTo?: number
+      /** «التفسير الميسر» of the ayah, as published (added by the build script). */
+      tafsir?: string
+    }
   | { type: 'hadith'; text: string; reference: string }
 
 export interface Comparison {
@@ -82,6 +86,8 @@ export interface Chapter {
   image?: { file?: string; svg?: string; alt?: string }
   /** Only its titles are on the phone: the rest comes with the book's purchase. */
   locked?: boolean
+  /** The chapter's «رحلة الافتتاح», made of its own parts by the build script. */
+  journey?: Journey
 }
 
 export interface PlanDay {
@@ -118,4 +124,32 @@ export interface PaidPart {
   chapters: Chapter[]
   glossary?: SciBook['glossary']
   relations?: SciBook['relations']
+}
+
+/**
+ * A chapter's opening, read by scrolling: look, think, believe, reflect.
+ * Every text in it is the book's own, or the published tafsir of its ayah.
+ */
+export interface Journey {
+  /** Shown in the bar over every scene. */
+  title: string
+  look?: {
+    /** The ayah lit word by word over the dark ground. */
+    words: string[]
+    reference: string
+    /** Under the ayah: its tafsir, or the book's own line. */
+    line: string
+    lineSource?: string
+  }
+  think: { title: string; text: string }
+  believe: {
+    title: string
+    /** Each column: its name on the column, its name in full, one line. */
+    pillars: { short: string; name: string; line: string }[]
+    done: string
+    doneSource?: string
+  }
+  reflect: string
+  /** The lesson «تابع إلى الدرس» opens. */
+  firstLesson: string
 }

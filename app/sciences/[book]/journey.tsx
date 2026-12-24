@@ -9,8 +9,11 @@ import Animated, {
   useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue,
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { interactiveFor, SCI_DAY, SCI_FONTS, type Journey } from '@/sciences/interactive'
+import { SCI_DAY, SCI_FONTS } from '@/sciences/interactive'
+import type { Journey } from '@/sciences/types'
 import { toArabicNum } from '@/sciences'
+import { useSciBook } from '@/sciences/useBook'
+import { useChapterOpen } from '@/store/sciences'
 import { EmptyState, Screen, ScreenHeader } from '@/components/ui'
 import { SciButton, rtl } from '@/components/sciences/SciParts'
 import { Icon } from '@/components/Icons'
@@ -32,13 +35,17 @@ const STAGES = ['انظر', 'تفكّر', 'آمن', 'تدبّر'] as const
  * With «تقليل الحركة» on, every scene is shown whole, at once.
  */
 export default function JourneyScreen() {
-  const { book } = useLocalSearchParams<{ book: string }>()
-  const journey = interactiveFor(String(book)).journey
+  const { book, chapter: chapterId } = useLocalSearchParams<{ book: string; chapter?: string }>()
+  const sci = useSciBook(String(book))
+  const isOpen = useChapterOpen(String(book))
+  const chapter = sci?.chapters.find((c) => c.id === chapterId) ?? sci?.chapters[0]
+  // Only a chapter that is open and on the phone has its opening.
+  const journey = chapter && isOpen(chapter.order) && !chapter.locked ? chapter.journey : undefined
   if (!journey) {
     return (
       <Screen>
         <ScreenHeader title="الافتتاح" />
-        <EmptyState icon="book" title="هذا الكتاب ليس له افتتاح" />
+        <EmptyState icon="book" title="هذا الباب ليس له افتتاح" />
       </Screen>
     )
   }
@@ -87,7 +94,7 @@ function JourneyContent({ book, journey }: { book: string; journey: Journey }) {
         showsVerticalScrollIndicator={false}
       >
         <Pinned y={y} start={0} len={LA} H={H}>
-          <Look y={y} len={LA} H={H} W={W} reduced={reduced} journey={journey} />
+          <Look y={y} len={LA} H={H} W={W} reduced={reduced} look={journey.look} />
         </Pinned>
         <Pinned y={y} start={B0} len={LB} H={H}>
           <Think y={y} start={B0} len={LB} H={H} reduced={reduced} journey={journey} top={insets.top} />
@@ -147,7 +154,7 @@ function useProgress(y: SharedValue<number>, start: number, len: number, H: numb
 
 /* ───────────────────────────── أ) انظر ───────────────────────────── */
 
-function Look({ y, len, H, W, reduced, journey }: { y: SharedValue<number>; len: number; H: number; W: number; reduced: boolean; journey: Journey }) {
+function Look({ y, len, H, W, reduced, look }: { y: SharedValue<number>; len: number; H: number; W: number; reduced: boolean; look: Journey['look'] }) {
   const p = useProgress(y, 0, len, H, reduced)
   const groundTop = Math.round(H * 0.5)
   const hillsH = Math.round(H * 0.2)
@@ -177,7 +184,10 @@ function Look({ y, len, H, W, reduced, journey }: { y: SharedValue<number>; len:
   const lineA = end(0.88, 0.94)
   const arrow = useAnimatedStyle(() => ({ opacity: interpolate(p(y.value), [0, 0.06], [1, 0], Extrapolation.CLAMP) }))
 
-  const n = journey.look.words.length
+  const words = look?.words ?? []
+  const n = Math.max(words.length, 1)
+  // A long tafsir in a smaller face, so the ground holds it.
+  const long = (look?.line.length ?? 0) > 240
   return (
     <View style={s.fill}>
       <LinearGradient colors={['#0B1430', '#1B2550']} style={StyleSheet.absoluteFill} />
@@ -223,17 +233,20 @@ function Look({ y, len, H, W, reduced, journey }: { y: SharedValue<number>; len:
       </Animated.View>
 
       <View style={[s.ground, { top: groundTop + 24 }]}>
-        <View style={s.ayah} accessible accessibilityLabel={journey.look.words.join(' ')}>
+        <View style={s.ayah} accessible accessibilityLabel={words.join(' ')}>
           <Text style={s.ayahWord}>﴿</Text>
-          {journey.look.words.map((w, i) => (
+          {words.map((w, i) => (
             <LitWord key={i} y={y} p={p} from={0.44 + (i * 0.38) / n} to={0.44 + ((i + 1) * 0.38) / n} style={s.ayahWord}>
               {w}
             </LitWord>
           ))}
           <Text style={s.ayahWord}>﴾</Text>
         </View>
-        <Animated.Text style={[s.ayahRef, refA]}>{journey.look.reference}</Animated.Text>
-        <Animated.Text style={[s.ayahLine, lineA]}>{journey.look.line}</Animated.Text>
+        <Animated.Text style={[s.ayahRef, refA]}>{look?.reference}</Animated.Text>
+        <Animated.View style={[s.tafsir, lineA]}>
+          {look?.lineSource ? <Text style={s.tafsirLabel}>{look.lineSource}</Text> : null}
+          <Text style={[s.ayahLine, long && s.ayahLineLong]}>{look?.line}</Text>
+        </Animated.View>
       </View>
 
       <Animated.View style={[s.arrow, arrow]} pointerEvents="none">
@@ -335,7 +348,7 @@ function Believe({
         <Animated.View style={[s.roof, { width: houseW }, roof]} />
         <View style={[s.cols, { width: houseW - 8, height: colH, gap: colGap }]}>
           {pillars.map((c, i) => (
-            <Column key={i} y={y} p={p} from={i * step} to={(i + 0.85) * step} w={colW} h={colH} fill={i % 2 ? CREAM : GOLD} label={c.short} />
+            <Column key={i} y={y} p={p} from={i * step} to={(i + 0.85) * step} w={colW} h={colH} fill={i % 2 ? CREAM : GOLD} label={c.short} big={pillars.length <= 4} />
           ))}
         </View>
         <View style={[s.base, { width: houseW }]} />
@@ -346,18 +359,18 @@ function Believe({
           <>
             <Text style={s.pillarName}>اكتمل البناء</Text>
             <Text style={s.pillarLine}>{journey.believe.done}</Text>
-            <Text style={s.pillarMeta}>{journey.believe.doneSource}</Text>
+            {journey.believe.doneSource ? <Text style={s.pillarMeta}>{journey.believe.doneSource}</Text> : null}
           </>
         ) : pl ? (
           <>
             <Text style={s.pillarName}>{pl.name}</Text>
             <Text style={s.pillarLine}>{pl.line}</Text>
-            <Text style={s.pillarMeta}>الركن {toArabicNum(cur + 1)} من {toArabicNum(pillars.length)}</Text>
+            <Text style={s.pillarMeta}>{toArabicNum(cur + 1)} من {toArabicNum(pillars.length)}</Text>
           </>
         ) : (
           <>
             <Text style={s.pillarName}>واصل التمرير</Text>
-            <Text style={s.pillarLine}>مع كل خطوة يظهر ركن.</Text>
+            <Text style={s.pillarLine}>مع كل خطوة يرتفع عمود.</Text>
           </>
         )}
       </View>
@@ -366,14 +379,14 @@ function Believe({
 }
 
 function Column({
-  y, p, from, to, w, h, fill, label,
-}: { y: SharedValue<number>; p: (v: number) => number; from: number; to: number; w: number; h: number; fill: string; label: string }) {
+  y, p, from, to, w, h, fill, label, big,
+}: { y: SharedValue<number>; p: (v: number) => number; from: number; to: number; w: number; h: number; fill: string; label: string; big: boolean }) {
   const rise = useAnimatedStyle(() => ({ height: interpolate(p(y.value), [from, to], [0, h], Extrapolation.CLAMP) }))
   const name = useAnimatedStyle(() => ({ opacity: interpolate(p(y.value), [to - (to - from) * 0.3, to], [0, 1], Extrapolation.CLAMP) }))
   return (
     <View style={[s.col, { width: w, height: h }]}>
       <Animated.View style={[s.colFill, { backgroundColor: fill }, rise]} />
-      <Animated.Text style={[s.colLabel, name]} numberOfLines={2}>{label}</Animated.Text>
+      <Animated.Text style={[s.colLabel, big && s.colLabelBig, name]} numberOfLines={3}>{label}</Animated.Text>
     </View>
   )
 }
@@ -398,6 +411,9 @@ const s = StyleSheet.create({
   ayahWord: { color: '#F6EBCB', fontFamily: SCI_FONTS.quran, fontSize: 25, lineHeight: 52 },
   ayahRef: { color: '#CFC9BA', fontFamily: SCI_FONTS.ui, fontSize: 13 },
   ayahLine: { color: '#E6E2D8', fontFamily: SCI_FONTS.ui, fontSize: 14, lineHeight: 25, textAlign: 'center', writingDirection: 'rtl' },
+  ayahLineLong: { fontSize: 12.5, lineHeight: 21 },
+  tafsir: { alignItems: 'center', gap: 2 },
+  tafsirLabel: { color: GOLD, fontFamily: SCI_FONTS.uiBold, fontSize: 12 },
   arrow: { position: 'absolute', bottom: 48, alignSelf: 'center' },
   think: { paddingHorizontal: 26, gap: 18 },
   thinkTitle: { color: SCI_DAY.primary, fontFamily: SCI_FONTS.bodyBold, fontSize: 26, lineHeight: 44 },
@@ -409,7 +425,8 @@ const s = StyleSheet.create({
   cols: { flexDirection: 'row', marginTop: 4 },
   col: { borderWidth: 1, borderColor: 'rgba(242,207,110,0.45)', borderRadius: 2, justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
   colFill: { position: 'absolute', bottom: 0, start: 0, end: 0 },
-  colLabel: { color: NAVY, fontFamily: SCI_FONTS.uiBold, fontSize: 11, textAlign: 'center' },
+  colLabel: { color: NAVY, fontFamily: SCI_FONTS.uiBold, fontSize: 11, lineHeight: 16, textAlign: 'center', paddingHorizontal: 2 },
+  colLabelBig: { fontSize: 14, lineHeight: 21 },
   base: { height: 14, borderRadius: 3, backgroundColor: CREAM, marginTop: 4 },
   pillarText: { alignItems: 'center', gap: 6, minHeight: 120 },
   pillarName: { color: GOLD, fontFamily: SCI_FONTS.bodyBold, fontSize: 28, lineHeight: 46, textAlign: 'center' },

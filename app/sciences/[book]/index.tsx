@@ -9,7 +9,6 @@ import { EmptyState, ScreenHeader, Screen, SectionHeading, Stagger, useFogPalett
 import { BuyBookSheet } from '@/components/BuyBookSheet'
 import { Icon } from '@/components/Icons'
 import { useTokens } from '@/theme/ThemeProvider'
-import { interactiveFor } from '@/sciences/interactive'
 
 /**
  * A book's home: its chapters one after another — the first open, the rest
@@ -45,12 +44,18 @@ export default function SciBookHome() {
     )
   }
 
-  /** Opens a lesson — or, in a locked chapter, says the book must be bought. */
-  const go = (chapter: Chapter, lessonId: string) => {
-    if (!isOpen(chapter.order)) setLocked(chapter.title)
-    else router.push(`/sciences/${entry.id}/${lessonId}` as never)
-  }
   const done = new Set(progress.done)
+  /**
+   * Opens a chapter: its opening journey the first time, then its first
+   * unread lesson — or, in a locked chapter, says the book must be bought.
+   */
+  const go = (chapter: Chapter) => {
+    if (!isOpen(chapter.order)) return setLocked(chapter.title)
+    const started = chapter.lessons.some((l) => done.has(l.id) || l.id === progress.last)
+    if (chapter.journey && !started) return router.push(`/sciences/${entry.id}/journey?chapter=${chapter.id}` as never)
+    const next = chapter.lessons.find((l) => !done.has(l.id)) ?? chapter.lessons[0]
+    router.push(`/sciences/${entry.id}/${next.id}` as never)
+  }
 
   return (
     <CoverScrollPage
@@ -66,17 +71,6 @@ export default function SciBookHome() {
             subtitleLines={2}
             leading={<GlassNum value="↓" />}
             onPress={download.busy ? undefined : download.start}
-          />
-        ) : null}
-
- {interactiveFor(entry.id).journey ? (
-          // The opening, read by scrolling: the sky, the question, the six pillars.
-          <GlassRow
-            title="رحلة الافتتاح"
-            subtitle="انظر، تفكّر، آمن، تدبّر — ثم ابدأ الدرس الأول"
-            subtitleLines={2}
-            leading={<GlassNum value="✦" />}
-            onPress={() => router.push(`/sciences/${entry.id}/journey` as never)}
           />
         ) : null}
 
@@ -104,7 +98,7 @@ export default function SciBookHome() {
                     </Text>
                   ) : null
                 }
-                onPress={() => go(c, (c.lessons.find((l) => !done.has(l.id)) ?? c.lessons[0]).id)}
+                onPress={() => go(c)}
               />
             </Stagger>
           )
