@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native'
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -1035,15 +1035,38 @@ function Task({ book, lesson, c }: { book: string; lesson: Lesson; c: SciLook })
 /** A bought chapter whose text is not on the phone yet: fetch it, once. */
 function Download({ entry }: { entry: SciBookEntry }) {
   const { busy, error, start } = useBookDownload(entry.id)
+  const router = useRouter()
   const c = useSciLook()
   const insets = useSafeAreaInsets()
+  const inset = useSideInset()
+  // The book is small: once bought it starts downloading by itself.
+  useEffect(() => {
+    start()
+  }, [])
+  const label = busy ? 'بيتحمّل…' : error ? 'جرّب تاني' : 'حمّل الكتاب'
   return (
-    <View style={[s.fill, s.download, { backgroundColor: c.bg, paddingTop: insets.top + 80 }]}>
-      <Text style={[rtl, s.title, { color: c.primary }]}>حمّل باقي الكتاب</Text>
-      <Text style={[rtl, s.ui, { color: c.text }]}>
-        {error ?? `الكتاب بتاعك. حمّل باقي أبوابه مرة واحدة بالنت، وبعدها تقرا «${entry.title}» كله من غير نت.`}
-      </Text>
-      <SciButton icon="download" label={busy ? 'بيتحمّل…' : error ? 'جرّب تاني' : 'حمّل الكتاب'} onPress={busy ? () => {} : start} />
+    <View style={[s.fill, { backgroundColor: c.bg }]}>
+      <GlassBackdrop look={c} />
+      <View style={[s.dlTop, { paddingTop: insets.top + 10, paddingHorizontal: inset - 8 }]}>
+        <Pressable onPress={() => router.back()} hitSlop={8} accessibilityRole="button" accessibilityLabel="رجوع" style={[s.dlClose, glass(c)]}>
+          <Icon name="x" size={20} color={c.text} />
+        </Pressable>
+      </View>
+      <View style={[s.dlBody, { paddingHorizontal: inset }]}>
+        <View style={[s.dlCard, glass(c)]}>
+          <View style={[s.dlMark, { borderColor: c.primary }]}>
+            {busy ? <ActivityIndicator color={c.primary} /> : <Icon name={error ? 'download' : 'check'} size={26} color={c.primary} />}
+          </View>
+          <Text style={[s.dlKicker, { color: c.goldText }]}>{error ? 'التحميل ماكملش' : 'الكتاب بقى بتاعك'}</Text>
+          <Text style={[s.dlTitle, { color: c.text }]}>{busy ? 'بنجهّز باقي الأبواب' : 'حمّل باقي الكتاب'}</Text>
+          <Text style={[s.dlText, { color: c.muted }]}>
+            {error ?? `مرة واحدة بالنت، وبعدها تقرا الـ${toArabicNum(entry.chapters)} باب من «${entry.title}» كلهم من غير نت.`}
+          </Text>
+        </View>
+      </View>
+      <View style={[s.dlFoot, { paddingBottom: insets.bottom + 18, paddingHorizontal: inset }]}>
+        <SciButton icon="download" label={label} onPress={busy ? () => {} : start} />
+      </View>
     </View>
   )
 }
@@ -1155,5 +1178,13 @@ const s = StyleSheet.create({
   task: { flexDirection: 'row', gap: 12, borderWidth: 1, borderRadius: 14, padding: 14, alignItems: 'flex-start' },
   check: { width: 26, height: 26, borderRadius: 6, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   end: { paddingTop: 24 },
-  download: { paddingHorizontal: 24, gap: 18 },
+  dlTop: { flexDirection: 'row' },
+  dlClose: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  dlBody: { flex: 1, justifyContent: 'center' },
+  dlCard: { borderRadius: 24, paddingHorizontal: 22, paddingVertical: 28, alignItems: 'center', gap: 8, maxWidth: 520, width: '100%', alignSelf: 'center' },
+  dlMark: { width: 60, height: 60, borderRadius: 30, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
+  dlKicker: { fontFamily: SCI_FONTS.uiBold, fontSize: 13 },
+  dlTitle: { fontFamily: SCI_FONTS.bodyBold, fontSize: 27, lineHeight: 46, textAlign: 'center' },
+  dlText: { fontFamily: SCI_FONTS.ui, fontSize: 15, lineHeight: 26, textAlign: 'center', writingDirection: 'rtl' },
+  dlFoot: { maxWidth: 560, width: '100%', alignSelf: 'center' },
 })
