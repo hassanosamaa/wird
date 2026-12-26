@@ -60,3 +60,7 @@ expo-env.d.ts
 # The upload key, downloaded from EAS for local builds. Never committed.
 /credentials.json
 /credentials/
+
+# Files uploaded to R2 by hand (the paid chapters, the Nawawi recordings):
+# the app fetches them from there, so a build never needs them.
+/r2/

@@ -15,6 +15,8 @@ import { BookScreen, BookPaper, BookQuote, BookProse, BookHeading, BookMeta, Vin
 import { SaveSource } from '@/components/SaveSheet'
 import { ReadingPrefsAction } from '@/components/ReadingPrefs'
 import { ExplainButton, ExplainSheet, EXPLAIN_ON, InlineExplain, type ExplainNote } from '@/components/ExplainSheet'
+import { AudioRow } from '@/components/AudioRow'
+import { nawawiAudioOf } from '@/nawawiAudio'
 import { hasExplainable, splitPassages } from '@/services/explainSection'
 
 const KEY = 'hadith'
@@ -35,6 +37,7 @@ function HadithDetailScreenContent() {
   const [revealed, setRevealed] = useState(false)
   /** The passage «اشرحلي» was pressed on, if the sheet is open. */
   const [explain, setExplain] = useState<{ title: string; text: string; notes: ExplainNote[]; key?: string } | null>(null)
+  const audio = nawawiAudioOf(hadith?.index ?? 0)
   const hidden = isToday && lap.stage === 'recite' && !revealed
 
   // This hadith's own mark: today's is the first one not yet marked, so it
@@ -76,6 +79,15 @@ function HadithDetailScreenContent() {
             <InlineExplain always book="nawawi" explainKey={String(hadith.index)} />
           </View>
         </BookPaper>
+
+        {/* Its spoken explanation. The queue is this hadith's own parts, so
+            the player does not run on into one nobody asked for. */}
+        {audio.length > 0 ? (
+          <View style={s.audio}>
+            <BookHeading>اسمع الشرح</BookHeading>
+            {audio.map((it) => <AudioRow key={it.slug} item={it} queue={audio} />)}
+          </View>
+        ) : null}
 
         {hadith.description ? (
           <BookPaper>
@@ -135,6 +147,7 @@ function HadithDetailScreenContent() {
 const s = StyleSheet.create({
   body: { paddingHorizontal: 16, paddingBottom: 200, gap: 14 },
   paperBody: { gap: 4 },
+  audio: { gap: 8, paddingHorizontal: 8 },
   passage: { gap: 2, marginBottom: 10 },
   footer: { fontSize: 11, textAlign: 'center', marginTop: 4, writingDirection: 'rtl' },
   markBtn: {

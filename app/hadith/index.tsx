@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react'
+import { StyleSheet, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { HADITHS } from '@/hadithNawawi'
 import { useUnlocks, useLap, useMarks } from '@/store/unlocks'
@@ -7,6 +8,7 @@ import { lapTitle } from '@/components/LapStage'
 import { Stagger } from '@/components/ui'
 import { CoverListPage, GlassNum, GlassRow } from '@/components/CoverPage'
 import { HADITH_ART } from '@/libraryArt'
+import { NawawiAudioCard, NawawiPlayButton } from '@/components/NawawiAudio'
 
 const KEY = 'hadith'
 
@@ -44,6 +46,7 @@ export default function HadithListScreen() {
           ? `${lapTitle(lap)} · حديث اليوم ${toArabicNum(lap.today)}`
           : `${toArabicNum(HADITHS.length)} حديث · حديث اليوم ${toArabicNum(lap.today)}`
       }
+      ListHeaderComponent={<NawawiAudioCard />}
       data={HADITHS}
       keyExtractor={(h) => String(h.index)}
       renderItem={({ item, index }) => {
@@ -56,7 +59,12 @@ export default function HadithListScreen() {
               subtitle={open ? excerpt(item.text) : 'يُفتح غدًا'}
               leading={<GlassNum value={toArabicNum(item.index)} today={isToday} locked={!open} />}
               active={isToday}
-              trailing={marks[item.index] != null ? <DoneTick /> : undefined}
+              trailing={
+                <View style={s.trailing}>
+                  {marks[item.index] != null ? <DoneTick /> : null}
+                  <NawawiPlayButton hadith={item.index} />
+                </View>
+              }
               locked={!open}
               onPress={() => router.push(`/hadith/${item.index}` as never)}
             />
@@ -66,3 +74,7 @@ export default function HadithListScreen() {
     />
   )
 }
+
+const s = StyleSheet.create({
+  trailing: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+})

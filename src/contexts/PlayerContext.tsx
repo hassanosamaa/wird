@@ -533,14 +533,15 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     h.cancel()
   }, [])
 
-  const handleDownload = useCallback(async (item: AudioItem): Promise<boolean> => {
-    if (useDownloads.getState().items.some((d) => d.id === item.slug)) return true
-    if (handles.current.has(item.slug)) return false
-
+  const runDownload = useCallback(async (item: AudioItem): Promise<boolean> => {
     setDownloadError(null)
     setProgressFor(item.slug, 0)
 
     try {
+      // A file with no entry in the store is what the app being closed midway
+      // left behind: the transfer writes straight to its final name, so half
+      // a recording would otherwise be taken for a whole one.
+      deleteAudio(item)
       const handle = downloadAudio(item, (fraction) => {
         // A progress tick can land after the stop; it must not bring the
         // ring back.
@@ -572,6 +573,17 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       setProgressFor(item.slug, null)
     }
   }, [addDownloadItem, setProgressFor])
+
+  /** Asked for again while it is arriving, a download is joined, not refused. */
+  const jobs = useRef(new Map<string, Promise<boolean>>())
+  const handleDownload = useCallback((item: AudioItem): Promise<boolean> => {
+    if (useDownloads.getState().items.some((d) => d.id === item.slug)) return Promise.resolve(true)
+    const running = jobs.current.get(item.slug)
+    if (running) return running
+    const job = runDownload(item).finally(() => { jobs.current.delete(item.slug) })
+    jobs.current.set(item.slug, job)
+    return job
+  }, [runDownload])
 
   const handleRemoveDownload = useCallback((slug: string) => {
     const entry = useDownloads.getState().items.find((d) => d.id === slug)

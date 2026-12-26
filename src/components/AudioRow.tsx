@@ -103,7 +103,7 @@ export function AudioRow({ item, queue }: { item: AudioItem; queue: AudioItem[] 
             <DownloadRing progress={progress ?? -1} size={28} onCancel={() => player.cancelDownload(item.slug)} />
             {progressPct !== null ? (
               <Text style={[s.dlPct, { color: colors.textSecondary }]}>
-                {progressPct}٪
+                {String(progressPct).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])}٪
               </Text>
             ) : null}
           </View>
