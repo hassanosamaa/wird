@@ -229,6 +229,8 @@ type PageProps<T> = Omit<FlatListProps<T>, 'onScroll'> & {
    * pinned bar and the fade too, instead of the page colour.
    */
   fog?: boolean
+  /** Shown in the cover just over the title — a «جديد» to press. */
+  heroBadge?: React.ReactNode
 }
 
 /** How tall a PlaylistPage's cover is, and so how far its list is padded down. */
@@ -246,7 +248,7 @@ export function playlistHeroHeight(width: number, insetTop: number, heroRatio = 
  * the title still showing. The list pads its top by the cover's height so its
  * first row starts just under it. Use on a Screen with safeTop={false}.
  */
-export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, note, heroRatio = 0.78, onScrollY, listRef, fadeTail = 0, pinned, heroMedia, fog = false, contentContainerStyle, ...list }: PageProps<T>) {
+export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, note, heroRatio = 0.78, onScrollY, listRef, fadeTail = 0, pinned, heroMedia, fog = false, heroBadge, contentContainerStyle, ...list }: PageProps<T>) {
   const { colors, typography, isDark } = useTokens()
   const lightMelt = fog && !isDark
   const win = useWindowDimensions()
@@ -332,6 +334,7 @@ export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, note, her
               </>
             )}
             <View style={s.heroText}>
+              {heroBadge}
               {/* In the light theme the picture has faded to cream under the title: dark words there. */}
               <Text style={[s.title, lightMelt ? { color: colors.textPrimary } : s.onPicture, { fontSize: typography.title * 1.15 }]}>
                 {title}

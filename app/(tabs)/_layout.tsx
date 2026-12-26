@@ -1,8 +1,10 @@
 import React from 'react'
-import { type ColorValue } from 'react-native'
+import { StyleSheet, View, type ColorValue } from 'react-native'
 import { Tabs } from 'expo-router'
 import { GlassTabBar } from '@/components/GlassTabBar'
 import { Icon, type IconName } from '@/components/Icons'
+import { useTabNews } from '@/store/news'
+import { useTokens } from '@/theme/ThemeProvider'
 
 /**
  * A tab's face.
@@ -20,6 +22,28 @@ function TabIcon({
 }) {
   return <Icon name={name} size={22} color={focused ? undefined : String(color)} />
 }
+
+/** The library's icon, with a gold dot while something new waits in it. */
+function LibraryIcon({ color, focused }: { color: ColorValue; focused: boolean }) {
+  const fresh = useTabNews()
+  const { colors } = useTokens()
+  return (
+    <View>
+      <TabIcon name="book" color={color} focused={focused} />
+      {fresh ? (
+        <View
+          style={[tab.dot, { backgroundColor: colors.primary, borderColor: colors.surfaceSolid }]}
+          accessible
+          accessibilityLabel="فيه جديد في المكتبة"
+        />
+      ) : null}
+    </View>
+  )
+}
+
+const tab = StyleSheet.create({
+  dot: { position: 'absolute', top: -2, end: -4, width: 10, height: 10, borderRadius: 5, borderWidth: 1.5 },
+})
 
 /**
  * The five places the app goes.
@@ -74,7 +98,7 @@ export default function TabsLayout() {
         name="library"
         options={{
           title: 'المكتبة',
-          tabBarIcon: ({ color, focused }) => <TabIcon name="book" color={color} focused={focused} />,
+          tabBarIcon: ({ color, focused }) => <LibraryIcon color={color} focused={focused} />,
         }}
       />
       <Tabs.Screen

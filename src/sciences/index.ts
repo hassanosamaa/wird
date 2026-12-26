@@ -67,6 +67,18 @@ export const SCIENCE_BOOKS: SciBookEntry[] = [
     bookCover: require('../../assets/sciences/quran/cover.jpg'),
     load: () => require('../../assets/sciences/quran/book.json') as SciBook,
   },
+  {
+    id: 'hadith',
+    title: 'علم الحديث ببساطة',
+    subtitle: 'كيف تعرف الصحيح وتفهمه وتعمل به',
+    science: 'الحديث',
+    chapters: 13,
+    lessons: 30,
+    productId: 'book_hadith',
+    cover: require('../../assets/sciences/hadith/cover.jpg'),
+    bookCover: require('../../assets/sciences/hadith/cover.jpg'),
+    load: () => require('../../assets/sciences/hadith/book.json') as SciBook,
+  },
 ]
 
 /** The shelf's own picture: its card in the library, and the cover its list opens under. */

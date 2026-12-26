@@ -1,6 +1,6 @@
-import React from 'react'
-import { Image, StyleSheet, Text, View, useWindowDimensions, type ImageSourcePropType } from 'react-native'
-import { useRouter } from 'expo-router'
+import React, { useCallback } from 'react'
+import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions, type ImageSourcePropType } from 'react-native'
+import { useFocusEffect, useRouter } from 'expo-router'
 import { LinearGradient } from 'expo-linear-gradient'
 import { SEERAH, SEERAH_TITLE } from '@/seerah'
 import { HADITHS } from '@/hadithNawawi'
@@ -14,6 +14,8 @@ import { Stagger } from '@/components/ui'
 import { PlaylistPage } from '@/components/Playlist'
 import { FogScreen } from '@/components/CoverPage'
 import { PressableScale } from '@/components/PressableScale'
+import { Icon } from '@/components/Icons'
+import { LIBRARY_NEWS, useHeroNews, useNews } from '@/store/news'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 
@@ -39,6 +41,13 @@ interface Shelf {
  */
 export default function LibraryScreen() {
   const router = useRouter()
+  const fresh = useHeroNews()
+  // Opening the library is seeing that something came: the tab's dot goes.
+  useFocusEffect(useCallback(() => useNews.getState().seeTab(), []))
+  const openNews = () => {
+    useNews.getState().seeHero()
+    router.push(LIBRARY_NEWS.route as never)
+  }
 
   const rows: Shelf[] = [
     { key: 'seerah', title: SEERAH_TITLE, subtitle: `${toArabicNum(SEERAH.length)} بابًا`, art: SEERAH_ART, route: '/seerah' },
@@ -55,6 +64,7 @@ export default function LibraryScreen() {
         <PlaylistPage
           cover={LIBRARY_COVER}
           fog
+          heroBadge={fresh ? <NewsBadge onPress={openNews} onClose={() => useNews.getState().seeHero()} /> : null}
           title="المكتبة"
           meta="السيرة · الصحابة · السنن · أسماء الله · الأحاديث · الكتب · العلوم الشرعية"
           data={rows}
@@ -68,7 +78,11 @@ export default function LibraryScreen() {
           ItemSeparatorComponent={() => <View style={s.sep} />}
           renderItem={({ item, index }) => (
             <Stagger index={index}>
-              <ShelfCard item={item} onPress={() => router.push(item.route as never)} />
+              <ShelfCard
+                item={item}
+                fresh={fresh && item.key === LIBRARY_NEWS.shelf}
+                onPress={() => (item.key === LIBRARY_NEWS.shelf ? openNews() : router.push(item.route as never))}
+              />
             </Stagger>
           )}
         />
@@ -76,8 +90,37 @@ export default function LibraryScreen() {
   )
 }
 
+/**
+ * «جديد» on the library's cover, over its title: what came, in a line, and
+ * a tap that goes there. Closed by its ×, or gone once what came is opened.
+ */
+function NewsBadge({ onPress, onClose }: { onPress: () => void; onClose: () => void }) {
+  const { colors } = useTokens()
+  return (
+    <View style={[s.news, { borderColor: alpha(colors.primary, 0.6) }]}>
+      <Pressable
+        onPress={onPress}
+        style={s.newsMain}
+        accessibilityRole="button"
+        accessibilityLabel={`${LIBRARY_NEWS.label}: ${LIBRARY_NEWS.title} — ${LIBRARY_NEWS.line}`}
+      >
+        <View style={[s.newsTag, { backgroundColor: colors.primary }]}>
+          <Text style={[s.newsTagTxt, { color: colors.textOnPrimary }]}>{LIBRARY_NEWS.label}</Text>
+        </View>
+        <View style={s.newsText}>
+          <Text style={s.newsTitle} numberOfLines={1}>{LIBRARY_NEWS.title}</Text>
+          <Text style={[s.newsLine, { color: colors.primary }]} numberOfLines={1}>{LIBRARY_NEWS.line}</Text>
+        </View>
+      </Pressable>
+      <Pressable onPress={onClose} hitSlop={10} style={s.newsClose} accessibilityRole="button" accessibilityLabel="إخفاء">
+        <Icon name="x" size={14} color={alpha('#FFFFFF', 0.75)} />
+      </Pressable>
+    </View>
+  )
+}
+
 /** One picture card: the picture whole, its name over the foot of it. */
-function ShelfCard({ item, onPress }: { item: Shelf; onPress: () => void }) {
+function ShelfCard({ item, fresh, onPress }: { item: Shelf; fresh?: boolean; onPress: () => void }) {
   const { colors } = useTokens()
   const win = useWindowDimensions()
   const w = Math.floor((win.width - PAD * 2 - GAP) / 2)
@@ -93,6 +136,11 @@ function ShelfCard({ item, onPress }: { item: Shelf; onPress: () => void }) {
           locations={[0.45, 0.72, 1]}
           style={StyleSheet.absoluteFill}
         />
+        {fresh ? (
+          <View style={[s.cardTag, { borderColor: colors.primary }]}>
+            <Text style={[s.cardTagTxt, { color: colors.primary }]}>{LIBRARY_NEWS.label}</Text>
+          </View>
+        ) : null}
         <View style={s.text}>
           <Text style={[s.title, { color: '#FFFFFF' }]}>
             {item.title}
@@ -115,4 +163,20 @@ const s = StyleSheet.create({
   text: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 12, paddingBottom: 12, gap: 2 },
   title: { fontSize: 15, fontWeight: '800', textAlign: 'left' },
   sub: { fontSize: 11, fontWeight: '700', textAlign: 'left' },
+  cardTag: {
+    position: 'absolute', top: 10, start: 10, borderWidth: 1, borderRadius: 999,
+    paddingHorizontal: 9, paddingVertical: 2, backgroundColor: alpha('#000000', 0.6),
+  },
+  cardTagTxt: { fontSize: 11, fontWeight: '800' },
+  news: {
+    alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', marginBottom: 10,
+    borderRadius: 999, borderWidth: 1, backgroundColor: alpha('#000000', 0.62), paddingStart: 5, paddingEnd: 4,
+  },
+  newsMain: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 5 },
+  newsTag: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  newsTagTxt: { fontSize: 12, fontWeight: '800' },
+  newsText: { flexShrink: 1 },
+  newsTitle: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '800', textAlign: 'left' },
+  newsLine: { fontSize: 11, fontWeight: '700', textAlign: 'left' },
+  newsClose: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
 })
