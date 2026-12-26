@@ -1,6 +1,7 @@
 import { useUnlocks, progressOf } from '@/store/unlocks'
 import { useDaily } from '@/store/daily'
 import { useMyBook } from '@/store/myBook'
+import { useSciences } from '@/store/sciences'
 import { HADITHS } from '@/hadithNawawi'
 import { NAMES } from '@/namesOfAllah'
 import { bookById } from '@/tazkiyahBooks'
@@ -14,7 +15,7 @@ import { bookById } from '@/tazkiyahBooks'
  * today's item, unticking it takes back what was marked today. Either way
  * the two never disagree.
  *
- * The seerah is open whole, with no chapter of the day: marking a chapter
+ * The seerah and the Companions' stories are open whole, with no chapter of the day: marking a chapter
  * still ticks the row, but ticking the row on the home page is a plain tick.
  */
 
@@ -49,6 +50,14 @@ export function toggleItem(wirdId: string, key: string, item: number, total: num
     u.mark(key, item, total)
     if (!wirdDone(wirdId)) useDaily.getState().toggle(wirdId)
   }
+}
+
+/** A lesson of «علوم شرعية» read to its end: the first time it is, today's row is ticked too. */
+export function finishLesson(book: string, lesson: string): void {
+  const st = useSciences.getState()
+  if (st.books[book]?.done.includes(lesson)) return
+  st.finish(book, lesson)
+  if (!wirdDone('sciences')) useDaily.getState().toggle('sciences')
 }
 
 /**

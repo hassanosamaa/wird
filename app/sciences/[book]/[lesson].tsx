@@ -24,6 +24,7 @@ import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { EmptyState, Screen, ScreenHeader } from '@/components/ui'
 import { FONT_MAX, FONT_MIN, useChapterOpen, useSciences } from '@/store/sciences'
+import { finishLesson } from '@/store/progress'
 
 /**
  * A chapter of a «علوم شرعية» book as one page, read by scrolling. At the
@@ -119,7 +120,7 @@ function ChapterPage({ entry, chapter, focus, enter }: { entry: SciBookEntry; ch
       // Read to its end: the lesson counts as read.
       if (v + H >= at.top + at.height && !read.current.has(l.id)) {
         read.current.add(l.id)
-        useSciences.getState().finish(entry.id, l.id)
+        finishLesson(entry.id, l.id)
       }
     }
     if (now) label.current(now)
@@ -170,7 +171,7 @@ function ChapterPage({ entry, chapter, focus, enter }: { entry: SciBookEntry; ch
     leave(target)
   }, [isOpen, entry.id, reduced])
   const goNext = () => {
-    chapter.lessons.forEach((l) => useSciences.getState().finish(entry.id, l.id))
+    chapter.lessons.forEach((l) => finishLesson(entry.id, l.id))
     if (!next) return router.back()
     if (!isOpen(next.order)) return setLocked(next.title)
     leave(next)

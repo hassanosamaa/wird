@@ -28,6 +28,9 @@ import { useLap, useMarks } from '@/store/unlocks'
 import { NAMES } from '@/namesOfAllah'
 import { HADITHS } from '@/hadithNawawi'
 import { SEERAH, SEERAH_KEY } from '@/seerah'
+import { SAHABA, SAHABA_KEY } from '@/sahaba'
+import { SCIENCE_BOOKS } from '@/sciences'
+import { useSciences } from '@/store/sciences'
 import { TAJWEED_KEY, TAJWEED_LESSONS } from '@/tajweedLessons'
 import { toggleWirdRow } from '@/store/progress'
 import { SUNNAH_DUAS } from '@/sunnahDuas'
@@ -44,7 +47,11 @@ const BUILTIN_ROUTE: Record<string, string> = {
   tajweed: '/tajweed',
   dua: '/sunnah-duas',
   mybook: '/mybook',
+  sahaba: '/sahaba',
+  sciences: '/sciences',
 }
+
+const LESSONS_TOTAL = SCIENCE_BOOKS.reduce((n, b) => n + b.lessons, 0)
 
 function toArabicNum(n: number | string) {
   return String(n).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
@@ -127,6 +134,8 @@ export function DailyChecklist({
   const hadithLap = useLap('hadith', HADITHS.length)
   // The seerah is open whole: the row counts the chapters marked so far.
   const seerahDone = Object.keys(useMarks(SEERAH_KEY, SEERAH.length)).length
+  const sahabaDone = Object.keys(useMarks(SAHABA_KEY, SAHABA.length)).length
+  const lessonsDone = useSciences((s) => SCIENCE_BOOKS.reduce((n, b) => n + (s.books[b.id]?.done.length ?? 0), 0))
   const tajweedDone = Object.keys(useMarks(TAJWEED_KEY, TAJWEED_LESSONS.length)).length
   const mem = useMemorize()
   const myBookId = useMyBook((s) => s.bookId)
@@ -508,6 +517,10 @@ export function DailyChecklist({
             ? `${lapTitle(hadithLap)} · الحديث ${toArabicNum(hadithLap.today)}`
           : task.builtin === 'seerah'
             ? `خلّصت ${toArabicNum(seerahDone)} من ${toArabicNum(SEERAH.length)} باب`
+          : task.builtin === 'sahaba'
+            ? `قريت ${toArabicNum(sahabaDone)} من ${toArabicNum(SAHABA.length)} قصة`
+          : task.builtin === 'sciences'
+            ? `خلّصت ${toArabicNum(lessonsDone)} من ${toArabicNum(LESSONS_TOTAL)} درس`
           : task.builtin === 'tajweed'
             ? `خلّصت ${toArabicNum(tajweedDone)} من ${toArabicNum(TAJWEED_LESSONS.length)} درس`
             : task.builtin === 'dua'

@@ -31,7 +31,7 @@ const GROUPS: { title: string; icon: IconName; keys: string[] }[] = [
     icon: 'beads',
     keys: ['morning', 'evening', 'after-prayer', 'istighfar', 'salawat', 'tahlil', 'hawqala', 'subhan', 'dua'],
   },
-  { title: 'العلم والقراءة', icon: 'book', keys: ['hadith', 'names', 'seerah', 'mybook'] },
+  { title: 'العلم والقراءة', icon: 'book', keys: ['hadith', 'names', 'seerah', 'sahaba', 'mybook', 'sciences'] },
   { title: 'عبادات وأخلاق', icon: 'heart', keys: ['fasting', 'sadaqah', 'gaze'] },
 ]
 const GROUPED = new Set(GROUPS.flatMap((g) => g.keys))

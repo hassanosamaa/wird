@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useNoteReading } from '@/store/lastReading'
 import { SAHABA, SAHABA_KEY, SAHABA_SOURCE, SAHABA_TITLE } from '@/sahaba'
 import { useUnlocks, useItemMarked } from '@/store/unlocks'
+import { toggleItem } from '@/store/progress'
 import { ScreenHeader, EmptyState } from '@/components/ui'
 import { BookScreen, BookPaper, BookText, BookHeading, BookMeta, VintageButton } from '@/components/BookScreen'
 import { SaveSource } from '@/components/SaveSheet'
@@ -22,8 +23,6 @@ export default function SahabiScreen() {
   const router = useRouter()
 
   const ensureStarted = useUnlocks((s) => s.ensureStarted)
-  const mark = useUnlocks((s) => s.mark)
-  const unmark = useUnlocks((s) => s.unmark)
   const marked = useItemMarked(SAHABA_KEY, item, SAHABA.length)
 
   useEffect(() => { ensureStarted(SAHABA_KEY) }, [ensureStarted])
@@ -57,7 +56,7 @@ export default function SahabiScreen() {
           solid={!marked}
           done={marked}
           icon="check"
-          onPress={() => (marked ? unmark : mark)(SAHABA_KEY, item, SAHABA.length)}
+          onPress={() => toggleItem(SAHABA_KEY, SAHABA_KEY, item, SAHABA.length)}
           label={marked ? 'قريتها ✓ — اضغط لو عايز تشيل العلامة' : 'قريتها — علّم عليها'}
         />
         <VintageButton
