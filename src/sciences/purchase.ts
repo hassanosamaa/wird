@@ -113,7 +113,14 @@ export async function restorePurchases(quiet = false): Promise<void> {
       const n = ownedBooks(info).length
       Alert.alert('استعادة الشراء', n ? 'رجّعنا الكتب اللي اشتريتها قبل كده.' : 'مالقيناش كتب اتشرت بحساب Google ده.')
     }
-  } catch {
-    if (!quiet) Alert.alert('استعادة الشراء', 'مقدرناش نوصل لمتجر Google Play. اتأكد من النت وجرّب تاني.')
+  } catch (e) {
+    if (quiet) return
+    // The store's own reason, in small at the end, so a failure can be traced.
+    const err = e as { code?: string; message?: string; underlyingErrorMessage?: string }
+    const why = [err.code, err.underlyingErrorMessage || err.message].filter(Boolean).join(' · ')
+    const text = err.code === PURCHASES_ERROR_CODE.NETWORK_ERROR || err.code === PURCHASES_ERROR_CODE.OFFLINE_CONNECTION_ERROR
+      ? 'مقدرناش نوصل لمتجر Google Play. اتأكد من النت وجرّب تاني.'
+      : 'المتجر مارجّعش الكتب دلوقتي. جرّب تاني بعد شوية، ولو فضلت المشكلة ابعتلنا السطر اللي تحت.'
+    Alert.alert('استعادة الشراء', why ? `${text}\n\n${why}` : text)
   }
 }
