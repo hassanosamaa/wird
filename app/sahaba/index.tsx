@@ -1,9 +1,10 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { View } from 'react-native'
 import { useRouter } from 'expo-router'
+import { normalizeAr } from '@/data'
 import { SAHABA, SAHABA_KEY, SAHABA_SOURCE, SAHABA_TITLE } from '@/sahaba'
 import { useUnlocks, useMarks } from '@/store/unlocks'
-import { Stagger } from '@/components/ui'
+import { EmptyState, SearchField, Stagger } from '@/components/ui'
 import { CoverListPage, GlassNum, GlassRow } from '@/components/CoverPage'
 import { Icon } from '@/components/Icons'
 import { useTokens } from '@/theme/ThemeProvider'
@@ -13,6 +14,13 @@ function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
 }
 
+/** Each story with its place in the full list (its number, mark and route) and the text the search reads. */
+const ROWS = SAHABA.map((sahabi, index) => {
+  const text = normalizeAr(`${sahabi.name} ${sahabi.title}`)
+  // Also without spaces, so «عبدالله» finds «عبد الله».
+  return { sahabi, index, text: `${text} ${text.replace(/ /g, '')}` }
+})
+
 /** The Companions' stories, in the cover look of the other reading lists; a tick on each one read. */
 export default function SahabaScreen() {
   const router = useRouter()
@@ -20,6 +28,14 @@ export default function SahabaScreen() {
   const ensureStarted = useUnlocks((s) => s.ensureStarted)
   const marks = useMarks(SAHABA_KEY, SAHABA.length)
   const done = Object.keys(marks).length
+  const [search, setSearch] = useState('')
+  const query = normalizeAr(search)
+
+  const rows = useMemo(() => {
+    if (!query) return ROWS
+    const words = query.split(' ')
+    return ROWS.filter((row) => words.every((w) => row.text.includes(w)))
+  }, [query])
 
   useEffect(() => { ensureStarted(SAHABA_KEY) }, [ensureStarted])
 
@@ -31,11 +47,13 @@ export default function SahabaScreen() {
         ? `${toArabicNum(SAHABA.length)} قصة · قريت ${toArabicNum(done)}`
         : `${toArabicNum(SAHABA.length)} قصة · اقراها لأولادك`}
       note={SAHABA_SOURCE}
-      data={SAHABA}
-      keyExtractor={(item) => item.id}
+      pinned={<SearchField value={search} onChangeText={setSearch} placeholder="ابحث باسم الصحابي أو لقبه…" />}
+      data={rows}
+      keyExtractor={(item) => item.sahabi.id}
+      keyboardShouldPersistTaps="handled"
       ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
-      // The map of how they are tied to one another, before the stories.
-      ListHeaderComponent={
+      // The map of how they are tied to one another, before the stories; out of the way of a search.
+      ListHeaderComponent={query ? <View style={{ height: 12 }} /> : (
         <View style={{ paddingTop: 12, paddingBottom: 10 }}>
           <GlassRow
             title="خريطة الصحابة"
@@ -45,12 +63,13 @@ export default function SahabaScreen() {
             onPress={() => router.push('/sahaba/map' as never)}
           />
         </View>
-      }
-      renderItem={({ item, index }) => (
-        <Stagger index={index}>
+      )}
+      ListEmptyComponent={<EmptyState icon="search" title="مفيش صحابي بالاسم ده" />}
+      renderItem={({ item: { sahabi, index }, index: position }) => (
+        <Stagger index={position}>
           <GlassRow
-            title={item.name}
-            subtitle={item.title}
+            title={sahabi.name}
+            subtitle={sahabi.title}
             leading={<GlassNum value={toArabicNum(index + 1)} />}
             trailing={marks[index + 1] != null ? <Icon name="check" size={18} color={colors.success} /> : undefined}
             onPress={() => router.push(`/sahaba/${index}` as never)}
