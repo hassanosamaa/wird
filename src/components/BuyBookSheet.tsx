@@ -84,6 +84,15 @@ export function BuyBookSheet({ entry, chapter, onClose }: {
             {`الباب الأول من «${entry.title}» ببلاش. علشان تقرا باقي الأبواب لازم تشتري الكتاب مرة واحدة من متجر Google Play، فيفتحلك الـ${toArabicNum(entry.chapters)} باب كلهم ويفضلوا معاك من غير نت.`}
           </Text>
 
+          {/* Not everyone has a card: Google Play takes the phone line's balance too. */}
+          <View style={s.pay}>
+            <Text style={s.payTxt}>
+              {'تقدر تدفع بالفيزا، أو من '}
+              <Text style={s.payStrong}>رصيد خطك</Text>
+              {' فودافون أو اتصالات — من شاشة الدفع اختار الخط بدل الكارت.'}
+            </Text>
+          </View>
+
           <PressableScale onPress={() => run('buy')} haptic="Medium" scaleTo={0.97} disabled={busy != null}>
             <View style={[s.btn, s.main, busy ? s.dim : null]}>
               <Icon name="lock" size={16} color={C.textOnPrimary} />
@@ -136,5 +145,11 @@ const s = StyleSheet.create({
   main: { backgroundColor: C.primary },
   ghost: { borderWidth: 1, borderColor: C.borderControl, backgroundColor: alpha('#FFFFFF', 0.04) },
   dim: { opacity: 0.6 },
+  pay: {
+    borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10,
+    backgroundColor: alpha('#FFFFFF', 0.05), borderWidth: 1, borderColor: C.border,
+  },
+  payTxt: { fontFamily: VINTAGE_FONTS.ui, fontSize: 13.5, lineHeight: 22, color: C.textSecondary, textAlign: 'left', writingDirection: 'rtl' },
+  payStrong: { fontFamily: VINTAGE_FONTS.uiBold, color: C.textPrimary },
   btnTxt: { fontFamily: VINTAGE_FONTS.uiBold, fontSize: 15, color: C.textPrimary },
 })
