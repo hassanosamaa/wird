@@ -3,10 +3,9 @@ import { Image, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import Animated, { FadeIn, ZoomIn, useReducedMotion } from 'react-native-reanimated'
 import type { PrayerDay } from '@/api'
-import { clockText, refText, SUNAN, SUNAN_TITLE, toArabicNum, whenOf } from '@/sunan'
+import { clockText, refText, SUNAN, toArabicNum, whenOf } from '@/sunan'
 import { remindMinute, slotState } from '@/sunnahDay'
 import { stageOf, useDoneToday, useGrown, useSunan, useTodaySunnah } from '@/store/sunan'
-import { askRemind, cancelRemind } from '@/sunnahRemind'
 import { GlassLayers, useGlass } from '@/components/CoverPage'
 import { Icon } from '@/components/Icons'
 import { SUNNAH_ICON } from '@/libraryArt'
@@ -17,7 +16,8 @@ import { duration } from '@/animations/motion'
 
 /**
  * «سنة اليوم»: one sunnah, its hour, and one line on doing it. A tap opens
- * the hadith under it; «طبّقتها» grows its plant there on the card.
+ * the hadith under it, with the way to the sunnah's own page, where it is
+ * marked done and its reminder set. Done, its plant shows on the picture.
  */
 export function SunnahTodayCard({ day }: { day: PrayerDay | null }) {
   const today = useTodaySunnah(day)
@@ -34,23 +34,16 @@ function Card({ sunnah, eve, times, minute }: NonNullable<ReturnType<typeof useT
   const [open, setOpen] = useState(false)
   const done = useDoneToday(sunnah.n)
   const count = useSunan((s) => s.counts[sunnah.n])
-  const remind = useSunan((s) => s.remind)
   const grown = useGrown()
 
   const slot = sunnah.meta.slot ?? 'any'
   const st = slotState(slot, times, minute)
-  const reminded = remind?.id === sunnah.n && remind.at > Date.now() ? remind.at : null
   const own = remindMinute(slot, times, minute)
   const when = eve
     ? 'بكرة — استعد من النهارده'
     : st.state === 'later' && own != null
       ? `${whenOf(sunnah)} · ${clockText(own)}`
       : slot !== 'any' && st.state === 'now' ? `${whenOf(sunnah)} · دلوقتي وقتها` : whenOf(sunnah)
-
-  const apply = () => {
-    useSunan.getState().toggle(sunnah.n)
-    if (!done && reminded) void cancelRemind()
-  }
 
   return (
     <View style={[s.card, { borderRadius: radius.xl, borderColor: colors.borderStrong, padding: spacing.md }]}>
@@ -106,55 +99,15 @@ function Card({ sunnah, eve, times, minute }: NonNullable<ReturnType<typeof useT
             {sunnah.text}
           </Text>
           <Text style={[s.ref, { color: colors.textSecondary, fontSize: typography.caption }]}>{refText(sunnah)}</Text>
+          <PressableScale onPress={() => router.push(`/sunan/${sunnah.n}` as never)} haptic="Light" scaleTo={0.98}>
+            <View style={s.page}>
+              <Text style={[s.pageTxt, { color: colors.primary, fontSize: typography.caption }]}>افتح صفحة السنة</Text>
+            </View>
+          </PressableScale>
         </Animated.View>
       ) : null}
-
-      <View style={s.actions}>
-        {eve ? null : (
-          <PressableScale onPress={apply} haptic="Light" scaleTo={0.97} style={s.flex} accessibilityState={{ checked: done }}>
-            <View
-              style={[
-                s.btn,
-                { borderRadius: radius.lg, borderColor: colors.primary, backgroundColor: done ? colors.goldWash : colors.primary },
-              ]}
-            >
-              <Icon name="check" size={16} color={done ? colors.primary : colors.textOnPrimary} />
-              <Text style={[s.btnTxt, { color: done ? colors.primary : colors.textOnPrimary }]}>
-                {done ? 'طبّقتها النهارده' : 'طبّقتها'}
-              </Text>
-            </View>
-          </PressableScale>
-        )}
-        {done ? (
-          <PressableScale onPress={() => router.push('/sunan' as never)} haptic="Light" scaleTo={0.97} style={s.flex} accessibilityLabel={SUNAN_TITLE}>
-            <View style={[s.btn, { borderRadius: radius.lg, borderColor: colors.borderControl }]}>
-              <Text style={[s.btnTxt, { color: colors.textPrimary }]}>باقي السنن</Text>
-            </View>
-          </PressableScale>
-        ) : (
-          <PressableScale
-            onPress={() => (reminded ? void cancelRemind() : askRemind(sunnah, times, eve))}
-            haptic="Light"
-            scaleTo={0.97}
-            style={s.flex}
-            accessibilityLabel={reminded ? 'الغِ التذكير' : 'ذكّرني بعدين'}
-          >
-            <View style={[s.btn, { borderRadius: radius.lg, borderColor: colors.borderControl }]}>
-              <Icon name={reminded ? 'x' : 'bell'} size={16} color={colors.textPrimary} />
-              <Text style={[s.btnTxt, { color: colors.textPrimary }]} numberOfLines={1}>
-                {reminded ? `هنفكّرك ${clockAt(reminded)}` : 'ذكّرني بعدين'}
-              </Text>
-            </View>
-          </PressableScale>
-        )}
-      </View>
     </View>
   )
-}
-
-function clockAt(at: number) {
-  const d = new Date(at)
-  return clockText(d.getHours() * 60 + d.getMinutes())
 }
 
 const s = StyleSheet.create({
@@ -176,7 +129,6 @@ const s = StyleSheet.create({
   hadith: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12, gap: 6 },
   text: { lineHeight: 31, textAlign: 'left', writingDirection: 'rtl' },
   ref: { textAlign: 'left', writingDirection: 'rtl' },
-  actions: { flexDirection: 'row', gap: 10 },
-  btn: { minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderWidth: 1, paddingHorizontal: 8 },
-  btnTxt: { fontSize: 14, fontWeight: '700' },
+  page: { minHeight: 44, justifyContent: 'center' },
+  pageTxt: { fontWeight: '700', textAlign: 'left' },
 })

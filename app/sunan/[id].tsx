@@ -8,8 +8,8 @@ import { usePrayerSettings } from '@/store/prayer'
 import { useNoteReading } from '@/store/lastReading'
 import { textKey, useIsSaved, useSavedTexts } from '@/store/savedTexts'
 import { dayKey, stageOf, timesOf, useDoneToday, useSunan } from '@/store/sunan'
-import { askRemind } from '@/sunnahRemind'
-import { refText, SUNAN, SUNAN_TITLE, sunnahById, toArabicNum, whenOf } from '@/sunan'
+import { askRemind, cancelRemind } from '@/sunnahRemind'
+import { clockText, refText, SUNAN, SUNAN_TITLE, sunnahById, toArabicNum, whenOf } from '@/sunan'
 import { EmptyState, ScreenHeader } from '@/components/ui'
 import {
   BookHeading, BookLabel, BookMeta, BookPaper, BookQuote, BookScreen, BookText, VintageButton,
@@ -32,6 +32,8 @@ export default function SunnahScreen() {
   const done = useDoneToday(n)
   const count = useSunan((s) => s.counts[n])
   const eve = useSunan((s) => s.pick?.id === n && s.pick.day === dayKey() && !!s.pick.eve)
+  const remind = useSunan((s) => s.remind)
+  const reminded = remind?.id === n && remind.at > Date.now() ? remind.at : null
   const reduced = useReducedMotion()
   const [sharing, setSharing] = useState(false)
   const key = sunnah ? textKey(route, sunnah.text) : null
@@ -45,6 +47,11 @@ export default function SunnahScreen() {
         <EmptyState icon="leaf" title="مش لاقيين السنة دي" />
       </BookScreen>
     )
+  }
+
+  const apply = () => {
+    useSunan.getState().toggle(n)
+    if (!done && reminded) void cancelRemind()
   }
 
   const source = `${SUNAN_TITLE} · ${sunnah.name}`
@@ -82,7 +89,7 @@ export default function SunnahScreen() {
               key={`count-${n}`}
               steps={sunnah.meta.count}
               // Counted to the end is done: ticked, never unticked, by it.
-              onDone={() => { if (!done) useSunan.getState().toggle(n) }}
+              onDone={() => { if (!done) apply() }}
             />
           ) : null}
 
@@ -93,11 +100,16 @@ export default function SunnahScreen() {
               done={done}
               icon="check"
               label={done ? 'طبّقتها النهارده — اضغط لو عايز تشيل العلامة' : 'طبّقتها'}
-              onPress={() => useSunan.getState().toggle(n)}
+              onPress={apply}
             />
           )}
           {done || sunnah.meta.occasion ? null : (
-            <VintageButton icon="bell" label="ذكّرني بعدين" onPress={() => askRemind(sunnah, timesOf(day), eve)} />
+            <VintageButton
+              icon="bell"
+              done={!!reminded}
+              label={reminded ? `هنفكّرك ${clockAt(reminded)} — اضغط تلغيه` : 'ذكّرني بعدين'}
+              onPress={() => (reminded ? void cancelRemind() : askRemind(sunnah, timesOf(day), eve))}
+            />
           )}
           <VintageButton icon="share" label="شارك السنة كصورة" onPress={() => setSharing(true)} />
           <VintageButton icon="favorite" done={saved} label={saved ? 'في المفضلة — اضغط تشيلها' : 'أضف للمفضلة'} onPress={toggleSaved} />
@@ -111,6 +123,11 @@ export default function SunnahScreen() {
       </SaveSource>
     </BookScreen>
   )
+}
+
+function clockAt(at: number) {
+  const d = new Date(at)
+  return clockText(d.getHours() * 60 + d.getMinutes())
 }
 
 const s = StyleSheet.create({

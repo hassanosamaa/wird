@@ -8,4 +8,6 @@ export const BOOKS_ART = require('../assets/books-cover.jpg')
 export const SAHABA_ART = require('../assets/sahaba.jpeg')
 /** «أحيِ سنة»: its picture on the card of the day, and the cover of the hundred and their garden. */
 export const SUNNAH_ICON = require('../assets/sunnah-icon.png')
+/** The same picture on a clear strip as wide as a post, so the feed shows it whole. */
+export const SUNNAH_POST_ART = require('../assets/sunnah-post.webp')
 export const SUNAN_ART = require('../assets/scenes/sceneShrok.jpg')

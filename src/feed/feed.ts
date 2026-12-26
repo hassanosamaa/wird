@@ -4,7 +4,8 @@
 // Nothing is written ahead of time and nothing is stored. Each post is drawn
 // from the app's own data — the mushaf and its easy tafsir, the memorization
 // map, the tajweed lessons, the seerah, the Companions and their map, the
-// Names, the hadith, the books, the tadabbur indexes, the adhkar — and from
+// Names, the hadith, the hundred sunan, the books, the tadabbur indexes, the
+// adhkar — and from
 // what the reader has put on the phone: the voice they chose for the mushaf
 // and the surahs in the downloads.
 //
@@ -30,19 +31,24 @@ import { SAHABA, SAHABA_TITLE } from '@/sahaba'
 import { neighboursOf, KIND_NAMES } from '@/sahabaLinks'
 import { NAMES } from '@/namesOfAllah'
 import { HADITHS } from '@/hadithNawawi'
+import { refText, SUNAN, SUNAN_TITLE, whenOf } from '@/sunan'
+import { parseHijri, seasonsOf, slotState } from '@/sunnahDay'
+import { timesOf } from '@/store/sunan'
+import { getPrayerDay, type PrayerDay } from '@/api'
+import { usePrayerSettings } from '@/store/prayer'
 import { TAZKIYAH_BOOKS } from '@/tazkiyahBooks'
 import { indexGroups, type IndexKind } from '@/tadabburIndexes'
 import { DUAS, DUA_CATEGORIES } from '@/duas'
 import { QUESTIONS, categoryName } from '@/trivia'
 import {
-  BOOKS_ART, HADITH_ART, LIBRARY_COVER, NAMES_ART, SAHABA_ART, SEERAH_ART,
+  BOOKS_ART, HADITH_ART, LIBRARY_COVER, NAMES_ART, SAHABA_ART, SEERAH_ART, SUNNAH_POST_ART,
 } from '@/libraryArt'
 
 /* ─────────────────────────────── the post ─────────────────────────────── */
 
 export type PostKind =
   | 'tafsir' | 'listen' | 'memorize' | 'tajweed' | 'seerah' | 'sahaba'
-  | 'sahabaMap' | 'names' | 'hadith' | 'books' | 'tadabbur' | 'dhikr' | 'surah' | 'poll' | 'note'
+  | 'sahabaMap' | 'names' | 'hadith' | 'sunnah' | 'books' | 'tadabbur' | 'dhikr' | 'surah' | 'poll' | 'note'
 
 /** One piece of a post's body, drawn in order. */
 export type Block =
@@ -99,6 +105,7 @@ export const KINDS: { kind: PostKind; label: string; icon: IconName; art: ImageS
   { kind: 'sahabaMap', label: 'خريطة الصحابة', icon: 'map', art: require('../../assets/sahaba.jpeg') },
   { kind: 'names', label: 'أسماء الله', icon: 'tahlil', art: NAMES_ART },
   { kind: 'hadith', label: 'حديث', icon: 'scroll', art: HADITH_ART },
+  { kind: 'sunnah', label: 'أحيِ سنة', icon: 'leaf', art: SUNNAH_POST_ART },
   { kind: 'books', label: 'الكتب', icon: 'book', art: BOOKS_ART },
   { kind: 'tadabbur', label: 'تدبر', icon: 'bulb', art: LIBRARY_COVER },
   { kind: 'poll', label: 'استطلاع', icon: 'games', art: require('../../assets/bgStart.jpg') },
@@ -187,6 +194,15 @@ function savedFor(voice: Parameters<typeof savedAyahs>[0]) {
     listed = { voice, at: Date.now(), list: savedAyahs(voice) }
   }
   return listed.list
+}
+
+/** Today's prayers and hijri date; null when they are slow to come, so a page never waits on the network. */
+function today(): Promise<PrayerDay | null> {
+  const { city, country, method } = usePrayerSettings.getState()
+  return Promise.race([
+    getPrayerDay(city, country, method).catch(() => null),
+    new Promise<null>((res) => setTimeout(() => res(null), 1500)),
+  ])
 }
 
 /** The written posts bundled with the app: seerah, Companions, ayat, prophets, reflections, questions. */
@@ -494,6 +510,42 @@ const GENERATORS: Record<PostKind, Gen> = {
       ],
       save: { id: textKey(route, h.text), kind: 'hadith', text: h.text, source: `الأربعون النووية · ${h.title}`, route },
       share: `${h.text}\n\n${lead(explain ?? h.description)}`,
+    }
+  },
+
+  /**
+   * One of the hundred sunan: how to do it and its hadith. One tied to a
+   * season — Friday, Arafah, the Eid — comes only in it, and then half the time.
+   */
+  async sunnah(rng) {
+    const day = await today()
+    const now = new Date()
+    const minute = now.getHours() * 60 + now.getMinutes()
+    const times = timesOf(day)
+    const seasons = seasonsOf(parseHijri(day?.hijri), now.getDay())
+    const inSeason = seasons.flatMap(({ season, eve }) => SUNAN
+      .filter((x) => x.meta.season === season && (eve || slotState(x.meta.slot ?? 'any', times, minute).state !== 'over'))
+      .map((sunnah) => ({ sunnah, eve })))
+    const always = SUNAN.filter((x) => !x.meta.season).map((sunnah) => ({ sunnah, eve: false }))
+    const { sunnah, eve } = pick(rng, inSeason.length && rng() < 0.5 ? inSeason : always)
+    const blocks: Block[] = [
+      { type: 'text', heading: 'طبّقها كده', text: sunnah.meta.how },
+      { type: 'text', heading: 'الحديث', text: sunnah.text },
+    ]
+    if (sunnah.note) blocks.push({ type: 'text', text: sunnah.note })
+    const when = eve ? 'بكرة — استعد من النهارده' : whenOf(sunnah)
+    // The post's head does not say `where`, so when it is done is said here.
+    blocks.push({ type: 'chips', items: [when, refText(sunnah)] })
+    const route = `/sunan/${sunnah.n}`
+    return {
+      id: `sunnah:${sunnah.n}`,
+      kind: 'sunnah',
+      author: SUNAN_TITLE,
+      where: when,
+      title: sunnah.name,
+      blocks,
+      save: { id: textKey(route, sunnah.text), kind: 'sunnah', text: sunnah.text, source: `${SUNAN_TITLE} · ${sunnah.name}`, route },
+      share: `${sunnah.name}\n\n${sunnah.meta.how}\n\n${sunnah.text}\n${refText(sunnah)}`,
     }
   },
 
