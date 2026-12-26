@@ -62,6 +62,13 @@ function toArabicNum(n: number | string) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
 }
 
+/**
+ * A saved recording of this series. They are kept with the other downloads,
+ * so they play offline, but managed on the forty's own page and not listed
+ * on the downloads tab.
+ */
+export const isNawawiSlug = (slug: string) => slug.startsWith('nawawi-')
+
 function toItem([hadith, file, title, seconds, bytes]: Row): AudioItem {
   return {
     slug: `nawawi-${file}`,

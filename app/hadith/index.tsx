@@ -3,12 +3,13 @@ import { StyleSheet, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { HADITHS } from '@/hadithNawawi'
 import { useUnlocks, useLap, useMarks } from '@/store/unlocks'
-import { DoneTick } from '@/components/DoneTick'
 import { lapTitle } from '@/components/LapStage'
 import { Stagger } from '@/components/ui'
 import { CoverListPage, GlassNum, GlassRow } from '@/components/CoverPage'
 import { HADITH_ART } from '@/libraryArt'
-import { NawawiAudioCard, NawawiPlayButton } from '@/components/NawawiAudio'
+import { NawawiHeroActions, NawawiPlayButton, useNawawiNote } from '@/components/NawawiAudio'
+import { Icon } from '@/components/Icons'
+import { useTokens } from '@/theme/ThemeProvider'
 
 const KEY = 'hadith'
 
@@ -34,6 +35,8 @@ export default function HadithListScreen() {
   const ensureStarted = useUnlocks((s) => s.ensureStarted)
   const lap = useLap(KEY, HADITHS.length)
   const marks = useMarks(KEY, HADITHS.length)
+  const note = useNawawiNote()
+  const { colors } = useTokens()
 
   useEffect(() => { ensureStarted(KEY) }, [ensureStarted])
 
@@ -46,7 +49,8 @@ export default function HadithListScreen() {
           ? `${lapTitle(lap)} · حديث اليوم ${toArabicNum(lap.today)}`
           : `${toArabicNum(HADITHS.length)} حديث · حديث اليوم ${toArabicNum(lap.today)}`
       }
-      ListHeaderComponent={<NawawiAudioCard />}
+      note={note}
+      right={<NawawiHeroActions />}
       data={HADITHS}
       keyExtractor={(h) => String(h.index)}
       renderItem={({ item, index }) => {
@@ -57,14 +61,23 @@ export default function HadithListScreen() {
             <GlassRow
               title={open ? item.title : `الحديث ${toArabicNum(item.index)}`}
               subtitle={open ? excerpt(item.text) : 'يُفتح غدًا'}
-              leading={<GlassNum value={toArabicNum(item.index)} today={isToday} locked={!open} />}
-              active={isToday}
-              trailing={
-                <View style={s.trailing}>
-                  {marks[item.index] != null ? <DoneTick /> : null}
-                  <NawawiPlayButton hadith={item.index} />
+              leading={
+                <View>
+                  <GlassNum value={toArabicNum(item.index)} today={isToday} locked={!open} />
+                  {/* Read: a small ✓ on the number's corner, not a second button at the end. */}
+                  {marks[item.index] != null ? (
+                    <View
+                      style={[s.done, { backgroundColor: colors.success, borderColor: colors.surfaceSolid }]}
+                      accessible
+                      accessibilityLabel="مقروء"
+                    >
+                      <Icon name="check" size={10} color={colors.textOnPrimary} />
+                    </View>
+                  ) : null}
                 </View>
               }
+              active={isToday}
+              trailing={<NawawiPlayButton hadith={item.index} />}
               locked={!open}
               onPress={() => router.push(`/hadith/${item.index}` as never)}
             />
@@ -76,5 +89,8 @@ export default function HadithListScreen() {
 }
 
 const s = StyleSheet.create({
-  trailing: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  done: {
+    position: 'absolute', bottom: -3, end: -3, width: 18, height: 18, borderRadius: 9, borderWidth: 1.5,
+    alignItems: 'center', justifyContent: 'center',
+  },
 })
