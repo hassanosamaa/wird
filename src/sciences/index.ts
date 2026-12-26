@@ -91,6 +91,18 @@ export const SCIENCE_BOOKS: SciBookEntry[] = [
     bookCover: require('../../assets/sciences/sunnah/cover.jpg'),
     load: () => require('../../assets/sciences/sunnah/book.json') as SciBook,
   },
+  {
+    id: 'tazkiya',
+    title: 'تزكية النفس ببساطة',
+    subtitle: 'ثلاثون يومًا لإصلاح القلب',
+    science: 'التزكية',
+    chapters: 13,
+    lessons: 30,
+    productId: 'book_tazkiya',
+    cover: require('../../assets/sciences/tazkiya/cover.jpg'),
+    bookCover: require('../../assets/sciences/tazkiya/cover.jpg'),
+    load: () => require('../../assets/sciences/tazkiya/book.json') as SciBook,
+  },
 ]
 
 /** The shelf's own picture: its card in the library, and the cover its list opens under. */
