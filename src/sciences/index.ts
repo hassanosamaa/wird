@@ -79,6 +79,18 @@ export const SCIENCE_BOOKS: SciBookEntry[] = [
     bookCover: require('../../assets/sciences/hadith/cover.jpg'),
     load: () => require('../../assets/sciences/hadith/book.json') as SciBook,
   },
+  {
+    id: 'sunnah',
+    title: 'السنة النبوية ببساطة',
+    subtitle: 'يوم واحد على هدي النبي',
+    science: 'السنة',
+    chapters: 13,
+    lessons: 30,
+    productId: 'book_sunnah',
+    cover: require('../../assets/sciences/sunnah/cover.jpg'),
+    bookCover: require('../../assets/sciences/sunnah/cover.jpg'),
+    load: () => require('../../assets/sciences/sunnah/book.json') as SciBook,
+  },
 ]
 
 /** The shelf's own picture: its card in the library, and the cover its list opens under. */

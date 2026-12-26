@@ -2,8 +2,8 @@
 // Buying the books of «علوم شرعية» in Google Play, through RevenueCat.
 //
 // Each book is one non-consumable in-app product (`entry.productId`, e.g.
-// book_aqeedah, book_fiqh, book_quran, book_hadith) bought once. In RevenueCat each is attached to an
-// entitlement named as the book's id (aqeedah, fiqh, quran, hadith). A book counts as owned while
+// book_aqeedah, book_fiqh, book_quran, book_hadith, book_sunnah) bought once. In RevenueCat each is attached to an
+// entitlement named as the book's id (aqeedah, fiqh, quran, hadith, sunnah). A book counts as owned while
 // its entitlement is active — or, should the entitlement be missing, while
 // its product is among the purchases — and the owned ids go to
 // `useSciences.owned`, which opens the chapters and starts the download.

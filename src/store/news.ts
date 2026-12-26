@@ -10,10 +10,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
  * the reader opens what came (or closes the note).
  */
 export const LIBRARY_NEWS = {
-  id: 'sciences-2026-12',
+  id: 'sciences-2026-12-sunnah',
   label: 'جديد',
   title: 'علوم شرعية ببساطة',
-  line: 'العقيدة · الفقه · علوم القرآن · الحديث',
+  line: 'العقيدة · الفقه · القرآن · الحديث · السنة',
   /** The shelf card that carries the «جديد» tag too. */
   shelf: 'sciences',
   route: '/sciences',
