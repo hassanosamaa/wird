@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react'
-import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
+import React, { useEffect, useRef, useState } from 'react'
+import { AppState, Linking, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import { BlurView } from 'expo-blur'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -7,6 +7,7 @@ import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { toArabicNum, type SciBookEntry } from '@/sciences'
 import { bookPrice, buyBook, restorePurchases } from '@/sciences/purchase'
+import { useSciences } from '@/store/sciences'
 import { VINTAGE_FONTS } from '@/theme/vintage'
 import { alpha, darkTheme } from '@/theme/tokens'
 
@@ -37,6 +38,33 @@ export function BuyBookSheet({ entry, chapter, onClose }: {
   useEffect(() => {
     if (visible && !price) bookPrice(entry).then(setPrice, () => {})
   }, [visible])
+
+  // A Google Play promo code: Play redeems it in its own screen, then the
+  // book is read back from the store as the app comes to the front again.
+  const [coding, setCoding] = useState(false)
+  const [code, setCode] = useState('')
+  const redeeming = useRef(false)
+  const owned = useSciences((st) => st.owned.includes(entry.id))
+  useEffect(() => {
+    if (visible && owned) onClose()
+  }, [visible, owned])
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && redeeming.current) {
+        redeeming.current = false
+        restorePurchases(true)
+      }
+    })
+    return () => sub.remove()
+  }, [])
+  const redeem = () => {
+    const c = code.replace(/\s+/g, '').toUpperCase()
+    if (!c) return
+    redeeming.current = true
+    Linking.openURL(`https://play.google.com/redeem?code=${encodeURIComponent(c)}`).catch(() => {
+      redeeming.current = false
+    })
+  }
 
   const run = async (kind: 'buy' | 'restore') => {
     if (busy) return
@@ -102,6 +130,33 @@ export function BuyBookSheet({ entry, chapter, onClose }: {
             </View>
           </PressableScale>
 
+          {coding ? (
+            <View style={s.codeRow}>
+              <TextInput
+                value={code}
+                onChangeText={setCode}
+                placeholder="اكتب الكود"
+                placeholderTextColor={C.textSecondary}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                autoFocus
+                returnKeyType="done"
+                onSubmitEditing={redeem}
+                style={s.codeInput}
+                accessibilityLabel="كود Google Play"
+              />
+              <PressableScale onPress={redeem} haptic="Light" scaleTo={0.96} disabled={!code.trim()}>
+                <View style={[s.btn, s.ghost, s.codeBtn, !code.trim() && s.dim]}>
+                  <Text style={s.btnTxt}>استخدمه</Text>
+                </View>
+              </PressableScale>
+            </View>
+          ) : (
+            <Pressable onPress={() => setCoding(true)} hitSlop={8} accessibilityRole="button" style={s.codeLink}>
+              <Text style={s.codeLinkTxt}>عندك كود؟</Text>
+            </Pressable>
+          )}
+
           <View style={s.actions}>
             <PressableScale onPress={() => run('restore')} haptic="Light" scaleTo={0.96} style={s.flex} disabled={busy != null}>
               <View style={[s.btn, s.ghost]}>
@@ -145,6 +200,15 @@ const s = StyleSheet.create({
   main: { backgroundColor: C.primary },
   ghost: { borderWidth: 1, borderColor: C.borderControl, backgroundColor: alpha('#FFFFFF', 0.04) },
   dim: { opacity: 0.6 },
+  codeLink: { alignSelf: 'center', paddingVertical: 2 },
+  codeLinkTxt: { fontFamily: VINTAGE_FONTS.uiBold, fontSize: 14, color: C.textSecondary, textDecorationLine: 'underline' },
+  codeRow: { flexDirection: 'row', gap: 10, alignItems: 'center' },
+  codeInput: {
+    flex: 1, minHeight: 48, borderRadius: 12, paddingHorizontal: 14,
+    borderWidth: 1, borderColor: C.borderControl, backgroundColor: alpha('#FFFFFF', 0.04),
+    color: C.textPrimary, fontFamily: VINTAGE_FONTS.uiBold, fontSize: 15, letterSpacing: 1, textAlign: 'left',
+  },
+  codeBtn: { paddingHorizontal: 18 },
   pay: {
     borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10,
     backgroundColor: alpha('#FFFFFF', 0.05), borderWidth: 1, borderColor: C.border,
