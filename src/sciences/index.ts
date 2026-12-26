@@ -55,6 +55,18 @@ export const SCIENCE_BOOKS: SciBookEntry[] = [
     bookCover: require('../../assets/sciences/fiqh/cover.jpg'),
     load: () => require('../../assets/sciences/fiqh/book.json') as SciBook,
   },
+  {
+    id: 'quran',
+    title: 'علوم القرآن ببساطة',
+    subtitle: 'من نزول الوحي إلى تدبر الآيات',
+    science: 'علوم القرآن',
+    chapters: 13,
+    lessons: 30,
+    productId: 'book_quran',
+    cover: require('../../assets/sciences/quran/cover.jpg'),
+    bookCover: require('../../assets/sciences/quran/cover.jpg'),
+    load: () => require('../../assets/sciences/quran/book.json') as SciBook,
+  },
 ]
 
 /** The shelf's own picture: its card in the library, and the cover its list opens under. */
