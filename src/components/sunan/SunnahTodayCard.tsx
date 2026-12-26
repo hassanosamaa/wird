@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { Image, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import Animated, { FadeIn, ZoomIn, useReducedMotion } from 'react-native-reanimated'
 import type { PrayerDay } from '@/api'
@@ -9,6 +9,7 @@ import { stageOf, useDoneToday, useGrown, useSunan, useTodaySunnah } from '@/sto
 import { askRemind, cancelRemind } from '@/sunnahRemind'
 import { GlassLayers, useGlass } from '@/components/CoverPage'
 import { Icon } from '@/components/Icons'
+import { SUNNAH_ICON } from '@/libraryArt'
 import { PressableScale } from '@/components/PressableScale'
 import { Plant } from '@/components/sunan/Plant'
 import { useTokens } from '@/theme/ThemeProvider'
@@ -77,13 +78,18 @@ function Card({ sunnah, eve, times, minute }: NonNullable<ReturnType<typeof useT
         accessibilityState={{ expanded: open }}
       >
         <View style={s.main}>
-          <Animated.View
-            key={done ? 'grown' : 'seed'}
-            entering={done && !reduced ? ZoomIn.duration(duration.verySlow).springify().damping(13) : undefined}
-            style={s.plant}
-          >
-            <Plant kind={sunnah.section} stage={stageOf(count)} size={54} />
-          </Animated.View>
+          <View>
+            <Image source={SUNNAH_ICON} style={s.art} resizeMode="contain" />
+            {/* Done: its plant comes up at the picture's corner. */}
+            {done ? (
+              <Animated.View
+                entering={reduced ? undefined : ZoomIn.duration(duration.verySlow).springify().damping(13)}
+                style={[s.plant, { backgroundColor: colors.surfaceSolid, borderColor: colors.primary, borderRadius: radius.full }]}
+              >
+                <Plant kind={sunnah.section} stage={stageOf(count)} size={26} />
+              </Animated.View>
+            ) : null}
+          </View>
           <View style={s.flex}>
             <Text style={[s.title, { color: colors.textPrimary, fontSize: typography.bodyLarge }]}>{sunnah.name}</Text>
             <Text style={[s.how, { color: colors.textSecondary }]}>{sunnah.meta.how}</Text>
@@ -159,7 +165,11 @@ const s = StyleSheet.create({
   garden: { borderWidth: 1, paddingHorizontal: 10, minHeight: 32, justifyContent: 'center' },
   gardenTxt: { fontWeight: '700' },
   main: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  plant: { transformOrigin: 'bottom' },
+  art: { width: 84, height: 84 },
+  plant: {
+    position: 'absolute', bottom: -6, end: -6, width: 38, height: 38, borderWidth: 1,
+    alignItems: 'center', justifyContent: 'center',
+  },
   title: { fontWeight: '800', textAlign: 'left', lineHeight: 26 },
   how: { fontSize: 13.5, lineHeight: 21, textAlign: 'left', writingDirection: 'rtl', marginTop: 2 },
   more: { fontWeight: '700', textAlign: 'left', marginTop: 4 },

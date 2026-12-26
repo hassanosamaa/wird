@@ -6,5 +6,6 @@ export const HADITH_ART = require('../assets/40Na.jpg')
 export const BOOKS_ART = require('../assets/books-cover.jpg')
 /** The Companions' stories: their card, and the cover their list opens under. */
 export const SAHABA_ART = require('../assets/sahaba.jpeg')
-/** «أحيِ سنة»: the hundred sunan and their garden. */
+/** «أحيِ سنة»: its picture on the card of the day, and the cover of the hundred and their garden. */
+export const SUNNAH_ICON = require('../assets/sunnah-icon.png')
 export const SUNAN_ART = require('../assets/scenes/sceneShrok.jpg')

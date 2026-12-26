@@ -13,7 +13,6 @@ import { DailyChecklist } from '@/components/DailyChecklist'
 import { PrayerSceneBackground } from '@/components/PrayerScene'
 import { PrayerHero } from '@/components/PrayerHero'
 import { HomeShelf } from '@/components/HomeShelf'
-import { HomeNudge } from '@/components/HomeNudge'
 import { SunnahTodayCard } from '@/components/sunan/SunnahTodayCard'
 import { openSettingsDrawer } from '@/components/SettingsDrawer'
 import { Icon, type IconName } from '@/components/Icons'
@@ -269,11 +268,6 @@ function HomeContent() {
               ) : null}
               <Text style={[s.paneTitle, { color: colors.textPrimary }]}>تابع</Text>
               <HomeShelf timings={timings ?? undefined} />
-              {/* One thing to do now: the adhkar whose hour it is, Friday's
-                  Kahf, the fast tomorrow — or one good thing when nothing is owed. */}
-              <View style={s.nudge}>
-                <HomeNudge timings={timings ?? undefined} />
-              </View>
               {/* «سنة اليوم»: one sunnah a day, in its hour. */}
               <View style={s.nudge}>
                 <SunnahTodayCard day={day ?? null} />
