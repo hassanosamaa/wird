@@ -7,8 +7,9 @@ import { HADITHS } from '@/hadithNawawi'
 import { NAMES } from '@/namesOfAllah'
 import { TAZKIYAH_BOOKS } from '@/tazkiyahBooks'
 import { SAHABA, SAHABA_TITLE } from '@/sahaba'
+import { SUNAN, SUNAN_TITLE } from '@/sunan'
 import { SCIENCE_BOOKS, SCIENCES_ART, SCIENCES_TITLE } from '@/sciences'
-import { BOOKS_ART, HADITH_ART, LIBRARY_COVER, NAMES_ART, SAHABA_ART, SEERAH_ART } from '@/libraryArt'
+import { BOOKS_ART, HADITH_ART, LIBRARY_COVER, NAMES_ART, SAHABA_ART, SEERAH_ART, SUNAN_ART } from '@/libraryArt'
 import { Stagger } from '@/components/ui'
 import { PlaylistPage } from '@/components/Playlist'
 import { FogScreen } from '@/components/CoverPage'
@@ -42,6 +43,7 @@ export default function LibraryScreen() {
   const rows: Shelf[] = [
     { key: 'seerah', title: SEERAH_TITLE, subtitle: `${toArabicNum(SEERAH.length)} بابًا`, art: SEERAH_ART, route: '/seerah' },
     { key: 'sahaba', title: SAHABA_TITLE, subtitle: `${toArabicNum(SAHABA.length)} قصة للأطفال`, art: SAHABA_ART, route: '/sahaba' },
+    { key: 'sunan', title: SUNAN_TITLE, subtitle: `${toArabicNum(SUNAN.length)} سنة وحديقتها`, art: SUNAN_ART, route: '/sunan' },
     { key: 'names', title: 'أسماء الله الحسنى', subtitle: `${toArabicNum(NAMES.length)} اسمًا بمعانيها`, art: NAMES_ART, route: '/names' },
     { key: 'hadith', title: 'الأربعون النووية', subtitle: `${toArabicNum(HADITHS.length)} حديثًا وشرحها`, art: HADITH_ART, route: '/hadith' },
     { key: 'books', title: 'الكتب', subtitle: `${toArabicNum(TAZKIYAH_BOOKS.length)} كتابًا`, art: BOOKS_ART, route: '/books' },
@@ -54,7 +56,7 @@ export default function LibraryScreen() {
           cover={LIBRARY_COVER}
           fog
           title="المكتبة"
-          meta="السيرة · الصحابة · أسماء الله · الأحاديث · الكتب · العلوم الشرعية"
+          meta="السيرة · الصحابة · السنن · أسماء الله · الأحاديث · الكتب · العلوم الشرعية"
           data={rows}
           keyExtractor={(r) => r.key}
           numColumns={2}

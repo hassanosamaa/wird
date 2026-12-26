@@ -20,7 +20,7 @@ type Tab = 'ayat' | 'texts' | 'reciters' | 'surahs' | 'radios'
 
 /** What each kept passage is from, by its icon. */
 const KIND_ICON: Record<SavedKind, IconName> = {
-  ayah: 'mushaf', hadith: 'scroll', seerah: 'mosque', sahaba: 'heart', book: 'book',
+  ayah: 'mushaf', hadith: 'scroll', seerah: 'mosque', sahaba: 'heart', book: 'book', sunnah: 'leaf',
 }
 
 const COVER = require('../../assets/bgSounds/1Sound.jpg')

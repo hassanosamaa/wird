@@ -14,6 +14,7 @@ import { PrayerSceneBackground } from '@/components/PrayerScene'
 import { PrayerHero } from '@/components/PrayerHero'
 import { HomeShelf } from '@/components/HomeShelf'
 import { HomeNudge } from '@/components/HomeNudge'
+import { SunnahTodayCard } from '@/components/sunan/SunnahTodayCard'
 import { openSettingsDrawer } from '@/components/SettingsDrawer'
 import { Icon, type IconName } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
@@ -272,6 +273,10 @@ function HomeContent() {
                   Kahf, the fast tomorrow — or one good thing when nothing is owed. */}
               <View style={s.nudge}>
                 <HomeNudge timings={timings ?? undefined} />
+              </View>
+              {/* «سنة اليوم»: one sunnah a day, in its hour. */}
+              <View style={s.nudge}>
+                <SunnahTodayCard day={day ?? null} />
               </View>
             </View>
           </Stagger>

@@ -1,0 +1,155 @@
+import { useEffect, useState } from 'react'
+import { AppState } from 'react-native'
+import { create } from 'zustand'
+import { persist, createJSONStorage } from 'zustand/middleware'
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import type { PrayerDay } from '@/api'
+import { minutesOfClock } from '@/prayers'
+import { useDaily } from '@/store/daily'
+import { SUNAN, sunnahById } from '@/sunan'
+import {
+  chooseSunnah, parseHijri, seasonsOf, slotState, USUAL_TIMES, type DayTimes, type Hijri,
+} from '@/sunnahDay'
+
+export function dayKey(d: Date = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+interface Pick {
+  day: string
+  id: number
+  /** Said the day before: tomorrow is the day itself. */
+  eve?: boolean
+  /** Chosen knowing the hijri date. */
+  dated: boolean
+}
+
+interface SunanState {
+  /** How many days each sunnah was done on: what its plant grows by. */
+  counts: Record<number, number>
+  /** How many days each was put forward, so an unanswered one moves on. */
+  shown: Record<number, number>
+  /** What was done today. */
+  today: { day: string; ids: number[] }
+  pick: Pick | null
+  /** The reminder last asked for, to say it on the card. */
+  remind: { id: number; at: number } | null
+  /** The word on the eve of Arafah and Ashura. */
+  eves: boolean
+  /** Does it, or takes it back, for today. */
+  toggle: (id: number) => void
+  setRemind: (r: { id: number; at: number } | null) => void
+  setEves: (on: boolean) => void
+  settle: (now: Date, times: DayTimes, hijri: Hijri | null) => void
+}
+
+/** The wird's own row, where the reader has it: ticked while anything is done today. */
+function keepWird(any: boolean) {
+  const daily = useDaily.getState()
+  if (!daily.tasks.some((t) => t.id === 'sunnah')) return
+  if (((daily.todayProgress().sunnah ?? 0) > 0) !== any) daily.toggle('sunnah')
+}
+
+export const useSunan = create<SunanState>()(
+  persist(
+    (set, get) => ({
+      counts: {},
+      shown: {},
+      today: { day: '', ids: [] },
+      pick: null,
+      remind: null,
+      eves: true,
+
+      toggle: (id) => {
+        const day = dayKey()
+        const ids = get().today.day === day ? get().today.ids : []
+        const on = !ids.includes(id)
+        const next = on ? [...ids, id] : ids.filter((x) => x !== id)
+        set((s) => ({
+          today: { day, ids: next },
+          counts: { ...s.counts, [id]: Math.max(0, (s.counts[id] ?? 0) + (on ? 1 : -1)) },
+        }))
+        keepWird(next.length > 0)
+      },
+
+      setRemind: (remind) => set({ remind }),
+      setEves: (eves) => set({ eves }),
+
+      settle: (now, times, hijri) => {
+        const s = get()
+        const day = dayKey(now)
+        const minute = now.getHours() * 60 + now.getMinutes()
+        const kept = s.pick?.day === day ? s.pick : null
+        if (kept) {
+          if (s.today.day === day && s.today.ids.includes(kept.id)) return
+          const slot = sunnahById(kept.id)?.meta.slot ?? 'any'
+          const over = !kept.eve && slotState(slot, times, minute).state === 'over'
+          // The hijri date came late, and today turns out to have a sunnah of its own.
+          const late = !kept.dated && hijri != null
+          if (late && !over && !seasonsOf(hijri, now.getDay()).length) {
+            set({ pick: { ...kept, dated: true } })
+            return
+          }
+          if (!late && !over) return
+        }
+        const choice = chooseSunnah(SUNAN, {
+          minute, weekday: now.getDay(), times, hijri, counts: s.counts, shown: s.shown,
+        })
+        if (!choice) return
+        set({
+          pick: { day, ...choice, dated: hijri != null },
+          shown: choice.id === kept?.id ? s.shown : { ...s.shown, [choice.id]: (s.shown[choice.id] ?? 0) + 1 },
+        })
+      },
+    }),
+    { name: 'wird-sunan', storage: createJSONStorage(() => AsyncStorage) },
+  ),
+)
+
+export const useDoneToday = (id: number) =>
+  useSunan((s) => s.today.day === dayKey() && s.today.ids.includes(id))
+
+/** How many of the hundred have been done at least once. */
+export const useGrown = () => useSunan((s) => Object.values(s.counts).filter((n) => n > 0).length)
+
+/** A plant's growth: 0 bare earth, then 1, 2 and 3 as it is done again. */
+export const stageOf = (count: number | undefined): 0 | 1 | 2 | 3 =>
+  !count ? 0 : count < 3 ? 1 : count < 7 ? 2 : 3
+
+export function timesOf(day: PrayerDay | null): DayTimes {
+  const t = day?.timings
+  return {
+    fajr: minutesOfClock(t?.Fajr) ?? USUAL_TIMES.fajr,
+    sunrise: minutesOfClock(t?.Sunrise) ?? USUAL_TIMES.sunrise,
+    dhuhr: minutesOfClock(t?.Dhuhr) ?? USUAL_TIMES.dhuhr,
+    asr: minutesOfClock(t?.Asr) ?? USUAL_TIMES.asr,
+    maghrib: minutesOfClock(t?.Maghrib) ?? USUAL_TIMES.maghrib,
+    isha: minutesOfClock(t?.Isha) ?? USUAL_TIMES.isha,
+  }
+}
+
+/** Today's sunnah, kept right as the hours pass; null for the moment before it is known. */
+export function useTodaySunnah(day: PrayerDay | null) {
+  const pick = useSunan((s) => s.pick)
+  const [now, setNow] = useState(() => new Date())
+  const [hydrated, setHydrated] = useState(() => useSunan.persist.hasHydrated())
+  // Without a connection the usual times serve, after a moment's wait for the real ones.
+  const [waited, setWaited] = useState(false)
+
+  useEffect(() => useSunan.persist.onFinishHydration(() => setHydrated(true)), [])
+  useEffect(() => {
+    const wait = setTimeout(() => setWaited(true), 3000)
+    const tick = setInterval(() => setNow(new Date()), 60_000)
+    const app = AppState.addEventListener('change', (st) => { if (st === 'active') setNow(new Date()) })
+    return () => { clearTimeout(wait); clearInterval(tick); app.remove() }
+  }, [])
+
+  const times = timesOf(day)
+  const ready = hydrated && (day != null || waited)
+  useEffect(() => {
+    if (ready) useSunan.getState().settle(now, timesOf(day), parseHijri(day?.hijri))
+  }, [ready, now, day])
+
+  const sunnah = pick && pick.day === dayKey(now) ? sunnahById(pick.id) : undefined
+  return sunnah ? { sunnah, eve: !!pick?.eve, times, minute: now.getHours() * 60 + now.getMinutes() } : null
+}

@@ -7,7 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
  * passage from a hadith, the seerah, a book or a Companion's story. Shown
  * under «المفضلة», each opening where it was found.
  */
-export type SavedKind = 'ayah' | 'hadith' | 'seerah' | 'sahaba' | 'book'
+export type SavedKind = 'ayah' | 'hadith' | 'seerah' | 'sahaba' | 'book' | 'sunnah'
 
 export interface SavedText {
   id: string

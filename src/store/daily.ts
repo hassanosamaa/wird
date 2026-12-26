@@ -99,7 +99,7 @@ export const LEVEL_NOTE: Record<DailyLevel, string> = {
 export type DailyLink =
   | 'quran' | 'azkar' | 'tasbih' | 'prayer' | 'qiyam'
   | 'reflect' | 'hadith' | 'duas' | 'riyad' | 'names' | 'tafsir' | 'memorize' | 'mybook' | 'tajweed'
-  | 'rawatib' | 'seerah' | 'sahaba' | 'sciences'
+  | 'rawatib' | 'seerah' | 'sahaba' | 'sciences' | 'sunnah'
 
 export interface DailyTask {
   id: string
@@ -371,6 +371,16 @@ export const SUGGESTIONS: Suggestion[] = [
     note: 'الأبواب كلها قدامك من مولده ﷺ لحد وفاته — علّم على اللي تخلّصه',
   },
   // The rest of the library: offered to whoever builds a wird, in no level's list.
+  {
+    key: 'sunnah',
+    label: 'أحيِ سنة',
+    kind: 'check',
+    target: 1,
+    icon: 'leaf',
+    link: 'sunnah',
+    levels: [],
+    note: 'سنة واحدة كل يوم في وقتها — تتعلّم لوحدها لما تطبّقها',
+  },
   {
     key: 'sahaba',
     label: 'قصص الصحابة',

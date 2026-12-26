@@ -48,6 +48,7 @@ const BUILTIN_ROUTE: Record<string, string> = {
   dua: '/sunnah-duas',
   mybook: '/mybook',
   sahaba: '/sahaba',
+  sunnah: '/sunan',
   sciences: '/sciences',
 }
 

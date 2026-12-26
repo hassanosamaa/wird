@@ -23,6 +23,7 @@ import { syncReminders } from '@/reminders'
 import { usePrayerSettings } from '@/store/prayer'
 import { startPointsSync } from '@/store/points'
 import { startCelebrations } from '@/wallet/celebrate'
+import { bookSunnahEves } from '@/sunnahRemind'
 import { clearPastTimed, listenForTaps, useTimed } from '@/timed'
 
 SplashScreen.preventAutoHideAsync()
@@ -78,6 +79,8 @@ function ThemedStack({ ready }: { ready: boolean }) {
    * nothing when no reminder is switched on.
    */
   useEffect(() => { void syncReminders() }, [])
+  // The day before Arafah and Ashura, a word about tomorrow's fast.
+  useEffect(() => { void bookSunnahEves() }, [])
 
   // Google Play, through RevenueCat: which books of «علوم شرعية» are bought.
   useEffect(() => { initPurchases() }, [])

@@ -1,0 +1,20 @@
+/** The colours the garden is drawn in: the plants themselves, the same in every theme. */
+export const GARDEN = {
+  soil: '#7A5636',
+  soilDark: '#5B3F27',
+  seed: '#C9A878',
+  stem: '#5E8C4A',
+  leaf: '#7DB061',
+  leafDark: '#4C7A3D',
+  trunk: '#8B6240',
+  lavender: '#A78BD0',
+  lavenderDark: '#8468B4',
+  olive: '#C9A24B',
+  date: '#B5652B',
+  sun: '#F0B93A',
+  sunHeart: '#7A4A22',
+  wheat: '#E0B75C',
+  petal: '#FBF3E4',
+  tulip: '#D9707A',
+  tulipDark: '#B9505F',
+} as const

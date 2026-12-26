@@ -17,7 +17,7 @@ export type IconName =
   | 'mosque' | 'share' | 'settings' | 'live' | 'sun'
   | 'options' | 'textSize' | 'school' | 'expand' | 'palette' | 'scroll'
   | 'bookmarkFilled' | 'plus' | 'edit' | 'more' | 'shuffle'
-  | 'eyeOff' | 'fast' | 'flame' | 'alarm' | 'trophy' | 'medal' | 'bulb' | 'erase' | 'pin' | 'timer' | 'lock' | 'link' | 'map' | 'games' | 'favorite'
+  | 'eyeOff' | 'fast' | 'flame' | 'alarm' | 'trophy' | 'medal' | 'bulb' | 'erase' | 'pin' | 'timer' | 'lock' | 'link' | 'map' | 'games' | 'favorite' | 'leaf' | 'food' | 'travel'
   // Drawn for this app, and named for what they mean in it rather than for
   // the shape they happen to be.
   | 'prayers' | 'quranWird' | 'jamaah' | 'fajr' | 'mushaf' | 'tafsir'
@@ -133,6 +133,10 @@ const MAP: Partial<Record<IconName, keyof typeof Ionicons.glyphMap>> = {
   games: 'game-controller-outline',
   /** «المفضلة»: a heart. (`heart` is the salawat drawing, not one.) */
   favorite: 'heart-outline',
+  /** «أحيِ سنة»: the garden, and two of its beds. */
+  leaf: 'leaf-outline',
+  food: 'restaurant-outline',
+  travel: 'airplane-outline',
 }
 
 /**
