@@ -1,6 +1,6 @@
 import React from 'react'
 import { Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native'
-import { useReminders, type ReminderKind } from '@/store/reminders'
+import { useReminders, type SoundKey } from '@/store/reminders'
 import { useAyahAudio } from '@/store/ayahAudio'
 import { voiceOf } from '@/services/ayahAudio'
 import { AYAH_TOPICS, type AyahTopic } from '@/data/themedAyahs'
@@ -12,7 +12,7 @@ import { MorningRecitationRow } from '@/components/MorningRecitationSettings'
 import { FajrTawashihRow, MaghribIbtihalatRow } from '@/components/FajrTawashihSettings'
 import { MixerIntro, ReminderCard } from '@/components/VolumeMixer'
 import { PressableScale } from '@/components/PressableScale'
-import { REMINDER_SOUNDS, soundFor } from '@/sounds'
+import { adhanFor, REMINDER_SOUNDS, soundFor } from '@/sounds'
 import { Icon, type IconName } from '@/components/Icons'
 import { IconBadge } from '@/components/ui'
 import { SettingsGroup, SettingsRow, SettingsSwitch } from '@/components/SettingsGroup'
@@ -59,7 +59,7 @@ export function RemindersSection() {
       </SettingsGroup>
       <SettingsGroup>
         <ReminderCard vkey="fajr" volume={volume}>
-          <Text style={[s.hint, { color: colors.textSecondary }]}>بنفس صوت المؤذن اللي اخترته للأذان</Text>
+          <SoundLine kind="fajr" label="أذان الفجر" />
         </ReminderCard>
       </SettingsGroup>
 
@@ -145,13 +145,17 @@ function Line({ icon, label, value, onPress }: { icon: IconName; label: string; 
 }
 
 /** The voice it rings in, chosen in the sound sheet. */
-function SoundLine({ kind, label }: { kind: ReminderKind; label: string }) {
-  const chosen = useReminders((st) => st.sound[kind])
+function SoundLine({ kind, label }: { kind: SoundKey; label: string }) {
+  const sounds = useReminders((st) => st.sound)
   const [open, setOpen] = React.useState(false)
-  const several = REMINDER_SOUNDS[kind].length > 1
+  const adhan = kind === 'adhan' || kind === 'fajr'
+  const several = adhan || REMINDER_SOUNDS[kind].length > 1
+  const value = kind === 'fajr' && !sounds.fajr
+    ? 'زي باقي الصلوات'
+    : adhan ? adhanFor(kind, sounds).label : soundFor(kind, sounds[kind]).label
   return (
     <>
-      <Line icon="volume" label={several ? 'الصوت' : 'اسمع الصوت'} value={soundFor(kind, chosen).label} onPress={() => setOpen(true)} />
+      <Line icon="volume" label={several ? 'الصوت' : 'اسمع الصوت'} value={value} onPress={() => setOpen(true)} />
       <SoundPicker kind={kind} title={several ? 'صوت ' + label : label} visible={open} onClose={() => setOpen(false)} />
     </>
   )

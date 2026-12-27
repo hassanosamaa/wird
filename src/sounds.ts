@@ -1,6 +1,6 @@
 import { Platform } from 'react-native'
 import Constants from 'expo-constants'
-import type { ReminderKind } from '@/store/reminders'
+import type { ReminderKind, SoundKey } from '@/store/reminders'
 
 export interface ReminderSound {
   /**
@@ -42,6 +42,42 @@ export const REMINDER_SOUNDS: Record<ReminderKind, ReminderSound[]> = {
   ],
   salawat: [{ id: 'salawat', label: 'الصلاة على النبي ﷺ' }],
   azkar: [{ id: 'azkar', label: 'أستغفر الله' }],
+}
+
+/** An adhan kept on R2 rather than in the app, downloaded when it is chosen (src/services/adhanFiles.ts). */
+export interface RemoteAdhan extends ReminderSound {
+  /** Its name in the `adhan/` folder on R2. */
+  file: string
+  /** How long it runs, so nothing else is booked over it. */
+  seconds: number
+  /** Has «الصلاة خير من النوم» in it, so it is offered for Fajr and no other prayer. */
+  fajrOnly?: boolean
+}
+
+export const REMOTE_ADHANS: RemoteAdhan[] = [
+  { id: 'adhan_fajr_kuwait', label: 'أذان الفجر', place: 'الكويت', file: 'fajr-kuwait.mp3', seconds: 210, fajrOnly: true },
+  { id: 'adhan_galal', label: 'أحمد جلال يحيى', file: 'ahmad-galal.mp3', seconds: 233 },
+  { id: 'adhan_majali', label: 'حمزة المجالي', file: 'hamza-majali.mp3', seconds: 175 },
+  { id: 'adhan_tarek_fathy', label: 'طارق فتحي أحمد', file: 'tarek-fathy.mp3', seconds: 164 },
+]
+
+/** What can be chosen for each; `remote` when the installed build can play a downloaded adhan. */
+export function soundOptions(key: SoundKey, remote: boolean): (ReminderSound | RemoteAdhan)[] {
+  if (key !== 'adhan' && key !== 'fajr') return REMINDER_SOUNDS[key]
+  const far = remote ? REMOTE_ADHANS : []
+  return key === 'fajr'
+    ? [...far.filter((a) => a.fajrOnly), ...REMINDER_SOUNDS.adhan, ...far.filter((a) => !a.fajrOnly)]
+    : [...REMINDER_SOUNDS.adhan, ...far.filter((a) => !a.fajrOnly)]
+}
+
+/** The adhan chosen for Fajr or for the other four; Fajr follows them until it is given its own. */
+export function adhanFor(
+  key: 'adhan' | 'fajr',
+  chosen: Partial<Record<SoundKey, string>>,
+): ReminderSound | RemoteAdhan {
+  const own = soundOptions(key, true).find((a) => a.id === chosen[key])
+  if (own) return own
+  return key === 'fajr' ? adhanFor('adhan', chosen) : REMINDER_SOUNDS.adhan[0]
 }
 
 /** The app's Android package, where its `res/raw` lives. */

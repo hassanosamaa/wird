@@ -11,6 +11,9 @@ export type ReminderKind = 'salawat' | 'adhan' | 'qiyam' | 'azkar'
  */
 export type VolumeKey = ReminderKind | 'fajr' | 'morning' | 'ayah' | 'tawashih' | 'ibtihalat'
 
+/** What a voice is chosen for: any reminder, and the dawn adhan on its own. */
+export type SoundKey = ReminderKind | 'fajr'
+
 export interface ReminderSetting {
   enabled: boolean
   /**
@@ -83,11 +86,13 @@ interface RemindersStore {
    *
    * Left empty until something is chosen, and read through `soundFor`, so a
    * name that no longer ships falls back to the first on the list rather than
-   * asking the system for a file that is not there.
+   * asking the system for a file that is not there. An adhan is read through
+   * `adhanFor`: Fajr without one of its own is called in the others' voice.
    */
-  sound: Partial<Record<ReminderKind, string>>
+  sound: Partial<Record<SoundKey, string>>
   set: (kind: ReminderKind, next: Partial<ReminderSetting>) => void
-  setSound: (kind: ReminderKind, id: string) => void
+  /** `undefined` puts Fajr back on the voice of the other prayers. */
+  setSound: (key: SoundKey, id: string | undefined) => void
   setQiyamHour: (hour: number) => void
   setQiyamMinute: (minute: number) => void
   setQiyamMode: (mode: 'lastThird' | 'fixed') => void
@@ -146,7 +151,7 @@ export const useReminders = create<RemindersStore>()(
       set: (kind, next) =>
         set((s) => ({ [kind]: { ...s[kind], ...next } }) as Partial<RemindersStore>),
 
-      setSound: (kind, id) => set((s) => ({ sound: { ...s.sound, [kind]: id } })),
+      setSound: (key, id) => set((s) => ({ sound: { ...s.sound, [key]: id } })),
 
       setPreAdhanMinutes: (preAdhanMinutes) =>
         set({ preAdhanMinutes: Math.max(0, Math.min(60, Math.round(preAdhanMinutes))) }),

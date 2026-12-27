@@ -5,17 +5,25 @@ import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
-import { REMINDER_SOUNDS, SOUND_PREVIEW, soundFor } from '@/sounds'
-import { previewReminder, syncReminders } from '@/reminders'
+import { adhanFor, SOUND_PREVIEW, soundFor, soundOptions } from '@/sounds'
+import { adhanUrl, deleteAdhan, downloadAdhan, remoteAdhan, savedAdhan } from '@/services/adhanFiles'
+import { nativeAlarmFiles, previewReminder, syncReminders } from '@/reminders'
 import { useReminders } from '@/store/reminders'
 import { areRemindersSupported } from '@/notifications'
 import { volumeOf } from '@/store/reminders'
-import type { ReminderKind } from '@/store/reminders'
+import type { SoundKey } from '@/store/reminders'
 
 const PLAYBACK_STATUS_UPDATE = 'playbackStatusUpdate'
 
+/** The Fajr sheet's first row: no voice of its own. */
+const SAME = 'same'
+
+function toArabicNum(n: number) {
+  return String(n).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
+}
+
 interface Props {
-  kind: ReminderKind
+  kind: SoundKey
   title: string
   visible: boolean
   onClose: () => void
@@ -30,18 +38,33 @@ interface Props {
  * notification, which is the only way to find out how it will actually
  * arrive — the volume, the vibration, and whether the phone being on silent
  * will swallow it are the system's business, not ours.
+ *
+ * Some adhans are on R2 rather than in the app: heard from there, and
+ * downloaded once when chosen. One becomes the choice only when it is whole
+ * on the phone, so the adhan never depends on a connection. Fajr has the
+ * same list, its own adhan on top, and a row to follow the other prayers.
  */
 export function SoundPicker({ kind, title, visible, onClose }: Props) {
   const { colors, radius, shadows, typography } = useTokens()
-  const chosen = useReminders((st) => st.sound[kind])
+  const sounds = useReminders((st) => st.sound)
   const setSound = useReminders((st) => st.setSound)
   const [playing, setPlaying] = useState<string | null>(null)
 
   const playerRef = useRef<ReturnType<typeof createAudioPlayer> | null>(null)
   const subRef = useRef<{ remove: () => void } | null>(null)
 
-  const options = REMINDER_SOUNDS[kind]
-  const current = soundFor(kind, chosen)
+  const adhan = kind === 'adhan' || kind === 'fajr'
+  const options = [
+    ...(kind === 'fajr' ? [{ id: SAME, label: 'زي باقي الصلوات', place: adhanFor('adhan', sounds).label }] : []),
+    ...soundOptions(kind, nativeAlarmFiles()),
+  ]
+  const currentId = kind === 'fajr' && !sounds.fajr
+    ? SAME
+    : adhan ? adhanFor(kind, sounds).id : soundFor(kind, sounds[kind]).id
+  /** How far each download has got, 0 to 1; -1 for one that did not finish. */
+  const [loads, setLoads] = useState<Record<string, number>>({})
+  /** The last one tapped: a download finishing after another choice does not take it back. */
+  const wanted = useRef<string | null>(null)
   // With a single recording there is nothing to pick between, so the sheet
   // drops the tick column and says listen rather than choose.
   const several = options.length > 1
@@ -68,10 +91,33 @@ export function SoundPicker({ kind, title, visible, onClose }: Props) {
   useEffect(() => stop, [stop])
 
   const choose = (id: string) => {
-    setSound(kind, id)
+    wanted.current = id
+    if (remoteAdhan(id) && !savedAdhan(id)) {
+      if (loads[id] >= 0) return
+      setLoads((l) => ({ ...l, [id]: 0 }))
+      downloadAdhan(id, (f) => setLoads((l) => ({ ...l, [id]: f })))
+        .then(() => {
+          setLoads(({ [id]: _done, ...rest }) => rest)
+          if (wanted.current === id) use(id)
+        })
+        .catch(() => setLoads((l) => ({ ...l, [id]: -1 })))
+      return
+    }
+    use(id)
+  }
+
+  const use = (id: string) => {
+    setSound(kind, id === SAME ? undefined : id)
     // Rebuilt straight away: what is already booked with the system still
     // names the old recording, and nothing would change until next launch.
     void syncReminders()
+  }
+
+  /** Takes a downloaded adhan off the phone; offered only for one no prayer is using. */
+  const remove = (id: string) => {
+    if (playing === id) stop()
+    deleteAdhan(id)
+    setLoads((l) => ({ ...l }))
   }
 
   /** Plays a recording here, or stops it if it is the one already going. */
@@ -80,7 +126,9 @@ export function SoundPicker({ kind, title, visible, onClose }: Props) {
     stop()
     if (wasPlaying) return
 
-    const source = SOUND_PREVIEW[id]
+    const real = id === SAME ? adhanFor('adhan', sounds).id : id
+    const remote = remoteAdhan(real)
+    const source = remote ? { uri: savedAdhan(real) ?? adhanUrl(remote) } : SOUND_PREVIEW[real]
     if (!source) return
 
     try {
@@ -143,7 +191,16 @@ export function SoundPicker({ kind, title, visible, onClose }: Props) {
             contentContainerStyle={s.listBody}
           >
             {options.map((option) => {
-              const picked = option.id === current.id
+              const picked = option.id === currentId
+              const remote = remoteAdhan(option.id)
+              const saved = !!remote && !!savedAdhan(option.id)
+              const load = loads[option.id]
+              const inUse = option.id === adhanFor('adhan', sounds).id || option.id === adhanFor('fajr', sounds).id
+              const under = load >= 0
+                ? `بيتحمّل… ${toArabicNum(Math.round(load * 100))}٪`
+                : load === -1
+                  ? 'التحميل ما كملش — اضغط تاني'
+                  : [option.place, remote ? (saved ? 'متحمّل على الموبايل' : 'اضغط لتحميله') : null].filter(Boolean).join(' · ')
               const sounding = playing === option.id
               return (
                 <PressableScale
@@ -168,6 +225,8 @@ export function SoundPicker({ kind, title, visible, onClose }: Props) {
                       <View style={s.check}>
                         {picked ? (
                           <Icon name="check" size={16} color={colors.primary} />
+                        ) : remote && !saved ? (
+                          <Icon name="download" size={16} color={colors.textSecondary} />
                         ) : null}
                       </View>
                     ) : null}
@@ -181,12 +240,23 @@ export function SoundPicker({ kind, title, visible, onClose }: Props) {
                       >
                         {option.label}
                       </Text>
-                      {option.place ? (
-                        <Text style={[s.place, { color: colors.textSecondary }]}>
-                          {option.place}
+                      {under ? (
+                        <Text style={[s.place, { color: load === -1 ? colors.warning : colors.textSecondary }]}>
+                          {under}
                         </Text>
                       ) : null}
                     </View>
+
+                    {saved && !inUse ? (
+                      <Pressable
+                        onPress={() => remove(option.id)}
+                        hitSlop={8}
+                        accessibilityLabel={`امسح ${option.label} من الموبايل`}
+                        style={[s.tryBtn, { borderRadius: radius.sm, borderColor: colors.borderControl, backgroundColor: colors.surfaceSolid }]}
+                      >
+                        <Icon name="trash" size={15} color={colors.textSecondary} />
+                      </Pressable>
+                    ) : null}
 
                     {/* Separate from the row, so hearing one is not the same
                         as choosing it. */}
@@ -221,7 +291,7 @@ export function SoundPicker({ kind, title, visible, onClose }: Props) {
             <PressableScale
               onPress={() => {
                 stop()
-                void previewReminder(kind)
+                void (kind === 'fajr' ? previewReminder('adhan', 'fajr') : previewReminder(kind))
               }}
               haptic="Light"
               scaleTo={0.97}
@@ -241,8 +311,9 @@ export function SoundPicker({ kind, title, visible, onClose }: Props) {
           ) : null}
 
           <Text style={[s.note, { color: colors.textSecondary }]}>
-            الأصوات الطويلة مقتطعة إلى ٢٥ ثانية — وهو أطول ما يسمح به الهاتف
-            لصوت الإشعار.
+            {adhan
+              ? 'الأذان اللي بيتحمّل بينزل مرة واحدة، وبعدها يشتغل من غير نت.'
+              : 'الأصوات الطويلة مقتطعة إلى ٢٥ ثانية — وهو أطول ما يسمح به الهاتف لصوت الإشعار.'}
           </Text>
 
           <PressableScale onPress={onClose} haptic="Light" scaleTo={0.97}>
