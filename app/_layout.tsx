@@ -23,6 +23,7 @@ import { syncReminders } from '@/reminders'
 import { usePrayerSettings } from '@/store/prayer'
 import { startPointsSync } from '@/store/points'
 import { startCelebrations } from '@/wallet/celebrate'
+import { startUpdatePrompt } from '@/appUpdate'
 import { bookSunnahEves } from '@/sunnahRemind'
 import { clearPastTimed, listenForTaps, useTimed } from '@/timed'
 
@@ -89,6 +90,8 @@ function ThemedStack({ ready }: { ready: boolean }) {
   useEffect(() => startPointsSync(), [])
   // A reward new in the wallet is told once, as it comes.
   useEffect(() => startCelebrations(), [])
+  // A new version of the app is offered as it opens.
+  useEffect(() => startUpdatePrompt(), [])
 
   // «أوقات الذكر»: booked again when one is turned on or off or moved, a tap
   // on one opens its place, and the ones whose time is over are taken down.
