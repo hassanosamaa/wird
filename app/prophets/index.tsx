@@ -1,11 +1,10 @@
 import React from 'react'
 import { Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { useRouter } from 'expo-router'
-import { LinearGradient } from 'expo-linear-gradient'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { useProphetPlay } from '@/hooks/useProphetPlay'
 import { PROPHET_AUDIO, PROPHET_STORIES, PROPHETS_READER, PROPHETS_TITLE, clock, type ProphetStory } from '@/prophetStories'
-import { PROPHET_ART } from '@/prophetArt'
+import { PROPHET_ART, PROPHET_GLASS } from '@/prophetArt'
 import { PROPHETS_ART } from '@/libraryArt'
 import { showAlert } from '@/components/AppAlert'
 import { CoverListPage, GlassLayers, useGlass } from '@/components/CoverPage'
@@ -23,6 +22,8 @@ import { alpha } from '@/theme/tokens'
 const PAD = 16
 const GAP = 12
 const COLUMNS = 2
+/** The pictures' own shape, so a card shows the whole of one. */
+const CARD_RATIO = 4 / 3
 /** The button back into the lesson left midway. */
 const BUTTON = 42
 /** A card's three buttons are small on the picture, and take a finger a little past their edge. */
@@ -81,39 +82,50 @@ export default function ProphetsScreen() {
   )
 }
 
-/** One lesson, a square: its scene, the prophet's name, and as small icons the ways in: to hear it, read it, keep it. */
+/**
+ * One lesson: its whole scene, and across the foot a pane of frosted glass
+ * with the prophet's name, how long it is, and as small icons the ways in:
+ * to hear it, read it, keep it.
+ */
 function StoryCard({ story, active, playing, onPlay, onRead }: {
   story: ProphetStory; active: boolean; playing: boolean; onPlay: () => void; onRead: () => void
 }) {
   const { typography, spacing, radius } = useTokens()
-  const side = Math.floor((useWindowDimensions().width - PAD * 2 - GAP * (COLUMNS - 1)) / COLUMNS)
-  // A long name goes smaller, so none of it is cut on a narrow phone.
+  const width = Math.floor((useWindowDimensions().width - PAD * 2 - GAP * (COLUMNS - 1)) / COLUMNS)
+  const height = Math.round(width * CARD_RATIO)
+  // A name of three goes smaller, to stay on its line.
   const long = story.name.length > 12
   const part = PART.get(story.item.slug)
   return (
     <PressableScale onPress={onRead} haptic="Light" scaleTo={0.98} accessibilityLabel={`اقرا ${story.item.title}، ${clock(story.seconds)}`}>
-      <View style={[s.card, { width: side, height: side, borderRadius: radius.card, paddingHorizontal: spacing.sm, marginBottom: GAP }]}>
+      <View style={[s.card, { width, height, borderRadius: radius.card, marginBottom: GAP }]}>
         {/* Pixel sizes: on Android a filled image keeps its own shape. */}
-        <Image source={PROPHET_ART[story.item.slug]} style={[s.art, { width: side, height: side }]} resizeMode="cover" />
-        {/* A name of two lines reaches up into the scene. */}
-        <LinearGradient colors={SHADE} locations={[0.2, 0.65]} style={StyleSheet.absoluteFill} pointerEvents="none" />
+        <Image source={PROPHET_ART[story.item.slug]} style={[s.art, { width, height }]} resizeMode="cover" />
         {part ? (
           <View style={[s.part, { top: spacing.sm, start: spacing.sm, borderRadius: radius.full }]}>
             <Text style={[s.partNum, { fontSize: typography.caption }]}>{toArabicNum(part)}</Text>
           </View>
         ) : null}
-        <View style={{ paddingHorizontal: spacing.xs }}>
-          <Text style={[s.name, { fontFamily: typography.arabicBookBold, fontSize: long ? typography.subtitle : typography.title }, long && s.longName]} numberOfLines={2}>
-            {story.name}
-          </Text>
-        </View>
-        <View style={s.actions}>
-          <GlassIcon
-            icon={playing ? 'pause' : 'play'} active={active} onPress={onPlay}
-            label={playing ? `إيقاف ${story.item.title}` : `اسمع ${story.item.title}`}
-          />
-          <GlassIcon icon="book" onPress={onRead} label={`اقرا ${story.item.title}`} />
-          <SaveButton story={story} />
+        <View style={[s.pane, { paddingHorizontal: spacing.sm }]}>
+          {/* Laid exactly over the picture's own foot, so the scene runs on behind the glass. */}
+          <Image source={PROPHET_GLASS[story.item.slug]} style={[s.paneArt, { width, height }]} resizeMode="cover" />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: FOG_GLASS.fill }]} />
+          <View style={{ paddingHorizontal: spacing.xs }}>
+            <Text style={[s.name, { fontFamily: typography.arabicBookBold, fontSize: long ? typography.subtitle : typography.title }]} numberOfLines={1} adjustsFontSizeToFit>
+              {story.name}
+            </Text>
+            <Text style={[s.quiet, { fontSize: typography.caption }]} numberOfLines={1} adjustsFontSizeToFit>
+              {`${clock(story.seconds)} · ${story.greeting}`}
+            </Text>
+          </View>
+          <View style={s.actions}>
+            <GlassIcon
+              icon={playing ? 'pause' : 'play'} active={active} onPress={onPlay}
+              label={playing ? `إيقاف ${story.item.title}` : `اسمع ${story.item.title}`}
+            />
+            <GlassIcon icon="book" onPress={onRead} label={`اقرا ${story.item.title}`} />
+            <SaveButton story={story} />
+          </View>
         </View>
       </View>
     </PressableScale>
@@ -136,7 +148,7 @@ function GlassIcon({ icon, text, active = false, label, onPress }: {
   const ink = active ? FOG_GLASS.onRim : ON_FOG.text
   return (
     <PressableScale onPress={onPress} haptic="Light" scaleTo={0.9} accessibilityLabel={label}>
-      <View style={{ paddingHorizontal: spacing.xs, paddingVertical: spacing.sm }}>
+      <View style={{ padding: spacing.xs }}>
         <View style={[s.glass, { width: size, height: size, borderRadius: size / 2, borderColor: active ? FOG_GLASS.onRim : FOG_GLASS.rim }]}>
           <GlassLayers fill={active ? FOG_GLASS.onFill : FOG_GLASS.fill} shine={FOG_GLASS.rim} r={size / 2} />
           {text
@@ -216,17 +228,19 @@ function SaveButton({ story }: { story: ProphetStory }) {
   )
 }
 
-/** Under the words, whatever the scene behind them. */
-const SHADE = [alpha('#000000', 0), alpha('#000000', 0.55)] as const
+/** Behind a part's number, up on the bright sky. */
+const PART_FILL = alpha('#000000', 0.4)
 
 const s = StyleSheet.create({
   header: { paddingTop: 12 },
   card: { overflow: 'hidden', justifyContent: 'flex-end' },
   art: { position: 'absolute', top: 0, start: 0 },
-  // On the picture's dark foot the words are light in every theme.
-  name: { color: ON_FOG.text, lineHeight: 40, textAlign: 'start', writingDirection: 'rtl' },
-  longName: { lineHeight: 30 },
-  part: { position: 'absolute', width: 24, height: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: SHADE[1] },
+  // On the glass the words are light in every theme.
+  name: { color: ON_FOG.text, lineHeight: 36, textAlign: 'start', writingDirection: 'rtl' },
+  quiet: { color: ON_FOG.text, lineHeight: 18, textAlign: 'start', writingDirection: 'rtl' },
+  pane: { overflow: 'hidden', borderTopWidth: 1, borderColor: FOG_GLASS.rim },
+  paneArt: { position: 'absolute', bottom: 0, start: 0 },
+  part: { position: 'absolute', width: 24, height: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: PART_FILL },
   partNum: { color: ON_FOG.text, fontWeight: '700' },
   columns: { gap: GAP },
   actions: { flexDirection: 'row', alignItems: 'center' },
