@@ -23,10 +23,11 @@ import { alpha } from '@/theme/tokens'
 const PAD = 16
 const GAP = 12
 const COLUMNS = 2
-/** Taller than the picture: the scene on top, and room under it for the words and the buttons. */
-const CARD_RATIO = 1.7
-/** A card's three buttons: this size, or what a narrow phone leaves them. */
+/** The button back into the lesson left midway. */
 const BUTTON = 42
+/** A card's three buttons are small on the picture, and take a finger a little past their edge. */
+const CARD_BUTTON = 32
+const CARD_ICON = 15
 
 const BYTES = new Map(PROPHET_STORIES.map((p) => [p.item.slug, p.bytes]))
 const SERIES: AudioSeries = { id: 'prophets', items: PROPHET_AUDIO, bytesOf: (slug) => BYTES.get(slug) ?? 0 }
@@ -34,6 +35,12 @@ const SERIES: AudioSeries = { id: 'prophets', items: PROPHET_AUDIO, bytesOf: (sl
 function toArabicNum(n: number | string) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
 }
+
+/** Which part a card is, where a name has more than one: Musa's three would otherwise look the same. */
+const PART = new Map(PROPHET_STORIES.flatMap((p) => {
+  const parts = PROPHET_STORIES.filter((o) => o.name === p.name)
+  return parts.length > 1 ? [[p.item.slug, parts.indexOf(p) + 1] as const] : []
+}))
 
 /** The stories of the prophets, to read and to listen to: picture cards two by two, and the one left midway on top. */
 export default function ProphetsScreen() {
@@ -74,39 +81,39 @@ export default function ProphetsScreen() {
   )
 }
 
-/** One lesson: its scene, who it is about, how long, and as icons the ways in: to hear it, read it, keep it. */
+/** One lesson, a square: its scene, the prophet's name, and as small icons the ways in: to hear it, read it, keep it. */
 function StoryCard({ story, active, playing, onPlay, onRead }: {
   story: ProphetStory; active: boolean; playing: boolean; onPlay: () => void; onRead: () => void
 }) {
   const { typography, spacing, radius } = useTokens()
-  const width = Math.floor((useWindowDimensions().width - PAD * 2 - GAP * (COLUMNS - 1)) / COLUMNS)
-  const height = Math.round(width * CARD_RATIO)
+  const side = Math.floor((useWindowDimensions().width - PAD * 2 - GAP * (COLUMNS - 1)) / COLUMNS)
   // A long name goes smaller, so none of it is cut on a narrow phone.
   const long = story.name.length > 12
-  const size = Math.min(BUTTON, Math.floor((width - spacing.sm * 4) / 3))
+  const part = PART.get(story.item.slug)
   return (
     <PressableScale onPress={onRead} haptic="Light" scaleTo={0.98} accessibilityLabel={`اقرا ${story.item.title}، ${clock(story.seconds)}`}>
-      <View style={[s.card, { width, height, borderRadius: radius.card, padding: spacing.sm, marginBottom: GAP }]}>
+      <View style={[s.card, { width: side, height: side, borderRadius: radius.card, paddingHorizontal: spacing.sm, marginBottom: GAP }]}>
         {/* Pixel sizes: on Android a filled image keeps its own shape. */}
-        <Image source={PROPHET_ART[story.item.slug]} style={[s.art, { width, height }]} resizeMode="cover" />
+        <Image source={PROPHET_ART[story.item.slug]} style={[s.art, { width: side, height: side }]} resizeMode="cover" />
         {/* A name of two lines reaches up into the scene. */}
-        <LinearGradient colors={SHADE} locations={[0.3, 0.6]} style={StyleSheet.absoluteFill} pointerEvents="none" />
+        <LinearGradient colors={SHADE} locations={[0.2, 0.65]} style={StyleSheet.absoluteFill} pointerEvents="none" />
+        {part ? (
+          <View style={[s.part, { top: spacing.sm, start: spacing.sm, borderRadius: radius.full }]}>
+            <Text style={[s.partNum, { fontSize: typography.caption }]}>{toArabicNum(part)}</Text>
+          </View>
+        ) : null}
         <View style={{ paddingHorizontal: spacing.xs }}>
           <Text style={[s.name, { fontFamily: typography.arabicBookBold, fontSize: long ? typography.subtitle : typography.title }, long && s.longName]} numberOfLines={2}>
             {story.name}
           </Text>
-          <Text style={[s.quiet, { fontSize: typography.caption }]} numberOfLines={1}>{story.greeting}</Text>
-          <Text style={[s.quiet, { fontSize: typography.caption }]} numberOfLines={1} adjustsFontSizeToFit>
-            {story.note ? `${clock(story.seconds)} · ${story.note}` : clock(story.seconds)}
-          </Text>
         </View>
-        <View style={[s.actions, { marginTop: spacing.sm }]}>
+        <View style={s.actions}>
           <GlassIcon
-            icon={playing ? 'pause' : 'play'} active={active} size={size} onPress={onPlay}
+            icon={playing ? 'pause' : 'play'} active={active} onPress={onPlay}
             label={playing ? `إيقاف ${story.item.title}` : `اسمع ${story.item.title}`}
           />
-          <GlassIcon icon="book" size={size} onPress={onRead} label={`اقرا ${story.item.title}`} />
-          <SaveButton story={story} size={size} />
+          <GlassIcon icon="book" onPress={onRead} label={`اقرا ${story.item.title}`} />
+          <SaveButton story={story} />
         </View>
       </View>
     </PressableScale>
@@ -118,21 +125,24 @@ function StoryCard({ story, active, playing, onPlay, onRead }: {
  * the same glass gold. Drawn, not blurred: forty live blurs would cost a
  * cheap phone its scrolling.
  */
-function GlassIcon({ icon, text, active = false, size, label, onPress }: {
+function GlassIcon({ icon, text, active = false, label, onPress }: {
   icon: React.ComponentProps<typeof Icon>['name']
   /** Said in the icon's place: how far a download is. */
   text?: string
-  active?: boolean; size: number; label: string; onPress: () => void
+  active?: boolean; label: string; onPress: () => void
 }) {
-  const { typography } = useTokens()
+  const { typography, spacing } = useTokens()
+  const size = CARD_BUTTON
   const ink = active ? FOG_GLASS.onRim : ON_FOG.text
   return (
     <PressableScale onPress={onPress} haptic="Light" scaleTo={0.9} accessibilityLabel={label}>
-      <View style={[s.glass, { width: size, height: size, borderRadius: size / 2, borderColor: active ? FOG_GLASS.onRim : FOG_GLASS.rim }]}>
-        <GlassLayers fill={active ? FOG_GLASS.onFill : FOG_GLASS.fill} shine={FOG_GLASS.rim} r={size / 2} />
-        {text
-          ? <Text style={[s.percent, { color: ink, fontSize: typography.caption }]}>{text}</Text>
-          : <Icon name={icon} size={18} color={ink} />}
+      <View style={{ paddingHorizontal: spacing.xs, paddingVertical: spacing.sm }}>
+        <View style={[s.glass, { width: size, height: size, borderRadius: size / 2, borderColor: active ? FOG_GLASS.onRim : FOG_GLASS.rim }]}>
+          <GlassLayers fill={active ? FOG_GLASS.onFill : FOG_GLASS.fill} shine={FOG_GLASS.rim} r={size / 2} />
+          {text
+            ? <Text style={[s.percent, { color: ink, fontSize: typography.caption }]} numberOfLines={1} adjustsFontSizeToFit>{text}</Text>
+            : <Icon name={icon} size={CARD_ICON} color={ink} />}
+        </View>
       </View>
     </PressableScale>
   )
@@ -173,7 +183,7 @@ function ResumeCard({ story, last, onPress }: { story: ProphetStory; last: LastL
 }
 
 /** Saves one lesson to the phone; how far it is while it arrives, and a gold ✓ once it is there. */
-function SaveButton({ story, size }: { story: ProphetStory; size: number }) {
+function SaveButton({ story }: { story: ProphetStory }) {
   const player = usePlayer()
   if (!canStoreFiles()) return null
 
@@ -200,7 +210,6 @@ function SaveButton({ story, size }: { story: ProphetStory; size: number }) {
       // -1 is a size the server has not said: a stop sign, with no number to give.
       text={progress != null && progress >= 0 ? `${toArabicNum(Math.floor(progress * 100))}٪` : undefined}
       active={saved || progress != null}
-      size={size}
       label={label}
       onPress={onPress}
     />
@@ -217,9 +226,10 @@ const s = StyleSheet.create({
   // On the picture's dark foot the words are light in every theme.
   name: { color: ON_FOG.text, lineHeight: 40, textAlign: 'start', writingDirection: 'rtl' },
   longName: { lineHeight: 30 },
-  quiet: { color: ON_FOG.muted, lineHeight: 20, textAlign: 'start', writingDirection: 'rtl' },
+  part: { position: 'absolute', width: 24, height: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: SHADE[1] },
+  partNum: { color: ON_FOG.text, fontWeight: '700' },
   columns: { gap: GAP },
-  actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  actions: { flexDirection: 'row', alignItems: 'center' },
   glass: { overflow: 'hidden', borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   percent: { fontWeight: '700' },
   resume: { overflow: 'hidden', flexDirection: 'row', alignItems: 'center', borderWidth: 1 },
