@@ -5,6 +5,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import azkarData from '@/data/azkar.json'
 import surahsData from '@/data/surahs.json'
+import { ownReciters } from '@/data/ownReciters'
 import { duasIn } from '@/duas'
 
 const BASE = 'https://mp3quran.net/api/v3'
@@ -99,6 +100,8 @@ export interface ApiMoshaf {
   surah_total?: number | string | null
   moshaf_type?: number | string | null
   surah_list?: string | null // comma-separated surah numbers
+  /** Our own recitations only: what their files are. The catalogue's are all mp3. */
+  ext?: 'mp3' | 'm4a'
 }
 
 export interface ApiReciter {
@@ -537,7 +540,7 @@ export async function getLanguages(): Promise<ApiLanguage[]> {
   return r?.language ?? []
 }
 
-/** GET /reciters */
+/** GET /reciters, and after them the reciters we host ourselves. */
 export async function getReciters(params: {
   language?: Lang
   reciter?: number
@@ -552,7 +555,9 @@ export async function getReciters(params: {
   if (params.sura != null) q.set('sura', String(params.sura))
   if (params.last_updated_date) q.set('last_updated_date', params.last_updated_date)
   const r = await get<{ reciters?: ApiReciter[] }>(`${BASE}/reciters?${q}`)
-  return r?.reciters ?? []
+  const catalogue = r?.reciters ?? []
+  // What changed since a date is a question about the catalogue alone.
+  return params.last_updated_date ? catalogue : [...catalogue, ...ownReciters(params)]
 }
 
 /** GET /recent_reads */
@@ -968,10 +973,10 @@ function secureAudio(item: AzkarItem): AzkarItem {
 // Helpers
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Build MP3 URL: {server}{padded_surahNum}.mp3 */
-export function buildSurahUrl(server: string, surahNum: number): string {
+/** Build a surah's URL: {server}{padded_surahNum}.{ext} */
+export function buildSurahUrl(server: string, surahNum: number, ext = 'mp3'): string {
   const s = server.endsWith('/') ? server : `${server}/`
-  return `${s}${String(surahNum).padStart(3, '0')}.mp3`
+  return `${s}${String(surahNum).padStart(3, '0')}.${ext}`
 }
 
 /** Parse surah_list CSV string → sorted number[] */

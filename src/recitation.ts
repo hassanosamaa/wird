@@ -32,6 +32,6 @@ export function surahAudioItem(
     description: '',
     published: true,
     version: 1,
-    url: buildSurahUrl(String(moshaf.server ?? ''), surahId),
+    url: buildSurahUrl(String(moshaf.server ?? ''), surahId, moshaf.ext),
   }
 }
