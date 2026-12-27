@@ -11,10 +11,10 @@ import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { ThemeScope, useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
-import { BookScreen, BookPaper, BookQuote, BookProse, BookHeading, BookMeta, VintageButton } from '@/components/BookScreen'
+import { BookScreen, BookPaper, BookQuote, BookProse, BookText, BookHeading, BookLabel, BookMeta, VintageButton } from '@/components/BookScreen'
 import { SaveSource } from '@/components/SaveSheet'
 import { ReadingPrefsAction } from '@/components/ReadingPrefs'
-import { ExplainButton, ExplainSheet, EXPLAIN_ON, InlineExplain, type ExplainNote } from '@/components/ExplainSheet'
+import { ExplainButton, ExplainSheet, EXPLAIN_ON, type ExplainNote } from '@/components/ExplainSheet'
 import { AudioRow } from '@/components/AudioRow'
 import { nawawiAudioOf } from '@/nawawiAudio'
 import { hasExplainable, splitPassages } from '@/services/explainSection'
@@ -25,7 +25,7 @@ function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
 }
 
-/** One hadith, with al-Nawawi's own explanation underneath it. */
+/** One hadith: its meaning in short and how to live by it, the long commentary folded under them. */
 function HadithDetailScreenContent() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const { colors, radius } = useTokens()
@@ -37,6 +37,8 @@ function HadithDetailScreenContent() {
   const [revealed, setRevealed] = useState(false)
   /** The passage «اشرحلي» was pressed on, if the sheet is open. */
   const [explain, setExplain] = useState<{ title: string; text: string; notes: ExplainNote[]; key?: string } | null>(null)
+  /** The long commentary, folded until asked for. */
+  const [full, setFull] = useState(false)
   const audio = nawawiAudioOf(hadith?.index ?? 0)
   const hidden = isToday && lap.stage === 'recite' && !revealed
 
@@ -75,8 +77,22 @@ function HadithDetailScreenContent() {
           <View style={s.paperBody}>
             <BookHeading big>{hadith.name}</BookHeading>
             <BookQuote>{hadith.text}</BookQuote>
-            {/* The plain explanation, read right under the hadith. */}
-            <InlineExplain always book="nawawi" explainKey={String(hadith.index)} />
+            {hadith.life ? (
+              <>
+                <View style={s.part}>
+                  <BookLabel>ببساطة</BookLabel>
+                  <BookText>{hadith.life.simple}</BookText>
+                </View>
+                <View style={s.part}>
+                  <BookHeading>إزاي أستفيد بيه في حياتي؟</BookHeading>
+                  <BookText>{hadith.life.life.map((t) => `– ${t}`).join('\n')}</BookText>
+                </View>
+                <View style={s.part}>
+                  <BookLabel>جرّب النهارده</BookLabel>
+                  <BookText>{hadith.life.today}</BookText>
+                </View>
+              </>
+            ) : null}
           </View>
         </BookPaper>
 
@@ -90,6 +106,13 @@ function HadithDetailScreenContent() {
         ) : null}
 
         {hadith.description ? (
+          <VintageButton
+            icon={full ? 'x' : 'book'}
+            onPress={() => setFull((f) => !f)}
+            label={full ? 'اقفل الشرح الكامل' : 'اقرا الشرح الكامل'}
+          />
+        ) : null}
+        {hadith.description && full ? (
           <BookPaper>
             <View style={s.paperBody}>
               <BookHeading>شرح وفوائد الحديث</BookHeading>
@@ -147,6 +170,7 @@ function HadithDetailScreenContent() {
 const s = StyleSheet.create({
   body: { paddingHorizontal: 16, paddingBottom: 200, gap: 14 },
   paperBody: { gap: 4 },
+  part: { gap: 4, marginTop: 12 },
   audio: { gap: 8, paddingHorizontal: 8 },
   passage: { gap: 2, marginBottom: 10 },
   footer: { fontSize: 11, textAlign: 'center', marginTop: 4, writingDirection: 'rtl' },

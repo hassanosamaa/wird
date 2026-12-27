@@ -1,5 +1,6 @@
 import raw from '../assets/40-hadith-nawawi.json'
 import { nawawiLessonName } from '@/nawawiAudio'
+import { NAWAWI_LIFE, type HadithLife } from '@/nawawiLife'
 
 export interface Hadith {
   /** One-based, in the book's own order. */
@@ -12,6 +13,8 @@ export interface Hadith {
   text: string
   /** Its commentary — "شرح وفوائد الحديث", with that heading taken off. */
   description: string
+  /** Its meaning in short, and how to live by it. */
+  life?: HadithLife
 }
 
 /** The ones past the end of the recordings. One that gets a recording takes its name from there. */
@@ -49,5 +52,6 @@ export const HADITHS: Hadith[] = (raw as RawHadith[]).map((h, i) => {
     name: nawawiLessonName(i + 1) ?? NAMES[i + 1] ?? title,
     text: body,
     description: h.description.replace(/^شرح وفوائد الحديث\s*/, '').trim(),
+    life: NAWAWI_LIFE[i],
   }
 })
