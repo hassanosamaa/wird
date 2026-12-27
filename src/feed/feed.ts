@@ -3,8 +3,8 @@
 //
 // Nothing is written ahead of time and nothing is stored. Each post is drawn
 // from the app's own data — the mushaf and its easy tafsir, the memorization
-// map, the tajweed lessons, the seerah, the Companions and their map, the
-// Names, the hadith, the hundred sunan, the books, the tadabbur indexes, the
+// map, the tajweed lessons, the seerah, the prophets' stories, the Companions
+// and their map, the Names, the Nawawi forty and how to live by them, the hundred sunan, the books, the tadabbur indexes, the
 // adhkar — and from
 // what the reader has put on the phone: the voice they chose for the mushaf
 // and the surahs in the downloads.
@@ -31,6 +31,9 @@ import { SAHABA, SAHABA_TITLE } from '@/sahaba'
 import { neighboursOf, KIND_NAMES } from '@/sahabaLinks'
 import { NAMES } from '@/namesOfAllah'
 import { HADITHS } from '@/hadithNawawi'
+import { PROPHET_STORIES, PROPHETS_TITLE } from '@/prophetStories'
+import { prophetTextsOf } from '@/prophetTexts'
+import { PROPHET_ART } from '@/prophetArt'
 import { refText, SUNAN, SUNAN_TITLE, whenOf } from '@/sunan'
 import { parseHijri, seasonsOf, slotState } from '@/sunnahDay'
 import { timesOf } from '@/store/sunan'
@@ -41,13 +44,13 @@ import { indexGroups, type IndexKind } from '@/tadabburIndexes'
 import { DUAS, DUA_CATEGORIES } from '@/duas'
 import { QUESTIONS, categoryName } from '@/trivia'
 import {
-  BOOKS_ART, HADITH_ART, LIBRARY_COVER, NAMES_ART, SAHABA_ART, SEERAH_ART, SUNNAH_POST_ART,
+  BOOKS_ART, HADITH_ART, LIBRARY_COVER, NAMES_ART, PROPHETS_ART, SAHABA_ART, SEERAH_ART, SUNNAH_POST_ART,
 } from '@/libraryArt'
 
 /* ─────────────────────────────── the post ─────────────────────────────── */
 
 export type PostKind =
-  | 'tafsir' | 'listen' | 'memorize' | 'tajweed' | 'seerah' | 'sahaba'
+  | 'tafsir' | 'listen' | 'memorize' | 'tajweed' | 'seerah' | 'prophets' | 'sahaba'
   | 'sahabaMap' | 'names' | 'hadith' | 'sunnah' | 'books' | 'tadabbur' | 'dhikr' | 'surah' | 'poll' | 'note'
 
 /** One piece of a post's body, drawn in order. */
@@ -83,6 +86,8 @@ export interface Post {
   where: string
   /** A picture under the words, on some posts and not others, as a feed mixes them. */
   image?: ImageSourcePropType
+  /** The post's own picture, used in place of its kind's when it is drawn with one. */
+  art?: ImageSourcePropType
   /** The post's first line, in bold. */
   title?: string
   blocks: Block[]
@@ -101,6 +106,7 @@ export const KINDS: { kind: PostKind; label: string; icon: IconName; art: ImageS
   { kind: 'memorize', label: 'خريطة الحفظ', icon: 'memorize', art: require('../../assets/bgSounds/memorizeBg.jpg') },
   { kind: 'tajweed', label: 'تجويد', icon: 'school', art: require('../../assets/tajweed-cover.jpg') },
   { kind: 'seerah', label: 'السيرة', icon: 'mosque', art: SEERAH_ART },
+  { kind: 'prophets', label: 'قصص الأنبياء', icon: 'book', art: PROPHETS_ART },
   { kind: 'sahaba', label: 'الصحابة', icon: 'heart', art: SAHABA_ART },
   { kind: 'sahabaMap', label: 'خريطة الصحابة', icon: 'map', art: require('../../assets/sahaba.jpeg') },
   { kind: 'names', label: 'أسماء الله', icon: 'tahlil', art: NAMES_ART },
@@ -112,6 +118,18 @@ export const KINDS: { kind: PostKind; label: string; icon: IconName; art: ImageS
   { kind: 'dhikr', label: 'ذكر ودعاء', icon: 'salawat', art: require('../../assets/duas-cover.jpg') },
   { kind: 'note', label: 'منشور', icon: 'bulb', art: LIBRARY_COVER },
 ]
+
+/**
+ * Kinds that come twice in each round of the kinds: each has several posts to
+ * a story or a hadith, and once a round would leave most of them unseen.
+ */
+const TWICE: PostKind[] = ['prophets', 'hadith']
+
+/**
+ * Told in a lesson whose picture is another prophet's — the ark, the whale —
+ * so their posts take the series' own picture instead.
+ */
+const NOT_PICTURED = ['هود', 'إسحاق', 'يعقوب', 'زكريا', 'يحيى']
 
 /** Kinds that are words alone and never carry a picture. */
 const NO_IMAGE: PostKind[] = ['poll', 'note']
@@ -183,6 +201,9 @@ function lead(text: string, max = 600): string {
   const stop = Math.max(cut.lastIndexOf('.'), cut.lastIndexOf('،'), cut.lastIndexOf('\n'))
   return `${(stop > max * 0.5 ? cut.slice(0, stop + 1) : cut).trim()} …`
 }
+
+/** A few points as one block, a dash before each. */
+const bullets = (items: readonly string[]) => items.map((t) => `– ${t}`).join('\n')
 
 /** Text from the bundled files, without stray carriage returns or edge space. */
 const clean = (s: string) => s.replace(/\r/g, '').trim()
@@ -430,6 +451,68 @@ const GENERATORS: Record<PostKind, Gen> = {
     }
   },
 
+  /**
+   * From a prophet's written story: the story itself, what it teaches, a
+   * pause over it, the sign he was given, or what he endured.
+   */
+  prophets(rng) {
+    const lesson = pick(rng, PROPHET_STORIES)
+    const texts = prophetTextsOf(lesson.file)
+    if (!texts.length) return null
+    const p = pick(rng, texts)
+    const facet = pick(rng, ['story', 'lessons', 'thought', 'miracle', 'endured'] as const)
+    const route = `/prophets/${lesson.file}`
+    // The file brackets the ayah for the reading page; the post draws its own.
+    const ayah: Block = { type: 'quran', text: p.ayah.text.replace(/[﴿﴾]/g, ''), ref: p.ayah.source }
+    const whole = p.part ? `${p.name} · ${p.part}` : p.name
+
+    const make = (author: string, title: string, text: string, blocks: Block[]): Post => ({
+      id: `prophets:${lesson.file}:${p.name}:${facet}`,
+      kind: 'prophets',
+      author: `${PROPHETS_TITLE} · ${author}`,
+      where: whole,
+      art: NOT_PICTURED.some((n) => p.name.startsWith(n)) ? undefined : PROPHET_ART[lesson.item.slug],
+      title,
+      blocks,
+      save: { id: textKey(route, text), kind: 'book', text, source: `${PROPHETS_TITLE} · ${p.name}`, route },
+      share: `${title}\n\n${text}`,
+    })
+
+    switch (facet) {
+      case 'story':
+        return make(p.nickname, whole, [p.hook, ...p.story].join('\n'), [
+          { type: 'text', text: p.hook },
+          ...p.story.map((text): Block => ({ type: 'text', text })),
+          ayah,
+        ])
+      case 'lessons': {
+        const points = bullets(p.lessons)
+        return make('نتعلم إيه؟', whole, `${points}\n\n${p.takeaway}`, [
+          { type: 'text', text: points },
+          { type: 'text', text: p.takeaway },
+          ayah,
+        ])
+      }
+      case 'thought':
+        return make('وقفة', whole, `${p.thought}\n\nاسأل نفسك: ${p.question}`, [
+          { type: 'text', text: p.thought },
+          { type: 'text', heading: 'اسأل نفسك', text: p.question },
+        ])
+      case 'miracle':
+        return make(p.nickname, whole, `${p.miracle.title}: ${p.miracle.description}`, [
+          { type: 'text', heading: p.miracle.title, text: p.miracle.description },
+          ayah,
+        ])
+      case 'endured': {
+        const points = bullets(p.endured)
+        return make('ابتلاؤه', whole, `${points}\n\n${p.takeaway}`, [
+          { type: 'text', text: points },
+          { type: 'text', text: p.takeaway },
+        ])
+      }
+    }
+  },
+
   /** Who a Companion was, or a moment they are remembered by. */
   sahaba(rng) {
     const index = int(rng, SAHABA.length)
@@ -494,22 +577,62 @@ const GENERATORS: Record<PostKind, Gen> = {
     }
   },
 
-  /** A hadith from the Forty and its plain explanation. */
+  /**
+   * From the Forty: the hadith with its plain explanation, how to live by it,
+   * or the one small thing it asks of today.
+   */
   async hadith(rng) {
     const h = pick(rng, HADITHS)
-    const explain = await getPassageExplanation('nawawi', String(h.index)).catch(() => null)
     const route = `/hadith/${h.index}`
-    return {
-      id: `hadith:${h.index}`,
-      kind: 'hadith',
-      author: 'الحديث الشريف · شرح الحديث',
+    const facet = h.life ? pick(rng, ['text', 'life', 'today'] as const) : 'text'
+    const base = {
+      kind: 'hadith' as const,
       where: `الأربعون النووية · ${h.title}`,
+      title: h.name,
+      save: { id: textKey(route, h.text), kind: 'hadith' as const, text: h.text, source: `الأربعون النووية · ${h.title}`, route },
+    }
+    // The post's head does not say `where`, so which hadith it is is said here.
+    const from: Block = { type: 'chips', items: ['الأربعون النووية', h.title] }
+
+    if (h.life && facet === 'life') {
+      const points = bullets(h.life.life)
+      return {
+        ...base,
+        id: `hadith:${h.index}:life`,
+        author: 'الأربعون النووية · عيش بالحديث',
+        blocks: [
+          { type: 'text', text: h.life.simple },
+          { type: 'text', heading: 'إزاي أستفيد بيه في حياتي', text: `\n${points}` },
+          from,
+        ],
+        share: `${h.name}\n\n${h.life.simple}\n\nإزاي أستفيد بيه في حياتي:\n${points}\n\nالأربعون النووية · ${h.title}`,
+      }
+    }
+    if (h.life && facet === 'today') {
+      return {
+        ...base,
+        id: `hadith:${h.index}:today`,
+        author: 'الأربعون النووية · جرّب النهارده',
+        blocks: [
+          { type: 'text', text: h.life.simple },
+          { type: 'text', heading: 'جرّب النهارده', text: h.life.today },
+          from,
+        ],
+        share: `${h.name}\n\n${h.life.simple}\n\nجرّب النهارده: ${h.life.today}\n\nالأربعون النووية · ${h.title}`,
+      }
+    }
+    const explain = await getPassageExplanation('nawawi', String(h.index)).catch(() => null)
+    const plain = lead(explain ?? h.life?.simple ?? h.description)
+    return {
+      ...base,
+      id: `hadith:${h.index}`,
+      author: 'الأربعون النووية · شرح الحديث',
       blocks: [
         { type: 'text', text: lead(h.text, 700) },
-        { type: 'text', heading: 'ببساطة', text: lead(explain ?? h.description) },
+        { type: 'text', heading: 'ببساطة', text: plain },
+        from,
       ],
-      save: { id: textKey(route, h.text), kind: 'hadith', text: h.text, source: `الأربعون النووية · ${h.title}`, route },
-      share: `${h.text}\n\n${lead(explain ?? h.description)}`,
+      share: `${h.text}\n\n${plain}`,
     }
   },
 
@@ -711,7 +834,7 @@ const NOTE_SHARE = 0.6
  */
 export async function buildPage(day: string, page: number, seen: Set<string>, only?: PostKind): Promise<Post[]> {
   const rng = mulberry32(hash(`${day}:${only ?? 'all'}:${page}`))
-  const all = only ? [only] : shuffle(rng, KINDS.map((k) => k.kind).filter((k) => k !== 'note'))
+  const all = only ? [only] : shuffle(rng, [...KINDS.map((k) => k.kind).filter((k) => k !== 'note'), ...TWICE])
   const out: Post[] = []
   let last: PostKind | null = null
   let misses = 0
@@ -734,7 +857,7 @@ export async function buildPage(day: string, page: number, seen: Set<string>, on
     }
     seen.add(post.id)
     // About two posts in five carry their section's picture; the rest are words alone.
-    if (!NO_IMAGE.includes(kind) && rng() < 0.4) post.image = kindInfo(kind).art
+    if (!NO_IMAGE.includes(kind) && rng() < 0.4) post.image = post.art ?? kindInfo(kind).art
     out.push(post)
     last = kind
     // Once round all the kinds, shuffle again so page two is not page one's order.
