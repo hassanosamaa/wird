@@ -13,7 +13,7 @@ export const LIBRARY_NEWS = {
   id: 'prophets-2026-12',
   label: 'جديد',
   title: 'قصص الأنبياء',
-  line: 'بالصوت · الشيخ عثمان الخميس',
+  line: 'قراءة وصوت · الشيخ عثمان الخميس',
   /** The shelf card that carries the «جديد» tag too. */
   shelf: 'prophets',
   route: '/prophets',

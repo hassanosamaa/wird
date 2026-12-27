@@ -333,8 +333,8 @@ export const TRACKS: Track[] = [
 
   // الألعاب
   {
-    id: 'trivia', cat: 'games', name: 'وسام سلّم العلم', unit: 'مستوى', measure: 'count', steps: [1, 2, 3, 4, 5], paid: true,
-    names: [1, 2, 3, 4, 5].map((n) => `وسام المستوى ${toArabicNum(n)}`), points: [10, 15, 20, 30, 40],
+    id: 'trivia', cat: 'games', name: 'وسام سلّم العلم', unit: 'مستوى', measure: 'count', steps: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], paid: true,
+    names: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `وسام المستوى ${toArabicNum(n)}`), points: [10, 15, 20, 30, 40, 50, 50, 50, 50, 50],
     glyph: { app: 'trophy' }, how: 'اكسب الوسام الدهبي في مستويات سلّم العلم: كل مستوى بوسام', value: (c) => c.games.won,
   },
 

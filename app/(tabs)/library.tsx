@@ -52,7 +52,7 @@ export default function LibraryScreen() {
 
   const rows: Shelf[] = [
     { key: 'seerah', title: SEERAH_TITLE, subtitle: `${toArabicNum(SEERAH.length)} بابًا`, art: SEERAH_ART, route: '/seerah' },
-    { key: 'prophets', title: PROPHETS_TITLE, subtitle: `${toArabicNum(PROPHET_STORIES.length)} درسًا بالصوت`, art: PROPHETS_ART, route: '/prophets' },
+    { key: 'prophets', title: PROPHETS_TITLE, subtitle: `${toArabicNum(PROPHET_STORIES.length)} قصة · قراءة وصوت`, art: PROPHETS_ART, route: '/prophets' },
     { key: 'sahaba', title: SAHABA_TITLE, subtitle: `${toArabicNum(SAHABA.length)} قصة للأطفال`, art: SAHABA_ART, route: '/sahaba' },
     { key: 'sunan', title: SUNAN_TITLE, subtitle: `${toArabicNum(SUNAN.length)} سنة وحديقتها`, art: SUNAN_ART, route: '/sunan' },
     { key: 'names', title: 'أسماء الله الحسنى', subtitle: `${toArabicNum(NAMES.length)} اسمًا بمعانيها`, art: NAMES_ART, route: '/names' },

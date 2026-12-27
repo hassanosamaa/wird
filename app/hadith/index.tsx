@@ -7,7 +7,8 @@ import { lapTitle } from '@/components/LapStage'
 import { Stagger } from '@/components/ui'
 import { CoverListPage, GlassNum, GlassRow } from '@/components/CoverPage'
 import { HADITH_ART } from '@/libraryArt'
-import { NawawiHeroActions, NawawiPlayButton, useNawawiNote } from '@/components/NawawiAudio'
+import { NAWAWI_NOTE, NAWAWI_SERIES, NawawiPlayButton } from '@/components/NawawiAudio'
+import { SeriesHeroActions, useSeriesNote } from '@/components/SeriesActions'
 import { Icon } from '@/components/Icons'
 import { useTokens } from '@/theme/ThemeProvider'
 
@@ -35,7 +36,7 @@ export default function HadithListScreen() {
   const ensureStarted = useUnlocks((s) => s.ensureStarted)
   const lap = useLap(KEY, HADITHS.length)
   const marks = useMarks(KEY, HADITHS.length)
-  const note = useNawawiNote()
+  const note = useSeriesNote(NAWAWI_SERIES, NAWAWI_NOTE)
   const { colors } = useTokens()
 
   useEffect(() => { ensureStarted(KEY) }, [ensureStarted])
@@ -50,7 +51,7 @@ export default function HadithListScreen() {
           : `${toArabicNum(HADITHS.length)} حديث · حديث اليوم ${toArabicNum(lap.today)}`
       }
       note={note}
-      right={<NawawiHeroActions />}
+      right={<SeriesHeroActions series={NAWAWI_SERIES} />}
       data={HADITHS}
       keyExtractor={(h) => String(h.index)}
       renderItem={({ item, index }) => {
@@ -59,7 +60,7 @@ export default function HadithListScreen() {
         return (
           <Stagger index={index}>
             <GlassRow
-              title={open ? item.title : `الحديث ${toArabicNum(item.index)}`}
+              title={open ? item.name : `الحديث ${toArabicNum(item.index)}`}
               subtitle={open ? excerpt(item.text) : 'يُفتح غدًا'}
               leading={
                 <View>

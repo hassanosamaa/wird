@@ -40,6 +40,8 @@ const ALL_GROUPS = OTHER.length ? [...GROUPS, { title: 'أخرى', icon: 'plus' 
 
 /** The amounts offered for a dhikr counted on the beads. */
 const AMOUNTS = [33, 99, 1000]
+/** The most the beads count to (see `updateDhikr`). */
+const MAX_AMOUNT = 10000
 
 const STEPS = ['اختار', 'ضيف من عندك', 'راجع واحفظ']
 
@@ -234,16 +236,7 @@ export default function BuildWirdScreen() {
                           {on && sug.link === 'tasbih' ? (
                             <View style={s.amounts}>
                               <Text style={[s.amountLabel, { color: colors.textSecondary }]}>كام مرة؟</Text>
-                              {AMOUNTS.map((n) => {
-                                const sel = picked[key] === n
-                                return (
-                                  <PressableScale key={n} onPress={() => setPicked((p) => ({ ...p, [key]: n }))} haptic="Light" scaleTo={0.92}>
-                                    <View style={[s.amount, { borderRadius: radius.full, borderColor: sel ? colors.primary : colors.borderControl, backgroundColor: sel ? colors.primary : 'transparent' }]}>
-                                      <Text style={[s.amountTxt, { color: sel ? colors.textOnPrimary : colors.textPrimary }]}>{toArabicNum(n)}</Text>
-                                    </View>
-                                  </PressableScale>
-                                )
-                              })}
+                              <AmountPick value={picked[key]} onPick={(n) => setPicked((p) => ({ ...p, [key]: n }))} />
                             </View>
                           ) : null}
                         </View>
@@ -540,6 +533,57 @@ function Steps({ step, onStep }: { step: number; onStep: (n: number) => void }) 
   )
 }
 
+/** How many times on the beads: one of the usual counts, or a number typed in. */
+function AmountPick({ value, onPick }: { value: number; onPick: (n: number) => void }) {
+  const { colors, radius } = useTokens()
+  const [typing, setTyping] = useState(!AMOUNTS.includes(value))
+  const [text, setText] = useState(typing ? toArabicNum(value) : '')
+
+  const onType = (raw: string) => {
+    // The phone's keyboard may give either set of digits.
+    const digits = raw.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/\D/g, '').replace(/^0+/, '')
+    const n = Math.min(MAX_AMOUNT, Number(digits))
+    setText(n ? toArabicNum(n) : '')
+    if (n) onPick(n)
+  }
+
+  return (
+    <>
+      {AMOUNTS.map((n) => {
+        const sel = !typing && value === n
+        return (
+          <PressableScale key={n} onPress={() => { setTyping(false); onPick(n) }} haptic="Light" scaleTo={0.92}>
+            <View style={[s.amount, { borderRadius: radius.full, borderColor: sel ? colors.primary : colors.borderControl, backgroundColor: sel ? colors.primary : 'transparent' }]}>
+              <Text style={[s.amountTxt, { color: sel ? colors.textOnPrimary : colors.textPrimary }]}>{toArabicNum(n)}</Text>
+            </View>
+          </PressableScale>
+        )
+      })}
+      {typing ? (
+        <TextInput
+          value={text}
+          onChangeText={onType}
+          // Left empty, it goes back to the count still in force.
+          onBlur={() => { if (!text) setText(toArabicNum(value)) }}
+          placeholder="اكتب العدد"
+          placeholderTextColor={colors.textSecondary}
+          keyboardType="number-pad"
+          returnKeyType="done"
+          autoFocus={!text}
+          accessibilityLabel="عدد مرات الذكر"
+          style={[s.amountInput, { borderRadius: radius.full, borderColor: colors.primary, color: colors.textPrimary }]}
+        />
+      ) : (
+        <PressableScale onPress={() => { setText(''); setTyping(true) }} haptic="Light" scaleTo={0.92}>
+          <View style={[s.amount, { borderRadius: radius.full, borderColor: colors.borderControl }]}>
+            <Text style={[s.amountTxt, { color: colors.textPrimary }]}>رقم تاني</Text>
+          </View>
+        </PressableScale>
+      )}
+    </>
+  )
+}
+
 function StepperBtn({ sign, onPress, disabled }: { sign: string; onPress: () => void; disabled: boolean }) {
   const { colors } = useTokens()
   return (
@@ -555,7 +599,7 @@ function RowIcon({ name, on }: { name: IconName; on: boolean }) {
   const { colors, radius } = useTokens()
   return (
     <View style={[s.icon, { borderRadius: radius.md, backgroundColor: alpha(colors.primary, on ? 0.16 : 0.07) }]}>
-      <Icon name={name} size={18} color={on ? colors.primary : colors.textSecondary} />
+      <Icon name={name} size={18} color={colors.primary} />
     </View>
   )
 }
@@ -635,10 +679,11 @@ const s = StyleSheet.create({
   tick: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   target: { fontSize: 13, fontWeight: '800' },
 
-  amounts: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingBottom: 12, marginStart: 50 },
+  amounts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingBottom: 12, marginStart: 50 },
   amountLabel: { fontSize: 12, fontWeight: '700', marginEnd: 2 },
   amount: { borderWidth: 1, paddingHorizontal: 14, paddingVertical: 6 },
   amountTxt: { fontSize: 13, fontWeight: '700' },
+  amountInput: { borderWidth: 1.5, minWidth: 104, paddingHorizontal: 14, paddingVertical: 5, fontSize: 13, fontWeight: '700', textAlign: 'center' },
 
   input: { borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14.5 },
   fieldLabel: { fontSize: 12.5, fontWeight: '700', marginTop: 16, marginBottom: 8, textAlign: 'left' },

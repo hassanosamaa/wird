@@ -113,19 +113,22 @@ export function HeaderAction({
   onPress,
   tint,
   active = false,
+  label,
 }: {
   icon: React.ComponentProps<typeof Icon>['name']
   onPress?: () => void
   tint?: string
   active?: boolean
+  /** What the button does, for a screen reader. */
+  label?: string
 }) {
   const { colors, shadows } = useTokens()
   const tone = useContext(HeaderButtonToneContext)
   const borderWidth = Platform.OS === 'android' ? StyleSheet.hairlineWidth : 1
-  const color = tint ?? (tone ? tone.fg : colors.textPrimary)
+  const color = tint ?? (tone ? (active ? colors.primary : tone.fg) : colors.textPrimary)
 
   return (
-    <PressableScale onPress={onPress} haptic="Light" scaleTo={0.9}>
+    <PressableScale onPress={onPress} haptic="Light" scaleTo={0.9} accessibilityLabel={label}>
       {tone?.glass ? (
         <GlassFace tone={tone}>
           <Icon name={icon} size={19} color={color} />
@@ -136,7 +139,7 @@ export function HeaderAction({
             s.iconBtn,
             {
               backgroundColor: tone ? tone.bg : active ? alpha(color, 0.16) : colors.surface,
-              borderColor: tone ? tone.border ?? tone.bg : active ? alpha(color, 0.4) : colors.border,
+              borderColor: tone ? (active && !tint ? colors.primary : tone.border ?? tone.bg) : active ? alpha(color, 0.4) : colors.border,
               borderWidth,
               ...shadows.sm,
             },

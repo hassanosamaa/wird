@@ -1,18 +1,21 @@
 import React from 'react'
 import { Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import { useRouter } from 'expo-router'
 import { usePlayer } from '@/contexts/PlayerContext'
-import { PROPHET_AUDIO, PROPHET_STORIES, PROPHETS_READER, PROPHETS_TITLE, type ProphetStory } from '@/prophetStories'
+import { useProphetPlay } from '@/hooks/useProphetPlay'
+import { PROPHET_AUDIO, PROPHET_STORIES, PROPHETS_READER, PROPHETS_TITLE, clock, type ProphetStory } from '@/prophetStories'
 import { PROPHET_ART } from '@/prophetArt'
 import { PROPHETS_ART } from '@/libraryArt'
 import { showAlert } from '@/components/AppAlert'
 import { CoverListPage, GlassLayers, useGlass } from '@/components/CoverPage'
 import { Icon } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
+import { SeriesHeroActions, useSeriesNote, type AudioSeries } from '@/components/SeriesActions'
 import { Stagger } from '@/components/ui'
 import { ON_FOG } from '@/components/ui/FogScope'
 import { formatBytes } from '@/services/offlineAudio'
 import { canStoreFiles } from '@/services/storage'
-import { useLastListen, type LastListen } from '@/store/lastListen'
+import type { LastListen } from '@/store/lastListen'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 
@@ -20,31 +23,18 @@ import { alpha } from '@/theme/tokens'
 const ART_RATIO = 1000 / 864
 const PAD = 16
 
+const BYTES = new Map(PROPHET_STORIES.map((p) => [p.item.slug, p.bytes]))
+const SERIES: AudioSeries = { id: 'prophets', items: PROPHET_AUDIO, bytesOf: (slug) => BYTES.get(slug) ?? 0 }
+
 function toArabicNum(n: number | string) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
 }
 
-/** Seconds as a clock: ١:٢٦:٣٠, or ٤٦:٠٩ under an hour. */
-function clock(seconds: number) {
-  const t = Math.floor(seconds)
-  const h = Math.floor(t / 3600)
-  const m = Math.floor((t % 3600) / 60)
-  const ss = String(t % 60).padStart(2, '0')
-  return toArabicNum(h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`)
-}
-
-/** The stories of the prophets, to listen to: a picture card a lesson, and the one left midway on top. */
+/** The stories of the prophets, to read and to listen to: a picture card a lesson, and the one left midway on top. */
 export default function ProphetsScreen() {
-  const player = usePlayer()
-  const last = useLastListen((s) => s.entry)
-  const current = PROPHET_STORIES.find((p) => p.item.slug === player.current?.slug)
-  const resume = current ? undefined : PROPHET_STORIES.find((p) => p.item.slug === last?.item.slug)
-
-  // These run past an hour, so the one left midway carries on from there.
-  const play = (story: ProphetStory) => {
-    if (story === current) return player.toggle()
-    player.play(story.item, PROPHET_AUDIO, story === resume ? last?.position : undefined)
-  }
+  const router = useRouter()
+  const { play, current, playing, resume, last } = useProphetPlay()
+  const note = useSeriesNote(SERIES, PROPHETS_READER)
 
   // One gold button on the page: what is playing, else «كمّل», else the first lesson.
   const gold = current ?? (resume ? undefined : PROPHET_STORIES[0])
@@ -53,8 +43,9 @@ export default function ProphetsScreen() {
     <CoverListPage
       cover={PROPHETS_ART}
       title={PROPHETS_TITLE}
-      meta={`${toArabicNum(PROPHET_STORIES.length)} درسًا بالصوت`}
-      note={PROPHETS_READER}
+      meta={`${toArabicNum(PROPHET_STORIES.length)} قصة · قراءة وصوت`}
+      note={note}
+      right={<SeriesHeroActions series={SERIES} />}
       ListHeaderComponent={
         <View style={s.header}>
           {resume && last ? <ResumeCard story={resume} last={last} onPress={() => play(resume)} /> : null}
@@ -68,9 +59,10 @@ export default function ProphetsScreen() {
         <Stagger index={Math.min(index, 3)}>
           <StoryCard
             story={story}
-            playing={story === current && player.playing}
+            playing={story === current && playing}
             gold={story === gold}
-            onPress={() => play(story)}
+            onPlay={() => play(story)}
+            onRead={() => router.push(`/prophets/${story.file}` as never)}
           />
         </Stagger>
       )}
@@ -78,15 +70,15 @@ export default function ProphetsScreen() {
   )
 }
 
-/** One lesson: its scene, who it is about, how long, and the button that plays it. */
-function StoryCard({ story, playing, gold, onPress }: {
-  story: ProphetStory; playing: boolean; gold: boolean; onPress: () => void
+/** One lesson: its scene, who it is about, how long, and the ways in: to hear it, or to read it. */
+function StoryCard({ story, playing, gold, onPlay, onRead }: {
+  story: ProphetStory; playing: boolean; gold: boolean; onPlay: () => void; onRead: () => void
 }) {
   const { typography, spacing, radius } = useTokens()
   const width = useWindowDimensions().width - PAD * 2
   const height = Math.round(width * ART_RATIO)
   return (
-    <PressableScale onPress={onPress} haptic="Light" scaleTo={0.985} accessibilityLabel={`${story.item.title}، ${clock(story.seconds)}`}>
+    <PressableScale onPress={onRead} haptic="Light" scaleTo={0.985} accessibilityLabel={`اقرا ${story.item.title}، ${clock(story.seconds)}`}>
       <View style={[s.card, { width, height, borderRadius: radius.card, padding: spacing.md + spacing.xs, marginBottom: spacing.md }]}>
         {/* Pixel sizes: on Android a filled image keeps its own shape. */}
         <Image source={PROPHET_ART[story.item.slug]} style={[s.art, { width, height }]} resizeMode="cover" />
@@ -100,7 +92,8 @@ function StoryCard({ story, playing, gold, onPress }: {
           {story.note ? <Chip label={story.note} /> : null}
         </View>
         <View style={[s.actions, { gap: spacing.sm + spacing.xs, marginTop: spacing.md }]}>
-          <PlayButton label={playing ? 'إيقاف مؤقت' : 'اسمع القصة'} icon={playing ? 'pause' : 'play'} gold={gold} onPress={onPress} />
+          <CardButton label={playing ? 'إيقاف' : 'اسمع'} icon={playing ? 'pause' : 'play'} gold={gold} onPress={onPlay} />
+          <CardButton label="اقرا" icon="book" onPress={onRead} />
           <SaveButton story={story} />
         </View>
       </View>
@@ -117,7 +110,7 @@ function Chip({ label }: { label: string }) {
   )
 }
 
-function PlayButton({ label, icon, gold, onPress }: { label: string; icon: 'play' | 'pause'; gold: boolean; onPress: () => void }) {
+function CardButton({ label, icon, gold = false, onPress }: { label: string; icon: 'play' | 'pause' | 'book'; gold?: boolean; onPress: () => void }) {
   const { colors, typography, radius } = useTokens()
   const ink = gold ? colors.textOnPrimary : ON_FOG.text
   return (
@@ -217,7 +210,7 @@ const s = StyleSheet.create({
   chip: { paddingHorizontal: 12, paddingVertical: 4, backgroundColor: alpha('#FFFFFF', 0.14) },
   chipText: { color: ON_FOG.text, fontWeight: '700' },
   actions: { flexDirection: 'row', alignItems: 'center' },
-  play: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 48, paddingHorizontal: 24, borderWidth: 1 },
+  play: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 48, paddingHorizontal: 20, borderWidth: 1 },
   playText: { fontWeight: '800' },
   onPicture: { borderColor: alpha('#FFFFFF', 0.55), backgroundColor: alpha('#000000', 0.25) },
   save: { width: 48, height: 48, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },

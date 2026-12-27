@@ -135,6 +135,12 @@ export const LEVELS: Level[] = [
   { secs: [20, 15, 10], tries: [2, 1, 1] },
   { secs: [17, 12, 9], tries: [2, 1, 1] },
   { secs: [15, 10, 8], tries: [1, 1, 1] },
+  // One try from here on; only the clock is left to shorten.
+  { secs: [14, 10, 7], tries: [1, 1, 1] },
+  { secs: [13, 9, 7], tries: [1, 1, 1] },
+  { secs: [12, 9, 6], tries: [1, 1, 1] },
+  { secs: [11, 8, 6], tries: [1, 1, 1] },
+  { secs: [10, 7, 6], tries: [1, 1, 1] },
 ]
 
 export interface Stage { name: string; secs: number; tries: number }

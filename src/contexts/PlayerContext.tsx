@@ -20,6 +20,7 @@ import { useDownloads } from '@/store/downloads'
 import { isOnline } from '@/hooks/useOnline'
 import { showAlert } from '@/components/AppAlert'
 import { useLastListen } from '@/store/lastListen'
+import { stopsAtEnd } from '@/store/audioSeries'
 import { downloadAudio, deleteAudio, deleteAudioAt, type DownloadHandle } from '@/services/offlineAudio'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -401,6 +402,18 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           // Heard to its end: nothing left in it to resume into.
           const entry = useLastListen.getState().entry
           if (entry?.item.slug === item.slug) useLastListen.getState().clear()
+
+          // A series with «تشغيل الكل» off stops here, wound back so that
+          // play hears it again. Next and previous still work by hand.
+          if (stopsAtEnd(item) && repeatRef.current !== 'one') {
+            finished = false
+            player.pause()
+            player.seekTo(0).catch(() => {})
+            setPlaying(false)
+            setProgress(0)
+            setCurrentTime(0)
+            return
+          }
 
           const currentQ = queueRef.current
           const currentItem = currentRef.current

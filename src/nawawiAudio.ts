@@ -94,6 +94,10 @@ const BYTES = new Map(NAWAWI_AUDIO.map((it, i) => [it.slug, ROWS[i][4]]))
 /** The size of a recording's file, for saying what a download will take. */
 export const nawawiBytes = (slug: string): number => BYTES.get(slug) ?? 0
 
+/** What his lesson on a hadith is called — both parts' names for the thirty-sixth — or none. */
+export const nawawiLessonName = (hadith: number): string | undefined =>
+  ROWS.filter((r) => r[0] === hadith).map((r) => r[2]).join(' و') || undefined
+
 const NONE: AudioItem[] = []
 const BY_HADITH = new Map<number, AudioItem[]>()
 for (const it of NAWAWI_AUDIO) BY_HADITH.set(it.order, [...(BY_HADITH.get(it.order) ?? []), it])

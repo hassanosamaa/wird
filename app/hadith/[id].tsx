@@ -73,7 +73,7 @@ function HadithDetailScreenContent() {
         <>
         <BookPaper>
           <View style={s.paperBody}>
-            <BookHeading big>{hadith.title}</BookHeading>
+            <BookHeading big>{hadith.name}</BookHeading>
             <BookQuote>{hadith.text}</BookQuote>
             {/* The plain explanation, read right under the hadith. */}
             <InlineExplain always book="nawawi" explainKey={String(hadith.index)} />

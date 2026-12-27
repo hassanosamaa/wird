@@ -9,7 +9,7 @@ import {
 } from '@/components/icon-art'
 
 export type IconName =
-  | 'play' | 'pause' | 'download' | 'search' | 'next' | 'prev' | 'rewind' | 'forward' | 'volumeLow' | 'volumeHigh'
+  | 'play' | 'pause' | 'playAll' | 'playAllOn' | 'download' | 'search' | 'next' | 'prev' | 'rewind' | 'forward' | 'volumeLow' | 'volumeHigh'
   | 'check' | 'trash' | 'volume' | 'menu' | 'x' | 'arrow'
   | 'radio' | 'book' | 'mic' | 'clock' | 'wifi' | 'offline' | 'repeat'
   | 'filter' | 'chevron' | 'home' | 'headphones' | 'beads'
@@ -98,6 +98,9 @@ const MAP: Partial<Record<IconName, keyof typeof Ionicons.glyphMap>> = {
   edit: 'create-outline',
   play: 'play',
   pause: 'pause',
+  /** «تشغيل الكل»: off, and on. */
+  playAll: 'play-circle-outline',
+  playAllOn: 'play-circle',
   next: 'play-skip-forward',
   prev: 'play-skip-back',
   rewind: 'play-back',
@@ -249,11 +252,14 @@ export function Icon({
   name,
   size = 20,
   color,
+  gold = false,
 }: {
   name: IconName
   size?: number
   /** Omit it to let the icon be gold. See `ArtIcon`. */
   color?: string
+  /** Gold for the ones with no drawing of their own too, so a list mixing both reads as one set. */
+  gold?: boolean
 }) {
   const { colors } = useTokens()
 
@@ -262,7 +268,7 @@ export function Icon({
 
   const fallback = MAP[name]
   if (!fallback) return null
-  return <Ionicons name={fallback} size={size} color={color ?? colors.textPrimary} />
+  return <Ionicons name={fallback} size={size} color={color ?? (gold ? colors.primary : colors.textPrimary)} />
 }
 
 export function Crescent({ size = 48, color }: { size?: number; color?: string }) {

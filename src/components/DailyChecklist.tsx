@@ -515,7 +515,7 @@ export function DailyChecklist({
         : task.builtin === 'names'
           ? `${lapTitle(namesLap)} · الاسم ${toArabicNum(namesLap.today)}`
           : task.builtin === 'hadith'
-            ? `${lapTitle(hadithLap)} · الحديث ${toArabicNum(hadithLap.today)}`
+            ? `${lapTitle(hadithLap)} · الحديث ${toArabicNum(hadithLap.today)}: ${HADITHS[hadithLap.today - 1]?.name ?? ''}`
           : task.builtin === 'seerah'
             ? `خلّصت ${toArabicNum(seerahDone)} من ${toArabicNum(SEERAH.length)} باب`
           : task.builtin === 'sahaba'
@@ -840,19 +840,19 @@ export function DailyChecklist({
                 style={s.flex}
               >
                 <View style={s.labelWrap}>
-                  {/* Gold while the row is still live; once it is done or
-                      its hour has gone, muted like the rest of it. */}
+                  {/* Gold, done or not; muted only once its hour has gone. */}
                   {task.icon ? (
                     <View
                       style={[
                         s.iconTile,
-                        { backgroundColor: alpha(checked || closed ? colors.textSecondary : colors.primary, 0.12) },
+                        { backgroundColor: alpha(closed ? colors.textSecondary : colors.primary, 0.12) },
                       ]}
                     >
                       <Icon
                         name={task.icon}
                         size={30}
-                        color={checked || closed ? colors.textSecondary : undefined}
+                        gold
+                        color={closed ? colors.textSecondary : undefined}
                       />
                     </View>
                   ) : null}

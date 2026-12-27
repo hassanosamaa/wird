@@ -38,15 +38,19 @@ export const useTrivia = create<TriviaState>()(
     {
       name: 'trivia',
       storage: createJSONStorage(() => AsyncStorage),
-      version: 3,
+      version: 4,
       migrate: (old, version) => {
         const s = (old ?? {}) as Partial<TriviaState>
         // Version 2 kept points at each level; a medal stands for them now.
         const best: Record<number, number> = {}
         for (const [k, v] of Object.entries(s.best ?? {})) best[Number(k)] = version < 3 ? (v >= 1000000 ? 3 : v >= 32000 ? 2 : v >= 1000 ? 1 : 0) : v
+        // Version 4 went from five levels to ten: whoever had won the last one
+        // finds the one after it open.
+        let open = s.open ?? 1
+        while (open < LEVELS.length && best[open] >= 3) open++
         return {
-          open: 1,
           ...s,
+          open,
           best,
           // Before the wallet's prizes: the best rung kept is the furthest known.
           reached: s.reached ?? s.bestRank ?? 0,

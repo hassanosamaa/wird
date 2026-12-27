@@ -18,6 +18,8 @@ export const PROPHETS_READER = 'الشيخ عثمان الخميس'
 
 export interface ProphetStory {
   item: AudioItem
+  /** Its recording's file, which its written story goes by too. */
+  file: string
   /** The prophets it tells of, and the greeting said after them. */
   name: string
   greeting: string
@@ -53,11 +55,21 @@ function toArabicNum(n: number | string) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
 }
 
+/** Seconds as a clock: ١:٢٦:٣٠, or ٤٦:٠٩ under an hour. */
+export function clock(seconds: number) {
+  const t = Math.floor(seconds)
+  const h = Math.floor(t / 3600)
+  const m = Math.floor((t % 3600) / 60)
+  const ss = String(t % 60).padStart(2, '0')
+  return toArabicNum(h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`)
+}
+
 /** Kept with the other downloads but managed on the series' own page, not the downloads tab. */
 export const isProphetSlug = (slug: string) => slug.startsWith('prophets-')
 
 /** Every lesson, in the series' order. */
 export const PROPHET_STORIES: ProphetStory[] = ROWS.map(([file, name, greeting, line, note, seconds, bytes], i) => ({
+  file,
   name,
   greeting,
   line,
