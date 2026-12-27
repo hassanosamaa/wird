@@ -1,6 +1,7 @@
 import React from 'react'
 import { Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { useRouter } from 'expo-router'
+import { LinearGradient } from 'expo-linear-gradient'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { useProphetPlay } from '@/hooks/useProphetPlay'
 import { PROPHET_AUDIO, PROPHET_STORIES, PROPHETS_READER, PROPHETS_TITLE, clock, type ProphetStory } from '@/prophetStories'
@@ -8,11 +9,12 @@ import { PROPHET_ART, PROPHET_GLASS } from '@/prophetArt'
 import { PROPHETS_ART } from '@/libraryArt'
 import { showAlert } from '@/components/AppAlert'
 import { CoverListPage, GlassLayers, useGlass } from '@/components/CoverPage'
+import { GoldFrame } from '@/components/GoldFrame'
 import { Icon } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
 import { SeriesHeroActions, useSeriesNote, type AudioSeries } from '@/components/SeriesActions'
 import { Stagger } from '@/components/ui'
-import { FOG_GLASS, ON_FOG, useFogPalette } from '@/components/ui/FogScope'
+import { FOG_GLASS, FOG_GOLD, ON_FOG, useFogPalette } from '@/components/ui/FogScope'
 import { formatBytes } from '@/services/offlineAudio'
 import { canStoreFiles } from '@/services/storage'
 import type { LastListen } from '@/store/lastListen'
@@ -56,6 +58,8 @@ export default function ProphetsScreen() {
       meta={`${toArabicNum(PROPHET_STORIES.length)} قصة · قراءة وصوت`}
       note={note}
       right={<SeriesHeroActions series={SERIES} />}
+      buttons={GOLD_BUTTONS}
+      pinned={<GoldRule />}
       ListHeaderComponent={
         <View style={s.header}>
           {resume && last ? <ResumeCard story={resume} last={last} onPress={() => play(resume)} /> : null}
@@ -82,8 +86,13 @@ export default function ProphetsScreen() {
   )
 }
 
+/** The fine gold line the cover ends on, fading out at both ends. */
+function GoldRule() {
+  return <LinearGradient colors={['transparent', FOG_GOLD.mid, 'transparent']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.rule} pointerEvents="none" />
+}
+
 /**
- * One lesson: its whole scene, going to frosted glass down to the foot, and on it
+ * One lesson, in a gilt frame: its whole scene, going to frosted glass down to the foot, and on it
  * the prophet's name, how long it is, and as small icons the ways in:
  * to hear it, read it, keep it.
  */
@@ -98,17 +107,18 @@ function StoryCard({ story, active, playing, onPlay, onRead }: {
   const part = PART.get(story.item.slug)
   return (
     <PressableScale onPress={onRead} haptic="Light" scaleTo={0.98} accessibilityLabel={`اقرا ${story.item.title}، ${clock(story.seconds)}`}>
-      <View style={[s.card, { width, height, borderRadius: radius.card, marginBottom: GAP }]}>
+      <View style={[s.card, { width, height, borderRadius: radius.card, marginBottom: GAP }, active && s.lit]}>
         {/* Pixel sizes: on Android a filled image keeps its own shape. */}
         <Image source={PROPHET_ART[story.item.slug]} style={[s.art, { width, height }]} resizeMode="cover" />
         {/* Laid exactly over the picture, so the scene runs on behind the glass. */}
         <Image source={PROPHET_GLASS[story.item.slug]} style={[s.art, { width, height }]} resizeMode="cover" />
+        <GoldFrame width={width} height={height} radius={radius.card} lit={active} />
         {part ? (
-          <View style={[s.part, { top: spacing.sm, start: spacing.sm, borderRadius: radius.full }]}>
+          <View style={[s.part, { top: spacing.lg, start: spacing.lg, borderRadius: radius.full }]}>
             <Text style={[s.partNum, { fontSize: typography.caption }]}>{toArabicNum(part)}</Text>
           </View>
         ) : null}
-        <View style={{ paddingHorizontal: spacing.sm }}>
+        <View style={{ paddingHorizontal: spacing.md, paddingBottom: spacing.sm }}>
           <View style={{ paddingHorizontal: spacing.xs }}>
             <Text style={[s.name, { fontFamily: typography.arabicBookBold, fontSize: long ? typography.subtitle : typography.title }]} numberOfLines={1} adjustsFontSizeToFit>
               {story.name}
@@ -119,7 +129,7 @@ function StoryCard({ story, active, playing, onPlay, onRead }: {
           </View>
           <View style={s.actions}>
             <GlassIcon
-              icon={playing ? 'pause' : 'play'} active={active} onPress={onPlay}
+              icon={playing ? 'pause' : 'play'} gold onPress={onPlay}
               label={playing ? `إيقاف ${story.item.title}` : `اسمع ${story.item.title}`}
             />
             <GlassIcon icon="book" onPress={onRead} label={`اقرا ${story.item.title}`} />
@@ -132,24 +142,26 @@ function StoryCard({ story, active, playing, onPlay, onRead }: {
 }
 
 /**
- * A button on a picture, as an icon on a round pane of glass; `active` turns
- * the same glass gold. Drawn, not blurred: forty live blurs would cost a
- * cheap phone its scrolling.
+ * A button on a picture, as a gold icon on a round pane of glass; `gold`
+ * makes it solid gold, for the one that plays. Drawn, not blurred: forty live
+ * blurs would cost a cheap phone its scrolling.
  */
-function GlassIcon({ icon, text, active = false, label, onPress }: {
+function GlassIcon({ icon, text, gold = false, label, onPress }: {
   icon: React.ComponentProps<typeof Icon>['name']
   /** Said in the icon's place: how far a download is. */
   text?: string
-  active?: boolean; label: string; onPress: () => void
+  gold?: boolean; label: string; onPress: () => void
 }) {
   const { typography, spacing } = useTokens()
   const size = CARD_BUTTON
-  const ink = active ? FOG_GLASS.onRim : ON_FOG.text
+  const ink = gold ? ON_FOG.text : FOG_GOLD.light
   return (
     <PressableScale onPress={onPress} haptic="Light" scaleTo={0.9} accessibilityLabel={label}>
       <View style={{ padding: spacing.xs }}>
-        <View style={[s.glass, { width: size, height: size, borderRadius: size / 2, borderColor: active ? FOG_GLASS.onRim : FOG_GLASS.rim }]}>
-          <GlassLayers fill={active ? FOG_GLASS.onFill : FOG_GLASS.fill} shine={FOG_GLASS.rim} r={size / 2} />
+        <View style={[s.glass, { width: size, height: size, borderRadius: size / 2, borderColor: gold ? FOG_GOLD.light : FOG_GLASS.rim }]}>
+          {gold
+            ? <LinearGradient colors={[FOG_GOLD.mid, FOG_GOLD.deep]} style={StyleSheet.absoluteFill} />
+            : <GlassLayers fill={FOG_GLASS.fill} shine={FOG_GLASS.fill} r={size / 2} />}
           {text
             ? <Text style={[s.percent, { color: ink, fontSize: typography.caption }]} numberOfLines={1} adjustsFontSizeToFit>{text}</Text>
             : <Icon name={icon} size={CARD_ICON} color={ink} />}
@@ -220,19 +232,24 @@ function SaveButton({ story }: { story: ProphetStory }) {
       icon={progress != null ? 'x' : saved ? 'check' : 'download'}
       // -1 is a size the server has not said: a stop sign, with no number to give.
       text={progress != null && progress >= 0 ? `${toArabicNum(Math.floor(progress * 100))}٪` : undefined}
-      active={saved || progress != null}
       label={label}
       onPress={onPress}
     />
   )
 }
 
+/** The cover's round buttons, ringed in gold. */
+const GOLD_BUTTONS = { bg: alpha('#000000', 0.4), fg: FOG_GOLD.light, border: FOG_GOLD.mid }
+
 /** Behind a part's number, up on the bright sky. */
 const PART_FILL = alpha('#000000', 0.4)
 
 const s = StyleSheet.create({
   header: { paddingTop: 12 },
+  rule: { height: 1 },
   card: { overflow: 'hidden', justifyContent: 'flex-end' },
+  // The one playing glows.
+  lit: { boxShadow: `0px 0px 14px ${FOG_GOLD.glow}` },
   art: { position: 'absolute', top: 0, start: 0 },
   // On the glass the words are light in every theme.
   name: { color: ON_FOG.text, lineHeight: 36, textAlign: 'start', writingDirection: 'rtl' },

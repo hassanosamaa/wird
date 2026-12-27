@@ -28,6 +28,18 @@ export const FOG_GLASS = {
 } as const
 
 /**
+ * Gold as metal, for a picture's frame and its one main button: lit at the
+ * top and deep at the foot. On a picture it is the same in every theme.
+ */
+export const FOG_GOLD = {
+  light: '#F6E3AE',
+  mid: '#E0B55E',
+  deep: '#A2772F',
+  line: 'rgba(232,196,110,0.5)',
+  glow: 'rgba(232,196,110,0.45)',
+} as const
+
+/**
  * The fog's colours for the theme in use. The fog is the dark theme's: in
  * the light theme a cover page is the plain cream page — the picture fading
  * into it, white cards, dark words — so everything drawn "on the fog" takes

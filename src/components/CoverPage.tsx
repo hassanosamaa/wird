@@ -205,6 +205,8 @@ type CoverListPageProps<T> = Omit<FlatListProps<T>, 'onScroll'> & {
   note?: string
   /** The actions floating at the top beside back. */
   right?: React.ReactNode
+  /** The floating buttons' colours, where a page has its own. */
+  buttons?: React.ContextType<typeof HeaderButtonToneContext>
   /** Controls pinned under the cover (see PlaylistPage). */
   pinned?: React.ReactNode
   /** The list's scroll position, as it moves. */
@@ -220,13 +222,13 @@ type CoverListPageProps<T> = Omit<FlatListProps<T>, 'onScroll'> & {
  * behind the rows. Rows are best as `GlassRow`s.
  */
 export function CoverListPage<T>({
-  cover, title, meta, note, right, pinned, heroMedia, contentContainerStyle, ...list
+  cover, title, meta, note, right, buttons, pinned, heroMedia, contentContainerStyle, ...list
 }: CoverListPageProps<T>) {
   const insets = useSafeAreaInsets()
   const fogP = useFogPalette()
   return (
     <FogScope.Provider value={fogP.dark}>
-    <HeaderButtonToneContext.Provider value={fogP.FOG_BUTTONS}>
+    <HeaderButtonToneContext.Provider value={buttons ?? fogP.FOG_BUTTONS}>
     <Screen pattern={false} safeTop={false} backdrop={<CoverBackdrop cover={cover} />}>
       <PlaylistPage
         ListHeaderComponent={<View style={s.gap} />}
