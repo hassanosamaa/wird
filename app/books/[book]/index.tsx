@@ -18,6 +18,7 @@ export default function BookChaptersScreen() {
   return (
     <CoverListPage
       cover={BOOKS_ART}
+      gilt="rows"
       title={book?.titleAr ?? 'كتاب'}
       meta={book ? `${book.authorAr} · ${toArabicNum(book.chapters.length)} باب` : ''}
       data={book?.chapters ?? []}

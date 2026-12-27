@@ -49,6 +49,7 @@ export default function SeerahScreen() {
   return (
     <CoverListPage
       cover={SEERAH_COVER}
+      gilt="rows"
       title={SEERAH_TITLE}
       right={Object.keys(videos).length ? <DownloadAll videos={videos} /> : undefined}
       meta={done

@@ -29,6 +29,7 @@ export default function NamesListScreen() {
   return (
     <CoverListPage
       cover={NAMES_ART}
+      gilt="rows"
       title="أسماء الله الحسنى"
       meta={
         lap.allOpen

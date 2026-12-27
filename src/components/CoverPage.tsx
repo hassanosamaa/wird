@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { createContext, useContext } from 'react'
 import {
   FlatList,
   Dimensions, Image, Platform, StyleSheet, Text, View,
@@ -8,8 +8,10 @@ import { LinearGradient } from 'expo-linear-gradient'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { COVER_BLUR, COVER_FOG, PlaylistPage } from '@/components/Playlist'
 import { PressableScale } from '@/components/PressableScale'
+import { GiltEdge, useGiltInk } from '@/components/GoldFrame'
 import { Icon } from '@/components/Icons'
 import { FogScope, GlassScope, HeaderButtonToneContext, Screen, ScreenHeader, useFogPalette } from '@/components/ui'
+import { FOG_GOLD } from '@/components/ui/FogScope'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 import { glassSurface } from '@/theme/glass'
@@ -110,6 +112,25 @@ export function GlassLayers({ fill, shine, r }: { fill: string; shine: string; r
   )
 }
 
+/* ─────────────────────────────── gilt ─────────────────────────────── */
+
+/**
+ * How much gold a page wears. `rows`: its cards in gilt edges. `full`: that,
+ * and the cover ending on a gold line, its buttons ringed in gold, and the
+ * rows' titles in the book hand.
+ */
+export type Gilt = 'rows' | 'full'
+const GiltContext = createContext<Gilt | null>(null)
+export const useGilt = () => useContext(GiltContext)
+
+/** The cover's round buttons, ringed in gold. */
+const GOLD_BUTTONS = { bg: alpha('#000000', 0.4), fg: FOG_GOLD.light, border: FOG_GOLD.mid }
+
+/** The fine gold line a cover ends on, fading out at both ends. */
+function GoldRule() {
+  return <LinearGradient colors={['transparent', FOG_GOLD.mid, 'transparent']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.rule} pointerEvents="none" />
+}
+
 /* ─────────────────────────────── a row ─────────────────────────────── */
 
 /**
@@ -130,7 +151,8 @@ export function GlassRow({
   titleLines?: number
   subtitleLines?: number
 }) {
-  const { colors, radius } = useTokens()
+  const { colors, radius, typography } = useTokens()
+  const gilt = useGilt()
   const glass = useGlass(active ? colors.primary : undefined)
   const hair = Platform.OS === 'android' ? StyleSheet.hairlineWidth : 1
 
@@ -138,14 +160,22 @@ export function GlassRow({
     <View
       style={[
         s.card,
-        { borderRadius: radius.xl, borderColor: glass.border, borderWidth: hair },
+        { borderRadius: radius.xl, borderColor: glass.border, borderWidth: gilt ? 0 : hair },
         locked && s.locked,
       ]}
     >
       <GlassLayers fill={glass.fill} shine={glass.shine} r={radius.xl} />
+      {gilt ? <GiltEdge radius={radius.xl} lit={active} /> : null}
       {leading}
       <View style={s.body}>
-        <Text style={[s.title, { color: colors.textPrimary }]} numberOfLines={titleLines}>
+        <Text
+          style={[
+            s.title,
+            { color: colors.textPrimary },
+            gilt === 'full' && [s.giltTitle, { fontFamily: typography.arabicBookBold, fontSize: typography.subtitle }],
+          ]}
+          numberOfLines={titleLines}
+        >
           {title}
         </Text>
         {subtitle ? (
@@ -171,6 +201,8 @@ export function GlassNum({
   value, today = false, locked = false,
 }: { value: string; today?: boolean; locked?: boolean }) {
   const { colors } = useTokens()
+  const gilt = useGilt()
+  const ink = useGiltInk()
   return (
     <View
       style={[
@@ -180,6 +212,7 @@ export function GlassNum({
             ? colors.primary
             : alpha(colors.primary, locked ? 0.06 : 0.14),
         },
+        gilt && { borderWidth: 1, borderColor: today ? ink.lit : ink.rim },
       ]}
     >
       {locked ? (
@@ -205,8 +238,8 @@ type CoverListPageProps<T> = Omit<FlatListProps<T>, 'onScroll'> & {
   note?: string
   /** The actions floating at the top beside back. */
   right?: React.ReactNode
-  /** The floating buttons' colours, where a page has its own. */
-  buttons?: React.ContextType<typeof HeaderButtonToneContext>
+  /** The page's gold, if it wears any (see Gilt). */
+  gilt?: Gilt
   /** Controls pinned under the cover (see PlaylistPage). */
   pinned?: React.ReactNode
   /** The list's scroll position, as it moves. */
@@ -222,13 +255,14 @@ type CoverListPageProps<T> = Omit<FlatListProps<T>, 'onScroll'> & {
  * behind the rows. Rows are best as `GlassRow`s.
  */
 export function CoverListPage<T>({
-  cover, title, meta, note, right, buttons, pinned, heroMedia, contentContainerStyle, ...list
+  cover, title, meta, note, right, gilt, pinned, heroMedia, contentContainerStyle, ...list
 }: CoverListPageProps<T>) {
   const insets = useSafeAreaInsets()
   const fogP = useFogPalette()
   return (
+    <GiltContext.Provider value={gilt ?? null}>
     <FogScope.Provider value={fogP.dark}>
-    <HeaderButtonToneContext.Provider value={buttons ?? fogP.FOG_BUTTONS}>
+    <HeaderButtonToneContext.Provider value={gilt === 'full' ? GOLD_BUTTONS : fogP.FOG_BUTTONS}>
     <Screen pattern={false} safeTop={false} backdrop={<CoverBackdrop cover={cover} />}>
       <PlaylistPage
         ListHeaderComponent={<View style={s.gap} />}
@@ -239,7 +273,7 @@ export function CoverListPage<T>({
         note={note}
         fadeTail={56}
         fog
-        pinned={pinned}
+        pinned={gilt === 'full' ? <><GoldRule />{pinned}</> : pinned}
         heroMedia={heroMedia}
         contentContainerStyle={[s.list, contentContainerStyle]}
         showsVerticalScrollIndicator={false}
@@ -248,6 +282,7 @@ export function CoverListPage<T>({
     </Screen>
     </HeaderButtonToneContext.Provider>
     </FogScope.Provider>
+    </GiltContext.Provider>
   )
 }
 
@@ -257,7 +292,7 @@ export function CoverListPage<T>({
  * page scrolling over its blur, and every card on it turned to glass.
  */
 export function CoverScrollPage({
-  cover = READING_COVER, title, meta, right, pinned, children,
+  cover = READING_COVER, title, meta, right, pinned, gilt, children,
 }: {
   cover?: ImageSourcePropType
   title: string
@@ -265,6 +300,7 @@ export function CoverScrollPage({
   right?: React.ReactNode
   /** Stays under the cover while the page scrolls (steps, tabs). */
   pinned?: React.ReactNode
+  gilt?: Gilt
   children: React.ReactNode
 }) {
   return (
@@ -275,6 +311,7 @@ export function CoverScrollPage({
         meta={meta}
         right={right}
         pinned={pinned}
+        gilt={gilt}
         data={PAGE}
         keyExtractor={pageKey}
         renderItem={() => <View>{children}</View>}
@@ -292,6 +329,7 @@ const s = StyleSheet.create({
   list: { paddingHorizontal: 16, paddingBottom: 200, paddingTop: 8 },
   floating: { position: 'absolute', left: 0, right: 0, zIndex: 10 },
   gap: { height: 12 },
+  rule: { height: 1 },
 
   card: {
     overflow: 'hidden',
@@ -305,6 +343,8 @@ const s = StyleSheet.create({
   locked: { opacity: 0.55 },
   body: { flex: 1, gap: 4 },
   title: { fontSize: 15.5, fontWeight: '700', lineHeight: 24, textAlign: 'left', writingDirection: 'rtl' },
+  // The face is bold in itself; asking for more would have the phone thicken it.
+  giltTitle: { fontWeight: 'normal', lineHeight: 30 },
   sub: { fontSize: 12.5, lineHeight: 19, textAlign: 'left', writingDirection: 'rtl' },
   num: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   numTxt: { fontSize: 14, fontWeight: '800' },

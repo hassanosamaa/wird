@@ -36,6 +36,7 @@ export default function SunanScreen() {
   return (
     <CoverListPage
       cover={SUNAN_ART}
+      gilt="rows"
       title={SUNAN_TITLE}
       meta={`سنة كل يوم في وقتها · زرعت ${toArabicNum(grown)} من ${toArabicNum(SUNAN.length)}`}
       pinned={<SearchField value={search} onChangeText={setSearch} placeholder="ابحث في السنن…" />}

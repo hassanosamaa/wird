@@ -42,6 +42,7 @@ export default function SahabaScreen() {
   return (
     <CoverListPage
       cover={SAHABA_ART}
+      gilt="rows"
       title={SAHABA_TITLE}
       meta={done
         ? `${toArabicNum(SAHABA.length)} قصة · قريت ${toArabicNum(done)}`

@@ -19,6 +19,7 @@ export default function BooksScreen() {
   return (
     <CoverListPage
       cover={BOOKS_ART}
+      gilt="rows"
       title="الكتب"
       meta={`${toArabicNum(TAZKIYAH_BOOKS.length)} كتابًا · اقرا أي باب في أي وقت`}
       data={TAZKIYAH_BOOKS}

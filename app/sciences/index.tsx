@@ -5,6 +5,8 @@ import { LinearGradient } from 'expo-linear-gradient'
 import { SCIENCE_BOOKS, SCIENCES_ART, SCIENCES_TITLE, toArabicNum, type SciBookEntry } from '@/sciences'
 import { Stagger, useFogPalette } from '@/components/ui'
 import { CoverListPage } from '@/components/CoverPage'
+import { GoldFrame } from '@/components/GoldFrame'
+import { useTokens } from '@/theme/ThemeProvider'
 import { PressableScale } from '@/components/PressableScale'
 
 const PAD = 16
@@ -22,6 +24,7 @@ export default function SciencesScreen() {
   return (
     <CoverListPage
       cover={SCIENCES_ART}
+      gilt="full"
       title={SCIENCES_TITLE}
       meta={SCIENCE_BOOKS.map((b) => b.science).join(' · ')}
       data={SCIENCE_BOOKS}
@@ -38,16 +41,17 @@ export default function SciencesScreen() {
   )
 }
 
-/** One book, upright: its cover, a shadow of a spine, its name under it. */
+/** One book, upright: its cover in a gilt frame, a shadow of a spine, its name under it. */
 function BookCard({ item, onPress }: { item: SciBookEntry; onPress: () => void }) {
   const win = useWindowDimensions()
   const fog = useFogPalette()
+  const { typography, radius } = useTokens()
   const w = Math.floor((win.width - PAD * 2 - GAP * (COLUMNS - 1)) / COLUMNS)
   const h = Math.round(w * ASPECT)
   return (
     <PressableScale onPress={onPress} haptic="Light" scaleTo={0.97} accessibilityLabel={item.title}>
       <View style={{ width: w }}>
-        <View style={[s.book, { width: w, height: h }]}>
+        <View style={[s.book, { width: w, height: h, borderRadius: radius.lg }]}>
           <Image source={item.bookCover} style={{ width: w, height: h }} resizeMode="cover" />
           {/* The spine: a soft shade down the binding edge, on the right as an Arabic book is bound. */}
           <LinearGradient
@@ -58,8 +62,9 @@ function BookCard({ item, onPress }: { item: SciBookEntry; onPress: () => void }
             style={StyleSheet.absoluteFill}
             pointerEvents="none"
           />
+          <GoldFrame width={w} height={h} radius={radius.lg} />
         </View>
-        <Text style={[s.title, { color: fog.ON_FOG.text }]} numberOfLines={1}>{item.title}</Text>
+        <Text style={[s.title, { color: fog.ON_FOG.text, fontFamily: typography.arabicBookBold, fontSize: typography.subtitle }]} numberOfLines={1}>{item.title}</Text>
         <Text style={[s.sub, { color: fog.ON_FOG.muted }]} numberOfLines={1}>
           {toArabicNum(item.chapters)} بابًا · {toArabicNum(item.lessons)} درسًا
         </Text>
@@ -71,13 +76,7 @@ function BookCard({ item, onPress }: { item: SciBookEntry; onPress: () => void }
 const s = StyleSheet.create({
   columns: { gap: GAP },
   sep: { height: 18 },
-  book: {
-    // Bound at the start (the right, in Arabic): square at the spine, round at the fore-edge.
-    borderTopStartRadius: 4, borderBottomStartRadius: 4,
-    borderTopEndRadius: 10, borderBottomEndRadius: 10,
-    overflow: 'hidden',
-    borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.25)',
-  },
-  title: { fontSize: 15, fontWeight: '800', textAlign: 'left', marginTop: 10 },
+  book: { overflow: 'hidden' },
+  title: { lineHeight: 30, textAlign: 'left', marginTop: 8 },
   sub: { fontSize: 12, fontWeight: '600', textAlign: 'left', marginTop: 2 },
 })

@@ -5,6 +5,7 @@ import { stageOf, useGrown, useSunan } from '@/store/sunan'
 import { sunanOf, SUNAN, SUNAN_SECTIONS, toArabicNum, type SunnahSection } from '@/sunan'
 import { SUNAN_ART } from '@/libraryArt'
 import { CoverListPage, GlassLayers, useGlass } from '@/components/CoverPage'
+import { GiltEdge } from '@/components/GoldFrame'
 import { PressableScale } from '@/components/PressableScale'
 import { Stagger, useFogPalette } from '@/components/ui'
 import { Plant } from '@/components/sunan/Plant'
@@ -19,6 +20,7 @@ export default function GardenScreen() {
   return (
     <CoverListPage
       cover={SUNAN_ART}
+      gilt="rows"
       title="حديقة السنن"
       meta={left ? `${toArabicNum(grown)} زرعة · فاضل ${toArabicNum(left)}` : 'الحديقة اكتملت، ما شاء الله'}
       data={SUNAN_SECTIONS}
@@ -43,8 +45,9 @@ function Bed({ section }: { section: SunnahSection }) {
   const all = sunanOf(section.key)
   const done = all.filter((x) => (counts[x.n] ?? 0) > 0).length
   return (
-    <View style={[s.bed, { borderRadius: radius.card, borderColor: glass.border, padding: spacing.md }]}>
+    <View style={[s.bed, { borderRadius: radius.card, padding: spacing.md }]}>
       <GlassLayers fill={glass.fill} shine={glass.shine} r={radius.card} />
+      <GiltEdge radius={radius.card} />
       <View style={s.head}>
         <Text style={[s.title, { color: colors.textPrimary, fontSize: typography.bodyLarge }]}>{section.title}</Text>
         <Text style={{ color: colors.textSecondary, fontSize: typography.caption }}>
@@ -71,7 +74,7 @@ function Bed({ section }: { section: SunnahSection }) {
 
 const s = StyleSheet.create({
   intro: { textAlign: 'left', writingDirection: 'rtl', lineHeight: 25, paddingVertical: 14 },
-  bed: { overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, marginBottom: 14, gap: 8 },
+  bed: { overflow: 'hidden', marginBottom: 14, gap: 8 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { fontWeight: '800', textAlign: 'left' },
   plots: { flexDirection: 'row', flexWrap: 'wrap' },

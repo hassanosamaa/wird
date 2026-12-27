@@ -58,8 +58,7 @@ export default function ProphetsScreen() {
       meta={`${toArabicNum(PROPHET_STORIES.length)} قصة · قراءة وصوت`}
       note={note}
       right={<SeriesHeroActions series={SERIES} />}
-      buttons={GOLD_BUTTONS}
-      pinned={<GoldRule />}
+      gilt="full"
       ListHeaderComponent={
         <View style={s.header}>
           {resume && last ? <ResumeCard story={resume} last={last} onPress={() => play(resume)} /> : null}
@@ -84,11 +83,6 @@ export default function ProphetsScreen() {
       )}
     />
   )
-}
-
-/** The fine gold line the cover ends on, fading out at both ends. */
-function GoldRule() {
-  return <LinearGradient colors={['transparent', FOG_GOLD.mid, 'transparent']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.rule} pointerEvents="none" />
 }
 
 /**
@@ -238,15 +232,11 @@ function SaveButton({ story }: { story: ProphetStory }) {
   )
 }
 
-/** The cover's round buttons, ringed in gold. */
-const GOLD_BUTTONS = { bg: alpha('#000000', 0.4), fg: FOG_GOLD.light, border: FOG_GOLD.mid }
-
 /** Behind a part's number, up on the bright sky. */
 const PART_FILL = alpha('#000000', 0.4)
 
 const s = StyleSheet.create({
   header: { paddingTop: 12 },
-  rule: { height: 1 },
   card: { overflow: 'hidden', justifyContent: 'flex-end' },
   // The one playing glows.
   lit: { boxShadow: `0px 0px 14px ${FOG_GOLD.glow}` },

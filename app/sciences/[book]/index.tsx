@@ -5,7 +5,7 @@ import { allLessons, hasWholeBook, sciEntry, toArabicNum, type Chapter } from '@
 import { useBookDownload, useSciBook } from '@/sciences/useBook'
 import { useChapterOpen, useSciProgress, useSciences } from '@/store/sciences'
 import { CoverScrollPage, GlassNum, GlassRow } from '@/components/CoverPage'
-import { EmptyState, ScreenHeader, Screen, SectionHeading, Stagger, useFogPalette } from '@/components/ui'
+import { EmptyState, IconBadge, ScreenHeader, Screen, SectionHeading, Stagger, useFogPalette } from '@/components/ui'
 import { BuyBookSheet } from '@/components/BuyBookSheet'
 import { Icon } from '@/components/Icons'
 import { useTokens } from '@/theme/ThemeProvider'
@@ -60,6 +60,7 @@ export default function SciBookHome() {
   return (
     <CoverScrollPage
       cover={entry.cover}
+      gilt="full"
       title={book.book.title}
       meta={`${book.book.subtitle ?? ''} · ${toArabicNum(book.chapters.length)} بابًا · ${toArabicNum(lessons.length)} درسًا`}
     >
@@ -77,7 +78,7 @@ export default function SciBookHome() {
         <GlassRow
           title="دفتري"
           subtitle={notes ? `${toArabicNum(notes)} من تأملاتك ومهامك وجملك` : 'تأملاتك ومهامك والجمل التي حفظتها، في مكان واحد'}
-          leading={<Icon name="edit" size={20} color={colors.textOnGlass} />}
+          leading={<IconBadge icon="edit" size={40} round />}
           onPress={() => router.push(`/sciences/${entry.id}/notebook` as never)}
         />
 

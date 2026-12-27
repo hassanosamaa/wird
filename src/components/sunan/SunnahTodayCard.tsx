@@ -6,18 +6,26 @@ import type { PrayerDay } from '@/api'
 import { clockText, refText, SUNAN, toArabicNum, whenOf } from '@/sunan'
 import { remindMinute, slotState } from '@/sunnahDay'
 import { stageOf, useDoneToday, useGrown, useSunan, useTodaySunnah } from '@/store/sunan'
-import { GlassLayers, useGlass } from '@/components/CoverPage'
+import { GlassLayers, useGilt, useGlass } from '@/components/CoverPage'
+import { GiltEdge, useGiltInk } from '@/components/GoldFrame'
 import { Icon } from '@/components/Icons'
-import { SUNNAH_ICON } from '@/libraryArt'
+import { SUNNAH_CARD_ART } from '@/libraryArt'
+import { ON_FOG } from '@/components/ui/FogScope'
 import { PressableScale } from '@/components/PressableScale'
 import { Plant } from '@/components/sunan/Plant'
 import { useTokens } from '@/theme/ThemeProvider'
+import { alpha } from '@/theme/tokens'
 import { duration } from '@/animations/motion'
+
+/** How much of the card's width the picture takes, and how much of it the words keep clear of. */
+const ART = 0.62
+const CLEAR = 0.4
 
 /**
  * «سنة اليوم»: one sunnah, its hour, and one line on doing it. A tap opens
  * the hadith under it, with the way to the sunnah's own page, where it is
- * marked done and its reminder set. Done, its plant shows on the picture.
+ * marked done and its reminder set. The picture stands at the far end and
+ * fades toward the words. Done, its plant shows beside the button.
  */
 export function SunnahTodayCard({ day }: { day: PrayerDay | null }) {
   const today = useTodaySunnah(day)
@@ -30,7 +38,11 @@ function Card({ sunnah, eve, times, minute }: NonNullable<ReturnType<typeof useT
   const router = useRouter()
   const { colors, radius, spacing, typography } = useTokens()
   const glass = useGlass()
+  const gilt = useGilt()
+  const ink = useGiltInk()
   const reduced = useReducedMotion()
+  // The picture is as tall as the part above the hadith: opening that leaves it as it is.
+  const [box, setBox] = useState({ w: 0, h: 0 })
   const [open, setOpen] = useState(false)
   const done = useDoneToday(sunnah.n)
   const count = useSunan((s) => s.counts[sunnah.n])
@@ -46,55 +58,61 @@ function Card({ sunnah, eve, times, minute }: NonNullable<ReturnType<typeof useT
       : slot !== 'any' && st.state === 'now' ? `${whenOf(sunnah)} · دلوقتي وقتها` : whenOf(sunnah)
 
   return (
-    <View style={[s.card, { borderRadius: radius.xl, borderColor: colors.borderStrong, padding: spacing.md }]}>
+    <View style={[s.card, { borderRadius: radius.xl, borderColor: colors.borderStrong, padding: spacing.md }, gilt && s.gilt]}>
       <GlassLayers fill={glass.fill} shine={glass.shine} r={radius.xl} />
+      <View
+        style={[s.head, { margin: -spacing.md, padding: spacing.md }]}
+        onLayout={(ev) => setBox({ w: Math.round(ev.nativeEvent.layout.width), h: Math.round(ev.nativeEvent.layout.height) })}
+      >
+        {/* Pixel sizes: on Android a filled image keeps its own shape. */}
+        {box.w ? (
+          <Image source={SUNNAH_CARD_ART} style={[s.art, { width: Math.round(box.w * ART), height: box.h }]} resizeMode="cover" />
+        ) : null}
+        <View style={s.top}>
+          <Icon name="leaf" size={15} color={colors.primary} />
+          <Text style={[s.kicker, { color: colors.primary, fontSize: typography.caption }]} numberOfLines={1}>
+            سنة اليوم · {when}
+          </Text>
+          <PressableScale onPress={() => router.push('/sunan/garden' as never)} haptic="Light" scaleTo={0.94} accessibilityLabel="حديقة السنن">
+            <View style={[s.garden, { borderColor: ink.rim, borderRadius: radius.full }]}>
+              <Text style={[s.gardenTxt, { color: ON_FOG.text, fontSize: typography.caption }]}>
+                حديقتك {toArabicNum(grown)}/{toArabicNum(SUNAN.length)}
+              </Text>
+            </View>
+          </PressableScale>
+        </View>
 
-      <View style={s.top}>
-        <Icon name="leaf" size={15} color={colors.primary} />
-        <Text style={[s.kicker, { color: colors.primary, fontSize: typography.caption }]} numberOfLines={1}>
-          سنة اليوم · {when}
-        </Text>
-        <PressableScale onPress={() => router.push('/sunan/garden' as never)} haptic="Light" scaleTo={0.94} accessibilityLabel="حديقة السنن">
-          <View style={[s.garden, { borderColor: colors.borderControl, borderRadius: radius.full }]}>
-            <Text style={[s.gardenTxt, { color: colors.textPrimary, fontSize: typography.caption }]}>
-              حديقتك {toArabicNum(grown)}/{toArabicNum(SUNAN.length)}
-            </Text>
+        <PressableScale
+          onPress={() => setOpen((v) => !v)}
+          haptic="Light"
+          scaleTo={0.99}
+          accessibilityLabel={`${sunnah.name}. ${open ? 'اقفل الحديث' : 'افتح الحديث'}`}
+          accessibilityState={{ expanded: open }}
+        >
+          <View style={{ paddingEnd: box.w * CLEAR }}>
+            <Text style={[s.title, { color: colors.textPrimary, fontSize: typography.bodyLarge }]}>{sunnah.name}</Text>
+            <Text style={[s.how, { color: colors.textSecondary }]}>{sunnah.meta.how}</Text>
+            <View style={s.foot}>
+              <View style={[s.more, { borderColor: ink.rim, borderRadius: radius.full }]}>
+                <Text style={[s.moreTxt, { color: colors.primary, fontSize: typography.caption }]}>
+                  {open ? 'اقفل الحديث' : 'اقرا الحديث'}
+                </Text>
+              </View>
+              {done ? (
+                <Animated.View
+                  entering={reduced ? undefined : ZoomIn.duration(duration.verySlow).springify().damping(13)}
+                  style={[s.plant, { backgroundColor: colors.surfaceSolid, borderColor: colors.primary, borderRadius: radius.full }]}
+                >
+                  <Plant kind={sunnah.section} stage={stageOf(count)} size={26} />
+                </Animated.View>
+              ) : null}
+            </View>
           </View>
         </PressableScale>
       </View>
 
-      <PressableScale
-        onPress={() => setOpen((v) => !v)}
-        haptic="Light"
-        scaleTo={0.99}
-        accessibilityLabel={`${sunnah.name}. ${open ? 'اقفل الحديث' : 'افتح الحديث'}`}
-        accessibilityState={{ expanded: open }}
-      >
-        <View style={s.main}>
-          <View>
-            <Image source={SUNNAH_ICON} style={s.art} resizeMode="contain" />
-            {/* Done: its plant comes up at the picture's corner. */}
-            {done ? (
-              <Animated.View
-                entering={reduced ? undefined : ZoomIn.duration(duration.verySlow).springify().damping(13)}
-                style={[s.plant, { backgroundColor: colors.surfaceSolid, borderColor: colors.primary, borderRadius: radius.full }]}
-              >
-                <Plant kind={sunnah.section} stage={stageOf(count)} size={26} />
-              </Animated.View>
-            ) : null}
-          </View>
-          <View style={s.flex}>
-            <Text style={[s.title, { color: colors.textPrimary, fontSize: typography.bodyLarge }]}>{sunnah.name}</Text>
-            <Text style={[s.how, { color: colors.textSecondary }]}>{sunnah.meta.how}</Text>
-            <Text style={[s.more, { color: colors.primary, fontSize: typography.caption }]}>
-              {open ? 'اقفل الحديث' : 'اقرا الحديث'}
-            </Text>
-          </View>
-        </View>
-      </PressableScale>
-
       {open ? (
-        <Animated.View entering={reduced ? undefined : FadeIn.duration(duration.normal)} style={[s.hadith, { borderTopColor: colors.border }]}>
+        <Animated.View entering={reduced ? undefined : FadeIn.duration(duration.normal)} style={[s.hadith, { borderTopColor: colors.border, marginTop: spacing.md }]}>
           <Text style={[s.text, { color: colors.textPrimary, fontFamily: typography.arabicBook, fontSize: typography.bodyLarge }]}>
             {sunnah.text}
           </Text>
@@ -106,26 +124,28 @@ function Card({ sunnah, eve, times, minute }: NonNullable<ReturnType<typeof useT
           </PressableScale>
         </Animated.View>
       ) : null}
+      {/* Over the picture, so the frame runs whole round the card. */}
+      {gilt ? <GiltEdge radius={radius.xl} /> : null}
     </View>
   )
 }
 
 const s = StyleSheet.create({
-  flex: { flex: 1 },
   card: { overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, gap: 12 },
+  gilt: { borderWidth: 0 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   kicker: { flex: 1, fontWeight: '700', textAlign: 'left' },
-  garden: { borderWidth: 1, paddingHorizontal: 10, minHeight: 32, justifyContent: 'center' },
+  // On the picture, so it brings its own ground.
+  garden: { backgroundColor: alpha('#000000', 0.5), borderWidth: 1, paddingHorizontal: 10, minHeight: 32, justifyContent: 'center' },
   gardenTxt: { fontWeight: '700' },
-  main: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  art: { width: 84, height: 84 },
-  plant: {
-    position: 'absolute', bottom: -6, end: -6, width: 38, height: 38, borderWidth: 1,
-    alignItems: 'center', justifyContent: 'center',
-  },
+  head: { gap: 12, overflow: 'hidden' },
+  art: { position: 'absolute', top: 0, end: 0 },
+  foot: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
+  plant: { width: 38, height: 38, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   title: { fontWeight: '800', textAlign: 'left', lineHeight: 26 },
   how: { fontSize: 13.5, lineHeight: 21, textAlign: 'left', writingDirection: 'rtl', marginTop: 2 },
-  more: { fontWeight: '700', textAlign: 'left', marginTop: 4 },
+  more: { borderWidth: 1, paddingHorizontal: 14, minHeight: 34, justifyContent: 'center' },
+  moreTxt: { fontWeight: '700' },
   hadith: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12, gap: 6 },
   text: { lineHeight: 31, textAlign: 'left', writingDirection: 'rtl' },
   ref: { textAlign: 'left', writingDirection: 'rtl' },

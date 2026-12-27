@@ -19,6 +19,7 @@ export default function SunanSectionScreen() {
   return (
     <CoverListPage
       cover={SUNAN_ART}
+      gilt="rows"
       title={section?.title ?? 'السنن المفضلة'}
       meta={`${SUNAN_TITLE} · ${toArabicNum(data.length)} ${data.length > 2 && data.length < 11 ? 'سنن' : 'سنة'}`}
       data={data}

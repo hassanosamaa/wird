@@ -44,6 +44,7 @@ export default function HadithListScreen() {
   return (
     <CoverListPage
       cover={HADITH_ART}
+      gilt="rows"
       title="الأربعون النووية"
       meta={
         lap.allOpen
