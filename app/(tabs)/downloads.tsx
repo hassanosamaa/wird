@@ -4,6 +4,7 @@ import { useIsFocused } from 'expo-router'
 import { showAlert } from '@/components/AppAlert'
 import { useDownloads, type DownloadedItem } from '@/store/downloads'
 import { isNawawiSlug } from '@/nawawiAudio'
+import { isProphetSlug } from '@/prophetStories'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { Screen, ScreenHeader, EmptyState, Stagger } from '@/components/ui'
 import { FogScreen } from '@/components/CoverPage'
@@ -43,9 +44,10 @@ function toAudioItem(d: DownloadedItem): AudioItem {
 export default function DownloadsScreen() {
   const player = usePlayer()
   const { colors } = useTokens()
-  // The Nawawi recordings are saved here too but kept on the forty's page.
+  // The Nawawi recordings and the prophets' stories are saved here too but
+  // kept on their own pages.
   const all = useDownloads((s) => s.items)
-  const items = useMemo(() => all.filter((d) => !isNawawiSlug(d.id)), [all])
+  const items = useMemo(() => all.filter((d) => !isNawawiSlug(d.id) && !isProphetSlug(d.id)), [all])
 
   const queue = useMemo(() => items.map(toAudioItem), [items])
 
@@ -58,8 +60,8 @@ export default function DownloadsScreen() {
         {
           text: 'حذف الكل',
           style: 'destructive',
-          // Each listed file only: the Nawawi recordings, saved in the same
-          // folder but not shown here, stay on the phone.
+          // Each listed file only: the series saved in the same folder but
+          // not shown here stay on the phone.
           onPress: () => items.forEach((d) => player.removeDownload(d.id)),
         },
       ],

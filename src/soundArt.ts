@@ -1,5 +1,6 @@
 import { Image, type ImageSourcePropType } from 'react-native'
 import { Asset } from 'expo-asset'
+import { PROPHET_ART } from '@/prophetArt'
 
 /** The pictures in assets/bgSounds, shown behind and beside a recitation. */
 const ARTS: ImageSourcePropType[] = [
@@ -15,9 +16,12 @@ let last = -1
 /**
  * A picture for a track, picked at random the first time it is asked for and
  * then kept for the rest of the session — so the bar and the full page show
- * the same one. Never the same picture twice in a row.
+ * the same one. Never the same picture twice in a row. A lesson of the
+ * prophets' stories has its own picture instead.
  */
 export function artFor(slug: string): ImageSourcePropType {
+  const own = PROPHET_ART[slug]
+  if (own) return own
   let i = chosen.get(slug)
   if (i == null) {
     do { i = Math.floor(Math.random() * ARTS.length) } while (ARTS.length > 1 && i === last)

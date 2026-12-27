@@ -52,6 +52,9 @@ expo-env.d.ts
 /assets/morning.m4a
 /assets/evening.m4a
 
+# The prophets' posters: scripts/build-prophet-art.cjs turns them into assets/prophets.
+/assets/قصص الانبياء/
+
 # Notes and leftovers.
 /patches.sdk54.bak
 /api-1.yaml

@@ -7,9 +7,10 @@ import { HADITHS } from '@/hadithNawawi'
 import { NAMES } from '@/namesOfAllah'
 import { TAZKIYAH_BOOKS } from '@/tazkiyahBooks'
 import { SAHABA, SAHABA_TITLE } from '@/sahaba'
+import { PROPHET_STORIES, PROPHETS_TITLE } from '@/prophetStories'
 import { SUNAN, SUNAN_TITLE } from '@/sunan'
 import { SCIENCE_BOOKS, SCIENCES_ART, SCIENCES_TITLE } from '@/sciences'
-import { BOOKS_ART, HADITH_ART, LIBRARY_COVER, NAMES_ART, SAHABA_ART, SEERAH_ART, SUNAN_ART } from '@/libraryArt'
+import { BOOKS_ART, HADITH_ART, LIBRARY_COVER, NAMES_ART, PROPHETS_ART, SAHABA_ART, SEERAH_ART, SUNAN_ART } from '@/libraryArt'
 import { Stagger } from '@/components/ui'
 import { PlaylistPage } from '@/components/Playlist'
 import { FogScreen } from '@/components/CoverPage'
@@ -36,7 +37,7 @@ interface Shelf {
 
 /**
  * The reading library, as a tab: picture cards, two by two — the seerah,
- * the Companions, the Names, the forty hadith, the books and the sciences — each opening on its
+ * the prophets, the Companions, the Names, the forty hadith, the books and the sciences — each opening on its
  * own list under the same picture.
  */
 export default function LibraryScreen() {
@@ -51,6 +52,7 @@ export default function LibraryScreen() {
 
   const rows: Shelf[] = [
     { key: 'seerah', title: SEERAH_TITLE, subtitle: `${toArabicNum(SEERAH.length)} بابًا`, art: SEERAH_ART, route: '/seerah' },
+    { key: 'prophets', title: PROPHETS_TITLE, subtitle: `${toArabicNum(PROPHET_STORIES.length)} درسًا بالصوت`, art: PROPHETS_ART, route: '/prophets' },
     { key: 'sahaba', title: SAHABA_TITLE, subtitle: `${toArabicNum(SAHABA.length)} قصة للأطفال`, art: SAHABA_ART, route: '/sahaba' },
     { key: 'sunan', title: SUNAN_TITLE, subtitle: `${toArabicNum(SUNAN.length)} سنة وحديقتها`, art: SUNAN_ART, route: '/sunan' },
     { key: 'names', title: 'أسماء الله الحسنى', subtitle: `${toArabicNum(NAMES.length)} اسمًا بمعانيها`, art: NAMES_ART, route: '/names' },
@@ -66,7 +68,7 @@ export default function LibraryScreen() {
           fog
           heroBadge={fresh ? <NewsBadge onPress={openNews} onClose={() => useNews.getState().seeHero()} /> : null}
           title="المكتبة"
-          meta="السيرة · الصحابة · السنن · أسماء الله · الأحاديث · الكتب · العلوم الشرعية"
+          meta="السيرة · قصص الأنبياء · الصحابة · السنن · أسماء الله · الأحاديث · الكتب · العلوم الشرعية"
           data={rows}
           keyExtractor={(r) => r.key}
           numColumns={2}
