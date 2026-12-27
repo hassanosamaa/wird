@@ -12,7 +12,10 @@ import type { ApiReciter } from '@/api'
  */
 const BASE = 'https://pub-7dd33f5131f74757a39160e5534d5fae.r2.dev/reciters/'
 
-const ALL_SURAHS = Array.from({ length: 114 }, (_, i) => i + 1).join(',')
+const SURAHS = Array.from({ length: 114 }, (_, i) => i + 1)
+const ALL_SURAHS = SURAHS.join(',')
+/** Yousef Al-Soqir's recordings came without al-Fatiha and al-Layl. */
+const SOQIR_MISSING = [1, 92]
 
 /** Hafs, by mp3quran's riwaya ids. */
 const HAFS = 1
@@ -50,6 +53,25 @@ const OWN: { rewaya: number; reciter: ApiReciter }[] = [
           surah_total: 114,
           moshaf_type: 11,
           surah_list: ALL_SURAHS,
+          ext: 'm4a',
+        },
+      ],
+    },
+  },
+  {
+    rewaya: HAFS,
+    reciter: {
+      id: 900003,
+      name: 'يوسف الصقير',
+      letter: 'ي',
+      moshaf: [
+        {
+          id: 900003,
+          name: 'حفص عن عاصم - مرتل',
+          server: `${BASE}yousef-alsoqir/`,
+          surah_total: 114 - SOQIR_MISSING.length,
+          moshaf_type: 11,
+          surah_list: SURAHS.filter((n) => !SOQIR_MISSING.includes(n)).join(','),
           ext: 'm4a',
         },
       ],

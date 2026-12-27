@@ -83,8 +83,8 @@ export default function ProphetsScreen() {
 }
 
 /**
- * One lesson: its whole scene, and across the foot a pane of frosted glass
- * with the prophet's name, how long it is, and as small icons the ways in:
+ * One lesson: its whole scene, going to frosted glass down to the foot, and on it
+ * the prophet's name, how long it is, and as small icons the ways in:
  * to hear it, read it, keep it.
  */
 function StoryCard({ story, active, playing, onPlay, onRead }: {
@@ -101,15 +101,14 @@ function StoryCard({ story, active, playing, onPlay, onRead }: {
       <View style={[s.card, { width, height, borderRadius: radius.card, marginBottom: GAP }]}>
         {/* Pixel sizes: on Android a filled image keeps its own shape. */}
         <Image source={PROPHET_ART[story.item.slug]} style={[s.art, { width, height }]} resizeMode="cover" />
+        {/* Laid exactly over the picture, so the scene runs on behind the glass. */}
+        <Image source={PROPHET_GLASS[story.item.slug]} style={[s.art, { width, height }]} resizeMode="cover" />
         {part ? (
           <View style={[s.part, { top: spacing.sm, start: spacing.sm, borderRadius: radius.full }]}>
             <Text style={[s.partNum, { fontSize: typography.caption }]}>{toArabicNum(part)}</Text>
           </View>
         ) : null}
-        <View style={[s.pane, { paddingHorizontal: spacing.sm }]}>
-          {/* Laid exactly over the picture's own foot, so the scene runs on behind the glass. */}
-          <Image source={PROPHET_GLASS[story.item.slug]} style={[s.paneArt, { width, height }]} resizeMode="cover" />
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: FOG_GLASS.fill }]} />
+        <View style={{ paddingHorizontal: spacing.sm }}>
           <View style={{ paddingHorizontal: spacing.xs }}>
             <Text style={[s.name, { fontFamily: typography.arabicBookBold, fontSize: long ? typography.subtitle : typography.title }]} numberOfLines={1} adjustsFontSizeToFit>
               {story.name}
@@ -238,8 +237,6 @@ const s = StyleSheet.create({
   // On the glass the words are light in every theme.
   name: { color: ON_FOG.text, lineHeight: 36, textAlign: 'start', writingDirection: 'rtl' },
   quiet: { color: ON_FOG.text, lineHeight: 18, textAlign: 'start', writingDirection: 'rtl' },
-  pane: { overflow: 'hidden', borderTopWidth: 1, borderColor: FOG_GLASS.rim },
-  paneArt: { position: 'absolute', bottom: 0, start: 0 },
   part: { position: 'absolute', width: 24, height: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: PART_FILL },
   partNum: { color: ON_FOG.text, fontWeight: '700' },
   columns: { gap: GAP },
