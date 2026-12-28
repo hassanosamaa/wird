@@ -11,6 +11,7 @@ import { useApi } from '@/hooks/useApi'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { useFavorites } from '@/store/favorites'
 import { HeaderAction, Screen, ScreenHeader } from '@/components/ui'
+import { CoverBackdrop, READING_COVER } from '@/components/CoverPage'
 import { RADIO_H, RADIO_W, RadioSet } from '@/components/radio/RadioSet'
 import { getStations, radioIdOf, radioItem } from '@/radio'
 
@@ -183,7 +184,7 @@ export default function RadioScreen() {
   const width = Math.min(box.w - 24, ((box.h - 12) * RADIO_W) / RADIO_H, 520)
 
   return (
-    <Screen pattern={false}>
+    <Screen pattern={false} backdrop={<CoverBackdrop cover={READING_COVER} />}>
       <ScreenHeader
         title="الإذاعات"
         subtitle="اسحب الراديو يمين أو شمال وغيّر المحطة"
