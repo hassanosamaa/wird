@@ -21,6 +21,7 @@ import { useTabBar } from '@/store/tabBar'
 import { useFocus } from '@/store/focus'
 import { Icon } from '@/components/Icons'
 import { artFor } from '@/soundArt'
+import { radioIdOf } from '@/radio'
 import { RepeatSheet, type RepeatTarget } from '@/components/RepeatSheet'
 import { SURAH_NAMES } from '@/api'
 import { useAyahLoop, useAyatTiming } from '@/hooks/useAyatTiming'
@@ -167,12 +168,16 @@ export function GlobalPlayer() {
   // The audio page is the big version of this bar; both at once covered the
   // page's own controls.
   if (segments[0] === 'audio') return null
+  // The radio is its own player, with its own knobs.
+  if (segments[0] === 'radio' && segments.length > 1) return null
 
   const isLive = current.duration === 'مباشر'
 
   const borderWidth = Platform.OS === 'android' ? StyleSheet.hairlineWidth : 1
   const art = artFor(current.slug)
-  const open = () => router.push(`/audio/${current.slug}`)
+  // A station opens on the radio; everything else on the audio page.
+  const stationId = radioIdOf(current.slug)
+  const open = () => router.push(stationId ? `/radio/${stationId}` : `/audio/${current.slug}`)
 
 
   const WHITE = '#FFFFFF'

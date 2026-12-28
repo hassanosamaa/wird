@@ -670,3 +670,24 @@ export function alpha(color: string, a: number): string {
 
   return color
 }
+
+/**
+ * The inks drawn over the picture of the radio (assets/radio/radio-body.webp).
+ *
+ * One set for all three themes: the radio is a photograph, and its brass,
+ * wood and lit glass do not change with the page around it.
+ */
+export const radioInk = {
+  /** Raised lettering: the verse on the cloth, the names under the knobs. */
+  brass: '#E9C987',
+  /** The dark display's lit words, and its second line. */
+  glow: '#F6C869',
+  glowSoft: '#D2A95C',
+  /** Print on the lit scale, its fine marks, and its needle. */
+  print: '#3B2A12',
+  mark: '#8A6630',
+  needle: '#B3261E',
+  /** The cut in a brass knob, and the sign on the brass button. */
+  cut: '#3A2C14',
+  shade: '#000000',
+} as const

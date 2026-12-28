@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useRouter } from 'expo-router'
 import { normalizeAr } from '@/data'
-import { getRadios, type RadioStation } from '@/api'
+import type { RadioStation } from '@/api'
 import { useApi } from '@/hooks/useApi'
 import { usePlayer } from '@/contexts/PlayerContext'
 import {
@@ -11,6 +12,7 @@ import {
 import { FogScreen } from '@/components/CoverPage'
 import { PlaylistPage, TrackRow } from '@/components/Playlist'
 import { showAlert } from '@/components/AppAlert'
+import { getStations, radioItem } from '@/radio'
 import { downloadRecital, RECITALS, recitalSeconds, recitalUrl, savedRecital } from '@/services/fajrTawashih'
 import type { RecitalKind } from '@/store/fajrTawashih'
 
@@ -20,14 +22,6 @@ function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
 }
 import type { AudioItem } from '@/data'
-
-function makeStreamItem(id: string, title: string, url: string): AudioItem {
-  return {
-    slug: id, title, sheikh: 'بث مباشر', category: 'lectures',
-    parentId: '', order: 0, duration: 'مباشر', size: '—',
-    description: '', published: true, version: 1, url,
-  }
-}
 
 /** The two recordings of the app's own, at the head of the stations. */
 const RECITAL_ROWS: { kind: RecitalKind; cover: number }[] = [
@@ -98,11 +92,12 @@ function RecitalStation({ kind, cover, index }: { kind: RecitalKind; cover: numb
 }
 
 export default function RadioScreen() {
+  const router = useRouter()
   const player = usePlayer()
   const insets = useSafeAreaInsets()
 
   const [search, setSearch] = useState('')
-  const { data: stations, loading, error } = useApi(getRadios)
+  const { data: stations, loading, error } = useApi(getStations)
 
   const filtered = useMemo(() => {
     if (!stations) return []
@@ -112,9 +107,13 @@ export default function RadioScreen() {
   }, [stations, search])
 
   const renderItem = ({ item: st, index }: { item: RadioStation; index: number }) => {
-    const slug = `radio-${st.id}`
-    const active = player.current?.slug === slug
-    const streamItem = makeStreamItem(slug, st.name ?? 'إذاعة', st.url ?? '')
+    const stream = radioItem(st)
+    const active = player.current?.slug === stream.slug
+    // Tapped, a station starts and the radio opens on it.
+    const open = () => {
+      if (!active) player.play(stream)
+      router.push(`/radio/${st.id}${active ? '' : '?on=1'}`)
+    }
 
     return (
       <Stagger index={index}>
@@ -124,7 +123,10 @@ export default function RadioScreen() {
           subtitle={active && player.playing ? '● يُبث الآن' : 'بث مباشر'}
           active={active}
           playing={active && player.playing}
-          onPress={() => (active ? player.toggle() : player.play(streamItem))}
+          onPress={open}
+          end={active
+            ? { icon: player.playing ? 'pause' : 'play', label: player.playing ? 'إيقاف' : 'تشغيل', onPress: player.toggle }
+            : undefined}
         />
       </Stagger>
     )
