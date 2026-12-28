@@ -13,11 +13,13 @@ import { alpha } from '@/theme/tokens'
 import { BookScreen, BookPaper, BookText, BookHeading, BookMeta, VintageButton } from '@/components/BookScreen'
 import { SaveSource } from '@/components/SaveSheet'
 import { ReadingPrefsAction } from '@/components/ReadingPrefs'
-import { ExplainButton, ExplainSheet, EXPLAIN_ON } from '@/components/ExplainSheet'
+import { ExplainButton, ExplainSheet, EXPLAIN_ON, InlineExplain } from '@/components/ExplainSheet'
 import { hasExplainable, splitPassages } from '@/services/explainSection'
 import { hasBookExplain } from '@/services/bookExplain'
 
 const KEY = 'riyad'
+/** The id its explanations ship under. */
+const BOOK = 'riyad_al_salihin'
 
 function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
@@ -32,6 +34,7 @@ function RiyadSectionScreenContent() {
 
   const section = RIYAD[Number(id)]
   const day = Number(id) + 1
+  const written = hasBookExplain(BOOK)
 
   const ensureStarted = useUnlocks((s) => s.ensureStarted)
   const unlocked = useUnlocks((s) => s.unlockedCount(KEY, RIYAD.length))
@@ -67,13 +70,15 @@ function RiyadSectionScreenContent() {
         <BookPaper>
           <View style={s.paperBody}>
             <BookHeading big>{section.section}</BookHeading>
-            {(EXPLAIN_ON ? splitPassages(section.content) : [section.content]).map((part, i) => (
+            {(EXPLAIN_ON || written ? splitPassages(section.content) : [section.content]).map((part, i) => (
               <View key={i} style={s.passage}>
                 <BookText>{part}</BookText>
-                {/* Every passage once the book's explanations ship; before that,
-                    only those quoting a verse. */}
-                {hasBookExplain('riyad_al_salihin') || hasExplainable(part) ? (
-                  <ExplainButton onPress={() => setExplain({ title: section.section, text: part, key: `${Number(id) + 1}:0:${i}` })} />
+                {/* Under every passage once the book's explanations ship;
+                    before that, a button on those quoting a verse. */}
+                {written ? (
+                  <InlineExplain always book={BOOK} explainKey={`${day}:0:${i}`} />
+                ) : hasExplainable(part) ? (
+                  <ExplainButton onPress={() => setExplain({ title: section.section, text: part, key: `${day}:0:${i}` })} />
                 ) : null}
               </View>
             ))}
@@ -85,7 +90,7 @@ function RiyadSectionScreenContent() {
           onClose={() => setExplain(null)}
           title={explain?.title ?? ''}
           text={explain?.text}
-          simple={explain ? { book: 'riyad_al_salihin', key: explain.key } : undefined}
+          simple={explain ? { book: BOOK, key: explain.key } : undefined}
         />
 
         {/* Only today's own chapter carries the wird — reading one found
