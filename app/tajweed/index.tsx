@@ -37,9 +37,9 @@ export default function TajweedMapScreen() {
 
   const open = (id: string) => {
     if (!pack.ready) {
-      showAlert('حمّل صوت الدروس الأول', 'الدروس بتشتغل بصوت الحصري من على جهازك، فحمّل الصوت مرة واحدة وبعدها كله من غير نت.', [
+      showAlert('حمّل صوت الدروس الأول', `الدروس بتشتغل بصوت الحصري من على جهازك. هنحمّل الصوت بالنت بتاعك مرة واحدة، حوالي ${toArabicNum(PACK_APPROX_MB)} ميجا، وبعدها كله من غير نت.`, [
         { text: 'بعدين', style: 'cancel' },
-        { text: 'حمّل دلوقتي', onPress: () => void pack.download() },
+        { text: 'حمّل دلوقتي', onPress: () => void pack.download(true) },
       ])
       return
     }

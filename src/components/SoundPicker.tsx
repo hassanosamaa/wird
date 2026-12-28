@@ -6,6 +6,7 @@ import { alpha } from '@/theme/tokens'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { adhanFor, SOUND_PREVIEW, soundFor, soundOptions } from '@/sounds'
+import { askDownload } from '@/downloadConsent'
 import { adhanUrl, deleteAdhan, downloadAdhan, remoteAdhan, savedAdhan } from '@/services/adhanFiles'
 import { nativeAlarmFiles, previewReminder, syncReminders } from '@/reminders'
 import { useReminders } from '@/store/reminders'
@@ -90,10 +91,12 @@ export function SoundPicker({ kind, title, visible, onClose }: Props) {
   }, [visible, stop])
   useEffect(() => stop, [stop])
 
-  const choose = (id: string) => {
-    wanted.current = id
-    if (remoteAdhan(id) && !savedAdhan(id)) {
+  const choose = async (id: string) => {
+    const remote = remoteAdhan(id)
+    if (remote && !savedAdhan(id)) {
       if (loads[id] >= 0) return
+      if (!(await askDownload({ what: `أذان «${remote.label}»`, url: adhanUrl(remote) }))) return
+      wanted.current = id
       setLoads((l) => ({ ...l, [id]: 0 }))
       downloadAdhan(id, (f) => setLoads((l) => ({ ...l, [id]: f })))
         .then(() => {
@@ -103,6 +106,7 @@ export function SoundPicker({ kind, title, visible, onClose }: Props) {
         .catch(() => setLoads((l) => ({ ...l, [id]: -1 })))
       return
     }
+    wanted.current = id
     use(id)
   }
 
@@ -205,7 +209,7 @@ export function SoundPicker({ kind, title, visible, onClose }: Props) {
               return (
                 <PressableScale
                   key={option.id}
-                  onPress={() => choose(option.id)}
+                  onPress={() => void choose(option.id)}
                   haptic="Light"
                   scaleTo={0.98}
                 >

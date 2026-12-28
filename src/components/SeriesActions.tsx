@@ -42,7 +42,7 @@ export function SeriesHeroActions({ series }: { series: AudioSeries }) {
       `هياخد ${formatBytes(sizeOf(series, missing))} من مساحة الموبايل، والأفضل تكون على واي فاي. لو وقف في النص، دوس تاني وهيكمّل على اللي نزل.`,
       [
         { text: 'إلغاء', style: 'cancel' },
-        { text: 'تحميل', onPress: () => { void start(series.id, series.items, player.download) } },
+        { text: 'تحميل', onPress: () => { void start(series.id, series.items, (it) => player.download(it, { asked: true })) } },
       ],
     )
   }

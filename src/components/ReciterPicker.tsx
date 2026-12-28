@@ -132,7 +132,7 @@ export function ReciterPicker() {
       // Already on disk is skipped inside `download` itself, which is what
       // lets stopping partway through and pressing the button again simply
       // carry on rather than starting over.
-      await player.download(item)
+      await player.download(item, { asked: true })
     }
     setBulk(null)
   }, [chosen, allIds, player])

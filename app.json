@@ -130,7 +130,8 @@
       "policy": "appVersion"
     },
     "updates": {
-      "url": "https://u.expo.dev/55da8219-05d2-46e0-9c8e-d701085307ae"
+      "url": "https://u.expo.dev/55da8219-05d2-46e0-9c8e-d701085307ae",
+      "checkAutomatically": "ON_ERROR_RECOVERY"
     },
     "assetBundlePatterns": [
       "assets/**/*"

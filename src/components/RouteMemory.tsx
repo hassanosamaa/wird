@@ -14,6 +14,8 @@ function worthKeeping(path: string): boolean {
   if (path === '/' || path === '') return false
   if (/^\/(surahs|reciters|library|downloads)$/.test(path)) return false // tabs
   if (path.startsWith('/quran/memorize-setup')) return false
+  // Private pages: never what the app opens on in front of someone else.
+  if (/^\/journey\/(quit|secret|mirror|letter)/.test(path)) return false
   return true
 }
 

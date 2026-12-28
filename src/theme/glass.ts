@@ -66,15 +66,14 @@ export const LIGHT_GLASS = {
   /** The light along its top. */
   sheen: 'rgba(255,255,255,0.30)',
   /**
-   * The home page's frosted pane, over a sharp photograph: milky, the way
-   * the settings cards read over their blurred picture. Android draws no
-   * real blur, so the frost has to be in the fill itself.
+   * The home page's pane, over a sharp photograph. Nearly solid: the picture
+   * under it can be midnight or noon, and the quiet text has to hold on both.
    */
-  frost: 'rgba(250,246,238,0.62)',
+  frost: 'rgba(250,246,238,0.92)',
   /** The same for a small round button. */
-  frostStrong: 'rgba(250,246,238,0.78)',
-  /** Its edge and the light along its top. */
-  frostEdge: 'rgba(255,255,255,0.75)',
+  frostStrong: 'rgba(250,246,238,0.96)',
+  /** Its edge, the paper's gold hairline, and the light along its top. */
+  frostEdge: 'rgba(154,117,38,0.30)',
   frostSheen: 'rgba(255,255,255,0.45)',
   /** BlurView intensity. */
   blur: 50,

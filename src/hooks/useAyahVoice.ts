@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createAudioPlayer, type AudioStatus } from 'expo-audio'
 import { usePlayer } from '@/contexts/PlayerContext'
-import { ayahsIn, ensureAyah, voiceOf } from '@/services/ayahAudio'
+import { allowDownload, downloadAllowed } from '@/downloadConsent'
+import { canStoreFiles } from '@/services/storage'
+import { ayahsIn, ensureAyah, savedAyah, voiceOf } from '@/services/ayahAudio'
 import { useAyahAudio } from '@/store/ayahAudio'
 import { SURAH_NAMES } from '@/api'
 import { artUriFor } from '@/soundArt'
@@ -42,6 +44,24 @@ type Player = ReturnType<typeof createAudioPlayer>
 
 function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
+}
+
+/** The key the reader's one yes to saving ayat as they are heard is kept under. */
+const HEARD = 'ayah-voice'
+
+/**
+ * Whether these ayat may be played: all on the phone, or the reader agrees —
+ * once — that what they listen to is downloaded and kept.
+ */
+async function mayHear(surah: number, from: number, to: number): Promise<boolean> {
+  if (!canStoreFiles() || (await downloadAllowed(HEARD))) return true
+  const voice = useAyahAudio.getState().voice
+  let here = true
+  for (let a = from; here && a <= to; a++) here = !!savedAyah(voice, surah, a)
+  return here || allowDownload(HEARD, {
+    what: `الآيات اللي تسمعها بصوت ${voiceOf(voice).name}`,
+    note: 'كل آية ملف صغير بينزل مرة واحدة ويتحفظ على الموبايل.',
+  })
 }
 
 const clamp = (n: number) => Math.max(1, Math.min(MAX_TIMES, Math.round(n)))
@@ -163,6 +183,14 @@ export function useAyahVoice(onFail?: () => void) {
     cur.loading = true
     publish()
 
+    // The whole range on its first ayah, so the question never comes up midway.
+    const agreed = await mayHear(cur.surah, ayah, ayah === cur.from ? cur.to : ayah)
+    if (run !== runRef.current || sessionRef.current !== cur) return true
+    if (!agreed) {
+      stop()
+      return false
+    }
+
     let uri: string
     try {
       // Whichever reciter is chosen now — switching mid-surah carries on in the new voice.
@@ -189,7 +217,11 @@ export function useAyahVoice(onFail?: () => void) {
 
       // The next one fetched while this one is heard, so there is no gap.
       const next = ayah < cur.to ? ayah + 1 : cur.from
-      if (next !== ayah) ensureAyah(useAyahAudio.getState().voice, cur.surah, next).catch(() => {})
+      if (next !== ayah) {
+        void downloadAllowed(HEARD)
+          .then((ok) => (ok ? ensureAyah(useAyahAudio.getState().voice, cur.surah, next) : null))
+          .catch(() => {})
+      }
       return true
     } catch {
       stop()

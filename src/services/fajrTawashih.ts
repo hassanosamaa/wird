@@ -8,12 +8,13 @@
 // Each starts its own length before its prayer, so it ends as the adhan
 // begins. That length is measured from the file itself, and the file on R2
 // (the `tawashih/` folder) is checked whenever the app opens: put a new
-// recording there under the same name and every phone fetches it, measures
-// it and moves its hour — no new version of the app needed.
+// recording there under the same name and every phone offers it; on a yes it
+// is fetched and measured and its hour moves — no new version of the app needed.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { Directory, File, Paths } from 'expo-file-system'
 import { createAudioPlayer } from 'expo-audio'
+import { offerDownload } from '@/downloadConsent'
 import { canStoreFiles, NO_STORAGE_REASON } from '@/services/storage'
 import { RECITAL_STORES, type RecitalKind } from '@/store/fajrTawashih'
 
@@ -159,7 +160,7 @@ export function downloadRecital(
 
 /**
  * On every opening of the app, while it is on: a new recording on R2 is
- * fetched and measured, and a file never measured is measured. Resolves true
+ * offered, and on a yes fetched and measured, and a file never measured is measured. Resolves true
  * when the length or the file changed, so the reminders are booked again.
  */
 export async function refreshRecital(kind: RecitalKind): Promise<boolean> {
@@ -170,6 +171,12 @@ export async function refreshRecital(kind: RecitalKind): Promise<boolean> {
   const before = st.seconds
   const version = await remoteVersion(kind)
   if (version && st.version && version !== st.version) {
+    const ok = await offerDownload(`recital-${kind}-${version}`, {
+      what: `التسجيل الجديد من «${RECITALS[kind].title}»`,
+      url: recitalUrl(kind),
+      note: 'لو مش عايزه، التسجيل اللي عندك هيفضل شغّال زي ما هو.',
+    })
+    if (!ok) return false
     try {
       await downloadRecital(kind, undefined, true)
     } catch {

@@ -6,6 +6,9 @@ export const HADITH_ART = require('../assets/40Na.jpg')
 export const BOOKS_ART = require('../assets/books-cover.jpg')
 /** The Companions' stories: their card, and the cover their list opens under. */
 export const SAHABA_ART = require('../assets/sahaba.jpeg')
+/** «رحلتي إلى الله»: its picture on the home page's card, and the cover its journeys open under. */
+export const JOURNEY_CARD_ART = require('../assets/journey-card.png')
+export const JOURNEY_ART = require('../assets/journey-cover.jpg')
 /** «قصص الأنبياء»: its card, and the cover its lessons open under. */
 export const PROPHETS_ART = require('../assets/prophets.jpeg')
 /** «أحيِ سنة»: its picture on the card of the day, and the cover of the hundred and their garden. */

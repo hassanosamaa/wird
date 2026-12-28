@@ -1039,7 +1039,7 @@ function Download({ entry }: { entry: SciBookEntry }) {
   const c = useSciLook()
   const insets = useSafeAreaInsets()
   const inset = useSideInset()
-  // The book is small: once bought it starts downloading by itself.
+  // The book is small: once bought its download is offered at once.
   useEffect(() => {
     start()
   }, [])

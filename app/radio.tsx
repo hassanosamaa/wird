@@ -12,6 +12,7 @@ import {
 import { FogScreen } from '@/components/CoverPage'
 import { PlaylistPage, TrackRow } from '@/components/Playlist'
 import { showAlert } from '@/components/AppAlert'
+import { askDownload } from '@/downloadConsent'
 import { getStations, radioItem } from '@/radio'
 import { downloadRecital, RECITALS, recitalSeconds, recitalUrl, savedRecital } from '@/services/fajrTawashih'
 import type { RecitalKind } from '@/store/fajrTawashih'
@@ -58,8 +59,9 @@ function RecitalStation({ kind, cover, index }: { kind: RecitalKind; cover: numb
     url: savedRecital(kind) ?? recitalUrl(kind),
   }
 
-  const download = () => {
+  const download = async () => {
     if (progress != null) return
+    if (!(await askDownload({ what: `«${r.title}»`, url: recitalUrl(kind) }))) return
     setProgress(0)
     downloadRecital(kind, (f) => setProgress(f < 0 ? 0 : f))
       .then(() => setSaved(true))

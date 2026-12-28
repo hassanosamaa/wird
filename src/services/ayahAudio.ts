@@ -67,9 +67,21 @@ function saved(file: File): boolean {
   return file.exists && file.size > 1024
 }
 
+/** An ayah's file on the phone, or null when it would have to be downloaded. */
+export function savedAyah(voice: VoiceId, surah: number, ayah: number): string | null {
+  if (!canStoreFiles()) return null
+  try {
+    const f = fileFor(voice, surah, ayah)
+    return saved(f) ? f.uri : null
+  } catch {
+    return null
+  }
+}
+
 /**
  * Where to play an ayah from: the saved file, fetching that one file first
- * when it is not on the device yet — so every ayah heard once stays.
+ * when it is not on the device yet — so every ayah heard once stays. The
+ * caller has the reader's word for the download first (see downloadConsent).
  */
 export async function ensureAyah(voice: VoiceId, surah: number, ayah: number): Promise<string> {
   if (!canStoreFiles()) return remoteUrl(voice, surah, ayah)

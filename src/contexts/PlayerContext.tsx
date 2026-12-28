@@ -21,6 +21,8 @@ import { isOnline } from '@/hooks/useOnline'
 import { showAlert } from '@/components/AppAlert'
 import { useLastListen } from '@/store/lastListen'
 import { stopsAtEnd } from '@/store/audioSeries'
+import { askDownload } from '@/downloadConsent'
+import { canStoreFiles } from '@/services/storage'
 import { downloadAudio, deleteAudio, deleteAudioAt, type DownloadHandle } from '@/services/offlineAudio'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -74,8 +76,12 @@ export interface PlayerState {
   setSleepTimer: (minutes: number | null) => void
   addToQueue: (items: AudioItem[], afterCurrent?: boolean) => void
   removeFromQueue: (index: number) => void
-  /** Save an item's audio for offline playback. Resolves false on failure. */
-  download: (item: AudioItem) => Promise<boolean>
+  /**
+   * Save an item's audio for offline playback. The listener is asked first,
+   * unless `asked` says they already agreed (a whole series at once).
+   * Resolves false on a no or a failure.
+   */
+  download: (item: AudioItem, opts?: { asked?: boolean }) => Promise<boolean>
   /** Stop a download under way and throw away what had arrived of it. */
   cancelDownload: (slug: string) => void
   removeDownload: (slug: string) => void
@@ -589,11 +595,15 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   /** Asked for again while it is arriving, a download is joined, not refused. */
   const jobs = useRef(new Map<string, Promise<boolean>>())
-  const handleDownload = useCallback((item: AudioItem): Promise<boolean> => {
+  const handleDownload = useCallback((item: AudioItem, opts?: { asked?: boolean }): Promise<boolean> => {
     if (useDownloads.getState().items.some((d) => d.id === item.slug)) return Promise.resolve(true)
     const running = jobs.current.get(item.slug)
     if (running) return running
-    const job = runDownload(item).finally(() => { jobs.current.delete(item.slug) })
+    const ask = !opts?.asked && canStoreFiles() && !!item.url
+    const job = (async () => {
+      if (ask && !(await askDownload({ what: `«${item.title}»`, url: item.url }))) return false
+      return runDownload(item)
+    })().finally(() => { jobs.current.delete(item.slug) })
     jobs.current.set(item.slug, job)
     return job
   }, [runDownload])

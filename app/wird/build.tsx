@@ -548,11 +548,11 @@ function AmountPick({ value, onPick }: { value: number; onPick: (n: number) => v
   }
 
   return (
-    <>
+    <View style={s.amountRow}>
       {AMOUNTS.map((n) => {
         const sel = !typing && value === n
         return (
-          <PressableScale key={n} onPress={() => { setTyping(false); onPick(n) }} haptic="Light" scaleTo={0.92}>
+          <PressableScale key={n} onPress={() => { setTyping(false); onPick(n) }} haptic="Light" scaleTo={0.92} style={s.amountSlot}>
             <View style={[s.amount, { borderRadius: radius.full, borderColor: sel ? colors.primary : colors.borderControl, backgroundColor: sel ? colors.primary : 'transparent' }]}>
               <Text style={[s.amountTxt, { color: sel ? colors.textOnPrimary : colors.textPrimary }]}>{toArabicNum(n)}</Text>
             </View>
@@ -571,16 +571,16 @@ function AmountPick({ value, onPick }: { value: number; onPick: (n: number) => v
           returnKeyType="done"
           autoFocus={!text}
           accessibilityLabel="عدد مرات الذكر"
-          style={[s.amountInput, { borderRadius: radius.full, borderColor: colors.primary, color: colors.textPrimary }]}
+          style={[s.amountOther, s.amountInput, { borderRadius: radius.full, borderColor: colors.primary, color: colors.textPrimary }]}
         />
       ) : (
-        <PressableScale onPress={() => { setText(''); setTyping(true) }} haptic="Light" scaleTo={0.92}>
+        <PressableScale onPress={() => { setText(''); setTyping(true) }} haptic="Light" scaleTo={0.92} style={s.amountOther}>
           <View style={[s.amount, { borderRadius: radius.full, borderColor: colors.borderControl }]}>
-            <Text style={[s.amountTxt, { color: colors.textPrimary }]}>رقم تاني</Text>
+            <Text numberOfLines={1} style={[s.amountTxt, { color: colors.textPrimary }]}>رقم تاني</Text>
           </View>
         </PressableScale>
       )}
-    </>
+    </View>
   )
 }
 
@@ -639,7 +639,7 @@ const s = StyleSheet.create({
   stepDot: { width: 30, height: 30, borderRadius: 15, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   stepNum: { fontSize: 13, fontWeight: '800' },
   stepLine: { flex: 1, height: 2, marginTop: 14, borderRadius: 1 },
-  stepTxt: { fontSize: 11.5, fontWeight: '700', textAlign: 'center' },
+  stepTxt: { alignSelf: 'stretch', fontSize: 11.5, fontWeight: '700', textAlign: 'center' },
 
   levels: { gap: 10, paddingHorizontal: 2, paddingBottom: 4 },
   level: { width: 104, borderWidth: 1, padding: 12, gap: 4 },
@@ -679,11 +679,16 @@ const s = StyleSheet.create({
   tick: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   target: { fontSize: 13, fontWeight: '800' },
 
-  amounts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingBottom: 12, marginStart: 50 },
-  amountLabel: { fontSize: 12, fontWeight: '700', marginEnd: 2 },
-  amount: { borderWidth: 1, paddingHorizontal: 14, paddingVertical: 6 },
+  amounts: { gap: 8, paddingHorizontal: 14, paddingBottom: 14 },
+  amountLabel: { fontSize: 12, fontWeight: '700', textAlign: 'left' },
+  // One line that never wraps: the typed number opens in the last slot's place,
+  // so the card keeps its height.
+  amountRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  amountSlot: { flex: 1 },
+  amountOther: { flex: 1.8 },
+  amount: { borderWidth: 1, height: 40, alignItems: 'center', justifyContent: 'center' },
   amountTxt: { fontSize: 13, fontWeight: '700' },
-  amountInput: { borderWidth: 1.5, minWidth: 104, paddingHorizontal: 14, paddingVertical: 5, fontSize: 13, fontWeight: '700', textAlign: 'center' },
+  amountInput: { borderWidth: 1.5, height: 40, minWidth: 0, paddingHorizontal: 8, paddingVertical: 0, fontSize: 13, fontWeight: '700', textAlign: 'center' },
 
   input: { borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14.5 },
   fieldLabel: { fontSize: 12.5, fontWeight: '700', marginTop: 16, marginBottom: 8, textAlign: 'left' },

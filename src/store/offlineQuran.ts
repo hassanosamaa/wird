@@ -1,9 +1,10 @@
 import { create } from 'zustand'
+import { askDownload } from '@/downloadConsent'
 import {
-  downloadOfflineQuran, offlineState, removeOfflineQuran,
+  APPROX_TOTAL_BYTES, downloadOfflineQuran, offlineState, removeOfflineQuran,
 } from '@/services/offlineQuran'
 import {
-  downloadSimpleTafsir, isSimpleTafsirDownloaded, removeSimpleTafsir, simpleTafsirBytes,
+  downloadSimpleTafsir, SIMPLE_APPROX_BYTES, isSimpleTafsirDownloaded, removeSimpleTafsir, simpleTafsirBytes,
 } from '@/services/simpleTafsir'
 
 type Status = 'idle' | 'downloading' | 'ready' | 'error'
@@ -76,9 +77,16 @@ export const useOfflineQuran = create<OfflineQuranStore>()((set, get) => {
     start: () => {
       if (get().status === 'downloading') return
       const mine = ++run
-      set({ status: 'downloading', progress: 0, label: '', error: null })
 
       void (async () => {
+        const mushafHere = offlineState().ready
+        const agreed = await askDownload({
+          what: mushafHere ? 'التفسير المبسّط' : 'المصحف كله بالتفسير',
+          bytes: (mushafHere ? 0 : APPROX_TOTAL_BYTES) + SIMPLE_APPROX_BYTES,
+        })
+        if (!agreed || mine !== run) return false
+        set({ status: 'downloading', progress: 0, label: '', error: null })
+
         // ── 1. the text and Al-Muyassar, unless already here ──
         if (!offlineState().ready) {
           const handle = downloadOfflineQuran(({ fraction, label }) => {
@@ -93,7 +101,7 @@ export const useOfflineQuran = create<OfflineQuranStore>()((set, get) => {
             throw err
           }
         }
-        if (mine !== run) return
+        if (mine !== run) return false
 
         // ── 2. the simple tafsir — whatever is missing of it ──
         set({ progress: MUSHAF_SHARE, label: 'التفسير المبسّط' })
@@ -103,9 +111,10 @@ export const useOfflineQuran = create<OfflineQuranStore>()((set, get) => {
         cancelCurrent = simple.cancel
         // What has come down is kept: the next press carries on from there.
         await simple.promise
+        return true
       })()
-        .then(() => {
-          if (mine !== run) return
+        .then((done) => {
+          if (!done || mine !== run) return
           cancelCurrent = null
           set({
             status: 'ready',

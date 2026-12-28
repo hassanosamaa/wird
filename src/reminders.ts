@@ -9,9 +9,11 @@ import { usePrayerSettings } from '@/store/prayer'
 import { useReminders, volumeOf, type ReminderKind, type VolumeKey } from '@/store/reminders'
 import { ensureNotificationPermission, loadNotifications } from '@/notifications'
 import { adhanFor, REMINDER_SOUNDS, REMOTE_ADHANS, soundFile, soundFor } from '@/sounds'
-import { downloadAdhan, remoteAdhan, savedAdhan } from '@/services/adhanFiles'
+import { adhanUrl, downloadAdhan, remoteAdhan, savedAdhan } from '@/services/adhanFiles'
 import { THEMED_AYAHS, AYAH_TOPICS, type AyahTopic, type ThemedAyah } from '@/data/themedAyahs'
-import { ensureAyah } from '@/services/ayahAudio'
+import { ensureAyah, savedAyah } from '@/services/ayahAudio'
+import { canStoreFiles } from '@/services/storage'
+import { allowDownload, downloadAllowed, offerDownload } from '@/downloadConsent'
 import { useAyahAudio } from '@/store/ayahAudio'
 import { PRAYERS } from '@/prayers'
 import { anyTimedOn, bookTimed, cancelTimed } from '@/timed'
@@ -652,8 +654,13 @@ function fetchMissingAdhans(): void {
   if (!nativeAlarmFiles()) return
   const { sound } = useReminders.getState()
   for (const id of new Set([adhanFor('adhan', sound).id, adhanFor('fajr', sound).id])) {
-    if (!remoteAdhan(id) || savedAdhan(id)) continue
-    void downloadAdhan(id).then(() => syncReminders()).catch(() => { /* tried again at the next opening */ })
+    const adhan = remoteAdhan(id)
+    if (!adhan || savedAdhan(id)) continue
+    void offerDownload(`adhan-${id}`, {
+      what: `أذان «${adhan.label}» اللي اخترته`,
+      url: adhanUrl(adhan),
+      note: 'الملف مش موجود على الموبايل، ولحد ما يتحمّل هيأذّن الصوت الأساسي.',
+    }).then((ok) => (ok ? downloadAdhan(id).then(() => syncReminders()) : null)).catch(() => { /* tried again at the next opening */ })
   }
 }
 
@@ -1126,12 +1133,31 @@ function within<T>(p: Promise<T>, ms: number): Promise<T | null> {
   })
 }
 
+/** The key the reader's yes to downloading the reminders' ayat is kept under. */
+const AYAH_FILES = 'ayah-reminder'
+const AYAH_FILES_ASK = {
+  what: 'تلاوة «آيات في يومك»',
+  note: 'كل آية ملف صغير بينزل مرة واحدة، والآيات الجاية هتتحمّل لوحدها بعد كده. لو مش عايز، الآية هتوصلك إشعار مكتوب من غير صوت.',
+}
+
+/** The question is up: booking again meanwhile does not wait on it twice. */
+let offeringAyahs = false
+
+/** Offers the ayat's recitation in its own time, and books again on a yes. */
+function offerAyahFiles(): void {
+  if (offeringAyahs || !canStoreFiles()) return
+  offeringAyahs = true
+  void offerDownload(AYAH_FILES, AYAH_FILES_ASK, true)
+    .then((ok) => { if (ok) void syncReminders() })
+    .finally(() => { offeringAyahs = false })
+}
+
 /**
- * The reader's chosen reciter's file for a verse, fetching it when it is not
- * on the phone yet. Null when it cannot be had now (offline, no storage) —
- * then the slot is a plain notification.
+ * The reader's chosen reciter's file for a verse, fetching it, with `fetch`,
+ * when it is not on the phone yet. Null when it cannot be had now (offline,
+ * no storage, not agreed to) — then the slot is a plain notification.
  */
-async function ayahFile(v: ThemedAyah): Promise<string | null> {
+async function ayahFile(v: ThemedAyah, fetch: boolean): Promise<string | null> {
   // The reciter is read from storage on launch; a booking made in the first
   // moment waits for it rather than ringing in the default voice.
   const p = useAyahAudio.persist
@@ -1141,7 +1167,10 @@ async function ayahFile(v: ThemedAyah): Promise<string | null> {
       setTimeout(resolve, 2000)
     })
   }
-  const path = await within(ensureAyah(useAyahAudio.getState().voice, v.s, v.play ?? v.a), 10_000)
+  const voice = useAyahAudio.getState().voice
+  const here = savedAyah(voice, v.s, v.play ?? v.a)
+  if (here || !fetch) return here
+  const path = await within(ensureAyah(voice, v.s, v.play ?? v.a), 10_000)
   // A remote URL is what ensureAyah gives without storage; the alarm service plays files only.
   return path && (path.startsWith('file:') || path.startsWith('/')) ? path : null
 }
@@ -1163,8 +1192,9 @@ async function bookAyahs(): Promise<void> {
   // iOS holds 64 pending notifications in all; the ayahs keep to a few days there.
   const days = Platform.OS === 'ios' ? 3 : AHEAD_DAYS
   const now = Date.now()
-  // Once one download fails (no connection), the rest are not tried this round.
-  let canFetch = !!AdhanAlarm
+  // Only with the reader's yes. Once one download fails (no connection), the rest are not tried this round.
+  const agreed = !!AdhanAlarm && (await downloadAllowed(AYAH_FILES))
+  let canFetch = agreed
 
   for (let d = 0; d < days; d++) {
     const day = addDays(new Date(), d)
@@ -1176,13 +1206,14 @@ async function bookAyahs(): Promise<void> {
       const body = verseBody(verse)
 
       // Recited, through the alarm service, when the verse can be had as a file.
-      if (AdhanAlarm && canFetch) {
-        const file = await ayahFile(verse)
+      if (AdhanAlarm) {
+        const file = await ayahFile(verse, canFetch)
         if (file) {
           bookAlarm(`soft-ayah-${d}-${i}`, at, fileAlarmSound(file, 'ayah'), title, body)
           continue
         }
         canFetch = false
+        if (!agreed) offerAyahFiles()
       }
 
       if (!Notifications) continue
@@ -1204,7 +1235,8 @@ async function previewAyah(): Promise<boolean> {
   if (!AdhanAlarm) return false
   const state = useReminders.getState()
   const { topic, verse } = ayahForSlot(dayNumber(new Date()) * 7 + new Date().getHours(), state.ayahTopics ?? [])
-  const file = await ayahFile(verse)
+  let file = await ayahFile(verse, false)
+  if (!file && canStoreFiles() && (await allowDownload(AYAH_FILES, AYAH_FILES_ASK))) file = await ayahFile(verse, true)
   if (!file) return false
   const title = AYAH_TOPICS.find((t) => t.id === topic)?.title ?? 'آية'
   return AdhanAlarm.playNow(fileAlarmSound(file, 'ayah'), title, verseRef(verse))

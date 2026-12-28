@@ -2,9 +2,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, FlatList, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { SURAH_NAMES } from '@/api'
+import { askDownload } from '@/downloadConsent'
 import { useMorningRecitation } from '@/store/morningRecitation'
 import {
-  BANNA_STYLES, deleteRecitation, downloadRecitation, savedKey, savedKeys, savedRecitation,
+  BANNA_STYLES, bannaUrl, deleteRecitation, downloadRecitation, savedKey, savedKeys, savedRecitation,
 } from '@/services/morningRecitation'
 import { nativeAlarmFiles, previewMorningRecitation, stopMorningRecitation, syncReminders } from '@/reminders'
 import { showAlert } from '@/components/AppAlert'
@@ -67,8 +68,10 @@ export function MorningRecitationRow() {
 
   const resync = () => void syncReminders()
 
-  const download = () => {
+  const download = async () => {
     if (progress != null) return
+    const ok = await askDownload({ what: `سورة ${surahName} بصوت البنا`, url: bannaUrl(m.style, m.surah) })
+    if (!ok) return
     setProgress(0)
     const job = downloadRecitation(m.style, m.surah, (f) => setProgress(f < 0 ? 0 : f))
     cancelRef.current = job.cancel

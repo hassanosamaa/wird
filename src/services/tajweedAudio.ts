@@ -3,6 +3,7 @@ import { Directory, File, Paths } from 'expo-file-system'
 import { createAudioPlayer, type AudioStatus } from 'expo-audio'
 import { create } from 'zustand'
 import { remoteUrl } from '@/services/ayahAudio'
+import { askDownload, MB } from '@/downloadConsent'
 import { canStoreFiles } from '@/services/storage'
 import { TAJWEED_AYAT } from '@/tajweedLessons'
 
@@ -58,7 +59,8 @@ interface PackState {
   progress: number | null
   failed: number
   refresh: () => void
-  download: () => Promise<void>
+  /** Asks first, unless `asked` says the reader already agreed. */
+  download: (asked?: boolean) => Promise<void>
   cancel: () => void
   remove: () => void
 }
@@ -76,7 +78,10 @@ export const useTajweedPack = create<PackState>()((set, get) => ({
   failed: 0,
   refresh: () => set({ saved: countSaved() }),
 
-  download: async () => {
+  download: async (asked = false) => {
+    if (get().progress != null) return
+    const left = 1 - countSaved() / PACK_TOTAL
+    if (!asked && !(await askDownload({ what: 'صوت دروس التجويد', bytes: PACK_APPROX_MB * left * MB }))) return
     if (get().progress != null) return
     abort = new AbortController()
     const signal = abort.signal

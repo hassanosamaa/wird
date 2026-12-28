@@ -14,6 +14,7 @@ import { BOOKS_ART, HADITH_ART, LIBRARY_COVER, NAMES_ART, PROPHETS_ART, SAHABA_A
 import { Stagger } from '@/components/ui'
 import { PlaylistPage } from '@/components/Playlist'
 import { FogScreen } from '@/components/CoverPage'
+import { FOG_GOLD } from '@/components/ui/FogScope'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { LIBRARY_NEWS, useHeroNews, useNews } from '@/store/news'
@@ -51,7 +52,7 @@ export default function LibraryScreen() {
   }
 
   const rows: Shelf[] = [
-    { key: 'seerah', title: SEERAH_TITLE, subtitle: `${toArabicNum(SEERAH.length)} بابًا`, art: SEERAH_ART, route: '/seerah' },
+    { key: 'seerah', title: SEERAH_TITLE, subtitle: `${toArabicNum(SEERAH.length)} بابًا · قراءة وصوت`, art: SEERAH_ART, route: '/seerah' },
     { key: 'prophets', title: PROPHETS_TITLE, subtitle: `${toArabicNum(PROPHET_STORIES.length)} قصة · قراءة وصوت`, art: PROPHETS_ART, route: '/prophets' },
     { key: 'sahaba', title: SAHABA_TITLE, subtitle: `${toArabicNum(SAHABA.length)} قصة للأطفال`, art: SAHABA_ART, route: '/sahaba' },
     { key: 'sunan', title: SUNAN_TITLE, subtitle: `${toArabicNum(SUNAN.length)} سنة وحديقتها`, art: SUNAN_ART, route: '/sunan' },
@@ -99,7 +100,7 @@ export default function LibraryScreen() {
 function NewsBadge({ onPress, onClose }: { onPress: () => void; onClose: () => void }) {
   const { colors } = useTokens()
   return (
-    <View style={[s.news, { borderColor: alpha(colors.primary, 0.6) }]}>
+    <View style={[s.news, { borderColor: alpha(FOG_GOLD.mid, 0.6) }]}>
       <Pressable
         onPress={onPress}
         style={s.newsMain}
@@ -111,7 +112,7 @@ function NewsBadge({ onPress, onClose }: { onPress: () => void; onClose: () => v
         </View>
         <View style={s.newsText}>
           <Text style={s.newsTitle} numberOfLines={1}>{LIBRARY_NEWS.title}</Text>
-          <Text style={[s.newsLine, { color: colors.primary }]} numberOfLines={1}>{LIBRARY_NEWS.line}</Text>
+          <Text style={[s.newsLine, { color: FOG_GOLD.mid }]} numberOfLines={1}>{LIBRARY_NEWS.line}</Text>
         </View>
       </Pressable>
       <Pressable onPress={onClose} hitSlop={10} style={s.newsClose} accessibilityRole="button" accessibilityLabel="إخفاء">
@@ -122,8 +123,8 @@ function NewsBadge({ onPress, onClose }: { onPress: () => void; onClose: () => v
 }
 
 /** One picture card: the picture whole, its name over the foot of it. */
+// On the picture's dark foot, so its gold is the bright one in every theme.
 function ShelfCard({ item, fresh, onPress }: { item: Shelf; fresh?: boolean; onPress: () => void }) {
-  const { colors } = useTokens()
   const win = useWindowDimensions()
   const w = Math.floor((win.width - PAD * 2 - GAP) / 2)
   // A little under square: smaller than the old tall cards, the picture still whole enough to read.
@@ -139,15 +140,15 @@ function ShelfCard({ item, fresh, onPress }: { item: Shelf; fresh?: boolean; onP
           style={StyleSheet.absoluteFill}
         />
         {fresh ? (
-          <View style={[s.cardTag, { borderColor: colors.primary }]}>
-            <Text style={[s.cardTagTxt, { color: colors.primary }]}>{LIBRARY_NEWS.label}</Text>
+          <View style={[s.cardTag, { borderColor: FOG_GOLD.mid }]}>
+            <Text style={[s.cardTagTxt, { color: FOG_GOLD.mid }]}>{LIBRARY_NEWS.label}</Text>
           </View>
         ) : null}
         <View style={s.text}>
           <Text style={[s.title, { color: '#FFFFFF' }]}>
             {item.title}
           </Text>
-          <Text style={[s.sub, { color: colors.primary }]}>
+          <Text style={[s.sub, { color: FOG_GOLD.mid }]}>
             {item.subtitle}
           </Text>
         </View>

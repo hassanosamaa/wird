@@ -19,7 +19,8 @@ const SHOWN = 3
 export function MedalStrip() {
   const awards = useAchievements((s) => s.awards)
   const router = useRouter()
-  const { colors } = useTokens()
+  const { colors, isDark } = useTokens()
+  const gold = isDark ? '#E8C46E' : colors.primary
 
   // The highest first, the newest among equals.
   const kept = Object.values(awards).filter((a) => !a.donation).sort((a, b) => b.step - a.step || b.at - a.at)
@@ -37,8 +38,8 @@ export function MedalStrip() {
           <Medal tier={0} glyph={{ ion: 'star' }} size={24} />
         )}
         {rest > 0 ? (
-          <View style={[s.more, { borderColor: alpha('#E8C46E', 0.6), backgroundColor: alpha(colors.bgFrom, 0.6) }]}>
-            <Text style={s.moreTxt}>+{toArabicNum(rest)}</Text>
+          <View style={[s.more, { borderColor: alpha(gold, 0.6), backgroundColor: alpha(colors.bgFrom, isDark ? 0.6 : 0.9) }]}>
+            <Text style={[s.moreTxt, { color: gold }]}>+{toArabicNum(rest)}</Text>
           </View>
         ) : null}
       </View>
@@ -49,5 +50,5 @@ export function MedalStrip() {
 const s = StyleSheet.create({
   strip: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   more: { height: 24, minWidth: 24, paddingHorizontal: 5, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginTop: 7 },
-  moreTxt: { fontSize: 11, fontWeight: '800', color: '#E8C46E' },
+  moreTxt: { fontSize: 11, fontWeight: '800' },
 })

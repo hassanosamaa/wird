@@ -14,6 +14,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { Directory, File, Paths } from 'expo-file-system'
+import { allowDownload } from '@/downloadConsent'
 import { canStoreFiles } from '@/services/storage'
 
 const CDN = 'https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@main/tafsir'
@@ -72,12 +73,27 @@ async function fetchSurah(work: SimpleWork, surahId: number, signal?: AbortSigna
   return out
 }
 
-/** One work's text for a whole surah: memory, then disk, then the network. */
-export async function getSimpleSurah(work: SimpleWork, surahId: number): Promise<ByAyah> {
+/** The reader's word, given once, that a surah's tafsir may come down as it is opened. */
+const mayFetch = (again: boolean) => canStoreFiles()
+  ? allowDownload('simple-tafsir', {
+      what: 'التفسير المبسّط لكل سورة تفتح تفسيرها',
+      note: 'ملفات نصوص صغيرة، كل سورة بتنزل مرة واحدة.',
+    }, again)
+  : Promise.resolve(true)
+
+/**
+ * One work's text for a whole surah: memory, then disk, then the network,
+ * once the reader has agreed to that. `again` asks even after a no.
+ */
+export async function getSimpleSurah(work: SimpleWork, surahId: number, again = false): Promise<ByAyah> {
   const key = `${work}/${surahId}`
   const hit = memory.get(key)
   if (hit) return hit
-  const data = (await readStored(work, surahId)) ?? (await fetchSurah(work, surahId))
+  let data = await readStored(work, surahId)
+  if (!data) {
+    if (!(await mayFetch(again))) throw new Error('download declined')
+    data = await fetchSurah(work, surahId)
+  }
   memory.set(key, data)
   return data
 }
@@ -146,9 +162,9 @@ export interface SimpleExplanation {
  * section empty instead of taking the others down with it. Throws only when
  * none of them could be had.
  */
-export async function getSimpleExplanation(surahId: number, ayahNum: number): Promise<SimpleExplanation> {
+export async function getSimpleExplanation(surahId: number, ayahNum: number, again = false): Promise<SimpleExplanation> {
   const [meaning, words, saadi] = await Promise.allSettled(
-    WORKS.map((w) => getSimpleSurah(w, surahId).then((m) => m[ayahNum] ?? ''))
+    WORKS.map((w) => getSimpleSurah(w, surahId, again).then((m) => m[ayahNum] ?? ''))
   )
   if ([meaning, words, saadi].every((r) => r.status === 'rejected')) {
     throw new Error('simple tafsir unavailable')

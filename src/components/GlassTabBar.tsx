@@ -185,16 +185,16 @@ export function GlassTabBar({
           hitSlop={6}
         >
           <View style={[s.logo, { backgroundColor: colors.surfaceSolid, borderColor: colors.borderControl, ...shadows.md }]}>
-            <Image source={LOGO} style={s.logoImg} resizeMode="contain" />
+            <Image source={LOGO} style={s.logoImg} resizeMode="cover" />
           </View>
         </Pressable>
       </View>
       <View style={[s.bar, { height: BAR_HEIGHT, ...shadows.md }]}>
-        {/* Dark: the picture frosted under a dark veil. Light: the same
-            frost under a white one — a pane of milk glass with a bright edge. */}
-        <View style={[StyleSheet.absoluteFill, s.glass, !isDark && s.glassLight]}>
+        {/* Dark: the picture frosted under a dark veil. Light: a
+            cream pane, near solid so the page does not show through the labels. */}
+        <View style={[StyleSheet.absoluteFill, s.glass, !isDark && { borderColor: colors.tabBarBorder }]}>
           <Image source={art} style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={lowEnd ? 12 : 40} />
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: isDark ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.82)' }]} />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: isDark ? 'rgba(0,0,0,0.5)' : alpha(colors.tabBarBg, 0.95) }]} />
         </View>
 
         <View style={s.row}>
@@ -253,14 +253,14 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  logoImg: { width: LOGO_SIZE - 10, height: LOGO_SIZE - 10 },
+  // The whole disc: the mark carries its own ground, so any gap shows it as a square.
+  logoImg: { width: LOGO_SIZE, height: LOGO_SIZE },
   glass: {
     borderRadius: 30,
     overflow: 'hidden',
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(255,255,255,0.18)',
   },
-  glassLight: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)' },
   row: {
     flex: 1,
     flexDirection: 'row',

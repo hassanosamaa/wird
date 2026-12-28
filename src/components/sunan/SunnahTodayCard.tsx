@@ -1,9 +1,9 @@
 import React, { useState } from 'react'
 import { Image, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
-import Animated, { FadeIn, ZoomIn, useReducedMotion } from 'react-native-reanimated'
+import Animated, { ZoomIn, useReducedMotion } from 'react-native-reanimated'
 import type { PrayerDay } from '@/api'
-import { clockText, refText, SUNAN, toArabicNum, whenOf } from '@/sunan'
+import { clockText, SUNAN, toArabicNum, whenOf } from '@/sunan'
 import { remindMinute, slotState } from '@/sunnahDay'
 import { stageOf, useDoneToday, useGrown, useSunan, useTodaySunnah } from '@/store/sunan'
 import { GlassLayers, useGilt, useGlass } from '@/components/CoverPage'
@@ -23,15 +23,14 @@ const CLEAR = 0.4
 
 /**
  * «سنة اليوم»: one sunnah, its hour, and one line on doing it. A tap opens
- * the hadith under it, with the way to the sunnah's own page, where it is
- * marked done and its reminder set. The picture stands at the far end and
+ * the sunnah's own page, where its hadith is read, it is marked done and its
+ * reminder set. The picture stands at the far end and
  * fades toward the words. Done, its plant shows beside the button.
  */
 export function SunnahTodayCard({ day }: { day: PrayerDay | null }) {
   const today = useTodaySunnah(day)
   if (!today) return null
-  // A new sunnah is a new card: its hadith closed again.
-  return <Card key={today.sunnah.n} {...today} />
+  return <Card {...today} />
 }
 
 function Card({ sunnah, eve, times, minute }: NonNullable<ReturnType<typeof useTodaySunnah>>) {
@@ -41,9 +40,7 @@ function Card({ sunnah, eve, times, minute }: NonNullable<ReturnType<typeof useT
   const gilt = useGilt()
   const ink = useGiltInk()
   const reduced = useReducedMotion()
-  // The picture is as tall as the part above the hadith: opening that leaves it as it is.
   const [box, setBox] = useState({ w: 0, h: 0 })
-  const [open, setOpen] = useState(false)
   const done = useDoneToday(sunnah.n)
   const count = useSunan((s) => s.counts[sunnah.n])
   const grown = useGrown()
@@ -83,11 +80,10 @@ function Card({ sunnah, eve, times, minute }: NonNullable<ReturnType<typeof useT
         </View>
 
         <PressableScale
-          onPress={() => setOpen((v) => !v)}
+          onPress={() => router.push(`/sunan/${sunnah.n}` as never)}
           haptic="Light"
           scaleTo={0.99}
-          accessibilityLabel={`${sunnah.name}. ${open ? 'اقفل الحديث' : 'افتح الحديث'}`}
-          accessibilityState={{ expanded: open }}
+          accessibilityLabel={`${sunnah.name}. اقرا الحديث`}
         >
           <View style={{ paddingEnd: box.w * CLEAR }}>
             <Text style={[s.title, { color: colors.textPrimary, fontSize: typography.bodyLarge }]}>{sunnah.name}</Text>
@@ -95,7 +91,7 @@ function Card({ sunnah, eve, times, minute }: NonNullable<ReturnType<typeof useT
             <View style={s.foot}>
               <View style={[s.more, { borderColor: ink.rim, borderRadius: radius.full }]}>
                 <Text style={[s.moreTxt, { color: colors.primary, fontSize: typography.caption }]}>
-                  {open ? 'اقفل الحديث' : 'اقرا الحديث'}
+                  اقرا الحديث
                 </Text>
               </View>
               {done ? (
@@ -111,19 +107,6 @@ function Card({ sunnah, eve, times, minute }: NonNullable<ReturnType<typeof useT
         </PressableScale>
       </View>
 
-      {open ? (
-        <Animated.View entering={reduced ? undefined : FadeIn.duration(duration.normal)} style={[s.hadith, { borderTopColor: colors.border, marginTop: spacing.md }]}>
-          <Text style={[s.text, { color: colors.textPrimary, fontFamily: typography.arabicBook, fontSize: typography.bodyLarge }]}>
-            {sunnah.text}
-          </Text>
-          <Text style={[s.ref, { color: colors.textSecondary, fontSize: typography.caption }]}>{refText(sunnah)}</Text>
-          <PressableScale onPress={() => router.push(`/sunan/${sunnah.n}` as never)} haptic="Light" scaleTo={0.98}>
-            <View style={s.page}>
-              <Text style={[s.pageTxt, { color: colors.primary, fontSize: typography.caption }]}>افتح صفحة السنة</Text>
-            </View>
-          </PressableScale>
-        </Animated.View>
-      ) : null}
       {/* Over the picture, so the frame runs whole round the card. */}
       {gilt ? <GiltEdge radius={radius.xl} /> : null}
     </View>
@@ -146,9 +129,4 @@ const s = StyleSheet.create({
   how: { fontSize: 13.5, lineHeight: 21, textAlign: 'left', writingDirection: 'rtl', marginTop: 2 },
   more: { borderWidth: 1, paddingHorizontal: 14, minHeight: 34, justifyContent: 'center' },
   moreTxt: { fontWeight: '700' },
-  hadith: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12, gap: 6 },
-  text: { lineHeight: 31, textAlign: 'left', writingDirection: 'rtl' },
-  ref: { textAlign: 'left', writingDirection: 'rtl' },
-  page: { minHeight: 44, justifyContent: 'center' },
-  pageTxt: { fontWeight: '700', textAlign: 'left' },
 })

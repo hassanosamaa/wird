@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
+import { askDownload } from '@/downloadConsent'
 import { useSciences } from '@/store/sciences'
 import { forgetBook, sciBook } from './index'
-import { downloadPaid } from './remote'
+import { downloadPaid, paidUrl } from './remote'
 
 /** The book as this phone has it, read again after the paid chapters arrive. */
 export function useSciBook(id: string) {
@@ -18,12 +19,21 @@ export async function fetchWholeBook(id: string): Promise<void> {
   useSciences.getState().markDownloaded(id, version)
 }
 
-/** A download the reader started: whether it is running, and what went wrong. */
+/** The book's download, asked for before it starts: whether it is running, and what went wrong. */
 export function useBookDownload(id: string) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const asking = useRef(false)
   const start = async () => {
-    if (busy) return
+    if (busy || asking.current) return
+    const book = sciBook(id)
+    if (!book?.paidVersion) return
+    asking.current = true
+    const ok = await askDownload({
+      what: `باقي كتاب «${book.book.title}»`,
+      url: paidUrl(id, book.paidVersion),
+    }).finally(() => { asking.current = false })
+    if (!ok) return
     setBusy(true)
     setError(null)
     try {

@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { RECITAL_STORES, type RecitalKind } from '@/store/fajrTawashih'
-import { deleteRecital, downloadRecital, savedRecital } from '@/services/fajrTawashih'
+import { askDownload } from '@/downloadConsent'
+import { deleteRecital, downloadRecital, recitalUrl, savedRecital } from '@/services/fajrTawashih'
 import { previewRecital, stopMorningRecitation, syncReminders } from '@/reminders'
 import { showAlert } from '@/components/AppAlert'
 import { PressableScale } from '@/components/PressableScale'
@@ -26,8 +27,8 @@ export const MaghribIbtihalatRow = () => <RecitalRow kind="maghrib" />
 /**
  * «تواشيح الفجر» or «ابتهالات قبل المغرب», a card like the other reminders:
  * on/off and its level on top, when it plays (its own length before the
- * prayer, ending with the adhan), and the recording. Turning it on downloads
- * the recording at once, so it plays with no connection; nothing rings until
+ * prayer, ending with the adhan), and the recording. Turning it on asks to
+ * download the recording, so it plays with no connection; nothing rings until
  * it is on the phone. Android only: it is played by the alarm service.
  */
 function RecitalRow({ kind }: { kind: RecitalKind }) {
@@ -39,7 +40,13 @@ function RecitalRow({ kind }: { kind: RecitalKind }) {
   const [failed, setFailed] = useState(false)
   const [playing, setPlaying] = useState(false)
 
-  const download = useCallback(() => {
+  const download = useCallback(async (): Promise<boolean> => {
+    const ok = await askDownload({
+      what: WORDS[kind].noun,
+      url: recitalUrl(kind),
+      note: 'من غير تحميلها مش هتشتغل في وقتها.',
+    })
+    if (!ok) return false
     setFailed(false)
     setProgress(0)
     downloadRecital(kind, (f) => setProgress(f < 0 ? 0 : f))
@@ -49,11 +56,15 @@ function RecitalRow({ kind }: { kind: RecitalKind }) {
       })
       .catch(() => setFailed(true))
       .finally(() => setProgress(null))
+    return true
   }, [kind])
 
-  // On, and not on the phone yet: fetch it now, while there is a connection.
+  // On, and not on the phone yet: asked for now, while there is a connection.
+  // Said no to, it goes back off: without the file it would never sound.
   useEffect(() => {
-    if (t.enabled && !saved && progress == null && !failed) download()
+    if (t.enabled && !saved && progress == null && !failed) {
+      void download().then((ok) => { if (!ok) t.setEnabled(false) })
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [t.enabled, saved])
 
@@ -106,7 +117,7 @@ function RecitalRow({ kind }: { kind: RecitalKind }) {
             </View>
           </View>
         ) : (
-          <Pressable onPress={download} style={({ pressed }) => [s.line, { opacity: pressed ? 0.6 : 1 }]}>
+          <Pressable onPress={() => void download()} style={({ pressed }) => [s.line, { opacity: pressed ? 0.6 : 1 }]}>
             <Icon name="download" size={16} color={colors.warning} />
             <Text style={[s.lineLabel, { color: colors.textPrimary }]}>
               {failed ? 'التحميل ما كملش — اضغط تاني' : `حمّل ${w.noun}`}

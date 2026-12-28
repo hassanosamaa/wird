@@ -715,7 +715,7 @@ export function DailyChecklist({
 
   return (
     <>
-      <SurfaceCard padding={0} glass={glass} frost={glass} radius={flush ? 0 : undefined}>
+      <SurfaceCard padding={0} glass={glass} frost={glass} radius={flush ? 0 : undefined} style={flush ? s.flush : undefined}>
         {title ? <View style={s.titleSlot}>{title}</View> : null}
         <View style={s.head}>
           <Text style={[s.headCount, { color: colors.textPrimary }]}>
@@ -919,7 +919,7 @@ export function DailyChecklist({
                         ? colors.primary
                         : closed
                           ? colors.separator
-                          : colors.border,
+                          : colors.borderControl,
                       backgroundColor: checked ? colors.primary : 'transparent',
                     },
                   ]}
@@ -1031,6 +1031,8 @@ const s = StyleSheet.create({
     paddingTop: 13,
     paddingBottom: 9,
   },
+  // Edge to edge: no frame to draw round it.
+  flush: { borderWidth: 0 },
   titleSlot: { paddingHorizontal: 16, paddingTop: 14 },
   headCount: { fontSize: 14, fontWeight: '800', flexShrink: 1 },
   sealRow: {

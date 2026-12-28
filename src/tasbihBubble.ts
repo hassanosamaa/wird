@@ -71,7 +71,7 @@ export function turnBubbleOn() {
 export function askBubbleOnce() {
   if (!canBubble() || useTasbih.getState().float !== 'ask' || !unfinished()) return
   showAlert('السبحة تفضل معاك؟', 'لما تخرج من التطبيق وإنت لسه مكمّلتش، تظهرلك سبحة صغيرة فوق أي تطبيق تكمّل عليها العدّ.', [
-    { text: 'لا', style: 'cancel', onPress: () => useTasbih.getState().setFloat('off') },
+    { text: 'لا', style: 'cancel', onPress: (replaced) => { if (!replaced) useTasbih.getState().setFloat('off') } },
     { text: 'أيوه', onPress: turnBubbleOn },
   ])
 }

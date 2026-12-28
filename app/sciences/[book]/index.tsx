@@ -30,7 +30,7 @@ export default function SciBookHome() {
   const lessons = useMemo(() => (book ? allLessons(book) : []), [book])
   const [locked, setLocked] = useState<string | null>(null)
 
-  // Bought but not on the phone yet: fetch the rest once, quietly.
+  // Bought but not on the phone yet: offer to fetch the rest, once a visit.
   useEffect(() => {
     if (owned && !whole) download.start()
   }, [owned, whole])

@@ -8,6 +8,8 @@ node_modules/
 .expo/
 dist/
 build/
+# Pages of the app, not something built.
+!/app/journey/build/
 .cache/
 .env*
 .vite/
@@ -41,7 +43,6 @@ expo-env.d.ts
 # Fonts kept zipped, a video and pictures the app no longer shows.
 /assets/fonts/qcf_fonts.zip
 /assets/سبحه.mp4
-/assets/سبحه.png
 /assets/carrier_photo.svg
 /assets/خريطة الجزر الإسلامية التعليمية.png
 /assets/certificate.png
@@ -56,6 +57,9 @@ expo-env.d.ts
 /assets/قصص الانبياء/
 # The picture behind «سنة اليوم»: scripts/build-sunnah-art.cjs cuts assets/sunnah-card.png from it.
 /assets/سنه النبي.jpg
+# The picture behind «رحلتي إلى الله»: scripts/build-journey-art.cjs cuts assets/journey-card.png from it.
+/assets/رحلتى الي الله.jpeg
+/assets/رحلتى الي الله 2.jpeg
 
 # Notes and leftovers.
 /patches.sdk54.bak
@@ -69,3 +73,5 @@ expo-env.d.ts
 # Files uploaded to R2 by hand (the paid chapters, the Nawawi recordings):
 # the app fetches them from there, so a build never needs them.
 /r2/
+# The seerah recordings as they came (about 1 GB), played from R2 too.
+/assets/سيره/

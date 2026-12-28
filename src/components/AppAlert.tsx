@@ -17,7 +17,8 @@ const DANGER_LIGHT = { fill: 'rgba(179,38,30,0.1)', rim: '#B3261E' }
 export interface AlertButton {
   text: string
   style?: 'default' | 'cancel' | 'destructive'
-  onPress?: () => void
+  /** `replaced`: not pressed at all — another dialog took this one's place. */
+  onPress?: (replaced?: boolean) => void
 }
 
 interface AlertState {
@@ -41,6 +42,8 @@ const useAlert = create<AlertState>((set) => ({
 export const alertOpen = () => !!useAlert.getState().open
 
 export function showAlert(title: string, message?: string, buttons?: AlertButton[]) {
+  // One still up is replaced, which answers it «إلغاء»: whoever is waiting on it hears back.
+  useAlert.getState().open?.buttons.find((b) => b.style === 'cancel')?.onPress?.(true)
   useAlert.setState({
     open: { title, message, buttons: buttons?.length ? buttons : [{ text: 'حسنًا' }] },
   })

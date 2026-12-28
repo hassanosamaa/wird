@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react'
 import { Animated, AppState, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { router } from 'expo-router'
 import { LinearGradient } from 'expo-linear-gradient'
-import { BlurView } from 'expo-blur'
 import { Icon } from '@/components/Icons'
 import { showAlert } from '@/components/AppAlert'
 import { previewRecital, stopMorningRecitation } from '@/reminders'
@@ -112,13 +111,14 @@ export function PrayerHero({
   scrollY?: Animated.Value
 }) {
   const { colors, isDark } = useTokens()
-  // Dark: the deep card. Light: smoked glass, so the picture shows through.
+  // Dark: the deep card. Light: a cream pane with the paper's gold edge.
   const card = isDark
     ? { backgroundColor: alpha(colors.bgFrom, 0.78) }
     : { backgroundColor: LIGHT_GLASS.frost, borderWidth: 1, borderColor: LIGHT_GLASS.frostEdge, overflow: 'hidden' as const }
   const progress = useDaily((s) => s.todayProgress())
   const marked = progress['prayers'] ?? 0
-  const frost = isDark ? null : <BlurView intensity={LIGHT_GLASS.blur} tint={LIGHT_GLASS.tint} style={StyleSheet.absoluteFill} />
+  // The pale gold is for the dark; on cream only the deep one holds as text.
+  const accent = isDark ? colors.secondary : colors.primary
 
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
@@ -230,7 +230,7 @@ export function PrayerHero({
             <Icon
               name={playing === recital.kind ? 'x' : 'play'}
               size={11}
-              color={playing === recital.kind ? colors.secondary : colors.textSecondary}
+              color={playing === recital.kind ? accent : colors.textSecondary}
             />
           ) : null
 
@@ -240,23 +240,22 @@ export function PrayerHero({
                 key={String(column.key)}
                 style={[s.big, { borderRadius: 22 }, card]}
               >
-                {frost}
                 {/* The same deep card as the rest, warmed a touch so the
                     next prayer stands out without a frame round it. */}
                 <LinearGradient
-                  colors={[alpha(colors.secondary, 0.16), alpha(colors.secondary, 0)]}
+                  colors={[alpha(accent, 0.16), alpha(accent, 0)]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
                   style={StyleSheet.absoluteFill}
                 />
                 <View style={s.smallHead}>
-                  <View style={[s.bigIcon, { backgroundColor: alpha(colors.secondary, 0.25) }]}>
-                    <Icon name="mosque" size={13} color={colors.secondary} />
+                  <View style={[s.bigIcon, { backgroundColor: alpha(accent, 0.25) }]}>
+                    <Icon name="mosque" size={13} color={accent} />
                   </View>
                   <View style={s.flex} />
                   {playMark}
                 </View>
-                <Text style={[s.bigName, { color: colors.secondary }]} adjustsFontSizeToFit minimumFontScale={0.75}>{column.label}</Text>
+                <Text style={[s.bigName, { color: accent }]} adjustsFontSizeToFit minimumFontScale={0.75}>{column.label}</Text>
                 <Text style={[s.bigTime, { color: colors.textPrimary }]}>
                   {clockOf(timings?.[column.key] as string | undefined)}
                 </Text>
@@ -277,12 +276,11 @@ export function PrayerHero({
               key={String(column.key)}
               style={[s.small, { borderRadius: 18 }, card]}
             >
-              {frost}
               <View style={s.smallHead}>
                 <Text style={[s.smallName, { color: colors.textSecondary }]} adjustsFontSizeToFit minimumFontScale={0.75}>
                   {column.label}
                 </Text>
-                {done ? <Icon name="check" size={12} color={colors.secondary} /> : null}
+                {done ? <Icon name="check" size={12} color={accent} /> : null}
                 {playMark}
               </View>
               <Text style={[s.smallTime, { color: colors.textPrimary }]}>

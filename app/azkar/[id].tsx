@@ -16,6 +16,7 @@ import {
 import { useApi } from '@/hooks/useApi'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { fullRecitationItem, playFullRecitation } from '@/azkarRecitation'
+import { askDownload } from '@/downloadConsent'
 import { Icon } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
 import { showAlert } from '@/components/AppAlert'
@@ -390,11 +391,14 @@ function OfflineButton({ items }: { items: AudioItem[] }) {
 
   const start = async () => {
     stop.current = false
+    const missing = items.filter((it) => !player.downloaded.has(it.slug))
+    const ok = await askDownload({ what: 'تلاوة الأذكار دي', url: missing.length === 1 ? missing[0].url : undefined })
+    if (!ok) return
     // One after another, so a slow line is not split eight ways.
     for (const it of items) {
       if (stop.current) return
       if (player.downloaded.has(it.slug)) continue
-      if (!(await player.download(it))) return
+      if (!(await player.download(it, { asked: true }))) return
     }
   }
   const cancel = () => {

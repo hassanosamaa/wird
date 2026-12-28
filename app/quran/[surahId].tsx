@@ -1126,7 +1126,7 @@ function QuranReaderContent() {
 
     if (simple) {
       try {
-        const explanation = await getSimpleExplanation(id, ayahNum)
+        const explanation = await getSimpleExplanation(id, ayahNum, true)
         settle({ explanation, body: '' })
       } catch {
         settle({

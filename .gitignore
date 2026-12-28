@@ -2,6 +2,8 @@ node_modules/
 .expo/
 dist/
 build/
+# Pages of the app, not something built.
+!/app/journey/build/
 .cache/
 .env*
 .vite/
@@ -42,3 +44,7 @@ modules/*/android/build/
 
 # The paid chapters, uploaded to R2 by hand — never in the repo.
 /r2/
+
+# The seerah recordings as they came (about 1 GB): scripts/build-seerah-audio.mjs
+# readies them for R2, and the app plays them from there.
+/assets/سيره/

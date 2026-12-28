@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient'
 import { Stagger } from '@/components/ui'
 import { CoverListPage } from '@/components/CoverPage'
 import { PressableScale } from '@/components/PressableScale'
-import { useTokens } from '@/theme/ThemeProvider'
+import { FOG_GOLD } from '@/components/ui/FogScope'
 import { alpha } from '@/theme/tokens'
 
 const PAGE_COVER = require('../assets/bgSounds/azkarDuasBg.jpg')
@@ -51,7 +51,6 @@ export default function AdhkarDuasScreen() {
 }
 
 function DoorCard({ door, onPress }: { door: Door; onPress: () => void }) {
-  const { colors } = useTokens()
   const win = useWindowDimensions()
   const w = win.width - 32
   const h = Math.round(w * 0.52)
@@ -83,7 +82,7 @@ function DoorCard({ door, onPress }: { door: Door; onPress: () => void }) {
         />
         <View style={s.text}>
           <Text style={[s.title, { color: '#FFFFFF' }]}>{door.title}</Text>
-          <Text style={[s.sub, { color: colors.primary }]}>{door.subtitle}</Text>
+          <Text style={[s.sub, { color: FOG_GOLD.mid }]}>{door.subtitle}</Text>
         </View>
       </View>
     </PressableScale>

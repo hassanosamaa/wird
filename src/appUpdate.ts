@@ -6,10 +6,11 @@ import { alertOpen, showAlert } from '@/components/AppAlert'
 /**
  * «في تحديث جديد»: told as the app opens, so nobody has to go looking.
  *
- * Two kinds. An update of the app's own code comes over the air: it is
- * brought down quietly first, so «حدّث دلوقتي» is only the app reopening on
- * it, and «بعدين» leaves it for the next start, when it takes over by
- * itself. A new build has to come from Google Play: its button opens the
+ * Two kinds. An update of the app's own code comes over the air: the reader
+ * is asked before any of it is downloaded, and once it is down «حدّث دلوقتي»
+ * is only the app reopening on it; «بعدين» then leaves it for the next start,
+ * when it takes over by itself. (app.json keeps expo-updates from fetching it
+ * unasked at launch.) A new build has to come from Google Play: its button opens the
  * app's page there.
  */
 
@@ -22,7 +23,8 @@ const STORE_VERSION = '1.1.0'
 
 const PACKAGE = 'com.islamicaudio.library'
 const STORE_ASKED = 'islamic-store-update-asked'
-/** «بعدين» to the store's update holds this long. */
+const OTA_DECLINED = 'islamic-ota-update-declined'
+/** «بعدين» to an update, of either kind, holds this long. */
 const STORE_AGAIN_MS = 3 * 24 * 60 * 60 * 1000
 /** Clear of the opening picture, and of the first page drawing. */
 const FIRST_LOOK_MS = 3000
@@ -60,14 +62,18 @@ function reopen() {
   }, SETTLE_MS)
 }
 
-/** An update over the air, down on the phone and ready; its id, or null when there is none. */
-async function bringUpdate(): Promise<string | null> {
+/** An update over the air waiting on the server; its id, or null when there is none. Downloads nothing. */
+async function findUpdate(): Promise<string | null> {
   if (__DEV__ || !Updates.isEnabled) return null
   const found = await Updates.checkForUpdateAsync()
   if (!found.isAvailable) return null
-  // The phone may have brought it down already as the app opened; asking again costs nothing.
-  await Updates.fetchUpdateAsync()
   return found.manifest.id ?? 'update'
+}
+
+/** Whether «بعدين» was said to this very update in the last three days. */
+async function otaDeclined(id: string): Promise<boolean> {
+  const [was, at] = (await AsyncStorage.getItem(OTA_DECLINED))?.split('|') ?? []
+  return was === id && Date.now() - Number(at) < STORE_AGAIN_MS
 }
 
 /** Whether to tell of the newer build on Google Play: an older one here, and not told these three days. */
@@ -101,20 +107,45 @@ export function startUpdatePrompt(): () => void {
     else tell()
   }
 
+  /** Agreed to: brought down, then the app reopens on it when the reader likes. */
+  const bring = async () => {
+    try {
+      await Updates.fetchUpdateAsync()
+    } catch {
+      told = null
+      whenClear(() => showAlert('التحديث ما كملش', 'اتأكد من النت، وهنسألك تاني لما تفتح التطبيق.', [{ text: 'تمام' }]))
+      return
+    }
+    whenClear(() => showAlert(
+      'التحديث نزل وجاهز',
+      'تحب تشغّله دلوقتي؟ التطبيق هيقفل ويفتح لوحده في ثواني.',
+      [{ text: 'بعدين', style: 'cancel' }, { text: 'حدّث دلوقتي', onPress: reopen }],
+    ))
+  }
+
   const look = async () => {
     if (looking || stopped) return
     looking = true
     lookedAt = Date.now()
     try {
       // No connection, or a server that does not answer: looked for again next time.
-      const id = await bringUpdate().catch(() => null)
+      const id = await findUpdate().catch(() => null)
       if (id) {
-        if (id === told) return
+        if (id === told || (await otaDeclined(id))) return
         told = id
         whenClear(() => showAlert(
           'في تحديث جديد للتطبيق',
-          'التحديث نزل وجاهز. تحب تحدّث دلوقتي؟ التطبيق هيقفل ويفتح لوحده في ثواني.',
-          [{ text: 'بعدين', style: 'cancel' }, { text: 'حدّث دلوقتي', onPress: reopen }],
+          'تحب نحمّله دلوقتي؟ هينزل بالنت بتاعك، ولما يخلص هنقولك.',
+          [
+            {
+              text: 'بعدين', style: 'cancel',
+              onPress: (replaced) => {
+                if (replaced) { told = null; return }
+                void AsyncStorage.setItem(OTA_DECLINED, `${id}|${Date.now()}`).catch(() => {})
+              },
+            },
+            { text: 'حمّل التحديث', onPress: () => void bring() },
+          ],
         ))
         return
       }

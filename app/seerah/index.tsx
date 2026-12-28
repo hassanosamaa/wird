@@ -6,6 +6,7 @@ import { useUnlocks, useMarks } from '@/store/unlocks'
 import { Stagger } from '@/components/ui'
 import { CoverListPage, GlassNum, GlassRow } from '@/components/CoverPage'
 import { refreshSeerahVideos, useSeerahVideos } from '@/seerahVideos'
+import { askDownload } from '@/downloadConsent'
 import {
   cancelAllSeerahVideos, deleteAllSeerahVideos, downloadAllSeerahVideos, localVideo, megabytes,
   useSeerahVideoFiles,
@@ -14,6 +15,7 @@ import { PressableScale } from '@/components/PressableScale'
 import { useFogPalette } from '@/components/ui'
 import { Icon, type IconName } from '@/components/Icons'
 import { useTokens } from '@/theme/ThemeProvider'
+import { SEERAH_AUDIO, SEERAH_AUDIO_READER, SEERAH_AUDIO_TITLE } from '@/seerahAudio'
 import { blockerOf, quizFor, useSeerahQuiz } from '@/seerahQuiz'
 import { showAlert } from '@/components/AppAlert'
 
@@ -35,6 +37,7 @@ function toArabicNum(n: number) {
  */
 export default function SeerahScreen() {
   const router = useRouter()
+  const { colors } = useTokens()
   const ensureStarted = useUnlocks((s) => s.ensureStarted)
   const marks = useMarks(SEERAH_KEY, SEERAH.length)
   const done = Object.keys(marks).length
@@ -43,7 +46,6 @@ export default function SeerahScreen() {
   // Which chapters have a video, fetched early so the button is there on open.
   useEffect(() => { void refreshSeerahVideos() }, [])
   const videos = useSeerahVideos((s) => s.videos)
-  const { colors } = useTokens()
   const passed = useSeerahQuiz((s) => s.passed)
 
   return (
@@ -56,6 +58,16 @@ export default function SeerahScreen() {
         ? `${toArabicNum(SEERAH.length)} باب · خلّصت ${toArabicNum(done)}`
         : `${toArabicNum(SEERAH.length)} باب · اقرا اللي تحبه وعلّم عليه`}
       note={SEERAH_SOURCES}
+      ListHeaderComponent={
+        <View style={s.listen}>
+          <GlassRow
+            title={SEERAH_AUDIO_TITLE}
+            subtitle={`${SEERAH_AUDIO_READER} · ${toArabicNum(SEERAH_AUDIO.length)} حلقة`}
+            leading={<Icon name="headphones" size={24} color={colors.textSecondary} />}
+            onPress={() => router.push('/seerah/audio' as never)}
+          />
+        </View>
+      }
       data={SEERAH}
       keyExtractor={(_, i) => String(i)}
       ItemSeparatorComponent={() => <View style={s.sep} />}
@@ -182,7 +194,14 @@ function DownloadAll({ videos }: { videos: Record<string, string> }) {
     ? (here.length + keys.reduce((sum, k) => sum + Math.max(0, progress[k] ?? 0), 0)) / keys.length
     : 0
 
-  const start = () => {
+  const start = async () => {
+    const left = keys.length - here.length
+    const ok = await askDownload({
+      what: left === 1 ? 'فيديو من السيرة' : `فيديوهات السيرة اللي ناقصة (${toArabicNum(left)})`,
+      url: left === 1 ? videos[keys.find((k) => !here.includes(k))!] : undefined,
+      note: 'الفيديوهات حجمها كبير، فالأفضل تكون على واي فاي.',
+    })
+    if (!ok) return
     void downloadAllSeerahVideos(videos).then(() => {
       const st = useSeerahVideoFiles.getState()
       if (keys.some((k) => st.error[k])) {
@@ -225,6 +244,7 @@ const s = StyleSheet.create({
   dl: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   pct: { fontSize: 11, fontWeight: '700' },
   sep: { height: 10 },
+  listen: { paddingTop: 12, paddingBottom: 10 },
   link: { alignItems: 'center', gap: 4 },
   thread: { width: StyleSheet.hairlineWidth * 2, height: 10 },
   marks: { flexDirection: 'row', alignItems: 'center', gap: 2 },

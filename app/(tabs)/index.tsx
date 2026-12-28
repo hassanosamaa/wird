@@ -13,6 +13,7 @@ import { DailyChecklist } from '@/components/DailyChecklist'
 import { PrayerSceneBackground } from '@/components/PrayerScene'
 import { PrayerHero } from '@/components/PrayerHero'
 import { HomeShelf } from '@/components/HomeShelf'
+import { JourneyCard } from '@/components/JourneyCard'
 import { SunnahTodayCard } from '@/components/sunan/SunnahTodayCard'
 import { openSettingsDrawer } from '@/components/SettingsDrawer'
 import { Icon, type IconName } from '@/components/Icons'
@@ -22,7 +23,7 @@ import { Screen, ListRow, Stagger } from '@/components/ui'
 import { LinearGradient } from 'expo-linear-gradient'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { useLastListen } from '@/store/lastListen'
-import { ThemeScope, useTokens } from '@/theme/ThemeProvider'
+import { useTokens } from '@/theme/ThemeProvider'
 import { useTabBar } from '@/store/tabBar'
 import { alpha } from '@/theme/tokens'
 import { LIGHT_GLASS } from '@/theme/glass'
@@ -66,23 +67,10 @@ function greeting(): string {
  * The wird is first and is the only section with no card around it, because it
  * is what the app is for. The rest answer one question each.
  */
-/**
- * The home page wears the dark look in either mode: its photograph, the
- * prayer times over it and the shelf were drawn for night, and in the light
- * mode only the other pages turn to paper.
- */
 /** Whether today's video has been brought up since the app was opened. */
 let remindedVideo = false
 
 export default function HomeScreen() {
-  return (
-    <ThemeScope mode="dark">
-      <HomeContent />
-    </ThemeScope>
-  )
-}
-
-function HomeContent() {
   const router = useRouter()
   const { colors, typography, isDark } = useTokens()
 
@@ -198,6 +186,9 @@ function HomeContent() {
   const tabBarH = useTabBar((st) => st.height)
   const footRoom = tabBarH + (player.current ? 118 : 0) + 8
 
+  /** How solid the page's ground is by the foot of the shelf. */
+  const footAlpha = isDark ? 0.78 : 0.92
+
   const wirdHeading = (
     <Heading
       kicker="اليوم"
@@ -231,8 +222,6 @@ function HomeContent() {
   })
 
   return (
-    // The app is dark by its own default now — see ThemeProvider — so this
-    // screen no longer needs a scope of its own for it.
     <Screen
       pattern={false}
       backdrop={<PrayerSceneBackground timings={timings ?? undefined} />}
@@ -256,16 +245,18 @@ function HomeContent() {
               {/* No edges: the pane rises out of the picture above and runs
                   straight on into the wird card's colour below, so the
                   three read as one surface deepening down the page. */}
-              {/* Dark mode only: in light the picture is left clear, and the
-                  glass cards carry their own contrast. */}
-              {isDark ? (
-                <LinearGradient
-                  pointerEvents="none"
-                  colors={[alpha(colors.bgFrom, 0), alpha(colors.bgFrom, 0.6), alpha(colors.bgFrom, 0.78)]}
-                  locations={[0, 0.3, 1]}
-                  style={StyleSheet.absoluteFill}
-                />
-              ) : null}
+              {/* Heavier in light: dark words need more cream over a night
+                  picture than white ones need black. */}
+              <LinearGradient
+                pointerEvents="none"
+                colors={[alpha(colors.bgFrom, 0), alpha(colors.bgFrom, isDark ? 0.6 : 0.84), alpha(colors.bgFrom, footAlpha)]}
+                locations={[0, 0.3, 1]}
+                style={StyleSheet.absoluteFill}
+              />
+              {/* «رحلتي إلى الله»: the way into its fourteen journeys. */}
+              <View style={s.journey}>
+                <JourneyCard />
+              </View>
               <Text style={[s.paneTitle, { color: colors.textPrimary }]}>تابع</Text>
               <HomeShelf timings={timings ?? undefined} />
               {/* «سنة اليوم»: one sunnah a day, in its hour. */}
@@ -293,7 +284,7 @@ function HomeContent() {
           {/* The wird card's own ground, carried on under the tab bar and the
               player to the bottom of the screen, so no strip of picture shows
               between the last row and the bar. */}
-          <View style={[s.footGround, { minHeight: footRoom, backgroundColor: isDark ? alpha(colors.bgFrom, 0.78) : 'transparent' }]} />
+          <View style={[s.footGround, { minHeight: footRoom, backgroundColor: isDark ? alpha(colors.bgFrom, footAlpha) : LIGHT_GLASS.frost }]} />
         </Animated.ScrollView>
 
         {/* ── The pinned prayer times ───────────────────────────────── */}
@@ -524,6 +515,7 @@ const s = StyleSheet.create({
     gap: 8,
   },
   paneTitle: { fontSize: 16, fontWeight: '800', paddingHorizontal: 12, textAlign: 'left' },
+  journey: { paddingHorizontal: 12, marginBottom: 14 },
   nudge: { paddingHorizontal: 12, marginTop: 10 },
   bleed: { marginHorizontal: -14 },
   hero: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 14, paddingTop: 2, paddingBottom: 10 },
@@ -560,8 +552,8 @@ const s = StyleSheet.create({
     width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center',
     backgroundColor: 'rgba(20,14,10,0.55)', borderWidth: 1, borderColor: alpha(EMBER.gold, 0.55),
   },
-  // In light mode: smoked glass with a pale edge.
   miniBtnNew: { backgroundColor: EMBER.gold, borderColor: '#FFF1C4' },
   miniBtnSeen: { backgroundColor: 'rgba(120,120,120,0.35)', borderColor: 'rgba(160,160,160,0.6)' },
+  // In light mode: a cream disc with the paper's gold edge.
   miniBtnLight: { backgroundColor: LIGHT_GLASS.frostStrong, borderColor: LIGHT_GLASS.frostEdge },
 })

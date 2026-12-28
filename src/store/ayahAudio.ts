@@ -1,8 +1,9 @@
 import { create } from 'zustand'
+import { askDownload, MB } from '@/downloadConsent'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import {
-  countSaved, deleteAll, downloadAll, TOTAL_AYAHS, VOICES, DEFAULT_VOICE, type VoiceId,
+  countSaved, deleteAll, downloadAll, TOTAL_AYAHS, VOICES, DEFAULT_VOICE, voiceOf, type VoiceId,
 } from '@/services/ayahAudio'
 
 type Status = 'idle' | 'downloading' | 'done'
@@ -24,7 +25,8 @@ interface AyahAudioState {
   setVoice: (voice: VoiceId) => void
   /** Reads how much is on the device; cheap enough to call when a screen opens. */
   refresh: () => void
-  start: (voice: VoiceId) => void
+  /** Asks first, then fetches every ayah not here yet. */
+  start: (voice: VoiceId) => Promise<void>
   pause: (voice: VoiceId) => void
   remove: (voice: VoiceId) => void
 }
@@ -76,8 +78,16 @@ export const useAyahAudio = create<AyahAudioState>()(
           requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(next, 50)))
         },
 
-        start: (voice) => {
+        start: async (voice) => {
           if (get().byVoice[voice]?.status === 'downloading') return
+          const v = voiceOf(voice)
+          const left = 1 - countSaved(voice) / TOTAL_AYAHS
+          const agreed = await askDownload({
+            what: `المصحف كله بصوت ${v.name}`,
+            bytes: Math.max(MB, v.approxMB * left * MB),
+            note: 'الأفضل تكون على واي فاي.',
+          })
+          if (!agreed || get().byVoice[voice]?.status === 'downloading') return
           const controller = new AbortController()
           controllers.set(voice, controller)
           const signal = controller.signal

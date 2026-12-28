@@ -3,7 +3,6 @@ import {
   Animated, Easing, Image, ScrollView, StyleSheet, Text, View, type ImageSourcePropType,
 } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
-import { BlurView } from 'expo-blur'
 import { useRouter } from 'expo-router'
 import type { PrayerTimings } from '@/api'
 import { SURAH_NAMES } from '@/api'
@@ -25,7 +24,7 @@ import { artFor } from '@/soundArt'
 import { Icon, type IconName } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
 import { useTokens } from '@/theme/ThemeProvider'
-import { alpha } from '@/theme/tokens'
+import { alpha, darkTheme } from '@/theme/tokens'
 import { LIGHT_GLASS } from '@/theme/glass'
 
 const RADIO_ART = require('../../assets/bgSounds/RadioBg.jpg')
@@ -304,9 +303,10 @@ function ShelfCard({
   onPress: () => void
 }) {
   const { colors, isDark } = useTokens()
+  const accent = isDark ? colors.secondary : colors.primary
   return (
     <PressableScale onPress={onPress} haptic="Light" scaleTo={0.97}>
-      {/* Dark: the deep card. Light: smoked glass over the picture. */}
+      {/* Dark: the deep card. Light: a cream pane over the picture. */}
       <View
         style={[
           s.card,
@@ -315,7 +315,6 @@ function ShelfCard({
             : { backgroundColor: LIGHT_GLASS.frost, borderWidth: 1, borderColor: LIGHT_GLASS.frostEdge },
         ]}
       >
-        {isDark ? null : <BlurView intensity={LIGHT_GLASS.blur} tint={LIGHT_GLASS.tint} style={StyleSheet.absoluteFill} />}
         <View style={s.artBox}>
           {/* Pixel sizes: on Android a filled image showed a zoomed slice. */}
           <Image source={art} style={s.art} resizeMode="cover" />
@@ -326,7 +325,7 @@ function ShelfCard({
           />
           {badge ? (
             <View style={[s.badge, { backgroundColor: alpha('#000000', 0.45) }]}>
-              <Text style={[s.badgeText, { color: colors.error }]}>{badge}</Text>
+              <Text style={[s.badgeText, { color: darkTheme.colors.error }]}>{badge}</Text>
             </View>
           ) : null}
           {play ? (
@@ -353,8 +352,8 @@ function ShelfCard({
         {/* One line each, so every card on the shelf stands the same height whatever its words. */}
         <View style={s.body}>
           <View style={s.kickerRow}>
-            <Icon name={kickerIcon} size={12} color={colors.secondary} />
-            <Text style={[s.kicker, { color: colors.secondary }]} numberOfLines={1} ellipsizeMode="tail" adjustsFontSizeToFit minimumFontScale={0.8}>{kicker}</Text>
+            <Icon name={kickerIcon} size={12} color={accent} />
+            <Text style={[s.kicker, { color: accent }]} numberOfLines={1} ellipsizeMode="tail" adjustsFontSizeToFit minimumFontScale={0.8}>{kicker}</Text>
           </View>
           <Text style={[s.title, { color: colors.textPrimary }]} numberOfLines={1} ellipsizeMode="tail" adjustsFontSizeToFit minimumFontScale={0.8}>{title}</Text>
           <Text style={[s.meta, { color: colors.textSecondary }]} numberOfLines={1} ellipsizeMode="tail" adjustsFontSizeToFit minimumFontScale={0.8}>{meta}</Text>
