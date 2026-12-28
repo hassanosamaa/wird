@@ -1,190 +1,232 @@
-import React, { useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
+import { Gesture, GestureDetector } from 'react-native-gesture-handler'
+import Animated, {
+  runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming,
+} from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { useRouter } from 'expo-router'
-import { normalizeAr } from '@/data'
-import type { RadioStation } from '@/api'
+import { useLocalSearchParams, useRouter } from 'expo-router'
+import * as Haptics from 'expo-haptics'
 import { useApi } from '@/hooks/useApi'
 import { usePlayer } from '@/contexts/PlayerContext'
-import {
-  Screen, ScreenHeader, SearchField, SkeletonList, ErrorState, EmptyState, Stagger,
-} from '@/components/ui'
-import { FogScreen } from '@/components/CoverPage'
-import { PlaylistPage, TrackRow } from '@/components/Playlist'
-import { showAlert } from '@/components/AppAlert'
-import { askDownload } from '@/downloadConsent'
-import { getStations, radioItem } from '@/radio'
-import { downloadRecital, RECITALS, recitalSeconds, recitalUrl, savedRecital } from '@/services/fajrTawashih'
-import type { RecitalKind } from '@/store/fajrTawashih'
-
-const RADIO_COVER = require('../assets/bgSounds/RadioBg.jpg')
+import { useFavorites } from '@/store/favorites'
+import { HeaderAction, Screen, ScreenHeader } from '@/components/ui'
+import { RADIO_H, RADIO_W, RadioSet } from '@/components/radio/RadioSet'
+import { getStations, radioIdOf, radioItem } from '@/radio'
 
 function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
 }
-import type { AudioItem } from '@/data'
 
-/** The two recordings of the app's own, at the head of the stations. */
-const RECITAL_ROWS: { kind: RecitalKind; cover: number }[] = [
-  { kind: 'fajr', cover: require('../assets/scenes/sceneFajr.jpg') },
-  { kind: 'maghrib', cover: require('../assets/scenes/sceneMagrb.jpg') },
-]
-
-/** «٢٣:٠٥», for the player's length. */
-function clock(seconds: number): string {
-  const m = Math.floor(seconds / 60)
-  const sec = Math.round(seconds % 60)
-  return `${m}:${String(sec).padStart(2, '0')}`
-}
+/** The hand has rested on a station: only then is it connected to. */
+const SETTLE_MS = 600
+/** A station that has not answered by now is not going to be waited on. */
+const CONNECT_MS = 12_000
+const TIMER_STEPS = [15, 30, 60]
+/** Pulled this far, or flicked this fast, the radio turns to the next station. */
+const FLIP_PX = 60
+const FLIP_SPEED = 500
+const FLIP_MS = 150
 
 /**
- * «تواشيح الفجر» or «ابتهالات قبل المغرب» as a station: played in the app's
- * own player like any recording — not the alarm — from the file on the phone
- * when it is there, so it plays with no connection, or streamed from R2
- * until it is. The button at its end downloads it: the same file the
- * reminder before the prayer plays.
+ * «الإذاعات»: the old radio itself, on whatever station is playing — or the
+ * first. Swiped sideways it turns to the next one; every station by name is a
+ * page behind the search button.
  */
-function RecitalStation({ kind, cover, index }: { kind: RecitalKind; cover: number; index: number }) {
-  const player = usePlayer()
-  const [saved, setSaved] = useState(() => savedRecital(kind) != null)
-  const [progress, setProgress] = useState<number | null>(null)
-  const r = RECITALS[kind]
-  const slug = `recital-${kind}`
-  const active = player.current?.slug === slug
-
-  const item: AudioItem = {
-    slug, title: r.title, sheikh: saved ? 'على الموبايل' : 'رفيق المسلم', category: 'lectures',
-    parentId: '', order: 0, duration: clock(recitalSeconds(kind)), size: '—',
-    description: '', published: true, version: 1,
-    url: savedRecital(kind) ?? recitalUrl(kind),
-  }
-
-  const download = async () => {
-    if (progress != null) return
-    if (!(await askDownload({ what: `«${r.title}»`, url: recitalUrl(kind) }))) return
-    setProgress(0)
-    downloadRecital(kind, (f) => setProgress(f < 0 ? 0 : f))
-      .then(() => setSaved(true))
-      .catch(() => showAlert('التحميل ما كملش', 'اتأكد من النت وجرّب تاني.'))
-      .finally(() => setProgress(null))
-  }
-
-  return (
-    <Stagger index={index}>
-      <TrackRow
-        cover={cover}
-        title={r.title}
-        subtitle={
-          active && player.playing ? '● شغّالة دلوقتي'
-            : progress != null ? `بتتحمّل… ${toArabicNum(Math.round(progress * 100))}٪`
-              : saved ? 'متحمّلة · تشتغل من غير نت'
-                : 'حمّلها عشان تسمعها من غير نت'
-        }
-        active={active}
-        playing={active && player.playing}
-        onPress={() => (active ? player.toggle() : player.play(item))}
-        end={
-          saved
-            ? { icon: 'check', label: 'متحمّلة', soft: true, onPress: () => showAlert(r.title, 'متحمّلة على الموبايل، وبتشتغل من غير نت.') }
-            : { icon: progress != null ? 'clock' : 'download', label: 'حمّل', onPress: download }
-        }
-      />
-    </Stagger>
-  )
-}
-
 export default function RadioScreen() {
+  const { id: picked, on: opened, at } = useLocalSearchParams<{ id?: string; on?: string; at?: string }>()
   const router = useRouter()
   const player = usePlayer()
+  const [first] = useState(() => radioIdOf(player.current?.slug))
+  const id = picked ?? first
   const insets = useSafeAreaInsets()
+  const { data, error } = useApi(getStations)
+  const stations = data ?? []
+  const [box, setBox] = useState({ w: 0, h: 0 })
+  const [lit, setLit] = useState(true)
 
-  const [search, setSearch] = useState('')
-  const { data: stations, loading, error } = useApi(getStations)
+  // ── Which station ─────────────────────────────────────────────────────────
+  const [tuned, setTuned] = useState<number | null>(null)
+  const index = tuned ?? Math.max(0, stations.findIndex((st) => String(st.id) === id))
+  const station = stations[index]
 
-  const filtered = useMemo(() => {
-    if (!stations) return []
-    if (!search.trim()) return stations
-    const q = normalizeAr(search)
-    return stations.filter((s) => normalizeAr(s.name ?? '').includes(q))
-  }, [stations, search])
+  const currentId = radioIdOf(player.current?.slug)
+  const isCurrent = station != null && currentId === String(station.id)
+  const live = currentId != null && player.playing
 
-  const renderItem = ({ item: st, index }: { item: RadioStation; index: number }) => {
-    const stream = radioItem(st)
-    const active = player.current?.slug === stream.slug
-    // Tapped, a station starts and the radio opens on it.
-    const open = () => {
-      if (!active) player.play(stream)
-      router.push(`/radio/${st.id}${active ? '' : '?on=1'}`)
-    }
+  // Asked for and not sounding yet.
+  const [starting, setStarting] = useState(() => opened === '1' && currentId === id && !player.playing)
+  useEffect(() => {
+    // Sounding, or put away by the player itself (no connection).
+    if (live || currentId == null) setStarting(false)
+  }, [live, currentId])
+  useEffect(() => {
+    if (!starting) return
+    const t = setTimeout(() => setStarting(false), CONNECT_MS)
+    return () => clearTimeout(t)
+  }, [starting, currentId])
 
-    return (
-      <Stagger index={index}>
-        <TrackRow
-          cover={RADIO_COVER}
-          title={st.name ?? 'إذاعة'}
-          subtitle={active && player.playing ? '● يُبث الآن' : 'بث مباشر'}
-          active={active}
-          playing={active && player.playing}
-          onPress={open}
-          end={active
-            ? { icon: player.playing ? 'pause' : 'play', label: player.playing ? 'إيقاف' : 'تشغيل', onPress: player.toggle }
-            : undefined}
-        />
-      </Stagger>
-    )
+  const settle = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const unsettle = () => { if (settle.current) clearTimeout(settle.current); settle.current = null }
+  useEffect(() => unsettle, [])
+
+  // Picked by name on the stations page, over wherever the dial was.
+  useEffect(() => {
+    if (!at) return
+    unsettle()
+    setTuned(null)
+    setStarting(opened === '1')
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [at])
+
+  const start = (i: number) => {
+    const st = stations[i]
+    if (!st) return
+    setStarting(true)
+    player.play(radioItem(st))
+  }
+  // Read when the hand rests, by which time the render that set it is old.
+  const latest = useRef({ sounding: false, currentId, start })
+  latest.current = { sounding: live || starting, currentId, start }
+
+  const tune = useCallback((i: number) => {
+    setTuned(i)
+    Haptics.selectionAsync().catch(() => {})
+    unsettle()
+    settle.current = setTimeout(() => {
+      settle.current = null
+      const now = latest.current
+      // A radio that is off is only being looked through; it stays off.
+      if (now.sounding && now.currentId !== String(stations[i]?.id)) now.start(i)
+    }, SETTLE_MS)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data])
+
+  // ── Swiping ───────────────────────────────────────────────────────────────
+  // The whole radio follows the finger, goes off the side it is pulled to and
+  // comes back from the other on the next station. To the right is onwards,
+  // the way the needle moves along the scale; past either end it goes round.
+  const still = useReducedMotion()
+  const slide = useSharedValue(0)
+  const flip = useRef((_dir: number) => {})
+  flip.current = (dir) => {
+    const n = stations.length
+    if (n > 1) tune((index + dir + n) % n)
+  }
+  const swipe = useMemo(() => {
+    const turn = (dir: number) => flip.current(dir)
+    const count = stations.length
+    const out = box.w
+    return Gesture.Pan()
+      // Sideways only, and slower to start than the knobs and the scale, so a
+      // finger on one of those is turning it and not the radio.
+      .activeOffsetX([-20, 20])
+      .failOffsetY([-24, 24])
+      .onUpdate((e) => { slide.value = still ? 0 : e.translationX * (count > 1 ? 1 : 0.2) })
+      .onEnd((e) => {
+        const dir = e.translationX > 0 ? 1 : -1
+        const enough = Math.abs(e.translationX) > FLIP_PX
+          || (Math.abs(e.velocityX) > FLIP_SPEED && e.velocityX * dir > 0)
+        if (!enough || count < 2) { slide.value = withSpring(0, { damping: 20, stiffness: 220 }); return }
+        if (still) { runOnJS(turn)(dir); return }
+        slide.value = withTiming(dir * out, { duration: FLIP_MS }, (done) => {
+          if (!done) { slide.value = 0; return }
+          runOnJS(turn)(dir)
+          slide.value = -dir * out
+          slide.value = withTiming(0, { duration: FLIP_MS * 1.6 })
+        })
+      })
+      .onFinalize((_e, ok) => { if (!ok) slide.value = withTiming(0, { duration: FLIP_MS }) })
+  }, [stations.length, box.w, still, slide])
+  const slideStyle = useAnimatedStyle(() => ({ transform: [{ translateX: slide.value }] }))
+
+  const press = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {})
+    unsettle()
+    if (live) player.toggle()
+    else if (starting) { setStarting(false); player.stop() }
+    else if (isCurrent) player.toggle()
+    else start(index)
   }
 
+  // ── Sleep timer ───────────────────────────────────────────────────────────
+  const end = player.sleepTimerEnd
+  const [, tick] = useState(0)
+  useEffect(() => {
+    if (!end) return
+    const t = setInterval(() => tick((n) => n + 1), 15_000)
+    return () => clearInterval(t)
+  }, [end])
+  const left = end ? Math.max(1, Math.ceil((end - Date.now()) / 60_000)) : null
+  const cycleTimer = () => {
+    Haptics.selectionAsync().catch(() => {})
+    // Off, a quarter of an hour, a half, an hour, and off again.
+    player.setSleepTimer(left == null ? TIMER_STEPS[0] : TIMER_STEPS.find((m) => m > left) ?? null)
+  }
+
+  // ── Favourite ─────────────────────────────────────────────────────────────
+  const favorite = useFavorites((st) => station != null && st.radios.some((r) => String(r.id) === String(station.id)))
+  const flipFavorite = () => {
+    if (station?.id == null) return
+    Haptics.selectionAsync().catch(() => {})
+    const store = useFavorites.getState()
+    if (favorite) store.removeRadio(station.id)
+    else store.addRadio({ id: station.id, name: station.name ?? 'إذاعة', url: station.url ?? '' })
+  }
+
+  const state = !station ? '' : isCurrent && live ? 'بث مباشر' : starting ? 'بيتّصل…' : live ? 'بيدوّر على المحطة…' : 'متوقّف'
+  const status = [state, left != null ? `هيقفل بعد ${toArabicNum(left)} د` : null].filter(Boolean).join(' · ')
+  const title = station?.name
+    ?? (error ? 'المحطات ما حمّلتش' : currentId === id ? player.current?.title : null)
+    ?? 'بيحمّل المحطات…'
+
+  const width = Math.min(box.w - 24, ((box.h - 12) * RADIO_W) / RADIO_H, 520)
+
   return (
-    <FogScreen cover={RADIO_COVER}>
-      <PlaylistPage
-        cover={RADIO_COVER}
-        fog
-        fadeTail={72}
+    <Screen pattern={false}>
+      <ScreenHeader
         title="الإذاعات"
-        meta={[
-          stations ? `${toArabicNum(filtered.length)} محطة` : null,
-          'بث متواصل على مدار الساعة',
-        ].filter(Boolean).join(' · ')}
-        data={loading || error ? [] : filtered}
-        keyExtractor={(st) => String(st.id)}
-        renderItem={renderItem}
-        contentContainerStyle={s.list}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        // The search stays pinned under the cover while the stations scroll.
-        pinned={
-          <SearchField
-            value={search}
-            onChangeText={setSearch}
-            placeholder="ابحث عن محطة…"
-          />
-        }
-        // The app's own two first, above the stations; out of the way of a search.
-        ListHeaderComponent={
-          <View style={s.tools}>
-            {search.trim()
-              ? null
-              : RECITAL_ROWS.map((x, i) => <RecitalStation key={x.kind} kind={x.kind} cover={x.cover} index={i} />)}
-          </View>
-        }
-        ListEmptyComponent={
-          loading ? (
-            <SkeletonList count={7} />
-          ) : error ? (
-            <ErrorState message={error} />
-          ) : (
-            <EmptyState icon="radio" title="لا توجد محطة بهذا الاسم" />
-          )
-        }
+        subtitle="اسحب الراديو يمين أو شمال وغيّر المحطة"
+        right={<HeaderAction icon="search" label="كل المحطات" onPress={() => router.push('/radio/stations')} />}
       />
-      {/* Back floats over the cover now that the stations are a page off the side panel. */}
-      <ScreenHeader style={[s.floating, { top: insets.top }]} title="" />
-    </FogScreen>
+      <GestureDetector gesture={swipe}>
+        <View
+          collapsable={false}
+          style={[s.stage, { paddingBottom: insets.bottom }]}
+          onLayout={(e) => {
+            const { width: w, height: h } = e.nativeEvent.layout
+            setBox({ w, h: h - insets.bottom })
+          }}
+        >
+          {width > 0 ? (
+            <Animated.View style={slideStyle}>
+              <RadioSet
+                width={width}
+                title={title}
+                status={!station && error ? 'اتأكد من النت وافتح الصفحة تاني' : status}
+                live={isCurrent && live}
+                on={live || starting}
+                index={index}
+                count={stations.length}
+                volume={player.volume}
+                lit={lit}
+                favorite={favorite}
+                timerOn={left != null}
+                onTune={tune}
+                onVolume={player.setVolume}
+                onPlay={press}
+                onLight={() => { Haptics.selectionAsync().catch(() => {}); setLit((v) => !v) }}
+                onTimer={cycleTimer}
+                onFavorite={flipFavorite}
+              />
+            </Animated.View>
+          ) : null}
+        </View>
+      </GestureDetector>
+    </Screen>
   )
 }
 
 const s = StyleSheet.create({
-  tools: { marginTop: 16 },
-  floating: { position: 'absolute', left: 0, right: 0, zIndex: 10 },
-  list: { paddingHorizontal: 16, paddingBottom: 200, gap: 2 },
+  stage: { flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
 })

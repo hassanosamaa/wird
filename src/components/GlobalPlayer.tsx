@@ -169,7 +169,7 @@ export function GlobalPlayer() {
   // page's own controls.
   if (segments[0] === 'audio') return null
   // The radio is its own player, with its own knobs.
-  if (segments[0] === 'radio' && segments.length > 1) return null
+  if (segments[0] === 'radio' && (segments as string[])[1] !== 'stations') return null
 
   const isLive = current.duration === 'مباشر'
 
@@ -177,7 +177,12 @@ export function GlobalPlayer() {
   const art = artFor(current.slug)
   // A station opens on the radio; everything else on the audio page.
   const stationId = radioIdOf(current.slug)
-  const open = () => router.push(stationId ? `/radio/${stationId}` : `/audio/${current.slug}`)
+  const open = () => {
+    if (!stationId) { router.push(`/audio/${current.slug}`); return }
+    // From the stations page the radio is already there, underneath.
+    if (segments[0] === 'radio') router.dismissTo({ pathname: '/radio', params: { id: stationId, on: '0', at: String(Date.now()) } })
+    else router.push({ pathname: '/radio', params: { id: stationId } })
+  }
 
 
   const WHITE = '#FFFFFF'
