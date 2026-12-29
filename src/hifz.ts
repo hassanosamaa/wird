@@ -1,8 +1,5 @@
 import AYAH_COUNTS from '@/data/ayahCounts.json'
-import JUZ_STARTS from '@/data/juzStarts.json'
-import PAGE_STARTS from '@/data/pageStarts.json'
 import { sectionById, sectionsOfSurah } from '@/memorizeMap'
-import { indexOf, type AyahPos } from '@/wird'
 
 /**
  * What the reader has by heart, and how much of the mushaf that is.
@@ -19,7 +16,7 @@ export interface HifzMarks {
 }
 
 const COUNTS = AYAH_COUNTS as number[]
-export const TOTAL_AYAHS = COUNTS.reduce((a, b) => a + b, 0)
+const TOTAL_AYAHS = COUNTS.reduce((a, b) => a + b, 0)
 
 /** Every ayah of a surah the reader has marked. */
 export function hifzOfSurah(marks: HifzMarks, surah: number): Set<number> {
@@ -60,10 +57,6 @@ export function markRange(
 }
 
 export interface HifzStats {
-  ayahs: number
-  surahs: number
-  juz: number
-  pages: number
   /** 0–1 of the whole mushaf, by ayat. */
   part: number
   /** How many ayat of each surah, by surah number; missing means none. */
@@ -76,51 +69,18 @@ export function hifzStats(marks: HifzMarks): HifzStats {
     const sec = sectionById(id)
     if (sec) touched.add(sec.surah)
   }
-
-  // before[i] = marked ayat ahead of place i, so any stretch is one subtraction.
-  const flags = new Uint8Array(TOTAL_AYAHS)
   const bySurah: Record<number, number> = {}
-  let surahs = 0
+  let ayahs = 0
   for (const surah of touched) {
-    const set = hifzOfSurah(marks, surah)
-    if (!set.size) continue
-    bySurah[surah] = set.size
-    if (set.size === COUNTS[surah - 1]) surahs++
-    for (const n of set) flags[indexOf([surah, n])] = 1
+    const n = hifzOfSurah(marks, surah).size
+    if (!n) continue
+    bySurah[surah] = n
+    ayahs += n
   }
-  const before = new Uint16Array(TOTAL_AYAHS + 1)
-  for (let i = 0; i < TOTAL_AYAHS; i++) before[i + 1] = before[i] + flags[i]
-
-  const whole = (starts: AyahPos[]) => starts.reduce((n, start, i) => {
-    const a = indexOf(start)
-    const b = i + 1 < starts.length ? indexOf(starts[i + 1]) : TOTAL_AYAHS
-    return n + (before[b] - before[a] === b - a ? 1 : 0)
-  }, 0)
-
-  const ayahs = before[TOTAL_AYAHS]
-  return {
-    ayahs,
-    surahs,
-    juz: whole(JUZ_STARTS as AyahPos[]),
-    pages: whole(PAGE_STARTS as AyahPos[]),
-    part: ayahs / TOTAL_AYAHS,
-    bySurah,
-  }
+  return { part: ayahs / TOTAL_AYAHS, bySurah }
 }
 
 export function dayKey(d = new Date()): string {
   const m = String(d.getMonth() + 1).padStart(2, '0')
   return `${d.getFullYear()}-${m}-${String(d.getDate()).padStart(2, '0')}`
-}
-
-/** Days in a row with something memorized. A today still empty does not break it. */
-export function hifzStreak(days: Record<string, number>, now = new Date()): number {
-  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12)
-  if (!(days[dayKey(d)] > 0)) d.setDate(d.getDate() - 1)
-  let n = 0
-  while (days[dayKey(d)] > 0) {
-    n++
-    d.setDate(d.getDate() - 1)
-  }
-  return n
 }

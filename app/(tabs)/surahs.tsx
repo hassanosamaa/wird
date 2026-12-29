@@ -41,7 +41,7 @@ export default function SurahsScreen() {
   const memPlan = useMemorize((st) => st.plan)
   const memorized = useMemorize((st) => st.memorized)
   const loose = useMemorize((st) => st.loose)
-  const known = useMemo(() => hifzStats({ memorized, loose }).bySurah, [memorized, loose])
+  const { part, bySurah: known } = useMemo(() => hifzStats({ memorized, loose }), [memorized, loose])
   /** The surah whose memorization is being marked, if any. */
   const [marking, setMarking] = useState<number | null>(null)
 
@@ -113,6 +113,7 @@ export default function SurahsScreen() {
         fadeTail={72}
         title="القرآن الكريم"
         meta="١١٤ سورة · قراءة"
+        heroFoot={<HifzProgress part={part} />}
         data={loading || error ? [] : filtered}
         keyExtractor={(item) => String(item.id ?? Math.random())}
         renderItem={renderItem}
@@ -172,9 +173,6 @@ export default function SurahsScreen() {
                   </SurfaceCard>
                 </PressableScale>
               ) : null}
-
-              {/* Out of the way while searching, so the results are on top. */}
-              {query.trim() ? null : <HifzProgress />}
             </View>
           </PlaylistControls>
         }

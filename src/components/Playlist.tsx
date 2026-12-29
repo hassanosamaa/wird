@@ -231,6 +231,8 @@ type PageProps<T> = Omit<FlatListProps<T>, 'onScroll'> & {
   fog?: boolean
   /** Shown in the cover just over the title — a «جديد» to press. */
   heroBadge?: React.ReactNode
+  /** One more line on the cover, under the meta — a progress bar. */
+  heroFoot?: React.ReactNode
 }
 
 /** How tall a PlaylistPage's cover is, and so how far its list is padded down. */
@@ -248,7 +250,7 @@ export function playlistHeroHeight(width: number, insetTop: number, heroRatio = 
  * the title still showing. The list pads its top by the cover's height so its
  * first row starts just under it. Use on a Screen with safeTop={false}.
  */
-export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, note, heroRatio = 0.78, onScrollY, listRef, fadeTail = 0, pinned, heroMedia, fog = false, heroBadge, contentContainerStyle, ...list }: PageProps<T>) {
+export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, note, heroRatio = 0.78, onScrollY, listRef, fadeTail = 0, pinned, heroMedia, fog = false, heroBadge, heroFoot, contentContainerStyle, ...list }: PageProps<T>) {
   const { colors, typography, isDark } = useTokens()
   const lightMelt = fog && !isDark
   const win = useWindowDimensions()
@@ -257,7 +259,7 @@ export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, note, her
   // How much of the cover is left once it has slid up: the status bar, the
   // back button floating there, then room for the title and the line under
   // it — so the title never slides up underneath the button.
-  const minH = Math.min(heroH, insets.top + 150)
+  const minH = Math.min(heroH, insets.top + (heroFoot ? 176 : 150))
   const travel = heroH - minH
 
   const scrollY = useRef(new Animated.Value(0)).current
@@ -348,6 +350,7 @@ export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, note, her
                   {note}
                 </Text>
               ) : null}
+              {heroFoot}
             </View>
           </>
         )}
