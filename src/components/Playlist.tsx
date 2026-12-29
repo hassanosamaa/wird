@@ -239,7 +239,12 @@ type PageProps<T> = Omit<FlatListProps<T>, 'onScroll'> & {
   heroBadge?: React.ReactNode
   /** One more line on the cover, under the meta — a progress bar. */
   heroFoot?: React.ReactNode
+  /** A round button on the cover, across from the title at its end side: play. `HERO_ACTION` wide. */
+  heroAction?: React.ReactNode
 }
+
+/** How wide a cover's `heroAction` is; the title keeps clear of it. */
+export const HERO_ACTION = 58
 
 /** How tall a PlaylistPage's cover is, and so how far its list is padded down. */
 export function playlistHeroHeight(width: number, insetTop: number, heroRatio = 0.78) {
@@ -256,8 +261,8 @@ export function playlistHeroHeight(width: number, insetTop: number, heroRatio = 
  * the title still showing. The list pads its top by the cover's height so its
  * first row starts just under it. Use on a Screen with safeTop={false}.
  */
-export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, note, heroRatio = 0.78, onScrollY, listRef, fadeTail = 0, pinned, heroMedia, heroArt, fog = false, heroBadge, heroFoot, contentContainerStyle, ...list }: PageProps<T>) {
-  const { colors, typography, isDark } = useTokens()
+export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, note, heroRatio = 0.78, onScrollY, listRef, fadeTail = 0, pinned, heroMedia, heroArt, fog = false, heroBadge, heroFoot, heroAction, contentContainerStyle, ...list }: PageProps<T>) {
+  const { colors, spacing, typography, isDark } = useTokens()
   const lightMelt = fog && !isDark
   const win = useWindowDimensions()
   const insets = useSafeAreaInsets()
@@ -341,7 +346,7 @@ export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, note, her
                 />
               </>
             )}
-            <View style={s.heroText}>
+            <View style={[s.heroText, heroAction ? { paddingEnd: HERO_ACTION + spacing.md } : null]}>
               {heroBadge}
               {/* In the light theme the picture has faded to cream under the title: dark words there. */}
               <Text style={[s.title, lightMelt ? { color: colors.textPrimary } : s.onPicture, { fontSize: typography.title * 1.15 }]}>
@@ -358,6 +363,7 @@ export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, note, her
               ) : null}
               {heroFoot}
             </View>
+            {heroAction ? <View style={[s.heroAction, { end: spacing.md }]}>{heroAction}</View> : null}
           </>
         )}
       </Animated.View>
@@ -483,6 +489,7 @@ const s = StyleSheet.create({
   pinned: { position: 'absolute', left: 0, right: 0, zIndex: 6, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 },
   hero: { marginHorizontal: -16, overflow: 'hidden' },
   heroText: { position: 'absolute', left: 16, right: 16, bottom: 14 },
+  heroAction: { position: 'absolute', bottom: 14 },
   cover: { width: 210, height: 210, alignSelf: 'center', overflow: 'hidden', marginBottom: 18 },
   coverImg: { width: 210, height: 210 },
   title: { fontWeight: '800', textAlign: 'left' },

@@ -6,7 +6,7 @@ import type { useSeriesPlay } from '@/hooks/useSeriesPlay'
 import { FogScreen } from '@/components/CoverPage'
 import { SaveButton } from '@/components/EpisodesPage'
 import { Icon } from '@/components/Icons'
-import { PlaylistPage } from '@/components/Playlist'
+import { HERO_ACTION, PlaylistPage } from '@/components/Playlist'
 import { PressableScale } from '@/components/PressableScale'
 import { SeriesHeroActions, useSeriesNote, type AudioSeries } from '@/components/SeriesActions'
 import { ScreenHeader, Stagger, useFogPalette } from '@/components/ui'
@@ -27,8 +27,8 @@ function hours(seconds: number) {
 
 /**
  * A podcast's page: its artwork across the top with its name and presenter
- * over it, staying there as the episodes pass under it, and one button that
- * carries on from where the listener stopped. Under it the episodes as
+ * over it, staying there as the episodes pass under it, and across from the
+ * name a round play button that carries on from where the listener stopped. Under it the episodes as
  * light rows, each with its number, its name, and a pill saying how long it
  * is, or how much of it is left.
  */
@@ -73,28 +73,23 @@ export function PodcastPage({ series, playing: { play, at, reached, isPlaying },
     note || `حوالي ${hours(total)}`,
   ].filter(Boolean).join(' · ')
 
+  // On the cover, so it stays in reach once the cover has slid up.
+  const playButton = (
+    <PressableScale onPress={() => play(next)} haptic="Medium" scaleTo={0.92} accessibilityLabel={`${buttonText}، ${next.title}`}>
+      <View style={[s.main, { backgroundColor: colors.primary, borderRadius: radius.full }]}>
+        <Icon name={on ? 'pause' : 'play'} size={26} color={colors.textOnPrimary} />
+      </View>
+    </PressableScale>
+  )
+
+  // What the button plays, now that it is an icon alone.
   const header = (
-    <View style={{ alignItems: 'center', paddingBottom: spacing.lg }}>
-      <PressableScale
-        onPress={() => play(next)}
-        haptic="Medium"
-        accessibilityLabel={`${buttonText}، ${next.title}`}
-        style={{ alignSelf: 'stretch', marginTop: spacing.sm }}
-      >
-        <View style={[s.main, { backgroundColor: colors.primary, borderRadius: radius.full, gap: spacing.sm, paddingHorizontal: spacing.lg }]}>
-          <Icon name={on ? 'pause' : 'play'} size={typography.title} color={colors.textOnPrimary} />
-          <Text style={{ color: colors.textOnPrimary, fontFamily: typography.arabicUIBold, fontSize: typography.bodyLarge }}>
-            {buttonText}
-          </Text>
-        </View>
-      </PressableScale>
-      <Text
-        style={[s.centred, { color: ON_FOG.muted, fontFamily: typography.arabicUI, fontSize: typography.caption, lineHeight: typography.caption * 1.8, marginTop: spacing.sm }]}
-        numberOfLines={1}
-      >
-        {midway ? `${next.title} · ${leftOf(midway.seconds, next)}` : next.title}
-      </Text>
-    </View>
+    <Text
+      style={[s.start, { color: ON_FOG.muted, fontFamily: typography.arabicUI, fontSize: typography.caption, lineHeight: typography.caption * 1.8, marginTop: spacing.sm, marginBottom: spacing.md }]}
+      numberOfLines={1}
+    >
+      {[`الحلقة ${toArabicNum(next.order)}`, midway ? leftOf(midway.seconds, next) : null, next.title].filter(Boolean).join(' · ')}
+    </Text>
   )
 
   return (
@@ -107,6 +102,7 @@ export function PodcastPage({ series, playing: { play, at, reached, isPlaying },
           title={title}
           meta={`${host} · ${count}`}
           note={about}
+          heroAction={playButton}
           data={items}
           keyExtractor={(it) => it.slug}
           ListHeaderComponent={header}
@@ -210,10 +206,9 @@ function EpisodeRow({ item, bytes, playing, here, share, time, over, onPress, on
 const s = StyleSheet.create({
   page: { flex: 1 },
   floating: { position: 'absolute', start: 0, end: 0, zIndex: 10 },
-  centred: { textAlign: 'center', writingDirection: 'rtl' },
   // The app forces RTL, where 'left' is the side a line starts on.
   start: { textAlign: 'left', writingDirection: 'rtl' },
-  main: { height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  main: { width: HERO_ACTION, height: HERO_ACTION, alignItems: 'center', justifyContent: 'center' },
   foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   done: { minHeight: 44, flexDirection: 'row', alignItems: 'center' },
   box: { width: 24, height: 24, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
