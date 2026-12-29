@@ -2,7 +2,9 @@ import type { IconName } from '@/components/Icons'
 import { contentWords, riyadHadith, searchCorpus, type Doc, type DocKind, type Hit } from '@/chat/corpus'
 import { FAQ } from '@/chat/faq'
 import { FAQ_MORE } from '@/chat/faqMore'
+import { FAQ_WIDE } from '@/chat/faqWide'
 import { HOWTOS, type HowTo } from '@/chat/howto'
+import { afterGreeting, smallTalk } from '@/chat/smalltalk'
 import { inDanger, subjectsFor } from '@/journey/ask'
 import type { Subject } from '@/journey/data/ask'
 import { momentById } from '@/journey/data/moments'
@@ -39,21 +41,19 @@ export interface Reply {
 }
 
 export const MORE = 'كمان'
-export const STARTERS = ['أنا حزين أعمل إيه؟', 'أحفظ القرآن إزاي؟', 'إزاي أصحى للفجر؟', 'دعاء السفر', 'حديث عن الصدق', 'قصة سيدنا يونس', 'مين أول مؤذن في الإسلام؟', 'تفسير آية الكرسي']
+/** Offered where there was no answer, as things that have one. */
+const STARTERS = ['أنا حزين أعمل إيه؟', 'أحفظ القرآن إزاي؟', 'إزاي أصحى للفجر؟', 'دعاء السفر', 'حديث عن الصدق', 'قصة سيدنا يونس', 'مين أول مؤذن في الإسلام؟', 'تفسير آية الكرسي']
 
 /* ─────────────────────────── what is asked ─────────────────────────── */
 
 /** A pattern in the letters `fold` leaves: it drops the lone hamza, so «دعاء» is asked as «دعا». */
 const folded = (re: RegExp) => new RegExp(re.source.replace(/ء/g, ''))
 const asked = (list: HowTo[]) => list.map((h) => ({ h, asks: h.asks.map(folded) }))
-const FAQS = asked([...FAQ_MORE, ...FAQ])
+const FAQS = asked([...FAQ_WIDE, ...FAQ_MORE, ...FAQ])
 const HOWS = asked(HOWTOS)
 
 const has = (text: string, words: string) => new RegExp(`(^| )(?:ال)?(${words})( |$)`).test(text)
 
-const HELLO = /^(السلام عليكم.*|سلام( عليكم)?|اهلا( بيك)?|هاي|هلا|مرحبا|صباح الخير|مسا الخير|ازيك|عامل ايه|اخبارك( ايه)?)$/
-const THANKS = /^(شكرا.*|متشكر.*|جزاك الله.*|تسلم.*|بارك الله فيك|ربنا يباركلك|حلو|جميل|تمام|ماشي|اوكي)$/
-const WHO = /(انت مين|مين انت|اسمك ايه|بتعمل ايه|تقدر تعمل|بتعرف ايه|اسالك في ايه|انت بوت|ذكاء اصطناعي)/
 const AGAIN = /^(كمان|تاني|غيره|غيرها|زودني|كمل|المزيد|هات (كمان|تاني|غيره)|كمان (واحد|واحده|حديث|ايه)|(ايه|حديث|دعاء) (تاني|كمان|غيره|تانيه))$/
 const RULING = 'حكم|يجوز|حلال|فتوي|افتيني|طلاق|الطلاق|بالطلاق|طلقت|طلقني|طلقها|ميراث|يفطر|بيفطر|بيبطل|يبطل|كفاره|حرام ولا|هو حرام'
 
@@ -284,11 +284,16 @@ export async function answer(question: string, before: Reply | null): Promise<Re
     const [now, ...rest] = before?.more ?? []
     return now ? reply(now, [], rest) : reply([{ k: 'say', text: 'ده كل اللي عندي في الموضوع ده. اسألني في حاجة تانية.' }], STARTERS.slice(0, 4))
   }
-  if (HELLO.test(text)) return reply([{ k: 'say', text: `${/سلام/.test(text) ? 'وعليكم السلام ورحمة الله وبركاته.' : 'أهلًا بيك.'} احكيلي، إيه اللي شاغلك النهارده؟` }], STARTERS.slice(0, 4))
-  if (THANKS.test(text)) return reply([{ k: 'say', text: 'العفو، ربنا يبارك فيك. أنا هنا لو احتجت حاجة.' }])
-  if (WHO.test(text)) return reply([{ k: 'say', text: 'أنا بدوّر لك جوه التطبيق وأجاوبك من غير نت: من القرآن، ورياض الصالحين، والأربعين النووية، والسيرة، وقصص الأنبياء والصحابة، وحصن المسلم. احكيلي حاسس بإيه، أو اسألني إزاي تعمل حاجة، أو اطلب آية أو حديث أو دعاء. مش بفتي، ومش بعرف حاجة بره الكتب دي.' }], STARTERS)
+  const said = before?.parts[0]?.k === 'say' ? before.parts[0].text : undefined
+  const talk = smallTalk(question, said)
+  if (talk) return reply([{ k: 'say', text: talk.say }, ...(talk.link ? [{ k: 'link', ...talk.link } as Part] : [])])
+  const greeted = afterGreeting(question)
+  if (greeted) {
+    const rest = await answer(greeted.rest, before)
+    return greeted.salam && rest.parts[0]?.k !== 'urgent' ? { ...rest, parts: [{ k: 'say', text: 'وعليكم السلام ورحمة الله وبركاته.' }, ...rest.parts] } : rest
+  }
 
-  const factual = has(text, 'مين|متي|امتي|فين|اين|كام|كم|من هو|من هي|من هم') || /(ازاي|كيف) (مات|ماتت|توفي|استشهد|اتولد|ولد)/.test(text)
+  const factual = has(text, 'مين|متي|امتي|فين|اين|كام|كم|من هو|من هي|من هم') || /(ازاي|كيف) (مات|ماتت|توفي|استشهد|اتولد|ولد)|(مات|ماتت|توفي|استشهد) (ازاي|كيف)/.test(text)
   const want = factual ? null : wanted(text)
   const ruling = has(text, RULING) || /(^| )(هل|هو|هي) .*حرام|[^ ]+ حرام$/.test(text)
 

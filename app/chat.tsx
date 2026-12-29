@@ -11,7 +11,7 @@ import { PressableScale } from '@/components/PressableScale'
 import { AyahText } from '@/components/journey/SourceBlock'
 import { HeaderAction, Screen, ScreenHeader } from '@/components/ui'
 import { warmCorpus } from '@/chat/corpus'
-import { MORE, STARTERS, type Part } from '@/chat/engine'
+import { MORE, type Part } from '@/chat/engine'
 import { useChat, type Turn } from '@/chat/store'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { toArabicNum } from '@/memorizeMap'
@@ -78,7 +78,6 @@ export default function ChatScreen() {
               <Text style={[s.text, { color: colors.textPrimary, fontSize: typography.bodyLarge, lineHeight: 30 }]}>
                 احكيلي حاسس بإيه، أو اسأل عن حاجة عايز تعرفها، أو اطلب آية أو حديث أو دعاء.
               </Text>
-              <Chips items={STARTERS} onPick={send} />
               <Text style={[s.text, { color: colors.textSecondary, fontSize: typography.caption, lineHeight: 20 }]}>
                 بدوّر في الكتب اللي في التطبيق ومش بفتي. كلامك مش بيتبعت لحد، وبيتمسح لما تقفل التطبيق.
               </Text>
