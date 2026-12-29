@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated'
 import { Body, Btn, Field, Head, JourneyPage, Pane, Reveal, Small, Title } from '@/components/journey/kit'
@@ -23,6 +23,9 @@ import { VINTAGE_FONTS } from '@/theme/vintage'
 
 /** How long one word waits for the one before it. */
 const STEP = 420
+
+/** The browser drops `direction` from a style, and would lay the words out backwards without this. */
+const WEB_RTL = Platform.OS === 'web' ? ({ dir: 'rtl' } as object) : null
 
 interface Word { text: string; ayah: number }
 
@@ -106,7 +109,7 @@ function Live({ src }: { src: AyahSource }) {
     <JourneyPage title={lived?.title ?? 'عِش مع آية'} meta={src.cite}>
       <Pane>
         <AyahPaper>
-          <View style={s.words}>
+          <View style={s.words} {...WEB_RTL}>
             {words.map((w, i) => {
               const on = word === i
               const end = i === words.length - 1 || words[i + 1].ayah !== w.ayah

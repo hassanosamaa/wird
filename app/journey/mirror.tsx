@@ -1,7 +1,7 @@
 import React from 'react'
 import { StyleSheet, View } from 'react-native'
 import { useRouter } from 'expo-router'
-import { Body, Btn, Choice, JourneyPage, Lead, Pane, Reveal, Small, Title } from '@/components/journey/kit'
+import { Body, Btn, Choice, JourneyPage, Pane, Reveal, Small, Steps, Title } from '@/components/journey/kit'
 import { Quote } from '@/components/journey/SourceBlock'
 import { MIRROR } from '@/journey/data/mirror'
 import { toArabicNum } from '@/memorizeMap'
@@ -15,7 +15,10 @@ export default function MirrorScreen() {
   const n = Object.keys(answers).length
   return (
     <JourneyPage title="مرآة النفس" meta={n ? `جاوبت ${toArabicNum(n)} من ${toArabicNum(MIRROR.length)} النهارده` : 'أسئلة آخر اليوم'}>
-      <Lead>المراية دي ليك انت، مش عشان تحكم بيها على حد. جاوب بصدق وبهدوء. الإجابات بتتمسح مع أول يوم جديد.</Lead>
+      <Pane>
+        <Body>المراية دي ليك انت، مش عشان تحكم بيها على حد. جاوب بصدق وبهدوء. الإجابات بتتمسح مع أول يوم جديد.</Body>
+        <Steps done={n} all={MIRROR.length} />
+      </Pane>
       {MIRROR.map((q) => {
         const a = answers[q.id]
         return (

@@ -38,7 +38,7 @@ export default function SceneScreen() {
           <Head title="الدرس" />
           <Pane tone="lit"><Body>{x.lesson}</Body></Pane>
           {x.proof ? <><Head title="من القرآن والسنة" /><QuotePane at={x.proof} /></> : null}
-          {next ? <Btn label={`الموقف اللي بعده: ${next.title}`} onPress={() => router.replace(`/journey/whatif/${next.id}` as never)} /> : null}
+          {next ? <Btn kind="primary" label={`الموقف اللي بعده: ${next.title}`} onPress={() => router.replace(`/journey/whatif/${next.id}` as never)} /> : null}
         </Reveal>
       ) : null}
     </JourneyPage>

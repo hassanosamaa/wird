@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { Body, Btn, Choice, Head, JourneyPage, Pane, Reveal, Small, Title } from '@/components/journey/kit'
-import { QuotePane } from '@/components/journey/SourceBlock'
+import { Quotes } from '@/components/journey/SourceBlock'
 import { EmptyState, Screen, ScreenHeader } from '@/components/ui'
 import { MISTAKE_KINDS, MISTAKES, MISTAKES_REVIEWED } from '@/journey/data/mistakes'
 import { useJourney } from '@/store/journey'
@@ -36,7 +36,7 @@ export default function MistakeScreen() {
       {picked != null ? (
         <Reveal>
           <Head title="الدليل" />
-          {m.refs.map((r) => <QuotePane key={r} at={r} />)}
+          <Quotes refs={m.refs} />
           {next ? <Btn kind="primary" label="الموقف اللي بعده" onPress={() => router.replace(`/journey/mistake/${next.id}` as never)} /> : null}
         </Reveal>
       ) : null}

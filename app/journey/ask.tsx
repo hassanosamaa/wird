@@ -1,9 +1,8 @@
 import React, { useState } from 'react'
 import { Keyboard } from 'react-native'
 import { useRouter } from 'expo-router'
-import { GlassRow } from '@/components/CoverPage'
-import { Body, Btn, Chip, Field, Head, JourneyPage, Lead, Mark, Pane, Reveal, Row, Small, Title, Trail } from '@/components/journey/kit'
-import { AyahPane, QuotePane } from '@/components/journey/SourceBlock'
+import { Body, Btn, Chip, Field, Head, JourneyPage, Lead, Line, List, Mark, Pane, Reveal, Row, Small, Title } from '@/components/journey/kit'
+import { AyahPane, Quotes } from '@/components/journey/SourceBlock'
 import { inDanger, subjectsFor } from '@/journey/ask'
 import { SUBJECTS, type Subject } from '@/journey/data/ask'
 import { momentById } from '@/journey/data/moments'
@@ -70,14 +69,14 @@ function Answer({ subject }: { subject: Subject }) {
       <Head title={`${subject.title}: من القرآن`} />
       {subject.ayat.map((r) => <AyahPane key={r} at={r} />)}
       <Head title="من السنة" />
-      {subject.hadith.map((r) => <QuotePane key={r} at={r} />)}
+      <Quotes refs={subject.hadith} />
       {subject.moments.length ? <Head title="موقف من السيرة والصحابة" /> : null}
-      {subject.moments.map((id) => {
+      {subject.moments.length ? <List>{subject.moments.map((id) => {
         const m = momentById(id)
-        return m ? <GlassRow key={id} title={m.title} leading={<Mark icon="book" />} trailing={<Trail />} onPress={() => router.push(`/journey/moments/${id}` as never)} /> : null
-      })}
+        return m ? <Line key={id} title={m.title} leading={<Mark icon="book" />} onPress={() => router.push(`/journey/moments/${id}` as never)} /> : null
+      })}</List> : null}
       <Head title="دعاء مناسب" />
-      {subject.duas.map((r) => <QuotePane key={r} at={r} />)}
+      <Quotes refs={subject.duas} />
       <Lead>ده تذكير عام من المصادر، مش فتوى في حالتك.</Lead>
     </>
   )

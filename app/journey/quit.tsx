@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { useRouter } from 'expo-router'
 import { Body, Btn, Chip, Head, JourneyPage, Lead, Pane, Reveal, Row, Small, Tick, Title } from '@/components/journey/kit'
-import { Quote, QuotePane } from '@/components/journey/SourceBlock'
+import { Quote, Quotes } from '@/components/journey/SourceBlock'
 import { showAlert } from '@/components/AppAlert'
 import { ALTERNATIVES, HELD, PLAN, QUIT_REFS, SLIPPED, TRIGGERS } from '@/journey/data/quit'
 import { dayNumber } from '@/journey/sources'
@@ -19,7 +19,7 @@ export default function QuitScreen() {
     <JourneyPage title="تحدي الخروج من الذنب" meta="خطوة هادية كل يوم">
       {plan && !editing ? <Follow plan={plan} onEdit={() => setEditing(true)} /> : <Setup plan={plan} onDone={() => setEditing(false)} />}
       <Head title="افتكر دايمًا" />
-      {QUIT_REFS.map((r) => <QuotePane key={r} at={r} />)}
+      <Quotes refs={QUIT_REFS} />
       <Lead>لو اللي بتحاول تسيبه إدمان أو بيأذي صحتك، الخطة دي مش كفاية لوحدها. كلّم دكتور متخصص، وده من الأخذ بالأسباب.</Lead>
     </JourneyPage>
   )

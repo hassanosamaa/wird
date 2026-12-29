@@ -1,7 +1,7 @@
 import React from 'react'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { Head, JourneyPage, Lead, Pane, Tick } from '@/components/journey/kit'
-import { QuotePane } from '@/components/journey/SourceBlock'
+import { Quotes } from '@/components/journey/SourceBlock'
 import { EmptyState, Screen, ScreenHeader } from '@/components/ui'
 import { doorById } from '@/journey/data/impact'
 import { toArabicNum } from '@/memorizeMap'
@@ -25,7 +25,7 @@ export default function DoorScreen() {
       </Pane>
       <Lead>اعمل اللي تقدر عليه، وكرّره. القليل الدايم أحسن من الكتير اللي بيقف.</Lead>
       <Head title="فضل الباب ده" />
-      {door.refs.map((r) => <QuotePane key={r} at={r} />)}
+      <Quotes refs={door.refs} />
     </JourneyPage>
   )
 }

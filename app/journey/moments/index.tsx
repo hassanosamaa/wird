@@ -1,7 +1,6 @@
 import React, { useState } from 'react'
 import { useRouter } from 'expo-router'
-import { GlassRow } from '@/components/CoverPage'
-import { Chip, Head, JourneyPage, Lead, Mark, Row, Trail } from '@/components/journey/kit'
+import { Chip, Head, JourneyPage, Lead, Line, List, Mark, Row } from '@/components/journey/kit'
 import { MOMENT_STATES } from '@/journey/data/moments'
 import { useJourney } from '@/store/journey'
 
@@ -18,9 +17,9 @@ export default function MomentsScreen() {
       {states.map((x) => (
         <React.Fragment key={x.id}>
           <Head title={x.title} meta={x.hint} />
-          {x.moments.map((m) => (
-            <GlassRow key={m.id} title={m.title} leading={<Mark icon={x.icon} />} trailing={<Trail done={read.includes(m.id)} />} onPress={() => router.push(`/journey/moments/${m.id}` as never)} />
-          ))}
+          <List>
+            {x.moments.map((m) => <Line key={m.id} title={m.title} leading={<Mark icon={x.icon} />} done={read.includes(m.id)} onPress={() => router.push(`/journey/moments/${m.id}` as never)} />)}
+          </List>
         </React.Fragment>
       ))}
     </JourneyPage>

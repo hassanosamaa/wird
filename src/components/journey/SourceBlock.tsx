@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router'
 import { getAyahTafsir } from '@/quranApi'
 import { getEasyAyah } from '@/services/easyTafsir'
 import { PressableScale } from '@/components/PressableScale'
-import { Btn, Body, Pane, Small, Title } from '@/components/journey/kit'
+import { Btn, Body, List, Pane, Small, Title } from '@/components/journey/kit'
 import { useApi } from '@/hooks/useApi'
 import { sourceOf, type AyahSource, type StorySource } from '@/journey/sources'
 import type { Ref } from '@/journey/types'
@@ -69,6 +69,11 @@ export function Quote({ at }: { at: Ref }) {
 
 export const QuotePane = ({ at }: { at: Ref }) => <Pane><Quote at={at} /></Pane>
 
+/** Several on one card, a hairline between them. */
+export const Quotes = ({ refs }: { refs: Ref[] }) => (
+  <List>{refs.map((r) => <View key={r} style={s.among}><Quote at={r} /></View>)}</List>
+)
+
 function Story({ source }: { source: StorySource }) {
   const { colors, typography } = useTokens()
   return (
@@ -128,6 +133,7 @@ export function AyahPane({ at }: { at: Ref }) {
 const s = StyleSheet.create({
   face: { fontFamily: VINTAGE_FONTS.quran },
   quote: { gap: 8 },
+  among: { paddingVertical: 12 },
   ayah: { fontFamily: VINTAGE_FONTS.quran, textAlign: 'center', writingDirection: 'rtl' },
   hadith: { lineHeight: 31, textAlign: 'left', writingDirection: 'rtl' },
   cite: { lineHeight: 19, textAlign: 'left', writingDirection: 'rtl', fontWeight: '600' },

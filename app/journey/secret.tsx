@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
-import { Body, Btn, Chip, Field, Head, JourneyPage, Lead, Pane, Reveal, Row, Small, Title } from '@/components/journey/kit'
-import { QuotePane } from '@/components/journey/SourceBlock'
+import { View } from 'react-native'
+import { Body, Btn, Chip, Field, Head, JourneyPage, Kept, Lead, List, Pane, Reveal, Row, Small, Title } from '@/components/journey/kit'
+import { Quotes } from '@/components/journey/SourceBlock'
 import { showAlert } from '@/components/AppAlert'
 import { SECRET_KINDS, SECRET_REFS } from '@/journey/data/deeds'
 import { toArabicNum } from '@/memorizeMap'
@@ -49,24 +50,25 @@ export default function SecretScreen() {
         open ? (
           <>
             <Head title="جوه الصندوق" />
-            {deeds.map((d) => (
-              <Pane key={d.id}>
-                <Title>{d.kind}</Title>
-                {d.note ? <Body>{d.note}</Body> : null}
-                <Small>{dateOf(d.at)}</Small>
-                <Btn kind="danger" label="احذف" onPress={() => showAlert('تحذف العمل ده من الصندوق؟', 'هيتمسح من الموبايل بس.', [
+            <List>{deeds.map((d) => (
+              <View key={d.id} style={{ paddingVertical: 12 }}>
+                <Kept label={`احذف: ${d.kind}`} onDelete={() => showAlert('تحذف العمل ده من الصندوق؟', 'هيتمسح من الموبايل بس.', [
                   { text: 'إلغاء', style: 'cancel' },
                   { text: 'احذف', style: 'destructive', onPress: () => removeSecret(d.id) },
-                ])} />
-              </Pane>
-            ))}
+                ])}>
+                  <Title>{d.kind}</Title>
+                  {d.note ? <Body>{d.note}</Body> : null}
+                  <Small>{dateOf(d.at)}</Small>
+                </Kept>
+              </View>
+            ))}</List>
             <Btn label="اقفل الصندوق" icon="lock" onPress={() => setOpen(false)} />
           </>
         ) : <Btn label="افتح الصندوق" icon="lock" onPress={() => setOpen(true)} />
       ) : null}
 
       <Head title="ليه في السر؟" />
-      {SECRET_REFS.map((r) => <QuotePane key={r} at={r} />)}
+      <Quotes refs={SECRET_REFS} />
     </JourneyPage>
   )
 }

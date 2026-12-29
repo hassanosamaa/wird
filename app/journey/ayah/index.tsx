@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import { useRouter } from 'expo-router'
-import { GlassRow } from '@/components/CoverPage'
-import { Body, Btn, Head, JourneyPage, Lead, Mark, Pane, Small, Trail } from '@/components/journey/kit'
+import { Body, Btn, Head, JourneyPage, Kept, Lead, Line, List, Mark, Pane, Small } from '@/components/journey/kit'
 import { AyahText } from '@/components/journey/SourceBlock'
 import { PressableScale } from '@/components/PressableScale'
 import { SearchField } from '@/components/ui'
@@ -51,20 +50,23 @@ export default function LiveAyahScreen() {
             </PressableScale>
           ) : null
         }) : <Lead>مفيش آية فيها الكلمة دي. جرّب كلمة تانية منها.</Lead>
-      ) : LIVED.map((x) => (
-        <GlassRow key={x.ref} title={x.title} subtitle={placeOf(x.ref)} leading={<Mark icon="mushaf" />} trailing={<Trail done={notes.some((t) => t.ref === x.ref)} />} onPress={() => open(x.ref)} />
-      ))}
+      ) : (
+        <List>
+          {LIVED.map((x) => <Line key={x.ref} title={x.title} hint={placeOf(x.ref)} leading={<Mark icon="mushaf" />} done={notes.some((t) => t.ref === x.ref)} onPress={() => open(x.ref)} />)}
+        </List>
+      )}
 
       <Head title="تدبّراتي" meta={notes.length ? toArabicNum(notes.length) : undefined} />
       {notes.length ? notes.map((t) => (
         <Pane key={t.id}>
-          <Small>{placeOf(t.ref)}</Small>
-          <Body>{t.text}</Body>
-          <Btn label="ارجع للآية" onPress={() => open(t.ref)} />
-          <Btn kind="danger" label="احذف" onPress={() => showAlert('تحذف التدبّر ده؟', 'مش هتقدر ترجّعه.', [
+          <Kept label="احذف التدبّر" onDelete={() => showAlert('تحذف التدبّر ده؟', 'مش هتقدر ترجّعه.', [
             { text: 'إلغاء', style: 'cancel' },
             { text: 'احذف', style: 'destructive', onPress: () => remove(t.id) },
-          ])} />
+          ])}>
+            <Small>{placeOf(t.ref)}</Small>
+            <Body>{t.text}</Body>
+          </Kept>
+          <Btn label="ارجع للآية" onPress={() => open(t.ref)} />
         </Pane>
       )) : <Lead>أول سطر تكتبه عن آية هتلاقيه هنا.</Lead>}
     </JourneyPage>

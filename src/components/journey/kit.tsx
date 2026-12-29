@@ -8,6 +8,7 @@ import { PressableScale } from '@/components/PressableScale'
 import { GlassScope, useFogPalette } from '@/components/ui'
 import { duration } from '@/animations/motion'
 import { JOURNEY_ART } from '@/libraryArt'
+import { toArabicNum } from '@/memorizeMap'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 
@@ -62,10 +63,13 @@ export function Lead({ children }: { children: React.ReactNode }) {
 /** A card for reading or doing: glass, as the rows are. */
 export function Pane({ children, tone }: { children: React.ReactNode; tone?: 'lit' }) {
   const { colors, radius, spacing } = useTokens()
+  const plain = useGlass()
   const glass = useGlass(tone === 'lit' ? colors.primary : undefined)
   return (
     <View style={[s.pane, { borderRadius: radius.xl, borderColor: glass.border, padding: spacing.md }]}>
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        {/* The gold is laid over the card's own ground, or the picture behind washes its words out. */}
+        {tone === 'lit' ? <GlassLayers fill={plain.fill} shine={plain.shine} r={radius.xl} /> : null}
         <GlassLayers fill={glass.fill} shine={glass.shine} r={radius.xl} />
       </View>
       {children}
@@ -222,6 +226,89 @@ export function Trail({ text, done = false }: { text?: string | null; done?: boo
   )
 }
 
+/** Lines of one kind, together on one card with a hairline between them. */
+export function List({ children }: { children: React.ReactNode }) {
+  const { colors, spacing } = useTokens()
+  return (
+    <Pane>
+      <View style={{ marginVertical: -spacing.sm }}>
+        {React.Children.toArray(children).map((x, i) => (
+          <View key={i} style={i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.borderStrong }}>{x}</View>
+        ))}
+      </View>
+    </Pane>
+  )
+}
+
+/** One line of a List: its mark, its name, a quiet word under it, and at the far end how far it has gone. */
+export function Line({ title, hint, leading, at, done = false, onPress }: {
+  title: string; hint?: string; leading?: React.ReactNode; at?: string | null; done?: boolean; onPress: () => void
+}) {
+  const { colors, spacing, typography } = useTokens()
+  return (
+    <PressableScale onPress={onPress} scaleTo={0.985} accessibilityLabel={[title, hint, at, done && 'تم'].filter(Boolean).join('، ')}>
+      <View style={[s.line, { paddingVertical: spacing.md - 4 }]}>
+        {leading}
+        <View style={s.grow}>
+          <Text style={[s.lineTitle, { color: colors.textPrimary, fontFamily: typography.arabicBookBold, fontSize: typography.subtitle }]}>{title}</Text>
+          {hint ? <Small>{hint}</Small> : null}
+        </View>
+        <Trail text={at} done={done} />
+      </View>
+    </PressableScale>
+  )
+}
+
+/** A Mark with a number in it, for lines that come in order. */
+export function Num({ n }: { n: number }) {
+  const { colors, radius, typography } = useTokens()
+  const ink = useGiltInk()
+  return (
+    <View style={[s.mark, { borderRadius: radius.md, borderColor: ink.rim, backgroundColor: alpha(colors.primary, 0.12) }]}>
+      <Text style={[s.num, { color: colors.primary, fontSize: typography.body }]}>{toArabicNum(n)}</Text>
+    </View>
+  )
+}
+
+/** The head of a journey's list: what it is, how far the reader has gone, and the one to go to next. */
+export function StartCard({ lead, done, all, next, started = done > 0, onNext }: {
+  lead: string; done: number; all: number; next?: string; started?: boolean; onNext: () => void
+}) {
+  return (
+    <Pane>
+      <Body>{lead}</Body>
+      {done ? <><Steps done={done} all={all} /><Small>{toArabicNum(done)} من {toArabicNum(all)}</Small></> : null}
+      {next ? <Btn kind="primary" label={`${started ? 'كمّل' : 'ابدأ'}: ${next}`} onPress={onNext} /> : <Title>خلّصتهم كلهم، وتقدر ترجع لأي واحد.</Title>}
+    </Pane>
+  )
+}
+
+/** One thing still asked for, or done: a ring that fills with a tick. */
+export function Need({ label, done }: { label: string; done: boolean }) {
+  const { colors, radius, typography } = useTokens()
+  return (
+    <View style={s.need} accessible accessibilityLabel={`${label}، ${done ? 'تم' : 'لسه'}`}>
+      <View style={[s.ring, { borderRadius: radius.full, borderColor: done ? colors.primary : colors.borderControl, backgroundColor: done ? alpha(colors.primary, 0.18) : 'transparent' }]}>
+        {done ? <Icon name="check" size={12} color={colors.primary} /> : null}
+      </View>
+      <Text style={[s.body, s.grow, { color: done ? colors.textSecondary : colors.textPrimary, fontSize: typography.body }]}>{label}</Text>
+    </View>
+  )
+}
+
+/** The top of a card that can be deleted: its words, and a small bin at the far end. */
+export function Kept({ children, label, onDelete }: { children: React.ReactNode; label: string; onDelete: () => void }) {
+  const { colors } = useTokens()
+  return (
+    <View style={s.kept}>
+      <View style={s.grow}>{children}</View>
+      <PressableScale onPress={onDelete} scaleTo={0.9} accessibilityLabel={label}>
+        <View style={s.bin}><Icon name="trash" size={18} color={colors.error} /></View>
+      </PressableScale>
+    </View>
+  )
+}
+
 /** Small steps along a line, filled as far as it has gone. */
 export function Steps({ done, all }: { done: number; all: number }) {
   const { colors, radius } = useTokens()
@@ -261,6 +348,15 @@ const s = StyleSheet.create({
   mark: { width: 42, height: 42, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   trail: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   trailTxt: { fontWeight: '700' },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  // The face is bold in itself; asking for more would have the phone thicken it.
+  lineTitle: { lineHeight: 30, textAlign: 'left', writingDirection: 'rtl' },
+  num: { fontWeight: '800' },
+  need: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  ring: { width: 22, height: 22, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  kept: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  // Drawn into the card's own padding, so it is full size to the finger and small to the eye.
+  bin: { width: 44, height: 44, marginTop: -8, marginEnd: -8, alignItems: 'center', justifyContent: 'center' },
   steps: { flexDirection: 'row', gap: 5 },
   step: { flex: 1, height: 6 },
 })

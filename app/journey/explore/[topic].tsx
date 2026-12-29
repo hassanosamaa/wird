@@ -1,7 +1,6 @@
 import React, { useState } from 'react'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { GlassRow } from '@/components/CoverPage'
-import { Btn, Head, JourneyPage, Lead, Mark, Reveal, Trail } from '@/components/journey/kit'
+import { Btn, Head, JourneyPage, Lead, Line, List, Mark, Reveal } from '@/components/journey/kit'
 import { NodeMap } from '@/components/journey/NodeMap'
 import { AyahPane } from '@/components/journey/SourceBlock'
 import { EmptyState, Screen, ScreenHeader } from '@/components/ui'
@@ -39,19 +38,19 @@ function TopicMap({ topic }: { topic: Topic }) {
           <Head title={node.label} />
           <AyahPane at={node.ref} />
           <Head title="منها توصل لـ" />
-          {node.links.map(([to, how]) => (
-            <GlassRow key={to} title={topic.nodes[to].label} subtitle={how} leading={<Mark icon="link" />} trailing={<Trail done={seen.includes(to)} />} onPress={() => go(to)} />
-          ))}
+          <List>
+            {node.links.map(([to, how]) => <Line key={to} title={topic.nodes[to].label} hint={how} leading={<Mark icon="link" />} done={seen.includes(to)} onPress={() => go(to)} />)}
+          </List>
         </Reveal>
       ) : <Lead>دوس على أي آية في الخريطة تبدأ منها.</Lead>}
       {topic.id === 'fire' ? <Btn label="افتح خريطة التوبة" onPress={() => router.replace('/journey/explore/repentance' as never)} /> : null}
       {more.length ? (
         <>
           <Head title="مقاطع أكتر في نفس الموضوع" />
-          {more.map((m) => (
-            <GlassRow key={m.id} title={m.title} subtitle={ayahPlace(m.surah, m.from, m.to)} leading={<Mark icon="mushaf" />} trailing={<Trail />}
+          <List>{more.map((m) => (
+            <Line key={m.id} title={m.title} hint={ayahPlace(m.surah, m.from, m.to)} leading={<Mark icon="mushaf" />}
               onPress={() => router.push(`/quran/${m.surah}?ayah=${m.from}&focusFrom=${m.from}&focusTo=${m.to}` as never)} />
-          ))}
+          ))}</List>
         </>
       ) : null}
     </JourneyPage>

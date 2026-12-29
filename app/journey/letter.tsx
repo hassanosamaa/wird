@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Body, Btn, Chip, Field, Head, JourneyPage, Lead, Pane, Reveal, Row, Small, Title } from '@/components/journey/kit'
+import { Body, Btn, Chip, Field, Head, JourneyPage, Kept, Lead, Pane, Reveal, Row, Small, Title } from '@/components/journey/kit'
 import { showAlert } from '@/components/AppAlert'
 import { LETTER_DAYS, LETTER_STARTS } from '@/journey/data/letters'
 import { bookLetter, unbookLetter } from '@/journey/letterRemind'
@@ -61,8 +61,10 @@ function Sealed({ letter: l }: { letter: Letter }) {
   ])
   return (
     <Pane tone={ready && !l.openedAt ? 'lit' : undefined}>
-      <Title>{ready ? (l.openedAt ? 'رسالة فتحتها' : 'رسالتك جاهزة تتفتح') : 'رسالة مقفولة'}</Title>
-      <Small>كتبتها {dateOf(l.at)} · {ready ? `معادها ${dateOf(l.opensAt)}` : `فاضل ${toArabicNum(left)} يوم`}</Small>
+      <Kept label="احذف الرسالة" onDelete={remove}>
+        <Title>{ready ? (l.openedAt ? 'رسالة فتحتها' : 'رسالتك جاهزة تتفتح') : 'رسالة مقفولة'}</Title>
+        <Small>كتبتها {dateOf(l.at)} · {ready ? `معادها ${dateOf(l.opensAt)}` : `فاضل ${toArabicNum(left)} يوم`}</Small>
+      </Kept>
       {ready && !open ? <Btn icon="read" label={l.openedAt ? 'اقراها تاني' : 'افتح الرسالة'} onPress={() => { setOpen(true); if (!l.openedAt) openLetter(l.id) }} /> : null}
       {open ? (
         <Reveal>
@@ -72,7 +74,6 @@ function Sealed({ letter: l }: { letter: Letter }) {
           <Btn label={l.reflection && l.reflection === note.trim() ? 'اتحفظ' : 'احفظ'} disabled={!note.trim() || l.reflection === note.trim()} onPress={() => reflectLetter(l.id, note.trim())} />
         </Reveal>
       ) : null}
-      <Btn kind="danger" label="احذف" onPress={remove} />
     </Pane>
   )
 }

@@ -1,9 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { GlassRow } from '@/components/CoverPage'
-import { Body, Btn, Head, JourneyPage, Lead, Mark, Pane, Small, Steps, Tick, Title, Trail } from '@/components/journey/kit'
+import { Body, Btn, Head, JourneyPage, Lead, Line, List, Mark, Need, Pane, Steps, Tick, Title } from '@/components/journey/kit'
 import { Quiz } from '@/components/journey/Quiz'
-import { QuotePane } from '@/components/journey/SourceBlock'
+import { Quotes } from '@/components/journey/SourceBlock'
 import { EmptyState, Screen, ScreenHeader } from '@/components/ui'
 import { STAGES, STAGE_DAYS, STAGE_PASS, stageById, type Stage } from '@/journey/data/stages'
 import { toArabicNum } from '@/memorizeMap'
@@ -53,10 +52,10 @@ function StagePage({ stage, at }: { stage: Stage; at: number }) {
       ) : (
         <Pane>
           <Title>عشان تنجز المرحلة</Title>
-          <Small>{toArabicNum(days)} من {toArabicNum(STAGE_DAYS)} أيام كملت فيها المهام التلاتة. مش لازم تكون ورا بعض.</Small>
+          <Need done={days >= STAGE_DAYS} label={`المهام التلاتة: ${toArabicNum(days)} من ${toArabicNum(STAGE_DAYS)} أيام، مش لازم ورا بعض`} />
           <Steps done={days} all={STAGE_DAYS} />
-          <Small>{rec.challenge ? '✓ التحدي تم' : '• فاضل التحدي'}</Small>
-          <Small>{rec.best >= STAGE_PASS ? '✓ الأسئلة تمت' : `• فاضل الأسئلة: ${toArabicNum(STAGE_PASS)} صح من ${toArabicNum(stage.quiz.length)}`}</Small>
+          <Need done={rec.challenge} label="التحدي" />
+          <Need done={rec.best >= STAGE_PASS} label={`الأسئلة: ${toArabicNum(STAGE_PASS)} صح من ${toArabicNum(stage.quiz.length)}`} />
         </Pane>
       )}
 
@@ -80,28 +79,27 @@ function StagePage({ stage, at }: { stage: Stage; at: number }) {
       </Pane>
 
       <Head title="من القرآن والسنة" />
-      {stage.refs.map((r) => <QuotePane key={r} at={r} />)}
+      <Quotes refs={stage.refs} />
 
       <Head title="كتب المرحلة" />
-      {stage.books.map((b) => (
-        <GlassRow key={b.href} title={b.title} subtitle={b.note} leading={<Mark icon="book" />} trailing={<Trail />} onPress={() => router.push(b.href as never)} />
-      ))}
+      <List>
+        {stage.books.map((b) => <Line key={b.href} title={b.title} hint={b.note} leading={<Mark icon="book" />} onPress={() => router.push(b.href as never)} />)}
+      </List>
 
       <Head title="مقاطع المرحلة" />
-      {stage.clips.map((c) => {
+      <List>{stage.clips.map((c) => {
         const video = c.seerah != null && !!videos[String(c.seerah + 1)]
         const href = c.hadith != null ? `/hadith/${c.hadith}` : video ? `/seerah/video?id=${c.seerah}` : `/seerah/${c.seerah}`
         return (
-          <GlassRow
+          <Line
             key={c.title}
             title={c.title}
-            subtitle={c.seerah != null && !video ? 'من السيرة، للقراءة' : c.note}
+            hint={c.seerah != null && !video ? 'من السيرة، للقراءة' : c.note}
             leading={<Mark icon={video ? 'play' : c.hadith != null ? 'headphones' : 'read'} />}
-            trailing={<Trail />}
             onPress={() => router.push(href as never)}
           />
         )
-      })}
+      })}</List>
 
       <Head title="اختبر نفسك" meta={rec.best ? `أحسن نتيجة ${toArabicNum(rec.best)} من ${toArabicNum(stage.quiz.length)}` : undefined} />
       {quiz
