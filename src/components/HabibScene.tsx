@@ -7,16 +7,16 @@ import { darkTheme } from '@/theme/tokens'
 /** The sky's picture is the top of the land's: this much of its height. */
 const SKY_SHARE = 160 / 384
 /** One way of the camera's move in, and of the clouds' drift. Unequal, so the two never repeat together. */
-const CAMERA_MS = 11_000
-const CLOUDS_MS = 17_000
+const CAMERA_MS = 7_500
+const CLOUDS_MS = 11_500
 
 /** Dust on the wind: where it starts (shares of the picture), its size, how long it takes to cross, and when it sets off. */
 const DUST = [
-  { x: 0.08, y: 0.72, size: 2, ms: 6200, wait: 0 },
-  { x: 0.3, y: 0.86, size: 3, ms: 7600, wait: 1400 },
-  { x: 0.02, y: 0.5, size: 2, ms: 8400, wait: 2600 },
-  { x: 0.42, y: 0.64, size: 2, ms: 6800, wait: 3600 },
-  { x: 0.2, y: 0.94, size: 3, ms: 7200, wait: 4700 },
+  { x: 0.08, y: 0.72, size: 2, ms: 4400, wait: 0 },
+  { x: 0.3, y: 0.86, size: 3, ms: 5400, wait: 1400 },
+  { x: 0.02, y: 0.5, size: 2, ms: 6000, wait: 2600 },
+  { x: 0.42, y: 0.64, size: 2, ms: 4800, wait: 3600 },
+  { x: 0.2, y: 0.94, size: 3, ms: 5100, wait: 4700 },
 ]
 
 /** There and back without end, easing at both ends. */
