@@ -4,6 +4,7 @@ import Svg, { Line } from 'react-native-svg'
 import { useGiltInk } from '@/components/GoldFrame'
 import { Icon, type IconName } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
+import { ButtonGlass } from '@/components/journey/kit'
 import { useTokens } from '@/theme/ThemeProvider'
 
 export interface MapNode { label: string; icon?: IconName; seen?: boolean; links?: number[] }
@@ -56,6 +57,8 @@ export function NodeMap({ center, nodes, active, onPick }: {
                 accessibilityState={{ selected: on }}
               >
                 <View style={[s.nodeIn, { borderRadius: radius.lg, borderWidth: on ? 2 : 1, borderColor: on || n.seen ? ink.lit : colors.borderControl, backgroundColor: colors.surfaceSolid }]}>
+                  {/* Over solid ground, so the map's lines do not run through the words. */}
+                  <ButtonGlass tint={on ? colors.primary : undefined} r={radius.lg} />
                   {n.icon ? <Icon name={n.icon} size={16} color={colors.primary} /> : n.seen ? <Icon name="check" size={13} color={colors.primary} /> : null}
                   <Text numberOfLines={2} style={[s.nodeTxt, { color: colors.textPrimary, fontSize: typography.caption }]}>{n.label}</Text>
                 </View>
@@ -72,6 +75,6 @@ const s = StyleSheet.create({
   mid: { position: 'absolute', width: 84, height: 84, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', padding: 6 },
   midTxt: { textAlign: 'center', lineHeight: 26 },
   node: { position: 'absolute', width: W, height: H },
-  nodeIn: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, padding: 5 },
+  nodeIn: { flex: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', gap: 2, padding: 5 },
   nodeTxt: { textAlign: 'center', fontWeight: '700', lineHeight: 17 },
 })

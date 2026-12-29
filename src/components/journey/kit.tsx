@@ -9,6 +9,7 @@ import { GlassScope, useFogPalette } from '@/components/ui'
 import { duration } from '@/animations/motion'
 import { JOURNEY_ART } from '@/libraryArt'
 import { toArabicNum } from '@/memorizeMap'
+import { LIGHT_GLASS } from '@/theme/glass'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 
@@ -96,23 +97,52 @@ export function Small({ children }: { children: React.ReactNode }) {
   return <Text style={[s.small, { color: colors.textSecondary, fontSize: typography.caption }]}>{children}</Text>
 }
 
-/** `primary` is the page's one filled button; `danger` is for deleting. */
+/**
+ * The glass every button of the journeys is made of: a pale pane, lit along
+ * its top, that the card under it shows through. `tint` colours the pane and
+ * its rim. Goes first inside a box with `overflow: 'hidden'`.
+ */
+export function ButtonGlass({ tint, r }: { tint?: string; r: number }) {
+  const { isDark } = useTokens()
+  const { FOG_GLASS } = useFogPalette()
+  const pane = isDark ? FOG_GLASS.fill : LIGHT_GLASS.frostSheen
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      <GlassLayers fill={tint ? alpha(tint, 0.2) : pane} shine={pane} r={r} />
+    </View>
+  )
+}
+
+/** A small round glass button's face, for an icon alone. */
+function RoundGlass({ icon, color }: { icon: IconName; color: string }) {
+  const { colors, radius } = useTokens()
+  return (
+    <View style={[s.round, { borderRadius: radius.full, borderColor: colors.borderControl }]}>
+      <ButtonGlass r={radius.full} />
+      <Icon name={icon} size={16} color={color} />
+    </View>
+  )
+}
+
+/** All glass. `primary` is the page's one gold-tinted button; `danger` is for deleting. */
 export function Btn({ label, icon, onPress, kind = 'outline', disabled = false }: {
   label: string; icon?: IconName; onPress: () => void; kind?: 'primary' | 'outline' | 'quiet' | 'danger'; disabled?: boolean
 }) {
   const { colors, radius, spacing, typography } = useTokens()
-  const fg = kind === 'primary' ? colors.textOnPrimary : kind === 'danger' ? colors.error : kind === 'quiet' ? colors.textSecondary : colors.textPrimary
+  const tint = kind === 'primary' ? colors.primary : kind === 'danger' ? colors.error : undefined
+  const fg = kind === 'danger' ? colors.error : kind === 'quiet' ? colors.textSecondary : colors.textPrimary
   return (
     <PressableScale onPress={onPress} disabled={disabled} accessibilityLabel={label} accessibilityState={{ disabled }}>
       <View
         style={[
           s.btn,
           { borderRadius: radius.lg, paddingHorizontal: spacing.md },
-          kind === 'primary' ? { backgroundColor: colors.primary } : kind === 'quiet' ? null : { borderWidth: 1, borderColor: colors.borderControl },
+          { borderColor: tint ?? colors.borderControl },
           disabled && s.off,
         ]}
       >
-        {icon ? <Icon name={icon} size={16} color={fg} /> : null}
+        <ButtonGlass tint={tint} r={radius.lg} />
+        {icon ? <Icon name={icon} size={16} color={kind === 'primary' ? colors.primary : fg} /> : null}
         <Text style={[s.btnTxt, { color: fg, fontSize: typography.body }]}>{label}</Text>
       </View>
     </PressableScale>
@@ -125,11 +155,12 @@ export function Row({ children }: { children: React.ReactNode }) {
 
 /** One of several to pick from; `on` also wears a tick, so it is never colour alone. */
 export function Chip({ label, on = false, onPress }: { label: string; on?: boolean; onPress: () => void }) {
-  const { FOG_GLASS, ON_FOG } = useFogPalette()
+  const { ON_FOG } = useFogPalette()
   const { colors, radius, typography } = useTokens()
   return (
     <PressableScale onPress={onPress} scaleTo={0.95} accessibilityLabel={label} accessibilityState={{ selected: on }}>
-      <View style={[s.chip, { borderRadius: radius.full, backgroundColor: on ? FOG_GLASS.onFill : FOG_GLASS.fill, borderColor: on ? FOG_GLASS.onRim : colors.borderControl }]}>
+      <View style={[s.chip, { borderRadius: radius.full, borderColor: on ? colors.primary : colors.borderControl }]}>
+        <ButtonGlass tint={on ? colors.primary : undefined} r={radius.full} />
         {on ? <Icon name="check" size={13} color={colors.primary} /> : null}
         <Text style={[s.chipTxt, { color: ON_FOG.text, fontSize: typography.body }]}>{label}</Text>
       </View>
@@ -152,7 +183,7 @@ export function Tick({ label, done, onPress, onOpen }: { label: string; done: bo
       </PressableScale>
       {onOpen ? (
         <PressableScale onPress={onOpen} scaleTo={0.9} accessibilityLabel={`افتح: ${label}`}>
-          <View style={s.go}><Icon name="arrow" size={16} color={colors.primary} /></View>
+          <View style={s.go}><RoundGlass icon="arrow" color={colors.primary} /></View>
         </PressableScale>
       ) : null}
     </View>
@@ -167,7 +198,8 @@ export function Choice({ label, mark, onPress, disabled = false }: {
   const tint = mark === 'right' ? colors.success : mark === 'wrong' ? colors.error : mark === 'picked' ? colors.primary : null
   return (
     <PressableScale onPress={onPress} disabled={disabled} scaleTo={0.98} accessibilityLabel={`${label}${mark === 'right' ? '، صح' : mark === 'wrong' ? '، غلط' : ''}`} accessibilityState={{ disabled, selected: !!mark }}>
-      <View style={[s.choice, { borderRadius: radius.lg, padding: spacing.md - 4, borderColor: tint ?? colors.borderControl, backgroundColor: tint ? alpha(tint, 0.14) : 'transparent' }]}>
+      <View style={[s.choice, { borderRadius: radius.lg, padding: spacing.md - 4, borderColor: tint ?? colors.borderControl }]}>
+        <ButtonGlass tint={tint ?? undefined} r={radius.lg} />
         <Text style={[s.body, s.grow, { color: colors.textPrimary, fontSize: typography.body }]}>{label}</Text>
         {tint ? <Icon name={mark === 'wrong' ? 'x' : 'check'} size={16} color={tint} /> : null}
       </View>
@@ -303,7 +335,7 @@ export function Kept({ children, label, onDelete }: { children: React.ReactNode;
     <View style={s.kept}>
       <View style={s.grow}>{children}</View>
       <PressableScale onPress={onDelete} scaleTo={0.9} accessibilityLabel={label}>
-        <View style={s.bin}><Icon name="trash" size={18} color={colors.error} /></View>
+        <View style={s.bin}><RoundGlass icon="trash" color={colors.error} /></View>
       </PressableScale>
     </View>
   )
@@ -331,11 +363,12 @@ const s = StyleSheet.create({
   title: { fontWeight: '800', lineHeight: 27, textAlign: 'left', writingDirection: 'rtl' },
   body: { lineHeight: 26, textAlign: 'left', writingDirection: 'rtl' },
   small: { lineHeight: 19, textAlign: 'left', writingDirection: 'rtl' },
-  btn: { minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  btn: { minHeight: 46, borderWidth: 1, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   btnTxt: { fontWeight: '700' },
   off: { opacity: 0.45 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { minHeight: 44, borderWidth: 1, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  round: { width: 34, height: 34, borderWidth: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  chip: { minHeight: 44, borderWidth: 1, overflow: 'hidden', paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 6 },
   chipTxt: { fontWeight: '600' },
   grow: { flex: 1 },
   tick: { flexDirection: 'row', alignItems: 'center' },
@@ -343,7 +376,7 @@ const s = StyleSheet.create({
   box: { width: 26, height: 26, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   struck: { textDecorationLine: 'line-through' },
   go: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  choice: { borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
+  choice: { borderWidth: 1, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
   field: { borderWidth: 1, lineHeight: 26, writingDirection: 'rtl' },
   mark: { width: 42, height: 42, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   trail: { flexDirection: 'row', alignItems: 'center', gap: 6 },
