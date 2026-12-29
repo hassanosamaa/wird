@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator, FlatList, Image, Pressable, Share, StyleSheet, Text, View,
   type NativeScrollEvent, type NativeSyntheticEvent,
@@ -17,9 +17,19 @@ import { usePlayer } from '@/contexts/PlayerContext'
 import { askDownload } from '@/downloadConsent'
 import { toArabicNum } from '@/memorizeMap'
 import { reelVideo, useReels, type Reel } from '@/reels'
-import { canSaveReels, deleteReel, downloadReel, posterOf, savedReelVideo, stopReel, useReelFiles } from '@/services/reelFiles'
+import { canSaveReels, deleteReel, downloadReel, posterOf, reelToShare, savedReelVideo, stopReel, useReelFiles } from '@/services/reelFiles'
 import { ThemeScope, useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
+
+/** expo-sharing on demand, as the posts load it: where it is missing, the link goes instead. */
+function loadSharing(): typeof import('expo-sharing') | null {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require('expo-sharing') as typeof import('expo-sharing')
+  } catch {
+    return null
+  }
+}
 
 /**
  * The reels, a screen each: swiped up to the next, each playing as it comes
@@ -146,9 +156,6 @@ function Playing({ reel, w, h, active }: { reel: Reel; w: number; h: number; act
     player.currentTime = 0
   }, [player, active])
 
-  const share = () => {
-    void Share.share({ message: `${reel.title}\n${reelVideo(reel)}\n\n— رفيق المسلم` }).catch(() => {})
-  }
   const done = reel.seconds ? Math.min(1, currentTime / reel.seconds) : 0
 
   return (
@@ -188,7 +195,7 @@ function Playing({ reel, w, h, active }: { reel: Reel; w: number; h: number; act
         <View style={{ gap: spacing.md }}>
           <Round icon={muted ? 'volumeOff' : 'volumeHigh'} label={muted ? 'تشغيل الصوت' : 'كتم الصوت'} onPress={toggleMuted} />
           {canSaveReels() ? <SaveButton reel={reel} /> : null}
-          <Round icon="share" label="مشاركة" onPress={share} />
+          <ShareButton reel={reel} active={active} />
         </View>
       </View>
       <View pointerEvents="none" style={[s.track, { bottom: insets.bottom, backgroundColor: alpha('#FFFFFF', 0.25) }]}>
@@ -221,6 +228,44 @@ function SaveButton({ reel }: { reel: Reel }) {
   return kept
     ? <Round icon="check" label="متحمّل، اضغط لحذفه من الموبايل" onPress={remove} />
     : <Round icon="download" label="تحميل الريل عشان يشتغل من غير نت" onPress={save} />
+}
+
+/**
+ * Sends the video itself, so WhatsApp and the rest get a video and not a
+ * link. One not on the phone is fetched first: how far it is, and a tap stops it.
+ */
+function ShareButton({ reel, active }: { reel: Reel; active: boolean }) {
+  const [progress, setProgress] = useState<number | null>(null)
+  const ctl = useRef<AbortController | null>(null)
+  // Swiped past, or left: the sheet must not come up over something else.
+  useEffect(() => { if (!active) ctl.current?.abort() }, [active])
+  useEffect(() => () => ctl.current?.abort(), [])
+
+  const share = async () => {
+    if (ctl.current) return
+    const mine = ctl.current = new AbortController()
+    try {
+      const Sharing = canSaveReels() ? loadSharing() : null
+      if (!Sharing || !(await Sharing.isAvailableAsync())) {
+        await Share.share({ message: `${reel.title}\n${reelVideo(reel)}\n\n— رفيق المسلم` })
+        return
+      }
+      if (!savedReelVideo(reel)) setProgress(0)
+      const uri = await reelToShare(reel, mine.signal, setProgress)
+      if (mine.signal.aborted) return
+      setProgress(null)
+      await Sharing.shareAsync(uri, { mimeType: 'video/mp4', UTI: 'public.mpeg-4', dialogTitle: 'مشاركة الريل' })
+    } catch {
+      if (!mine.signal.aborted) showAlert('المشاركة ما كملتش', 'اتأكد من النت ومن المساحة الفاضية، وجرّب تاني.')
+    } finally {
+      ctl.current = null
+      setProgress(null)
+    }
+  }
+
+  return progress != null
+    ? <Round icon="x" text={`${toArabicNum(Math.floor(progress * 100))}٪`} label="إيقاف تجهيز الفيديو" onPress={() => ctl.current?.abort()} />
+    : <Round icon="share" label="مشاركة الفيديو" onPress={share} />
 }
 
 /** A round button over the picture; `text` is said in the icon's place. */

@@ -104,6 +104,30 @@ async function fetchReel(reel: Reel, ctl: AbortController): Promise<Outcome> {
   }
 }
 
+/**
+ * The video as a file to hand to another app: the one kept on the phone, or
+ * else a copy in the cache, which holds the last one shared and no more.
+ * Rejects when it could not be fetched, or was stopped by `signal`.
+ */
+export async function reelToShare(reel: Reel, signal: AbortSignal, onProgress: (share: number) => void): Promise<string> {
+  const kept = savedReelVideo(reel)
+  if (kept) return kept
+  const dir = new Directory(Paths.cache, 'reel-share')
+  if (!dir.exists) dir.create({ intermediates: true })
+  const ready = new File(dir, `${reel.file}.mp4`)
+  if (ready.exists && ready.size > 0) return ready.uri
+  for (const old of dir.list()) { try { old.delete() } catch { /* the next one gets it */ } }
+  // Under another name until the whole of it is here, so half a video is never sent.
+  const part = await File.downloadFileAsync(reelVideo(reel), new File(dir, `${reel.file}.part`), {
+    idempotent: true,
+    signal,
+    onProgress: ({ bytesWritten, totalBytes }) => { if (totalBytes > 0) onProgress(bytesWritten / totalBytes) },
+  })
+  if (signal.aborted || part.size < 100 * 1024) throw new Error('bad file')
+  await part.move(ready)
+  return ready.uri
+}
+
 export function stopReel(file: string): void {
   running.get(file)?.ctl.abort()
 }
