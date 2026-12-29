@@ -238,9 +238,6 @@ export interface PrayerDay {
   /** The calculation authority these times came from. */
   method: string
   timezone: string
-  /** Where the API placed the city, for the qibla. */
-  lat?: number
-  lng?: number
 }
 
 /**
@@ -274,6 +271,9 @@ export interface PrayerPlace {
   city: string
   country: string
   label: string
+  /** Where it is, for the qibla. */
+  lat: number
+  lng: number
 }
 
 /**
@@ -281,99 +281,99 @@ export interface PrayerPlace {
  * phone's position (which the prayer page also offers, «موقعي الحالي»).
  */
 export const PRAYER_PLACES: PrayerPlace[] = [
-  { city: 'Cairo', country: 'EG', label: 'القاهرة' },
-  { city: 'Alexandria', country: 'EG', label: 'الإسكندرية' },
-  { city: 'Giza', country: 'EG', label: 'الجيزة' },
-  { city: 'Shubra El Kheima', country: 'EG', label: 'القليوبية · شبرا الخيمة' },
-  { city: 'Tanta', country: 'EG', label: 'الغربية · طنطا' },
-  { city: 'Mansoura', country: 'EG', label: 'الدقهلية · المنصورة' },
-  { city: 'Zagazig', country: 'EG', label: 'الشرقية · الزقازيق' },
-  { city: 'Damanhur', country: 'EG', label: 'البحيرة · دمنهور' },
-  { city: 'Kafr El Sheikh', country: 'EG', label: 'كفر الشيخ' },
-  { city: 'Shibin El Kom', country: 'EG', label: 'المنوفية · شبين الكوم' },
-  { city: 'Damietta', country: 'EG', label: 'دمياط' },
-  { city: 'Port Said', country: 'EG', label: 'بورسعيد' },
-  { city: 'Ismailia', country: 'EG', label: 'الإسماعيلية' },
-  { city: 'Suez', country: 'EG', label: 'السويس' },
-  { city: 'Faiyum', country: 'EG', label: 'الفيوم' },
-  { city: 'Beni Suef', country: 'EG', label: 'بني سويف' },
-  { city: 'Minya', country: 'EG', label: 'المنيا' },
-  { city: 'Asyut', country: 'EG', label: 'أسيوط' },
-  { city: 'Sohag', country: 'EG', label: 'سوهاج' },
-  { city: 'Qena', country: 'EG', label: 'قنا' },
-  { city: 'Luxor', country: 'EG', label: 'الأقصر' },
-  { city: 'Aswan', country: 'EG', label: 'أسوان' },
-  { city: 'Hurghada', country: 'EG', label: 'البحر الأحمر · الغردقة' },
-  { city: 'Marsa Matruh', country: 'EG', label: 'مطروح' },
-  { city: 'Arish', country: 'EG', label: 'شمال سيناء · العريش' },
-  { city: 'Sharm El Sheikh', country: 'EG', label: 'جنوب سيناء · شرم الشيخ' },
-  { city: 'Mecca', country: 'SA', label: 'مكة المكرمة' },
-  { city: 'Medina', country: 'SA', label: 'المدينة المنورة' },
-  { city: 'Riyadh', country: 'SA', label: 'الرياض' },
-  { city: 'Jeddah', country: 'SA', label: 'جدة' },
-  { city: 'Dammam', country: 'SA', label: 'الدمام' },
-  { city: 'Taif', country: 'SA', label: 'الطائف' },
-  { city: 'Tabuk', country: 'SA', label: 'تبوك' },
-  { city: 'Abha', country: 'SA', label: 'أبها' },
-  { city: 'Dubai', country: 'AE', label: 'دبي' },
-  { city: 'Abu Dhabi', country: 'AE', label: 'أبو ظبي' },
-  { city: 'Sharjah', country: 'AE', label: 'الشارقة' },
-  { city: 'Doha', country: 'QA', label: 'الدوحة' },
-  { city: 'Kuwait City', country: 'KW', label: 'الكويت' },
-  { city: 'Manama', country: 'BH', label: 'المنامة' },
-  { city: 'Muscat', country: 'OM', label: 'مسقط' },
-  { city: 'Amman', country: 'JO', label: 'عمّان' },
-  { city: 'Jerusalem', country: 'PS', label: 'القدس' },
-  { city: 'Gaza', country: 'PS', label: 'غزة' },
-  { city: 'Beirut', country: 'LB', label: 'بيروت' },
-  { city: 'Damascus', country: 'SY', label: 'دمشق' },
-  { city: 'Aleppo', country: 'SY', label: 'حلب' },
-  { city: 'Baghdad', country: 'IQ', label: 'بغداد' },
-  { city: 'Basra', country: 'IQ', label: 'البصرة' },
-  { city: 'Erbil', country: 'IQ', label: 'أربيل' },
-  { city: 'Sanaa', country: 'YE', label: 'صنعاء' },
-  { city: 'Aden', country: 'YE', label: 'عدن' },
-  { city: 'Khartoum', country: 'SD', label: 'الخرطوم' },
-  { city: 'Nouakchott', country: 'MR', label: 'نواكشوط' },
-  { city: 'Mogadishu', country: 'SO', label: 'مقديشو' },
-  { city: 'Djibouti', country: 'DJ', label: 'جيبوتي' },
-  { city: 'Tripoli', country: 'LY', label: 'طرابلس' },
-  { city: 'Tunis', country: 'TN', label: 'تونس' },
-  { city: 'Algiers', country: 'DZ', label: 'الجزائر' },
-  { city: 'Casablanca', country: 'MA', label: 'الدار البيضاء' },
-  { city: 'Rabat', country: 'MA', label: 'الرباط' },
-  { city: 'Marrakesh', country: 'MA', label: 'مراكش' },
-  { city: 'Istanbul', country: 'TR', label: 'إسطنبول' },
-  { city: 'Ankara', country: 'TR', label: 'أنقرة' },
-  { city: 'Tehran', country: 'IR', label: 'طهران' },
-  { city: 'Karachi', country: 'PK', label: 'كراتشي' },
-  { city: 'Lahore', country: 'PK', label: 'لاهور' },
-  { city: 'Islamabad', country: 'PK', label: 'إسلام آباد' },
-  { city: 'Dhaka', country: 'BD', label: 'دكا' },
-  { city: 'Delhi', country: 'IN', label: 'دلهي' },
-  { city: 'Kuala Lumpur', country: 'MY', label: 'كوالالمبور' },
-  { city: 'Jakarta', country: 'ID', label: 'جاكرتا' },
-  { city: 'Lagos', country: 'NG', label: 'لاغوس' },
-  { city: 'Dakar', country: 'SN', label: 'داكار' },
-  { city: 'Nairobi', country: 'KE', label: 'نيروبي' },
-  { city: 'Johannesburg', country: 'ZA', label: 'جوهانسبرغ' },
-  { city: 'Moscow', country: 'RU', label: 'موسكو' },
-  { city: 'London', country: 'GB', label: 'لندن' },
-  { city: 'Paris', country: 'FR', label: 'باريس' },
-  { city: 'Berlin', country: 'DE', label: 'برلين' },
-  { city: 'Amsterdam', country: 'NL', label: 'أمستردام' },
-  { city: 'Brussels', country: 'BE', label: 'بروكسل' },
-  { city: 'Stockholm', country: 'SE', label: 'ستوكهولم' },
-  { city: 'Rome', country: 'IT', label: 'روما' },
-  { city: 'Madrid', country: 'ES', label: 'مدريد' },
-  { city: 'New York', country: 'US', label: 'نيويورك' },
-  { city: 'Chicago', country: 'US', label: 'شيكاغو' },
-  { city: 'Los Angeles', country: 'US', label: 'لوس أنجلوس' },
-  { city: 'Houston', country: 'US', label: 'هيوستن' },
-  { city: 'Toronto', country: 'CA', label: 'تورنتو' },
-  { city: 'Montreal', country: 'CA', label: 'مونتريال' },
-  { city: 'Sydney', country: 'AU', label: 'سيدني' },
-  { city: 'Melbourne', country: 'AU', label: 'ملبورن' },
+  { city: 'Cairo', country: 'EG', label: 'القاهرة', lat: 30.0626, lng: 31.2497 },
+  { city: 'Alexandria', country: 'EG', label: 'الإسكندرية', lat: 31.2018, lng: 29.9158 },
+  { city: 'Giza', country: 'EG', label: 'الجيزة', lat: 30.0094, lng: 31.2086 },
+  { city: 'Shubra El Kheima', country: 'EG', label: 'القليوبية · شبرا الخيمة', lat: 30.1251, lng: 31.2505 },
+  { city: 'Tanta', country: 'EG', label: 'الغربية · طنطا', lat: 30.7885, lng: 31.0019 },
+  { city: 'Mansoura', country: 'EG', label: 'الدقهلية · المنصورة', lat: 31.0409, lng: 31.3785 },
+  { city: 'Zagazig', country: 'EG', label: 'الشرقية · الزقازيق', lat: 30.5877, lng: 31.5020 },
+  { city: 'Damanhur', country: 'EG', label: 'البحيرة · دمنهور', lat: 31.0341, lng: 30.4682 },
+  { city: 'Kafr El Sheikh', country: 'EG', label: 'كفر الشيخ', lat: 31.1117, lng: 30.9399 },
+  { city: 'Shibin El Kom', country: 'EG', label: 'المنوفية · شبين الكوم', lat: 30.5526, lng: 31.0090 },
+  { city: 'Damietta', country: 'EG', label: 'دمياط', lat: 31.4165, lng: 31.8133 },
+  { city: 'Port Said', country: 'EG', label: 'بورسعيد', lat: 31.2653, lng: 32.3019 },
+  { city: 'Ismailia', country: 'EG', label: 'الإسماعيلية', lat: 30.6043, lng: 32.2722 },
+  { city: 'Suez', country: 'EG', label: 'السويس', lat: 29.9737, lng: 32.5263 },
+  { city: 'Faiyum', country: 'EG', label: 'الفيوم', lat: 29.3084, lng: 30.8428 },
+  { city: 'Beni Suef', country: 'EG', label: 'بني سويف', lat: 29.0744, lng: 31.0979 },
+  { city: 'Minya', country: 'EG', label: 'المنيا', lat: 28.0919, lng: 30.7581 },
+  { city: 'Asyut', country: 'EG', label: 'أسيوط', lat: 27.1810, lng: 31.1837 },
+  { city: 'Sohag', country: 'EG', label: 'سوهاج', lat: 26.5570, lng: 31.6948 },
+  { city: 'Qena', country: 'EG', label: 'قنا', lat: 26.1551, lng: 32.7160 },
+  { city: 'Luxor', country: 'EG', label: 'الأقصر', lat: 25.6989, lng: 32.6421 },
+  { city: 'Aswan', country: 'EG', label: 'أسوان', lat: 24.0908, lng: 32.8994 },
+  { city: 'Hurghada', country: 'EG', label: 'البحر الأحمر · الغردقة', lat: 27.2574, lng: 33.8129 },
+  { city: 'Marsa Matruh', country: 'EG', label: 'مطروح', lat: 31.3529, lng: 27.2372 },
+  { city: 'Arish', country: 'EG', label: 'شمال سيناء · العريش', lat: 31.1316, lng: 33.7984 },
+  { city: 'Sharm El Sheikh', country: 'EG', label: 'جنوب سيناء · شرم الشيخ', lat: 27.9158, lng: 34.3299 },
+  { city: 'Mecca', country: 'SA', label: 'مكة المكرمة', lat: 21.4266, lng: 39.8256 },
+  { city: 'Medina', country: 'SA', label: 'المدينة المنورة', lat: 24.4686, lng: 39.6142 },
+  { city: 'Riyadh', country: 'SA', label: 'الرياض', lat: 24.6877, lng: 46.7219 },
+  { city: 'Jeddah', country: 'SA', label: 'جدة', lat: 21.4901, lng: 39.1862 },
+  { city: 'Dammam', country: 'SA', label: 'الدمام', lat: 26.4344, lng: 50.1033 },
+  { city: 'Taif', country: 'SA', label: 'الطائف', lat: 21.2703, lng: 40.4158 },
+  { city: 'Tabuk', country: 'SA', label: 'تبوك', lat: 28.3998, lng: 36.5715 },
+  { city: 'Abha', country: 'SA', label: 'أبها', lat: 18.2164, lng: 42.5053 },
+  { city: 'Dubai', country: 'AE', label: 'دبي', lat: 25.0772, lng: 55.3093 },
+  { city: 'Abu Dhabi', country: 'AE', label: 'أبو ظبي', lat: 24.4512, lng: 54.3970 },
+  { city: 'Sharjah', country: 'AE', label: 'الشارقة', lat: 25.3342, lng: 55.4122 },
+  { city: 'Doha', country: 'QA', label: 'الدوحة', lat: 25.2855, lng: 51.5310 },
+  { city: 'Kuwait City', country: 'KW', label: 'الكويت', lat: 29.3670, lng: 47.9743 },
+  { city: 'Manama', country: 'BH', label: 'المنامة', lat: 26.2279, lng: 50.5857 },
+  { city: 'Muscat', country: 'OM', label: 'مسقط', lat: 23.5841, lng: 58.4078 },
+  { city: 'Amman', country: 'JO', label: 'عمّان', lat: 31.9552, lng: 35.9450 },
+  { city: 'Jerusalem', country: 'PS', label: 'القدس', lat: 31.7834, lng: 35.2339 },
+  { city: 'Gaza', country: 'PS', label: 'غزة', lat: 31.5016, lng: 34.4667 },
+  { city: 'Beirut', country: 'LB', label: 'بيروت', lat: 33.8933, lng: 35.5016 },
+  { city: 'Damascus', country: 'SY', label: 'دمشق', lat: 33.5102, lng: 36.2913 },
+  { city: 'Aleppo', country: 'SY', label: 'حلب', lat: 36.2012, lng: 37.1612 },
+  { city: 'Baghdad', country: 'IQ', label: 'بغداد', lat: 33.3406, lng: 44.4009 },
+  { city: 'Basra', country: 'IQ', label: 'البصرة', lat: 30.5085, lng: 47.7804 },
+  { city: 'Erbil', country: 'IQ', label: 'أربيل', lat: 36.1912, lng: 44.0094 },
+  { city: 'Sanaa', country: 'YE', label: 'صنعاء', lat: 15.3545, lng: 44.2065 },
+  { city: 'Aden', country: 'YE', label: 'عدن', lat: 12.7796, lng: 45.0385 },
+  { city: 'Khartoum', country: 'SD', label: 'الخرطوم', lat: 15.5518, lng: 32.5324 },
+  { city: 'Nouakchott', country: 'MR', label: 'نواكشوط', lat: 18.0858, lng: -15.9785 },
+  { city: 'Mogadishu', country: 'SO', label: 'مقديشو', lat: 2.0371, lng: 45.3438 },
+  { city: 'Djibouti', country: 'DJ', label: 'جيبوتي', lat: 11.5890, lng: 43.1450 },
+  { city: 'Tripoli', country: 'LY', label: 'طرابلس', lat: 32.8874, lng: 13.1873 },
+  { city: 'Tunis', country: 'TN', label: 'تونس', lat: 36.8065, lng: 10.1815 },
+  { city: 'Algiers', country: 'DZ', label: 'الجزائر', lat: 36.7323, lng: 3.0875 },
+  { city: 'Casablanca', country: 'MA', label: 'الدار البيضاء', lat: 33.5883, lng: -7.6114 },
+  { city: 'Rabat', country: 'MA', label: 'الرباط', lat: 34.0132, lng: -6.8326 },
+  { city: 'Marrakesh', country: 'MA', label: 'مراكش', lat: 31.6342, lng: -7.9999 },
+  { city: 'Istanbul', country: 'TR', label: 'إسطنبول', lat: 41.0138, lng: 28.9497 },
+  { city: 'Ankara', country: 'TR', label: 'أنقرة', lat: 39.9199, lng: 32.8543 },
+  { city: 'Tehran', country: 'IR', label: 'طهران', lat: 35.6944, lng: 51.4215 },
+  { city: 'Karachi', country: 'PK', label: 'كراتشي', lat: 24.8608, lng: 67.0104 },
+  { city: 'Lahore', country: 'PK', label: 'لاهور', lat: 31.5580, lng: 74.3507 },
+  { city: 'Islamabad', country: 'PK', label: 'إسلام آباد', lat: 33.7215, lng: 73.0433 },
+  { city: 'Dhaka', country: 'BD', label: 'دكا', lat: 23.7104, lng: 90.4074 },
+  { city: 'Delhi', country: 'IN', label: 'دلهي', lat: 28.6519, lng: 77.2315 },
+  { city: 'Kuala Lumpur', country: 'MY', label: 'كوالالمبور', lat: 3.1412, lng: 101.6865 },
+  { city: 'Jakarta', country: 'ID', label: 'جاكرتا', lat: -6.2146, lng: 106.8451 },
+  { city: 'Lagos', country: 'NG', label: 'لاغوس', lat: 6.4541, lng: 3.3947 },
+  { city: 'Dakar', country: 'SN', label: 'داكار', lat: 14.6937, lng: -17.4441 },
+  { city: 'Nairobi', country: 'KE', label: 'نيروبي', lat: -1.2833, lng: 36.8167 },
+  { city: 'Johannesburg', country: 'ZA', label: 'جوهانسبرغ', lat: -26.2023, lng: 28.0436 },
+  { city: 'Moscow', country: 'RU', label: 'موسكو', lat: 55.7520, lng: 37.6178 },
+  { city: 'London', country: 'GB', label: 'لندن', lat: 51.5085, lng: -0.1257 },
+  { city: 'Paris', country: 'FR', label: 'باريس', lat: 48.8534, lng: 2.3488 },
+  { city: 'Berlin', country: 'DE', label: 'برلين', lat: 52.5244, lng: 13.4105 },
+  { city: 'Amsterdam', country: 'NL', label: 'أمستردام', lat: 52.3740, lng: 4.8897 },
+  { city: 'Brussels', country: 'BE', label: 'بروكسل', lat: 50.8505, lng: 4.3488 },
+  { city: 'Stockholm', country: 'SE', label: 'ستوكهولم', lat: 59.3294, lng: 18.0687 },
+  { city: 'Rome', country: 'IT', label: 'روما', lat: 41.8919, lng: 12.5113 },
+  { city: 'Madrid', country: 'ES', label: 'مدريد', lat: 40.4165, lng: -3.7026 },
+  { city: 'New York', country: 'US', label: 'نيويورك', lat: 40.7143, lng: -74.0060 },
+  { city: 'Chicago', country: 'US', label: 'شيكاغو', lat: 41.8500, lng: -87.6500 },
+  { city: 'Los Angeles', country: 'US', label: 'لوس أنجلوس', lat: 34.0522, lng: -118.2437 },
+  { city: 'Houston', country: 'US', label: 'هيوستن', lat: 29.7633, lng: -95.3633 },
+  { city: 'Toronto', country: 'CA', label: 'تورنتو', lat: 43.6533, lng: -79.3839 },
+  { city: 'Montreal', country: 'CA', label: 'مونتريال', lat: 45.5088, lng: -73.5878 },
+  { city: 'Sydney', country: 'AU', label: 'سيدني', lat: -33.8678, lng: 151.2073 },
+  { city: 'Melbourne', country: 'AU', label: 'ملبورن', lat: -37.8140, lng: 144.9633 },
 ]
 
 /**
@@ -705,7 +705,7 @@ interface AladhanDay {
     readable?: string
     hijri?: { date?: string; month?: { ar?: string }; year?: string }
   }
-  meta?: { timezone?: string; method?: { name?: string }; latitude?: number; longitude?: number }
+  meta?: { timezone?: string; method?: { name?: string } }
 }
 
 /** "DD-MM-YYYY", the shape Aladhan keys its days by. */
@@ -723,19 +723,20 @@ function toPrayerDay(d: AladhanDay | undefined): PrayerDay | null {
     gregorian: d.date?.readable ?? '',
     method: d.meta?.method?.name ?? '',
     timezone: d.meta?.timezone ?? '',
-    lat: typeof d.meta?.latitude === 'number' ? d.meta.latitude : undefined,
-    lng: typeof d.meta?.longitude === 'number' ? d.meta.longitude : undefined,
   }
 }
 
-/** The prayer place as a point, for the qibla: the position itself, or where the API put the city. */
-export async function prayerPlacePoint(city: string, country: string, method: number): Promise<{ lat: number; lng: number } | null> {
+/**
+ * The prayer place as a point, for the qibla: the position itself, or where
+ * the city is by our own list. Never the times API's word for it: asked by
+ * city, it answers with a stand-in point (8.88, 7.77) whatever the city.
+ */
+export function prayerPlacePoint(city: string, country: string): { lat: number; lng: number } | null {
   if (city.startsWith('@')) {
     const [lat, lng] = city.slice(1).split(',').map(Number)
     return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null
   }
-  const day = await getPrayerDay(city, country, method)
-  return day?.lat != null && day?.lng != null ? { lat: day.lat, lng: day.lng } : null
+  return PRAYER_PLACES.find((p) => p.city === city && p.country === country) ?? null
 }
 
 // ── Prayer times that survive a day without a connection ─────────────────────

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import Svg, { Circle, Defs, G, Line, LinearGradient as SvgLinear, Path, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg'
 import { LinearGradient } from 'expo-linear-gradient'
@@ -29,18 +29,6 @@ function loadLocation(): LocationModule | null {
 
 /** The Kaaba. */
 const KAABA = { lat: 21.4225, lng: 39.8262 }
-
-/** The cities the prayer times offer, for when the phone's own place is not given. */
-const CITY_COORDS: Record<string, { lat: number; lng: number; name: string }> = {
-  Cairo: { lat: 30.0444, lng: 31.2357, name: 'القاهرة' },
-  Alexandria: { lat: 31.2001, lng: 29.9187, name: 'الإسكندرية' },
-  Giza: { lat: 30.0131, lng: 31.2089, name: 'الجيزة' },
-  Mecca: { lat: 21.3891, lng: 39.8579, name: 'مكة' },
-  Makkah: { lat: 21.3891, lng: 39.8579, name: 'مكة' },
-  Medina: { lat: 24.4672, lng: 39.6111, name: 'المدينة' },
-  Riyadh: { lat: 24.7136, lng: 46.6753, name: 'الرياض' },
-  Dubai: { lat: 25.2048, lng: 55.2708, name: 'دبي' },
-}
 
 /** Within this many degrees, the phone is facing the qibla. */
 const ALIGNED = 5
@@ -97,11 +85,9 @@ export default function QiblaScreen() {
   const { width } = useWindowDimensions()
   const city = usePrayerSettings((s) => s.city)
   const country = usePrayerSettings((s) => s.country)
-  const method = usePrayerSettings((s) => s.method)
   const savedLabel = usePrayerSettings((s) => s.placeLabel)
 
   const Location = useRef(loadLocation()).current
-  const [place, setPlace] = useState<Place | null>(null)
   const [heading, setHeading] = useState<number | null>(null)
   const [accuracy, setAccuracy] = useState<number | null>(null)
   const [denied, setDenied] = useState(false)
@@ -115,15 +101,10 @@ export default function QiblaScreen() {
   const placeName = city.startsWith('@')
     ? (savedLabel ?? 'موقعك')
     : PRAYER_PLACES.find((p) => p.city === city && p.country === country)?.label ?? city
-  useEffect(() => {
-    let alive = true
-    const known = CITY_COORDS[city]
-    if (known) setPlace({ lat: known.lat, lng: known.lng, label: placeName })
-    prayerPlacePoint(city, country, method)
-      .then((pt) => { if (alive && pt) setPlace({ lat: pt.lat, lng: pt.lng, label: placeName }) })
-      .catch(() => {})
-    return () => { alive = false }
-  }, [city, country, method, placeName])
+  const place = useMemo<Place | null>(() => {
+    const pt = prayerPlacePoint(city, country)
+    return pt && { lat: pt.lat, lng: pt.lng, label: placeName }
+  }, [city, country, placeName])
 
   // The heading, as the phone turns.
   useEffect(() => {
