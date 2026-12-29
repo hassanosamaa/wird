@@ -53,8 +53,8 @@ function leftLabel(seconds: number): string {
 
 /**
  * The things to pick back up, as a row of picture cards that scrolls
- * sideways: إذاعة القرآن الكريم من القاهرة live, the podcast «الحبيب… كأنك
- * تراه», the last page read in the
+ * sideways: the podcast «الحبيب… كأنك تراه», إذاعة القرآن الكريم من
+ * القاهرة live, the last page read in the
  * library, the place the mushaf reading stopped, and the
  * last recitation listened to, where it left off.
  */
@@ -177,6 +177,17 @@ export function HomeShelf({ timings }: { timings?: PrayerTimings }) {
       style={s.scroll}
       contentContainerStyle={s.row}
     >
+      {/* «الحبيب… كأنك تراه»: opens its episodes, on the one reached. */}
+      <ShelfCard
+        art={HABIB_ART}
+        kicker="بودكاست السيرة"
+        kickerIcon="headphones"
+        title={HABIB_TITLE}
+        meta={habibNow ? `${toArabicNum(habibNow.order)}. ${habibNow.title}` : habib.count}
+        progress={habibReached && !habibReached.done ? habibReached.share : undefined}
+        onPress={() => router.push('/habib' as never)}
+      />
+
       <ShelfCard
         art={RADIO_ART}
         kicker="الإذاعة"
@@ -189,17 +200,6 @@ export function HomeShelf({ timings }: { timings?: PrayerTimings }) {
         play={radioOn ? 'pause' : 'play'}
         action={{ icon: 'mic', onPress: onRecord, active: recording }}
         onPress={() => (player.current?.slug === radio.slug ? player.toggle() : player.play(radio))}
-      />
-
-      {/* «الحبيب… كأنك تراه»: opens its episodes, on the one reached. */}
-      <ShelfCard
-        art={HABIB_ART}
-        kicker="بودكاست السيرة"
-        kickerIcon="headphones"
-        title={HABIB_TITLE}
-        meta={habibNow ? `${toArabicNum(habibNow.order)}. ${habibNow.title}` : habib.count}
-        progress={habibReached && !habibReached.done ? habibReached.share : undefined}
-        onPress={() => router.push('/habib' as never)}
       />
 
       {/* The last page read in the library: a hadith, a Name, the seerah, a book. */}
