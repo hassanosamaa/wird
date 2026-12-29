@@ -62,7 +62,7 @@ export function ReelsRow({ onOpen }: { onOpen: () => void }) {
 
 /** Every reel kept on the phone at once: how far while they arrive (a tap stops), then a tap offers to delete them. */
 function SaveAll({ reels }: { reels: Reel[] }) {
-  const { colors, spacing, typography } = useTokens()
+  const { colors, radius, spacing, typography } = useTokens()
   const saved = useReelFiles((s) => s.saved)
   const progress = useReelFiles((s) => s.progress)
   const round = useReelFiles((s) => s.round)
@@ -86,7 +86,7 @@ function SaveAll({ reels }: { reels: Reel[] }) {
     { text: 'حذف', style: 'destructive', onPress: deleteAllReels },
   ])
 
-  const label = round ? `${toArabicNum(Math.floor(share * 100))}٪ · إيقاف` : left.length ? 'حمّل الكل' : 'متحمّلة'
+  const label = round ? `${toArabicNum(Math.floor(share * 100))}٪ · إيقاف` : left.length ? 'حمّل كل الريلز' : 'كلها متحمّلة'
   return (
     <PressableScale
       onPress={round ? stopAllReels : left.length ? start : remove}
@@ -94,9 +94,9 @@ function SaveAll({ reels }: { reels: Reel[] }) {
       scaleTo={0.95}
       accessibilityLabel={round ? 'إيقاف تحميل الريلز' : left.length ? 'تحميل كل الريلز عشان تشتغل من غير نت' : 'كل الريلز متحمّلة، اضغط لحذفها من الموبايل'}
     >
-      <View style={[s.all, { gap: spacing.xs }]}>
-        <Icon name={round ? 'x' : left.length ? 'download' : 'check'} size={16} color={colors.textSecondary} />
-        <Text style={{ color: colors.textSecondary, fontFamily: typography.arabicUI, fontSize: typography.caption }}>{label}</Text>
+      <View style={[s.all, { gap: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radius.full, borderColor: colors.borderControl, backgroundColor: colors.surface }]}>
+        <Icon name={round ? 'x' : left.length ? 'download' : 'check'} size={18} color={colors.textPrimary} />
+        <Text style={{ color: colors.textPrimary, fontFamily: typography.arabicUIBold, fontSize: typography.body }}>{label}</Text>
       </View>
     </PressableScale>
   )
@@ -131,7 +131,7 @@ function Card({ reel, fresh, kept, onPress }: { reel: Reel; fresh: boolean; kept
 
 const s = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  all: { minHeight: 44, flexDirection: 'row', alignItems: 'center' },
+  all: { minHeight: 44, borderWidth: 1, flexDirection: 'row', alignItems: 'center' },
   kept: { position: 'absolute', top: 8, end: 8, width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
   head: { textAlign: 'left' },
   card: { width: W, height: H, overflow: 'hidden', justifyContent: 'flex-end' },
