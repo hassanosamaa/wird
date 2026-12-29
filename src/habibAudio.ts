@@ -38,6 +38,8 @@ export interface HabibEpisodes {
   items: AudioItem[]
   /** The size of an episode's file, for saying what a download will take. */
   bytesOf: (slug: string) => number
+  /** How long an episode is, in seconds. */
+  secondsOf: (slug: string) => number
   /** How many there are, in words: Arabic counts three to ten in the plural. */
   count: string
 }
@@ -58,10 +60,12 @@ function episodes(rows: Row[]): HabibEpisodes {
     url: `${BASE}${file}.m4a`,
   }))
   const sizes = new Map(items.map((it, i) => [it.slug, rows[i][3]]))
+  const lengths = new Map(items.map((it, i) => [it.slug, rows[i][2]]))
   const n = String(rows.length).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
   return {
     items,
     bytesOf: (slug) => sizes.get(slug) ?? 0,
+    secondsOf: (slug) => lengths.get(slug) ?? 0,
     count: `${n} ${rows.length > 10 ? 'حلقة' : 'حلقات'}`,
   }
 }

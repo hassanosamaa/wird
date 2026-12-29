@@ -1,22 +1,23 @@
 import React, { useEffect, useMemo } from 'react'
-import { EpisodesPage } from '@/components/EpisodesPage'
+import { PodcastPage } from '@/components/PodcastPage'
 import type { AudioSeries } from '@/components/SeriesActions'
 import { HABIB_READER, HABIB_TITLE, refreshHabib, useHabibEpisodes } from '@/habibAudio'
 import { useHabibPlay } from '@/hooks/useHabibPlay'
 import { HABIB_ART } from '@/libraryArt'
 
-/** «الحبيب… كأنك تراه»: the podcast's episodes, opened from its card on the home page. */
+/** «الحبيب… كأنك تراه»: the podcast's page, opened from its card on the home page. */
 export default function HabibScreen() {
-  const { items, bytesOf, count } = useHabibEpisodes()
+  const { items, bytesOf, secondsOf, count } = useHabibEpisodes()
   const series = useMemo<AudioSeries>(() => ({ id: 'habib', items, bytesOf }), [items, bytesOf])
   useEffect(() => { void refreshHabib() }, [])
   return (
-    <EpisodesPage
+    <PodcastPage
       series={series}
       playing={useHabibPlay()}
+      secondsOf={secondsOf}
       cover={HABIB_ART}
       title={HABIB_TITLE}
-      reader={HABIB_READER}
+      host={HABIB_READER}
       count={count}
     />
   )

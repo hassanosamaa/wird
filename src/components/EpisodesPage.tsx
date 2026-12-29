@@ -84,27 +84,30 @@ export function EpisodesPage({ series, playing: { play, at, reached, isPlaying }
   )
 }
 
-function RowIcon({ icon, text, label, onPress }: {
+function RowIcon({ icon, text, label, color, onPress }: {
   icon: React.ComponentProps<typeof Icon>['name']
   /** Said in the icon's place: how far a download is. */
   text?: string
   label: string
+  /** The quiet text colour unless given. */
+  color?: string
   onPress: () => void
 }) {
   const { colors, typography } = useTokens()
+  const ink = color ?? colors.textSecondary
   return (
     <PressableScale onPress={onPress} haptic="Light" scaleTo={0.88} accessibilityLabel={label}>
       <View style={s.button}>
         {text
-          ? <Text style={{ color: colors.textSecondary, fontSize: typography.caption }} numberOfLines={1}>{text}</Text>
-          : <Icon name={icon} size={21} color={colors.textSecondary} />}
+          ? <Text style={{ color: ink, fontSize: typography.caption }} numberOfLines={1}>{text}</Text>
+          : <Icon name={icon} size={21} color={ink} />}
       </View>
     </PressableScale>
   )
 }
 
 /** Saves one episode to the phone: how far it is while it arrives (a tap stops it), and ✓ once there. */
-function SaveButton({ item, bytes }: { item: AudioItem; bytes: number }) {
+export function SaveButton({ item, bytes, color }: { item: AudioItem; bytes: number; color?: string }) {
   const player = usePlayer()
   if (!canStoreFiles()) return null
   const progress = player.downloading.get(item.slug)
@@ -127,6 +130,7 @@ function SaveButton({ item, bytes }: { item: AudioItem; bytes: number }) {
       label={progress != null
         ? `إيقاف تحميل ${item.title}`
         : saved ? `حذف ${item.title} من الموبايل` : `تحميل ${item.title}، ${formatBytes(bytes)}`}
+      color={color}
       onPress={onPress}
     />
   )
