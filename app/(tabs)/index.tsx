@@ -512,7 +512,7 @@ const s = StyleSheet.create({
     // Edge to edge, like the wird card under it.
     marginHorizontal: -14,
     // Square: it runs off both sides of the screen, so there are no corners to round.
-    paddingTop: 34,
+    paddingTop: 8,
     paddingBottom: 14,
     gap: 8,
   },

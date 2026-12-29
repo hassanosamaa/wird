@@ -2,7 +2,7 @@ import React, { useCallback, useEffect } from 'react'
 import { askToPinPrayerWidget } from '@/widget/syncWidget'
 import { canBubble, toggleBubble } from '@/tasbihBubble'
 import {
-  Animated as RNAnimated, Image, Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View,
+  Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View,
 } from 'react-native'
 import { create } from 'zustand'
 import { LinearGradient } from 'expo-linear-gradient'
@@ -33,22 +33,60 @@ const EDGE = 24
 /** Past this much of the panel's width, letting go opens it. */
 const OPEN_AT = 0.4
 
-const LINKS: { label: string; hint: string; icon: IconName; route: string }[] = [
-  { label: 'كل الإعدادات', hint: 'صوت المصحف، القراءة، الحفظ', icon: 'settings', route: '/settings' },
-  { label: 'الأذكار والأدعية', hint: 'أذكار اليوم وأدعية كل موضع', icon: 'adhkarMorning', route: '/adhkar-duas' },
-  { label: 'محفظتي', hint: 'رصيدك ونقاطك وجوايزك الأسبوعية', icon: 'trophy', route: '/wallet' },
-  { label: 'أوسمتي', hint: 'الأوسمة اللي كسبتها', icon: 'medal', route: '/medals' },
-  { label: 'فهارس التدبّر', hint: 'المتشابهات · الأدعية · الأنبياء', icon: 'map', route: '/tadabbur' },
-  { label: 'الإذاعات', hint: 'أكثر من ١٧٠ إذاعة قرآنية', icon: 'radio', route: '/radio' },
-  { label: 'مواقيت الصلاة', hint: 'الصلاة القادمة ومواقيت يومك', icon: 'mosque', route: '/prayer' },
-  { label: 'القبلة', hint: 'بوصلة تشاورلك على اتجاه الكعبة', icon: 'compass', route: '/qibla' },
-  { label: 'ختمتي', hint: 'وردك اليومي وتقدّمك', icon: 'book', route: '/quran/khatmah' },
-  { label: 'إحصاءاتك', hint: 'كل يوم: عملت إيه وكام في المية', icon: 'school', route: '/stats' },
-  { label: 'الإشعارات', hint: 'الأذان والأذكار والقيام', icon: 'bell', route: '/notifications' },
-  // Not a page: Android's prompt to put the prayer widget on the home screen.
-  { label: 'ويدجت المواقيت', hint: 'ضيفه على شاشة الموبايل بضغطة', icon: 'mosque', route: 'widget:pin' },
-  // Not a page either: the beads floating over other apps, on or off (build 25 on).
-  ...(canBubble() ? [{ label: 'السبحة العايمة', hint: 'سبحة صغيرة فوق أي تطبيق', icon: 'beads' as IconName, route: 'float:toggle' }] : []),
+interface DrawerLink {
+  label: string
+  icon: IconName
+  route: string
+  /** Only where the name alone does not say what a tap will do. */
+  hint?: string
+}
+
+/** Every link, under the few things they are about. */
+const GROUPS: { title: string; links: DrawerLink[] }[] = [
+  {
+    title: 'محتاج حاجة؟',
+    links: [{ label: 'اسأل رفيقك', hint: 'احكي أو اسأل، من غير نت', icon: 'bulb', route: '/chat' }],
+  },
+  {
+    title: 'التطبيق',
+    links: [
+      { label: 'كل الإعدادات', icon: 'settings', route: '/settings' },
+      { label: 'الإشعارات', icon: 'bell', route: '/notifications' },
+    ],
+  },
+  {
+    title: 'الصلاة والذكر',
+    links: [
+      { label: 'مواقيت الصلاة', icon: 'mosque', route: '/prayer' },
+      { label: 'القبلة', icon: 'compass', route: '/qibla' },
+      { label: 'الأذكار والأدعية', icon: 'adhkarMorning', route: '/adhkar-duas' },
+    ],
+  },
+  {
+    title: 'القرآن',
+    links: [
+      { label: 'ختمتي', icon: 'book', route: '/quran/khatmah' },
+      { label: 'فهارس التدبّر', icon: 'map', route: '/tadabbur' },
+      { label: 'الإذاعات', icon: 'radio', route: '/radio' },
+    ],
+  },
+  {
+    title: 'تقدّمك',
+    links: [
+      { label: 'إحصاءاتك', icon: 'school', route: '/stats' },
+      { label: 'أوسمتي', icon: 'medal', route: '/medals' },
+      { label: 'محفظتي', icon: 'trophy', route: '/wallet' },
+    ],
+  },
+  {
+    title: 'على شاشة الموبايل',
+    links: [
+      // Not a page: Android's prompt to put the prayer widget on the home screen.
+      { label: 'ويدجت المواقيت', hint: 'ضيفه على شاشة الموبايل بضغطة', icon: 'mosque', route: 'widget:pin' },
+      // Not a page either: the beads floating over other apps, on or off (build 25 on).
+      ...(canBubble() ? [{ label: 'السبحة العايمة', hint: 'سبحة صغيرة فوق أي تطبيق', icon: 'beads' as IconName, route: 'float:toggle' }] : []),
+    ],
+  },
 ]
 
 /**
@@ -64,7 +102,7 @@ const LINKS: { label: string; hint: string; icon: IconName; route: string }[] = 
  */
 export function SettingsDrawer() {
   const router = useRouter()
-  const { colors, radius, shadows, typography, isDark } = useTokens()
+  const { colors, isDark } = useTokens()
   // The panel's words: white on the dark ground, near-black on the light.
   const ink = (a = 1) => alpha(isDark ? '#FFFFFF' : colors.textPrimary, a)
   const insets = useSafeAreaInsets()
@@ -216,11 +254,8 @@ export function SettingsDrawer() {
             <View style={[s.grip, { backgroundColor: colors.primary }]} />
             <View style={s.fill}>
               <Text style={[s.title, { color: ink() }]}>الإعدادات</Text>
-              <Text style={[s.subtitle, { color: ink(0.6) }]}>
-                لفّ واختر وجهتك
-              </Text>
             </View>
-            <PressableScale onPress={close} haptic="Light" scaleTo={0.9}>
+            <PressableScale onPress={close} haptic="Light" scaleTo={0.9} accessibilityLabel="إغلاق">
               <View
                 style={[
                   s.closeBtn,
@@ -232,7 +267,7 @@ export function SettingsDrawer() {
             </PressableScale>
           </View>
 
-          <LinkWheel onOpen={go} />
+          <LinkGroups onOpen={go} />
         </Animated.View>
       </GestureDetector>
     </>
@@ -240,165 +275,38 @@ export function SettingsDrawer() {
 }
 
 
-/** One stop on the wheel. */
-const ITEM_H = 66
-/** The wheel's curve: a circle this wide, whose nearest point is the middle row. */
-const ARC_R = 520
-/** Where the curve's nearest point sits, in from the panel's far edge. */
-const ARC_X = 26
-
-/** How far a row a given distance from the middle falls back along the curve. */
-function recess(dy: number) {
-  const d = Math.min(Math.abs(dy), ARC_R)
-  return ARC_R - Math.sqrt(ARC_R * ARC_R - d * d)
-}
-
-/**
- * The links as a wheel turning past a curve.
- *
- * The rows sit along a thin arc at the panel's far edge and scroll through it
- * a stop at a time. The one at the middle is the one chosen: its mark is lit
- * gold, its name is bold and its hint shows; the rest step back along the
- * curve, smaller and fainter the further they are from it. Tapping a row
- * turns it to the middle; tapping the middle one opens it.
- */
-function LinkWheel({ onOpen }: { onOpen: (route: string) => void }) {
-  const { colors, shadows, isDark } = useTokens()
-  const ink = (a = 1) => alpha(isDark ? '#FFFFFF' : colors.textPrimary, a)
-  const [viewH, setViewH] = React.useState(0)
-  // It opens turned to the middle of the list, not to its first row.
-  const MIDDLE = Math.floor(LINKS.length / 2)
-  const [centre, setCentre] = React.useState(MIDDLE)
-  const scrollY = React.useRef(new RNAnimated.Value(MIDDLE * ITEM_H)).current
-  const listRef = React.useRef<{ scrollTo: (o: { y: number; animated: boolean }) => void } | null>(null)
-
-  const pad = Math.max(0, (viewH - ITEM_H) / 2)
-
-  const turnTo = (i: number) => listRef.current?.scrollTo({ y: i * ITEM_H, animated: true })
-
+/** The links in their groups: a quiet name over each, and one plain line to a link. */
+function LinkGroups({ onOpen }: { onOpen: (route: string) => void }) {
+  const { colors, spacing, typography } = useTokens()
   return (
-    <View style={s.fill}>
-      <View style={s.fill} onLayout={(e) => setViewH(e.nativeEvent.layout.height)}>
-        {viewH > 0 ? (
-          <>
-            {/* The curve, and the mark on it where the chosen row sits. */}
-            <View
-              pointerEvents="none"
-              style={[
-                s.arc,
-                {
-                  width: ARC_R * 2,
-                  height: ARC_R * 2,
-                  borderRadius: ARC_R,
-                  left: ARC_X - ARC_R * 2,
-                  top: viewH / 2 - ARC_R,
-                  borderColor: alpha(colors.primary, 0.5),
-                },
-              ]}
-            />
-            <View
-              pointerEvents="none"
-              style={[s.arcMark, { left: ARC_X - 7, top: viewH / 2 - 4, backgroundColor: colors.primary }]}
-            />
-
-            <RNAnimated.ScrollView
-              ref={listRef as never}
-              showsVerticalScrollIndicator={false}
-              snapToInterval={ITEM_H}
-              contentOffset={{ x: 0, y: MIDDLE * ITEM_H }}
-              onLayout={() => listRef.current?.scrollTo({ y: MIDDLE * ITEM_H, animated: false })}
-              decelerationRate="fast"
-              contentContainerStyle={{ paddingVertical: pad }}
-              scrollEventThrottle={16}
-              onScroll={RNAnimated.event(
-                [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-                {
-                  useNativeDriver: true,
-                  listener: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
-                    const i = Math.max(0, Math.min(LINKS.length - 1, Math.round(e.nativeEvent.contentOffset.y / ITEM_H)))
-                    setCentre((c) => (c === i ? c : i))
-                  },
-                },
-              )}
+    <ScrollView style={s.fill} showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.md }}>
+      {GROUPS.map((group) => (
+        <View key={group.title}>
+          <Text style={[s.groupTitle, { color: colors.textSecondary, fontSize: typography.caption, marginBottom: spacing.xs }]}>
+            {group.title}
+          </Text>
+          {group.links.map((link) => (
+            <PressableScale
+              key={link.route}
+              onPress={() => onOpen(link.route)}
+              haptic="Light"
+              scaleTo={0.97}
+              accessibilityLabel={link.hint ? `${link.label}، ${link.hint}` : link.label}
             >
-              {LINKS.map((link, i) => {
-                // Distances from the middle, a stop at a time, and what each does.
-                const stops = [-3, -2, -1, 0, 1, 2, 3]
-                const input = stops.map((k) => (i + k) * ITEM_H)
-                const shift = scrollY.interpolate({
-                  inputRange: input,
-                  // Back toward the screen's edge, where the curve is.
-                  outputRange: stops.map((k) => recess(k * ITEM_H)),
-                  extrapolate: 'clamp',
-                })
-                const fade = scrollY.interpolate({
-                  inputRange: input,
-                  outputRange: stops.map((k) => [0.15, 0.35, 0.65, 1, 0.65, 0.35, 0.15][k + 3]),
-                  extrapolate: 'clamp',
-                })
-                const size = scrollY.interpolate({
-                  inputRange: input,
-                  outputRange: stops.map((k) => [0.82, 0.88, 0.94, 1, 0.94, 0.88, 0.82][k + 3]),
-                  extrapolate: 'clamp',
-                })
-                const on = i === centre
-
-                return (
-                  <PressableScale
-                    key={link.route}
-                    onPress={() => (on ? onOpen(link.route) : turnTo(i))}
-                    haptic="Light"
-                    scaleTo={0.97}
-                  >
-                    <RNAnimated.View
-                      style={[
-                        s.stop,
-                        { paddingLeft: ARC_X + 16, opacity: fade, transform: [{ translateX: shift }, { scale: size }] },
-                      ]}
-                    >
-                      {/* Its mark, by the curve; its name, out from it. */}
-                      <View
-                        style={[
-                          s.stopIcon,
-                          on
-                            ? { backgroundColor: ink(0.08), borderWidth: 1, borderColor: alpha(colors.primary, 0.55) }
-                            : { backgroundColor: ink(0.06) },
-                        ]}
-                      >
-                        <Icon
-                          name={link.icon}
-                          size={on ? 24 : 18}
-                          // Gold where it is chosen, as the tab bar marks its tab.
-                          color={on ? colors.primary : ink(0.7)}
-                        />
-                      </View>
-                      <View style={s.stopText}>
-                        <Text
-                          style={[
-                            s.stopLabel,
-                            { color: on ? ink() : ink(0.7), fontWeight: on ? '800' : '600' },
-                          ]}
-                          adjustsFontSizeToFit
-                          minimumFontScale={0.7}
-                        >
-                          {link.label}
-                        </Text>
-                        {on ? (
-                          <Text style={[s.stopHint, { color: ink(0.6) }]} adjustsFontSizeToFit minimumFontScale={0.7}>
-                            {link.hint}
-                          </Text>
-                        ) : null}
-                      </View>
-                    </RNAnimated.View>
-                  </PressableScale>
-                )
-              })}
-            </RNAnimated.ScrollView>
-          </>
-        ) : null}
-      </View>
-
-    </View>
+              <View style={[s.link, { gap: spacing.md, paddingVertical: spacing.xs }]}>
+                <Icon name={link.icon} size={20} color={colors.textSecondary} />
+                <View style={s.fill}>
+                  <Text style={[s.linkLabel, { color: colors.textPrimary, fontSize: typography.body }]}>{link.label}</Text>
+                  {link.hint ? (
+                    <Text style={[s.linkHint, { color: colors.textSecondary, fontSize: typography.caption }]}>{link.hint}</Text>
+                  ) : null}
+                </View>
+              </View>
+            </PressableScale>
+          ))}
+        </View>
+      ))}
+    </ScrollView>
   )
 }
 
@@ -452,7 +360,6 @@ const s = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
   grip: { width: 4, height: 22, borderRadius: 2 },
   title: { fontSize: 26, fontWeight: '800', textAlign: 'left' },
-  subtitle: { fontSize: 12, marginTop: 2, textAlign: 'left' },
   closeBtn: {
     width: 32,
     height: 32,
@@ -462,40 +369,8 @@ const s = StyleSheet.create({
     borderWidth,
   },
 
-  body: { paddingBottom: 24 },
-  sectionLabel: { fontSize: 11, fontWeight: '700', marginBottom: 10 },
-
-  link: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 11,
-    padding: 11,
-    borderWidth,
-    marginBottom: 8,
-  },
-  linkIcon: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
-  linkLabel: { fontSize: 14, fontWeight: '700', textAlign: 'left' },
-  linkHint: { fontSize: 11, marginTop: 2, textAlign: 'left' },
-  chevron: { transform: [{ rotate: '90deg' }] },
-
-  arc: { position: 'absolute', borderWidth: 1 },
-  arcMark: { position: 'absolute', width: 14, height: 8, borderRadius: 4 },
-  stop: {
-    height: ITEM_H,
-    flexDirection: 'row',
-    alignItems: 'center',
-    // In the forced right-to-left layout 'flex-start' is the right, by the
-    // curve; and 'left' (here, 'right'), for the curve's offsets, is swapped
-    // to the right as well, so the whole wheel hugs the screen's edge.
-    justifyContent: 'flex-start',
-    gap: 12,
-  },
-  // Takes the rest of the row, so a long name has its full width to fit in.
-  stopText: { flex: 1, alignItems: 'flex-start' },
-  stopLabel: { fontSize: 15, textAlign: 'left' },
-  stopHint: { fontSize: 11, marginTop: 2, textAlign: 'left' },
-  stopIcon: { width: 46, height: 46, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  cta: { height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', marginTop: 10 },
-  ctaText: { fontSize: 16, fontWeight: '800' },
-
+  groupTitle: { fontWeight: '600', textAlign: 'left' },
+  link: { minHeight: 44, flexDirection: 'row', alignItems: 'center' },
+  linkLabel: { fontWeight: '600', textAlign: 'left' },
+  linkHint: { textAlign: 'left' },
 })
