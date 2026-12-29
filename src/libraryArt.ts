@@ -3,6 +3,8 @@ export const LIBRARY_COVER = require('../assets/reading.jpg')
 export const SEERAH_ART = require('../assets/seerah.jpg')
 /** «الحبيب… كأنك تراه»: its picture on the home page's card, and the cover its episodes open under. */
 export const HABIB_CARD_ART = require('../assets/habib-card.png')
+/** The sky behind it, apart so the card can move it on its own. */
+export const HABIB_SKY_ART = require('../assets/habib-sky.png')
 export const HABIB_ART = require('../assets/habib.jpg')
 export const NAMES_ART = require('../assets/names-cover.jpg')
 export const HADITH_ART = require('../assets/40Na.jpg')

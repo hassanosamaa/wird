@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react'
-import { Image, StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { GlassLayers, useGlass } from '@/components/CoverPage'
+import { HabibScene } from '@/components/HabibScene'
 import { Icon } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
 import { HABIB_TITLE, refreshHabib, useHabibEpisodes } from '@/habibAudio'
 import { useHabibPlay } from '@/hooks/useHabibPlay'
-import { HABIB_CARD_ART } from '@/libraryArt'
 import { toArabicNum } from '@/memorizeMap'
 import { nextEpisode, useHabibDone } from '@/store/habibDone'
 import { useTokens } from '@/theme/ThemeProvider'
@@ -18,7 +18,7 @@ const CLEAR = 0.47
 
 /**
  * The home page's way into «الحبيب… كأنك تراه»: its name and the episode
- * reached, with its picture at the far end fading toward the words, as on
+ * reached, with its moving picture at the far end fading toward the words, as on
  * «سنة اليوم», and a line along the foot for how far into the episode.
  */
 export function HabibCard() {
@@ -47,8 +47,7 @@ export function HabibCard() {
         onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}
       >
         <GlassLayers fill={glass.fill} shine={glass.shine} r={radius.xl} />
-        {/* Pixel sizes: on Android a filled image keeps its own shape. */}
-        {w ? <Image source={HABIB_CARD_ART} style={[s.art, { width: Math.round(w * ART), height: HEIGHT }]} resizeMode="cover" /> : null}
+        {w ? <HabibScene width={Math.round(w * ART)} height={HEIGHT} /> : null}
         <View style={{ padding: spacing.md, paddingEnd: w * CLEAR }}>
           <Text
             style={[s.title, { color: colors.primary, fontFamily: typography.arabicBookBold, fontSize: typography.title }]}
@@ -75,7 +74,6 @@ export function HabibCard() {
 
 const s = StyleSheet.create({
   card: { minHeight: HEIGHT, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, justifyContent: 'center' },
-  art: { position: 'absolute', top: 0, end: 0 },
   title: { lineHeight: 40, textAlign: 'left' },
   foot: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   sub: { flex: 1, lineHeight: 19, textAlign: 'left', writingDirection: 'rtl' },
