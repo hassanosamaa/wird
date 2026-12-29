@@ -1,10 +1,13 @@
 import React, { useEffect, useMemo } from 'react'
+import { HabibScene } from '@/components/HabibScene'
 import { PodcastPage } from '@/components/PodcastPage'
 import type { AudioSeries } from '@/components/SeriesActions'
 import { HABIB_READER, HABIB_TITLE, refreshHabib, useHabibEpisodes } from '@/habibAudio'
 import { useHabibPlay } from '@/hooks/useHabibPlay'
 import { HABIB_ART } from '@/libraryArt'
 import { useHabibDone } from '@/store/habibDone'
+
+const art = (width: number, height: number) => <HabibScene shot="cover" width={width} height={height} />
 
 /** «الحبيب… كأنك تراه»: the podcast's page, opened from its card on the home page. */
 export default function HabibScreen() {
@@ -18,6 +21,7 @@ export default function HabibScreen() {
       playing={useHabibPlay()}
       secondsOf={secondsOf}
       cover={HABIB_ART}
+      art={art}
       title={HABIB_TITLE}
       host={HABIB_READER}
       count={count}

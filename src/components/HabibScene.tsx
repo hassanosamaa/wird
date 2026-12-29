@@ -1,11 +1,20 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native'
 import { useFocusEffect } from 'expo-router'
-import { HABIB_CARD_ART, HABIB_SKY_ART } from '@/libraryArt'
+import { HABIB_CARD_ART, HABIB_HERO_ART, HABIB_HERO_SKY_ART, HABIB_SKY_ART } from '@/libraryArt'
 import { darkTheme } from '@/theme/tokens'
 
-/** The sky's picture is the top of the land's: this much of its height. */
-const SKY_SHARE = 160 / 384
+/**
+ * The two pictures it is drawn from, and how far they move. `skyShare`: the
+ * sky's picture is the top of the land's, this much of its height. `drift`:
+ * the clouds' way to each side, as a share of the width; `skyScale` is what
+ * keeps the sky's edges out of view at the ends of it. `foot`: the land grows
+ * from its foot, where a cover melts into its page, and not from its middle.
+ */
+const SHOTS = {
+  card: { land: HABIB_CARD_ART, sky: HABIB_SKY_ART, skyShare: 160 / 384, skyScale: 1.2, drift: 0.08, zoom: 1.16, foot: false, dust: 1 },
+  cover: { land: HABIB_HERO_ART, sky: HABIB_HERO_SKY_ART, skyShare: 330 / 756, skyScale: 1.14, drift: 0.06, zoom: 1.12, foot: true, dust: 0.75 },
+}
 /** One way of the camera's move in, and of the clouds' drift. Unequal, so the two never repeat together. */
 const CAMERA_MS = 7_500
 const CLOUDS_MS = 11_500
@@ -25,13 +34,15 @@ const sway = (v: Animated.Value, ms: number) => Animated.loop(Animated.sequence(
 ))
 
 /**
- * The picture on the «الحبيب… كأنك تراه» card, moving like a slow film: the
+ * The picture of «الحبيب… كأنك تراه», on its card and across the top of its
+ * page (`shot`), moving like a slow film: the
  * camera draws in on Makkah while the clouds pass behind its hills and dust
- * blows over the road. Two still layers (scripts/build-habib-art.cjs) and the
+ * blows over the road. Two still layers (scripts/build-habib-art.cjs, build-habib-hero.py) and the
  * native driver, so there is no video to load. Still while its page is not the
  * one in front, and for a reader whose phone asks for less motion.
  */
-export function HabibScene({ width, height }: { width: number; height: number }) {
+export function HabibScene({ width, height, shot = 'card' }: { width: number; height: number; shot?: keyof typeof SHOTS }) {
+  const { land, sky, skyShare, skyScale, drift: sideways, zoom: near, foot, dust: dustDown } = SHOTS[shot]
   const camera = useRef(new Animated.Value(0)).current
   const clouds = useRef(new Animated.Value(0)).current
   const dust = useRef(DUST.map(() => new Animated.Value(0))).current
@@ -60,20 +71,20 @@ export function HabibScene({ width, height }: { width: number; height: number })
   }, [still, camera, clouds, dust]))
 
   // Always a little larger than the box, so no edge comes into view.
-  const zoom = camera.interpolate({ inputRange: [0, 1], outputRange: [1.02, 1.16] })
-  const rise = camera.interpolate({ inputRange: [0, 1], outputRange: [0, -height * 0.02] })
-  const drift = clouds.interpolate({ inputRange: [0, 1], outputRange: [-width * 0.08, width * 0.08] })
+  const zoom = camera.interpolate({ inputRange: [0, 1], outputRange: [1.02, near] })
+  const rise = camera.interpolate({ inputRange: [0, 1], outputRange: foot ? [-height * 0.01, (-height * (near - 1)) / 2] : [0, -height * 0.02] })
+  const drift = clouds.interpolate({ inputRange: [0, 1], outputRange: [-width * sideways, width * sideways] })
 
   return (
     <View style={[s.box, { width, height }]} pointerEvents="none">
       {/* Pixel sizes: on Android a filled image keeps its own shape. */}
       <Animated.Image
-        source={HABIB_SKY_ART}
-        style={[s.layer, { width, height: Math.round(height * SKY_SHARE), transform: [{ translateX: drift }, { scale: 1.2 }] }]}
+        source={sky}
+        style={[s.layer, { width, height: Math.round(height * skyShare), transform: [{ translateX: drift }, { scale: skyScale }] }]}
         resizeMode="stretch"
       />
       <Animated.Image
-        source={HABIB_CARD_ART}
+        source={land}
         style={[s.layer, { width, height, transform: [{ translateY: rise }, { scale: zoom }] }]}
         resizeMode="stretch"
       />
@@ -81,7 +92,7 @@ export function HabibScene({ width, height }: { width: number; height: number })
         <Animated.View
           key={i}
           style={[s.layer, {
-            top: d.y * height,
+            top: d.y * dustDown * height,
             end: d.x * width,
             width: d.size,
             height: d.size,

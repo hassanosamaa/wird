@@ -225,6 +225,12 @@ type PageProps<T> = Omit<FlatListProps<T>, 'onScroll'> & {
    */
   heroMedia?: React.ReactNode
   /**
+   * On a `fog` page, drawn in place of the cover's picture with the title
+   * still over it: a moving one. Given the cover's size; it melts away at its
+   * foot by itself.
+   */
+  heroArt?: (width: number, height: number) => React.ReactNode
+  /**
    * The cover pages' look: the blurred picture under a black fog behind the
    * pinned bar and the fade too, instead of the page colour.
    */
@@ -250,7 +256,7 @@ export function playlistHeroHeight(width: number, insetTop: number, heroRatio = 
  * the title still showing. The list pads its top by the cover's height so its
  * first row starts just under it. Use on a Screen with safeTop={false}.
  */
-export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, note, heroRatio = 0.78, onScrollY, listRef, fadeTail = 0, pinned, heroMedia, fog = false, heroBadge, heroFoot, contentContainerStyle, ...list }: PageProps<T>) {
+export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, note, heroRatio = 0.78, onScrollY, listRef, fadeTail = 0, pinned, heroMedia, heroArt, fog = false, heroBadge, heroFoot, contentContainerStyle, ...list }: PageProps<T>) {
   const { colors, typography, isDark } = useTokens()
   const lightMelt = fog && !isDark
   const win = useWindowDimensions()
@@ -319,7 +325,7 @@ export function PlaylistPage<T>({ cover = PLAYLIST_COVER, title, meta, note, her
               <>
                 {/* Behind the picture, the page itself, so rows sliding up never show through its faded foot. */}
                 <BackdropWindow cover={cover} y={0} counter={unslide} />
-                <MeltingCover cover={cover} width={win.width} height={heroH} />
+                {heroArt ? heroArt(win.width, heroH) : <MeltingCover cover={cover} width={win.width} height={heroH} />}
               </>
             ) : (
               <>
