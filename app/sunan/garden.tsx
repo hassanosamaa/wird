@@ -5,7 +5,6 @@ import { stageOf, useGrown, useSunan } from '@/store/sunan'
 import { sunanOf, SUNAN, SUNAN_SECTIONS, toArabicNum, type SunnahSection } from '@/sunan'
 import { SUNAN_ART } from '@/libraryArt'
 import { CoverListPage, GlassLayers, useGlass } from '@/components/CoverPage'
-import { GiltEdge } from '@/components/GoldFrame'
 import { PressableScale } from '@/components/PressableScale'
 import { Stagger, useFogPalette } from '@/components/ui'
 import { Plant } from '@/components/sunan/Plant'
@@ -47,7 +46,6 @@ function Bed({ section }: { section: SunnahSection }) {
   return (
     <View style={[s.bed, { borderRadius: radius.card, padding: spacing.md }]}>
       <GlassLayers fill={glass.fill} shine={glass.shine} r={radius.card} />
-      <GiltEdge radius={radius.card} />
       <View style={s.head}>
         <Text style={[s.title, { color: colors.textPrimary, fontSize: typography.bodyLarge }]}>{section.title}</Text>
         <Text style={{ color: colors.textSecondary, fontSize: typography.caption }}>

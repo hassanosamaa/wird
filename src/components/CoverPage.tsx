@@ -115,7 +115,7 @@ export function GlassLayers({ fill, shine, r }: { fill: string; shine: string; r
 /* ─────────────────────────────── gilt ─────────────────────────────── */
 
 /**
- * How much gold a page wears. `rows`: its cards in gilt edges. `full`: that,
+ * How much gold a page wears. `rows`: a gilt edge on the row the reader is at. `full`: that,
  * and the cover ending on a gold line, its buttons ringed in gold, and the
  * rows' titles in the book hand.
  */
@@ -139,7 +139,7 @@ function GoldRule() {
  */
 export function GlassRow({
   title, subtitle, leading, trailing, onPress, active = false, locked = false,
-  titleLines, subtitleLines,
+  titleLines, subtitleLines, progress,
 }: {
   title: string
   subtitle?: string
@@ -150,6 +150,8 @@ export function GlassRow({
   locked?: boolean
   titleLines?: number
   subtitleLines?: number
+  /** How much of it is behind the reader, 0 to 1: a line under the words. */
+  progress?: number
 }) {
   const { colors, radius, typography } = useTokens()
   const gilt = useGilt()
@@ -160,12 +162,12 @@ export function GlassRow({
     <View
       style={[
         s.card,
-        { borderRadius: radius.xl, borderColor: glass.border, borderWidth: gilt ? 0 : hair },
+        { borderRadius: radius.xl, borderColor: glass.border, borderWidth: gilt && active ? 0 : hair },
         locked && s.locked,
       ]}
     >
       <GlassLayers fill={glass.fill} shine={glass.shine} r={radius.xl} />
-      {gilt ? <GiltEdge radius={radius.xl} lit={active} /> : null}
+      {gilt && active ? <GiltEdge radius={radius.xl} /> : null}
       {leading}
       <View style={s.body}>
         <Text
@@ -182,6 +184,13 @@ export function GlassRow({
           <Text style={[s.sub, { color: colors.textSecondary }]} numberOfLines={subtitleLines}>
             {subtitle}
           </Text>
+        ) : null}
+        {progress != null ? (
+          <View style={[s.track, { borderRadius: radius.full, backgroundColor: alpha(colors.textPrimary, 0.16) }]}>
+            <View
+              style={{ height: '100%', width: `${Math.max(0, Math.min(1, progress)) * 100}%`, borderRadius: radius.full, backgroundColor: colors.primary }}
+            />
+          </View>
         ) : null}
       </View>
       {trailing}
@@ -345,6 +354,7 @@ const s = StyleSheet.create({
   title: { fontSize: 15.5, fontWeight: '700', lineHeight: 24, textAlign: 'left', writingDirection: 'rtl' },
   // The face is bold in itself; asking for more would have the phone thicken it.
   giltTitle: { fontWeight: 'normal', lineHeight: 30 },
+  track: { height: 4, marginTop: 4, overflow: 'hidden' },
   sub: { fontSize: 12.5, lineHeight: 19, textAlign: 'left', writingDirection: 'rtl' },
   num: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   numTxt: { fontSize: 14, fontWeight: '800' },

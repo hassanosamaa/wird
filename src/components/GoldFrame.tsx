@@ -6,20 +6,20 @@ import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 
 /**
- * A picture's gilt frame: a plain metal rim on its edge. Laid over the picture
- * at its exact size; `lit` brightens the rim, for the one that is playing.
+ * A picture's gilt frame: a plain metal rim on its edge, laid over the picture
+ * at its exact size. It marks the one that is playing; the rest go without.
  */
-export const GoldFrame = React.memo(function GoldFrame({ width, height, radius, lit = false }: {
-  width: number; height: number; radius: number; lit?: boolean
+export const GoldFrame = React.memo(function GoldFrame({ width, height, radius }: {
+  width: number; height: number; radius: number
 }) {
-  const rim = lit ? 2.5 : 1.5
+  const rim = 2.5
   return (
     <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
       <Defs>
         <LinearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor={lit ? FOG_GOLD.light : FOG_GOLD.mid} />
-          <Stop offset="0.5" stopColor={lit ? FOG_GOLD.mid : FOG_GOLD.deep} />
-          <Stop offset="1" stopColor={lit ? FOG_GOLD.light : FOG_GOLD.mid} />
+          <Stop offset="0" stopColor={FOG_GOLD.light} />
+          <Stop offset="0.5" stopColor={FOG_GOLD.mid} />
+          <Stop offset="1" stopColor={FOG_GOLD.light} />
         </LinearGradient>
       </Defs>
       <Rect
@@ -41,13 +41,12 @@ export function useGiltInk() {
 /**
  * The same frame for a card that sizes itself — a row of a list: it fills the
  * card it is laid in, whatever its height, so nothing waits to be measured.
- * `lit` is for today's.
  */
-export const GiltEdge = React.memo(function GiltEdge({ radius, lit = false }: { radius: number; lit?: boolean }) {
+export const GiltEdge = React.memo(function GiltEdge({ radius }: { radius: number }) {
   const ink = useGiltInk()
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      <View style={[StyleSheet.absoluteFill, { borderRadius: radius, borderWidth: lit ? 2 : 1.2, borderColor: lit ? ink.lit : ink.rim }]} />
+      <View style={[StyleSheet.absoluteFill, { borderRadius: radius, borderWidth: 2, borderColor: ink.lit }]} />
     </View>
   )
 })

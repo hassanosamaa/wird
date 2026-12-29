@@ -86,7 +86,7 @@ export default function ProphetsScreen() {
 }
 
 /**
- * One lesson, in a gilt frame: its whole scene, going to frosted glass down to the foot, and on it
+ * One lesson, in a gilt frame while it plays: its whole scene, going to frosted glass down to the foot, and on it
  * the prophet's name, how long it is, and as small icons the ways in:
  * to hear it, read it, keep it.
  */
@@ -106,7 +106,7 @@ function StoryCard({ story, active, playing, onPlay, onRead }: {
         <Image source={PROPHET_ART[story.item.slug]} style={[s.art, { width, height }]} resizeMode="cover" />
         {/* Laid exactly over the picture, so the scene runs on behind the glass. */}
         <Image source={PROPHET_GLASS[story.item.slug]} style={[s.art, { width, height }]} resizeMode="cover" />
-        <GoldFrame width={width} height={height} radius={radius.card} lit={active} />
+        {active ? <GoldFrame width={width} height={height} radius={radius.card} /> : null}
         {part ? (
           <View style={[s.part, { top: spacing.lg, start: spacing.lg, borderRadius: radius.full }]}>
             <Text style={[s.partNum, { fontSize: typography.caption }]}>{toArabicNum(part)}</Text>

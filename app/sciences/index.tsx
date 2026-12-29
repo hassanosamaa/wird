@@ -5,7 +5,6 @@ import { LinearGradient } from 'expo-linear-gradient'
 import { SCIENCE_BOOKS, SCIENCES_ART, SCIENCES_TITLE, toArabicNum, type SciBookEntry } from '@/sciences'
 import { Stagger, useFogPalette } from '@/components/ui'
 import { CoverListPage } from '@/components/CoverPage'
-import { GoldFrame } from '@/components/GoldFrame'
 import { useTokens } from '@/theme/ThemeProvider'
 import { PressableScale } from '@/components/PressableScale'
 
@@ -41,7 +40,7 @@ export default function SciencesScreen() {
   )
 }
 
-/** One book, upright: its cover in a gilt frame, a shadow of a spine, its name under it. */
+/** One book, upright: its cover, a shadow of a spine, its name under it. */
 function BookCard({ item, onPress }: { item: SciBookEntry; onPress: () => void }) {
   const win = useWindowDimensions()
   const fog = useFogPalette()
@@ -62,7 +61,6 @@ function BookCard({ item, onPress }: { item: SciBookEntry; onPress: () => void }
             style={StyleSheet.absoluteFill}
             pointerEvents="none"
           />
-          <GoldFrame width={w} height={h} radius={radius.lg} />
         </View>
         <Text style={[s.title, { color: fog.ON_FOG.text, fontFamily: typography.arabicBookBold, fontSize: typography.subtitle }]} numberOfLines={1}>{item.title}</Text>
         <Text style={[s.sub, { color: fog.ON_FOG.muted }]} numberOfLines={1}>

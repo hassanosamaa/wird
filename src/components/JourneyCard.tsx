@@ -1,10 +1,9 @@
 import React, { useState } from 'react'
 import { Image, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
-import { GlassLayers, useGilt, useGlass } from '@/components/CoverPage'
+import { GlassLayers, useGlass } from '@/components/CoverPage'
 import { Icon } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
-import { GiltEdge } from '@/components/GoldFrame'
 import { JOURNEY_COUNT, JOURNEY_TITLE } from '@/journey/sections'
 import { toArabicNum } from '@/memorizeMap'
 import { JOURNEY_CARD_ART } from '@/libraryArt'
@@ -23,7 +22,6 @@ export function JourneyCard() {
   const router = useRouter()
   const { colors, radius, spacing, typography } = useTokens()
   const glass = useGlass()
-  const gilt = useGilt()
   const [w, setW] = useState(0)
   return (
     <PressableScale
@@ -32,7 +30,7 @@ export function JourneyCard() {
       accessibilityLabel={`${JOURNEY_TITLE}، ${toArabicNum(JOURNEY_COUNT)} رحلة`}
     >
       <View
-        style={[s.card, { borderRadius: radius.xl, borderColor: colors.borderStrong }, gilt && s.gilt]}
+        style={[s.card, { borderRadius: radius.xl, borderColor: colors.borderStrong }]}
         onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}
       >
         <GlassLayers fill={glass.fill} shine={glass.shine} r={radius.xl} />
@@ -47,8 +45,6 @@ export function JourneyCard() {
             <Icon name="arrow" size={18} color={colors.primary} />
           </View>
         </View>
-        {/* Over the picture, so the frame runs whole round the card. */}
-        {gilt ? <GiltEdge radius={radius.xl} /> : null}
       </View>
     </PressableScale>
   )
@@ -56,7 +52,6 @@ export function JourneyCard() {
 
 const s = StyleSheet.create({
   card: { minHeight: HEIGHT, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, justifyContent: 'center' },
-  gilt: { borderWidth: 0 },
   art: { position: 'absolute', top: 0, end: 0 },
   title: { lineHeight: 40, textAlign: 'left' },
   foot: { flexDirection: 'row', alignItems: 'center', gap: 8 },
