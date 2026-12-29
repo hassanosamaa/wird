@@ -1,13 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Animated, FlatList, RefreshControl, StyleSheet, Text, View,
+  Animated, BackHandler, FlatList, RefreshControl, StyleSheet, Text, View,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { useNavigation } from 'expo-router'
+import { useFocusEffect, useNavigation } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
 import { GlassScope, Screen, SkeletonBlock } from '@/components/ui'
 import { CoverBackdrop, READING_COVER } from '@/components/CoverPage'
 import { useReducedMotion } from 'react-native-reanimated'
+import { FeedHeader, KindPicker } from '@/components/feed/FeedHeader'
 import { PostCard } from '@/components/feed/PostCard'
 import { ReelsRow } from '@/components/feed/ReelsRow'
 import { usePlayer } from '@/contexts/PlayerContext'
@@ -52,7 +53,8 @@ function agoFor(index: number, now: Date): string {
  *
  * Every post is drawn from the app itself (see `src/feed/feed.ts`): a new
  * set each day, the same set all day; at the end of the list the next page
- * is drawn. The stories along the top narrow it to one kind.
+ * is drawn. The bar held over it searches the kinds of post, and narrows
+ * the feed to the one picked.
  */
 export default function FeedScreen() {
   const { colors, spacing } = useTokens()
@@ -61,8 +63,10 @@ export default function FeedScreen() {
   const navigation = useNavigation()
   const list = useRef<FlatList<Post>>(null)
 
-  // Every kind mixed together; kept as state so a filter can come back without rewiring the paging.
-  const [only] = useState<PostKind | null>(null)
+  /** The one kind being shown; null is every kind mixed together. */
+  const [only, setOnly] = useState<PostKind | null>(null)
+  const [searching, setSearching] = useState(false)
+  const [query, setQuery] = useState('')
   // Drawn ahead of the visit where there was time to, so the page opens on its posts.
   const [ahead] = useState(readyFeed)
   const [posts, setPosts] = useState<Post[]>(ahead?.posts ?? [])
@@ -160,6 +164,27 @@ export default function FeedScreen() {
     return focus
   }, [navigation, reset])
 
+  const closeSearch = useCallback(() => {
+    setSearching(false)
+    setQuery('')
+  }, [])
+  const pickKind = useCallback((kind: PostKind | null) => {
+    setOnly(kind)
+    closeSearch()
+  }, [closeSearch])
+
+  // Back leaves the search, then the one kind, and only then the page. Only
+  // while the page is in front: the chat or a reel over it keeps its own back.
+  useFocusEffect(useCallback(() => {
+    if (!searching && !only) return
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (searching) closeSearch()
+      else setOnly(null)
+      return true
+    })
+    return () => sub.remove()
+  }, [searching, only, closeSearch]))
+
   const onPlay = useCallback((post: Post) => {
     const a = post.audio
     if (!a) return
@@ -173,7 +198,8 @@ export default function FeedScreen() {
     else player.play(toAudioItem(a.item))
   }, [voice, player])
 
-  const header = (
+  // One kind picked: its posts from the top, without the day and the reels.
+  const header = only ? undefined : (
     <View style={{ gap: spacing.md }}>
       <DateBar line={todayLine(now)} />
       <ReelsRow onOpen={voice.stop} />
@@ -184,10 +210,29 @@ export default function FeedScreen() {
 
   return (
     // The notifications page's ground: the reading picture blurred under the
-    // fog. The posts lie straight on it, a rule between each, with no header
-    // over them: the system back gesture leaves the page.
+    // fog. The posts lie straight on it, a rule between each, under the
+    // bar with the search.
     <GlassScope.Provider value>
     <Screen pattern={false} backdrop={<CoverBackdrop cover={READING_COVER} />}>
+      <FeedHeader
+        only={only}
+        open={searching}
+        query={query}
+        onOpen={() => setSearching(true)}
+        onClose={closeSearch}
+        onQuery={setQuery}
+        onPick={pickKind}
+        onTop={() => { closeSearch(); list.current?.scrollToOffset({ offset: 0, animated: true }) }}
+        onLeave={voice.stop}
+      />
+      <View style={s.fill}>
+      {/* Out of sight, not taken down, while a kind is chosen: closing the search finds the feed where it was. */}
+      <View
+        style={[s.fill, searching && s.hidden]}
+        pointerEvents={searching ? 'none' : 'auto'}
+        accessibilityElementsHidden={searching}
+        importantForAccessibility={searching ? 'no-hide-descendants' : 'auto'}
+      >
       <FlatList
         ref={list}
         data={posts}
@@ -245,6 +290,9 @@ export default function FeedScreen() {
         removeClippedSubviews
         windowSize={7}
       />
+      </View>
+      {searching ? <KindPicker only={only} query={query} onPick={pickKind} /> : null}
+      </View>
     </Screen>
     </GlassScope.Provider>
   )
@@ -345,6 +393,8 @@ function DateBar({ line }: { line: string }) {
 }
 
 const s = StyleSheet.create({
+  fill: { flex: 1 },
+  hidden: { opacity: 0 },
   rule: { height: 1, marginVertical: 14 },
   loader: { alignItems: 'center', gap: 10 },
   skHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },

@@ -3,6 +3,7 @@ import { FlatList, Image, StyleSheet, Text, View } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useRouter } from 'expo-router'
 import { showAlert } from '@/components/AppAlert'
+import { DownloadRing } from '@/components/DownloadRing'
 import { Icon } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
 import { askDownload, sizeOf } from '@/downloadConsent'
@@ -16,6 +17,8 @@ import { alpha, darkTheme } from '@/theme/tokens'
 
 const W = 112
 const H = 199
+/** The save button, and the ring that takes its place while the reels arrive. */
+const SAVE = 44
 
 /**
  * «ريلز», over the day's posts: a card for each, sliding sideways, newest
@@ -60,9 +63,9 @@ export function ReelsRow({ onOpen }: { onOpen: () => void }) {
   )
 }
 
-/** Every reel kept on the phone at once: how far while they arrive (a tap stops), then a tap offers to delete them. */
+/** Every reel kept on the phone at once: an icon alone. A ring fills while they arrive (a tap stops), then ✓, and a tap offers to delete them. */
 function SaveAll({ reels }: { reels: Reel[] }) {
-  const { colors, radius, spacing, typography } = useTokens()
+  const { colors, radius } = useTokens()
   const saved = useReelFiles((s) => s.saved)
   const progress = useReelFiles((s) => s.progress)
   const round = useReelFiles((s) => s.round)
@@ -86,17 +89,16 @@ function SaveAll({ reels }: { reels: Reel[] }) {
     { text: 'حذف', style: 'destructive', onPress: deleteAllReels },
   ])
 
-  const label = round ? `${toArabicNum(Math.floor(share * 100))}٪ · إيقاف` : left.length ? 'حمّل كل الريلز' : 'كلها متحمّلة'
+  if (round) return <DownloadRing progress={share} onCancel={stopAllReels} size={SAVE} color={colors.textPrimary} />
   return (
     <PressableScale
-      onPress={round ? stopAllReels : left.length ? start : remove}
+      onPress={left.length ? start : remove}
       haptic="Light"
-      scaleTo={0.95}
-      accessibilityLabel={round ? 'إيقاف تحميل الريلز' : left.length ? 'تحميل كل الريلز عشان تشتغل من غير نت' : 'كل الريلز متحمّلة، اضغط لحذفها من الموبايل'}
+      scaleTo={0.9}
+      accessibilityLabel={left.length ? 'تحميل كل الريلز عشان تشتغل من غير نت' : 'كل الريلز متحمّلة، اضغط لحذفها من الموبايل'}
     >
-      <View style={[s.all, { gap: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radius.full, borderColor: colors.borderControl, backgroundColor: colors.surface }]}>
-        <Icon name={round ? 'x' : left.length ? 'download' : 'check'} size={18} color={colors.textPrimary} />
-        <Text style={{ color: colors.textPrimary, fontFamily: typography.arabicUIBold, fontSize: typography.body }}>{label}</Text>
+      <View style={[s.all, { borderRadius: radius.full, borderColor: colors.borderControl, backgroundColor: colors.surface }]}>
+        <Icon name={left.length ? 'download' : 'check'} size={20} color={colors.textPrimary} />
       </View>
     </PressableScale>
   )
@@ -131,9 +133,10 @@ function Card({ reel, fresh, kept, onPress }: { reel: Reel; fresh: boolean; kept
 
 const s = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  all: { minHeight: 44, borderWidth: 1, flexDirection: 'row', alignItems: 'center' },
+  all: { width: SAVE, height: SAVE, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   kept: { position: 'absolute', top: 8, end: 8, width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
-  head: { textAlign: 'left' },
+  // The row's whole width: sized to the word itself, Android dropped its last letter.
+  head: { flex: 1, textAlign: 'left' },
   card: { width: W, height: H, overflow: 'hidden', justifyContent: 'flex-end' },
   art: { position: 'absolute', top: 0, start: 0, width: W, height: H },
   title: { lineHeight: 19, textAlign: 'left', writingDirection: 'rtl' },
