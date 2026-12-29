@@ -1,0 +1,218 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  ActivityIndicator, FlatList, Image, Pressable, Share, StyleSheet, Text, View,
+  type NativeScrollEvent, type NativeSyntheticEvent,
+} from 'react-native'
+import { useEvent } from 'expo'
+import { LinearGradient } from 'expo-linear-gradient'
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
+import { StatusBar } from 'expo-status-bar'
+import { useVideoPlayer, VideoView } from 'expo-video'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { Icon, type IconName } from '@/components/Icons'
+import { NoNetOverlay, useNoNet } from '@/components/NoNet'
+import { PressableScale } from '@/components/PressableScale'
+import { usePlayer } from '@/contexts/PlayerContext'
+import { reelPoster, reelVideo, useReels, type Reel } from '@/reels'
+import { ThemeScope, useTokens } from '@/theme/ThemeProvider'
+import { alpha } from '@/theme/tokens'
+
+/**
+ * The reels, a screen each: swiped up to the next, each playing as it comes
+ * into place and over again when it ends. Opens on `file`.
+ */
+export default function ReelsScreen() {
+  return (
+    <ThemeScope mode="dark">
+      <Stack.Screen options={{ contentStyle: { backgroundColor: '#000000' } }} />
+      <StatusBar style="light" />
+      <Reels />
+    </ThemeScope>
+  )
+}
+
+function Reels() {
+  const router = useRouter()
+  const insets = useSafeAreaInsets()
+  const audio = usePlayer()
+  const { file } = useLocalSearchParams<{ file?: string }>()
+  const markSeen = useReels((s) => s.markSeen)
+  // As it was on opening: a list arriving meanwhile must not move the reel being watched.
+  const [reels] = useState(() => useReels.getState().reels)
+  const first = Math.max(0, reels.findIndex((r) => r.file === file))
+  const [at, setAt] = useState(first)
+  // Measured, not asked of the window, which on Android may leave out the bars.
+  const [size, setSize] = useState({ w: 0, h: 0 })
+
+  // The recitation never sounds over a reel.
+  useEffect(() => { if (audio.playing) audio.toggle() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const now = reels[at]?.file
+  useEffect(() => { if (now) markSeen(now) }, [now, markSeen])
+
+  const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (!size.h) return
+    const i = Math.round(e.nativeEvent.contentOffset.y / size.h)
+    setAt(Math.min(reels.length - 1, Math.max(0, i)))
+  }, [size.h, reels.length])
+
+  return (
+    <View
+      style={s.screen}
+      onLayout={(e) => setSize({ w: Math.round(e.nativeEvent.layout.width), h: Math.round(e.nativeEvent.layout.height) })}
+    >
+      {size.h && reels.length ? (
+        <FlatList
+          // The rows are the screen's height: a new height is a new list, back on the same reel.
+          key={size.h}
+          data={reels}
+          keyExtractor={(r) => r.file}
+          renderItem={({ item, index }) => (
+            // The one after is readied ahead, so a swipe finds it playing. No more: a cheap phone has few decoders.
+            <Page reel={item} w={size.w} h={size.h} active={index === at} ready={index === at || index === at + 1} />
+          )}
+          extraData={at}
+          getItemLayout={(_, index) => ({ length: size.h, offset: size.h * index, index })}
+          initialScrollIndex={at}
+          pagingEnabled
+          decelerationRate="fast"
+          showsVerticalScrollIndicator={false}
+          onScroll={onScroll}
+          scrollEventThrottle={32}
+          initialNumToRender={1}
+          maxToRenderPerBatch={2}
+          windowSize={3}
+        />
+      ) : null}
+      {!reels.length ? <Empty /> : null}
+      <View style={[s.close, { top: insets.top + 8 }]}>
+        <Round icon="x" label="خروج" onPress={() => (router.canGoBack() ? router.back() : router.replace('/' as never))} />
+      </View>
+    </View>
+  )
+}
+
+function Empty() {
+  const { colors, typography } = useTokens()
+  return <Text style={[s.empty, { color: colors.textPrimary, fontSize: typography.body }]}>مفيش ريلز دلوقتي</Text>
+}
+
+function Page({ reel, w, h, active, ready }: { reel: Reel; w: number; h: number; active: boolean; ready: boolean }) {
+  return (
+    <View style={{ width: w, height: h }}>
+      {ready
+        ? <Playing reel={reel} w={w} h={h} active={active} />
+        : <Image source={{ uri: reelPoster(reel) }} style={{ width: w, height: h }} resizeMode="contain" />}
+    </View>
+  )
+}
+
+function Playing({ reel, w, h, active }: { reel: Reel; w: number; h: number; active: boolean }) {
+  const { colors, spacing, typography } = useTokens()
+  const insets = useSafeAreaInsets()
+  const muted = useReels((s) => s.muted)
+  const toggleMuted = useReels((s) => s.toggleMuted)
+  const [paused, setPaused] = useState(false)
+  const [drawn, setDrawn] = useState(false)
+
+  const source = useMemo(() => ({ uri: reelVideo(reel) }), [reel])
+  const player = useVideoPlayer(source, (p) => {
+    p.loop = true
+    p.timeUpdateEventInterval = 0.25
+  })
+  // Only the one on screen asks after the net, and starts again once it is back.
+  const net = useNoNet(player, active ? source : null)
+  const { status } = useEvent(player, 'statusChange', { status: player.status })
+  const { currentTime } = useEvent(player, 'timeUpdate', {
+    currentTime: 0, currentLiveTimestamp: null, currentOffsetFromLive: null, bufferedPosition: 0,
+  })
+
+  useEffect(() => { player.muted = muted }, [player, muted])
+  useEffect(() => {
+    if (active && !paused) player.play()
+    else player.pause()
+  }, [player, active, paused])
+  // Swiped away: from its start, and playing, when it is come back to.
+  useEffect(() => {
+    if (active) return
+    setPaused(false)
+    player.currentTime = 0
+  }, [player, active])
+
+  const share = () => {
+    void Share.share({ message: `${reel.title}\n${reelVideo(reel)}\n\n— رفيق المسلم` }).catch(() => {})
+  }
+  const done = reel.seconds ? Math.min(1, currentTime / reel.seconds) : 0
+
+  return (
+    <View style={s.fill}>
+      <VideoView
+        player={player}
+        style={{ width: w, height: h }}
+        contentFit="contain"
+        nativeControls={false}
+        // A surface of its own does not move with the list on Android.
+        surfaceType="textureView"
+        onFirstFrameRender={() => setDrawn(true)}
+      />
+      {/* The poster until the first frame, so a reel never opens on black. */}
+      {drawn ? null : <Image source={{ uri: reelPoster(reel) }} style={[s.over, { width: w, height: h }]} resizeMode="contain" />}
+
+      <Pressable
+        style={s.cover}
+        onPress={() => setPaused((p) => !p)}
+        accessibilityRole="button"
+        accessibilityLabel={paused ? 'تشغيل' : 'إيقاف مؤقت'}
+      >
+        {paused ? <Icon name="play" size={56} color={colors.textPrimary} />
+          : active && status === 'loading' ? <ActivityIndicator size="large" color={colors.textPrimary} /> : null}
+      </Pressable>
+
+      <LinearGradient
+        pointerEvents="none"
+        colors={['transparent', alpha('#000000', 0.75)]}
+        style={[s.foot, { height: 220 + insets.bottom }]}
+      />
+      <View pointerEvents="box-none" style={[s.info, { paddingHorizontal: spacing.md, paddingBottom: insets.bottom + spacing.md, gap: spacing.md }]}>
+        <View style={s.words} pointerEvents="none">
+          <Text numberOfLines={3} style={[s.text, { color: colors.textPrimary, fontFamily: typography.arabicUIBold, fontSize: typography.bodyLarge, lineHeight: 30 }]}>{reel.title}</Text>
+          {reel.note ? <Text numberOfLines={1} style={[s.text, { color: colors.textSecondary, fontFamily: typography.arabicUI, fontSize: typography.body, lineHeight: 24 }]}>{reel.note}</Text> : null}
+        </View>
+        <View style={{ gap: spacing.md }}>
+          <Round icon={muted ? 'volumeOff' : 'volumeHigh'} label={muted ? 'تشغيل الصوت' : 'كتم الصوت'} onPress={toggleMuted} />
+          <Round icon="share" label="مشاركة" onPress={share} />
+        </View>
+      </View>
+      <View pointerEvents="none" style={[s.track, { bottom: insets.bottom, backgroundColor: alpha('#FFFFFF', 0.25) }]}>
+        <View style={{ height: 2, width: `${done * 100}%`, backgroundColor: colors.textPrimary }} />
+      </View>
+      {active && net.offline ? <NoNetOverlay onRetry={net.retry} /> : null}
+    </View>
+  )
+}
+
+/** A round button over the picture. */
+function Round({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+  const { colors, radius } = useTokens()
+  return (
+    <PressableScale onPress={onPress} haptic="Light" scaleTo={0.9} accessibilityLabel={label}>
+      <View style={[s.round, { borderRadius: radius.full, backgroundColor: alpha('#000000', 0.45) }]}>
+        <Icon name={icon} size={20} color={colors.textPrimary} />
+      </View>
+    </PressableScale>
+  )
+}
+
+const s = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: '#000000', justifyContent: 'center' },
+  fill: { flex: 1 },
+  over: { position: 'absolute', top: 0, start: 0 },
+  cover: { position: 'absolute', top: 0, bottom: 0, start: 0, end: 0, alignItems: 'center', justifyContent: 'center' },
+  close: { position: 'absolute', start: 12 },
+  round: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  foot: { position: 'absolute', bottom: 0, start: 0, end: 0 },
+  info: { position: 'absolute', bottom: 0, start: 0, end: 0, flexDirection: 'row', alignItems: 'flex-end' },
+  words: { flex: 1 },
+  text: { textAlign: 'left', writingDirection: 'rtl' },
+  track: { position: 'absolute', start: 0, end: 0, height: 2, flexDirection: 'row' },
+  empty: { textAlign: 'center' },
+})

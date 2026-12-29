@@ -9,6 +9,7 @@ import { GlassScope, Screen, SkeletonBlock } from '@/components/ui'
 import { CoverBackdrop, READING_COVER } from '@/components/CoverPage'
 import { useReducedMotion } from 'react-native-reanimated'
 import { PostCard } from '@/components/feed/PostCard'
+import { ReelsRow } from '@/components/feed/ReelsRow'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { useTokens } from '@/theme/ThemeProvider'
 import { typography as type } from '@/theme/tokens'
@@ -176,6 +177,7 @@ export default function FeedScreen() {
   const header = (
     <View style={{ gap: spacing.md }}>
       <DateBar line={todayLine(now)} />
+      <ReelsRow onOpen={voice.stop} />
       {/* The same rule as between posts: the day above, the feed below. */}
       <PostRule />
     </View>

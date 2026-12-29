@@ -168,6 +168,8 @@ export function GlobalPlayer() {
   // The audio page is the big version of this bar; both at once covered the
   // page's own controls.
   if (segments[0] === 'audio') return null
+  // A reel is the whole screen, and silences what was playing.
+  if ((segments as string[])[0] === 'reels') return null
   // The radio is its own player, with its own knobs.
   if (segments[0] === 'radio' && (segments as string[])[1] !== 'stations') return null
 

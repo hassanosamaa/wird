@@ -9,7 +9,7 @@ import {
 } from '@/components/icon-art'
 
 export type IconName =
-  | 'play' | 'pause' | 'playAll' | 'playAllOn' | 'download' | 'search' | 'next' | 'prev' | 'rewind' | 'forward' | 'volumeLow' | 'volumeHigh'
+  | 'play' | 'pause' | 'playAll' | 'playAllOn' | 'download' | 'search' | 'next' | 'prev' | 'rewind' | 'forward' | 'volumeLow' | 'volumeHigh' | 'volumeOff'
   | 'check' | 'trash' | 'volume' | 'menu' | 'x' | 'arrow'
   | 'radio' | 'book' | 'mic' | 'clock' | 'wifi' | 'offline' | 'repeat'
   | 'filter' | 'chevron' | 'home' | 'headphones' | 'beads'
@@ -107,6 +107,7 @@ const MAP: Partial<Record<IconName, keyof typeof Ionicons.glyphMap>> = {
   forward: 'play-forward',
   volumeLow: 'volume-low',
   volumeHigh: 'volume-high',
+  volumeOff: 'volume-mute',
   trash: 'trash-outline',
   volume: 'volume-medium-outline',
   x: 'close',
