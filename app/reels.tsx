@@ -33,7 +33,8 @@ function loadSharing(): typeof import('expo-sharing') | null {
 
 /**
  * The reels, a screen each: swiped up to the next, each playing as it comes
- * into place and over again when it ends. Opens on `file`.
+ * into place and over again when it ends. After the last comes the first
+ * again, so the swiping never stops. Opens on `file`.
  */
 export default function ReelsScreen() {
   return (
@@ -55,19 +56,28 @@ function Reels() {
   const [reels] = useState(() => useReels.getState().reels)
   const first = Math.max(0, reels.findIndex((r) => r.file === file))
   const [at, setAt] = useState(first)
+  // The reels over and over: another round is laid down before the last one runs out.
+  const [rounds, setRounds] = useState(2)
+  const rows = useMemo(
+    () => (reels.length > 1 ? Array.from({ length: rounds }, () => reels).flat() : reels),
+    [reels, rounds],
+  )
+  useEffect(() => {
+    if (reels.length > 1 && at >= rows.length - reels.length) setRounds((n) => n + 1)
+  }, [at, rows.length, reels.length])
   // Measured, not asked of the window, which on Android may leave out the bars.
   const [size, setSize] = useState({ w: 0, h: 0 })
 
   // The recitation never sounds over a reel.
   useEffect(() => { if (audio.playing) audio.toggle() }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  const now = reels[at]?.file
+  const now = rows[at]?.file
   useEffect(() => { if (now) markSeen(now) }, [now, markSeen])
 
   const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (!size.h) return
     const i = Math.round(e.nativeEvent.contentOffset.y / size.h)
-    setAt(Math.min(reels.length - 1, Math.max(0, i)))
-  }, [size.h, reels.length])
+    setAt(Math.min(rows.length - 1, Math.max(0, i)))
+  }, [size.h, rows.length])
 
   return (
     <View
@@ -78,8 +88,8 @@ function Reels() {
         <FlatList
           // The rows are the screen's height: a new height is a new list, back on the same reel.
           key={size.h}
-          data={reels}
-          keyExtractor={(r) => r.file}
+          data={rows}
+          keyExtractor={(r, index) => `${index}-${r.file}`}
           renderItem={({ item, index }) => (
             // The one after is readied ahead, so a swipe finds it playing. No more: a cheap phone has few decoders.
             <Page reel={item} w={size.w} h={size.h} active={index === at} ready={index === at || index === at + 1} />
