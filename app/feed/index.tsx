@@ -13,9 +13,9 @@ import { ReelsRow } from '@/components/feed/ReelsRow'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { useTokens } from '@/theme/ThemeProvider'
 import { typography as type } from '@/theme/tokens'
-import { useTajweedPack } from '@/services/tajweedAudio'
 import { useFeedVoice } from '@/feed/useFeedVoice'
 import { buildPage, dayKey, type Post, type PostKind } from '@/feed/feed'
+import { newVisit, prepareFeed, readyFeed, todayLine, usedFeed } from '@/feed/ready'
 import type { AudioItem } from '@/data'
 import type { DownloadedItem } from '@/store/downloads'
 
@@ -46,19 +46,6 @@ function agoFor(index: number, now: Date): string {
   return `منذ ${toArabicNum(h)} ${h <= 10 ? 'ساعات' : 'ساعة'}`
 }
 
-/** «الاثنين ٢١ ديسمبر · ٧ جمادى الآخرة ١٤٤٨هـ». The Hijri half is left off where the phone cannot reckon it. */
-function todayLine(now: Date): string {
-  const greg = new Intl.DateTimeFormat('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' }).format(now)
-  try {
-    const hijri = new Intl.DateTimeFormat('ar-EG-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' })
-      .format(now)
-      .replace(/\s*هـ$/, '')
-    return `${greg} · ${hijri}هـ`
-  } catch {
-    return greg
-  }
-}
-
 /**
  * «النهارده»: the day's posts, opened from the app's mark over the middle
  * of the tab bar, laid out as a Facebook page.
@@ -76,23 +63,30 @@ export default function FeedScreen() {
 
   // Every kind mixed together; kept as state so a filter can come back without rewiring the paging.
   const [only] = useState<PostKind | null>(null)
-  const [posts, setPosts] = useState<Post[]>([])
+  // Drawn ahead of the visit where there was time to, so the page opens on its posts.
+  const [ahead] = useState(readyFeed)
+  const [posts, setPosts] = useState<Post[]>(ahead?.posts ?? [])
   const [loading, setLoading] = useState(false)
   const [ended, setEnded] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const now = useMemo(() => new Date(), [posts.length === 0]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Kept in refs so a page drawn for an older filter or day is dropped when it lands.
-  const day = useRef(dayKey())
-  const page = useRef(0)
-  const seen = useRef(new Set<string>())
+  const day = useRef(ahead?.day ?? dayKey())
+  const page = useRef(ahead ? 1 : 0)
+  const seen = useRef(ahead?.seen ?? new Set<string>())
   const run = useRef(0)
   const busy = useRef(false)
   const endedRef = useRef(false)
   /** How many times the page was pulled down today: each pull draws a fresh feed. */
   const pulls = useRef(0)
   /** A new draw for every visit: each time the page is opened its posts come in another order. */
-  const visit = useRef(Math.floor(Math.random() * 1e9).toString(36))
+  const visit = useRef(ahead?.visit ?? newVisit())
+  // The next visit's is drawn once this one is over.
+  useEffect(() => {
+    usedFeed()
+    return () => { void prepareFeed() }
+  }, [])
 
   const pauseMain = useCallback(() => {
     if (player.playing) player.toggle()
@@ -101,7 +95,6 @@ export default function FeedScreen() {
 
   /** Back to an empty feed. A pull keeps what was seen, so the fresh feed does not repeat it. */
   const reset = useCallback((keepSeen = false) => {
-    useTajweedPack.getState().refresh()
     run.current += 1
     busy.current = false
     if (day.current !== dayKey()) pulls.current = 0
@@ -123,9 +116,11 @@ export default function FeedScreen() {
     const mine = run.current
     const seed = `${day.current}~${visit.current}#${pulls.current}`
     // The loader is given a moment to be seen, as a feed's is, rather than flashing.
+    // Not as the page opens: there the posts come as soon as they are drawn.
+    const opening = page.current === 0 && !pulls.current
     const [next] = await Promise.all([
       buildPage(seed, page.current, seen.current, only ?? undefined),
-      new Promise((res) => setTimeout(res, 700)),
+      new Promise<void>((res) => { if (opening) res(); else setTimeout(res, 700) }),
     ])
     if (mine !== run.current) return
     setRefreshing(false)
@@ -139,8 +134,12 @@ export default function FeedScreen() {
     setLoading(false)
   }, [only])
 
-  // A fresh start whenever the filter changes.
-  useEffect(() => reset(), [only]) // eslint-disable-line react-hooks/exhaustive-deps
+  // A fresh start whenever the filter changes; as the page opens it is one already.
+  const opened = useRef(false)
+  useEffect(() => {
+    if (opened.current) reset()
+    opened.current = true
+  }, [only]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Pulled down: a new feed for today, drawn with a new seed, the loader turning until it lands. */
   const onRefresh = useCallback(() => {
@@ -240,6 +239,9 @@ export default function FeedScreen() {
         }
         contentContainerStyle={{ paddingBottom: insets.bottom + (player.current ? 130 : 24) }}
         showsVerticalScrollIndicator={false}
+        // A screenful first, the rest right after, so the page is up at once.
+        initialNumToRender={2}
+        maxToRenderPerBatch={3}
         removeClippedSubviews
         windowSize={7}
       />

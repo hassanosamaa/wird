@@ -222,7 +222,7 @@ function today(): Promise<PrayerDay | null> {
   const { city, country, method } = usePrayerSettings.getState()
   return Promise.race([
     getPrayerDay(city, country, method).catch(() => null),
-    new Promise<null>((res) => setTimeout(() => res(null), 1500)),
+    new Promise<null>((res) => setTimeout(() => res(null), 400)),
   ])
 }
 
@@ -416,6 +416,8 @@ const GENERATORS: Record<PostKind, Gen> = {
     if (ex) {
       blocks.push({ type: 'quran', text: tajweedAyah(ex.s, ex.a), ref: ref(ex.s, ex.a) })
       blocks.push({ type: 'text', heading: 'اسمع هنا', text: ex.note })
+      // Counted here and not as the feed opens: it lists a folder, for this one kind of post.
+      useTajweedPack.getState().refresh()
       const pack = useTajweedPack.getState()
       if (pack.saved >= PACK_TOTAL) audio = { type: 'clip', uri: packUri(ex.s, ex.a), label: 'الشيخ محمود خليل الحصري', sub: 'اسمع الحكم في الآية' }
     }
@@ -830,9 +832,12 @@ const NOTE_SHARE = 0.6
  * kind twice running. `seen` carries what earlier pages showed, so nothing
  * comes back the same day. A kind that has nothing to offer — no voice on
  * the phone, no downloads — is passed over and the next one takes its place.
- * With `only`, every post is of that one kind.
+ * With `only`, every post is of that one kind. `breathe` is waited for before
+ * each post, for a page drawn ahead behind another screen.
  */
-export async function buildPage(day: string, page: number, seen: Set<string>, only?: PostKind): Promise<Post[]> {
+export async function buildPage(
+  day: string, page: number, seen: Set<string>, only?: PostKind, breathe?: () => Promise<void>,
+): Promise<Post[]> {
   const rng = mulberry32(hash(`${day}:${only ?? 'all'}:${page}`))
   const all = only ? [only] : shuffle(rng, [...KINDS.map((k) => k.kind).filter((k) => k !== 'note'), ...TWICE])
   const out: Post[] = []
@@ -845,6 +850,7 @@ export async function buildPage(day: string, page: number, seen: Set<string>, on
     const takeNote: boolean = !only && last !== 'note' && rng() < NOTE_SHARE
     const kind: PostKind = takeNote ? 'note' : all[i++ % all.length]
     if (!only && kind === last) continue
+    if (breathe) await breathe()
     let post: Post | null = null
     try {
       post = await GENERATORS[kind](rng)

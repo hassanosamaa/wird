@@ -20,6 +20,7 @@ import { useReducedMotion } from 'react-native-reanimated'
 import * as Haptics from 'expo-haptics'
 import { useRouter } from 'expo-router'
 import { Icon, type IconName } from '@/components/Icons'
+import { prepareFeed } from '@/feed/ready'
 
 /** The app's mark, on the button over the middle tab that opens «النهارده». */
 const LOGO = require('../../assets/logo-mark.png')
@@ -163,6 +164,12 @@ export function GlassTabBar({
     reportHeight(TOTAL_HEIGHT)
     return () => reportHeight(keepHeight ? before : 0)
   }, [TOTAL_HEIGHT, reportHeight, keepHeight])
+
+  // «النهارده» is drawn ahead, once the app has settled, so the mark opens it at once.
+  useEffect(() => {
+    const t = setTimeout(() => { void prepareFeed() }, 2500)
+    return () => clearTimeout(t)
+  }, [])
 
   const centerIndex = Math.floor(state.routes.length / 2)
   const art = current ? artFor(current.slug) : BAR_ART
