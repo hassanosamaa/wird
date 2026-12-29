@@ -16,6 +16,7 @@ import { useFogPalette } from '@/components/ui'
 import { Icon, type IconName } from '@/components/Icons'
 import { useTokens } from '@/theme/ThemeProvider'
 import { SEERAH_AUDIO, SEERAH_AUDIO_READER, SEERAH_AUDIO_TITLE } from '@/seerahAudio'
+import { useSeerahPlay } from '@/hooks/useSeerahPlay'
 import { blockerOf, quizFor, useSeerahQuiz } from '@/seerahQuiz'
 import { showAlert } from '@/components/AppAlert'
 
@@ -38,6 +39,7 @@ function toArabicNum(n: number) {
 export default function SeerahScreen() {
   const router = useRouter()
   const { colors } = useTokens()
+  const { at } = useSeerahPlay()
   const ensureStarted = useUnlocks((s) => s.ensureStarted)
   const marks = useMarks(SEERAH_KEY, SEERAH.length)
   const done = Object.keys(marks).length
@@ -63,6 +65,7 @@ export default function SeerahScreen() {
           <GlassRow
             title={SEERAH_AUDIO_TITLE}
             subtitle={`${SEERAH_AUDIO_READER} · ${toArabicNum(SEERAH_AUDIO.length)} حلقة`}
+            active={at != null}
             leading={<Icon name="headphones" size={24} color={colors.textSecondary} />}
             onPress={() => router.push('/seerah/audio' as never)}
           />

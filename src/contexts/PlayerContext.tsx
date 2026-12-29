@@ -406,8 +406,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           }
 
           // Heard to its end: nothing left in it to resume into.
-          const entry = useLastListen.getState().entry
-          if (entry?.item.slug === item.slug) useLastListen.getState().clear()
+          useLastListen.getState().finish(item)
 
           // A series with «تشغيل الكل» off stops here, wound back so that
           // play hears it again. Next and previous still work by hand.

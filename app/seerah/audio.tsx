@@ -1,7 +1,8 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import type { AudioItem } from '@/data'
 import { usePlayer } from '@/contexts/PlayerContext'
+import { useResumeAt } from '@/hooks/useResumeAt'
 import { useSeerahPlay } from '@/hooks/useSeerahPlay'
 import { clock } from '@/prophetStories'
 import { SEERAH_AUDIO, SEERAH_AUDIO_READER, SEERAH_AUDIO_TITLE, seerahAudioBytes } from '@/seerahAudio'
@@ -22,9 +23,15 @@ function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
 }
 
-/** The seerah to listen to: the episodes in order, the one left midway carrying on from its place. */
+/**
+ * The seerah to listen to: the episodes in order. It opens on the last one
+ * heard, which shows how far it was heard and carries on from there.
+ */
 export default function SeerahAudioScreen() {
-  const { play, isCurrent, isPlaying, leftAt } = useSeerahPlay()
+  const { play, at, reached, isPlaying } = useSeerahPlay()
+  // Where it was on opening, and only then: an episode started here is already in view.
+  const [start] = useState(() => (at ? SEERAH_AUDIO.indexOf(at) : null))
+  const { listRef, onScrollToIndexFailed } = useResumeAt<AudioItem>(start, true)
   const note = useSeriesNote(SERIES, SEERAH_AUDIO_READER)
 
   return (
@@ -36,17 +43,23 @@ export default function SeerahAudioScreen() {
       note={note}
       right={<SeriesHeroActions series={SERIES} />}
       data={SEERAH_AUDIO}
+      listRef={listRef}
+      onScrollToIndexFailed={onScrollToIndexFailed}
       keyExtractor={(it) => it.slug}
       ItemSeparatorComponent={() => <View style={s.sep} />}
       renderItem={({ item, index }) => {
         const playing = isPlaying(item)
-        const left = leftAt(item)
+        const here = at?.slug === item.slug ? reached : null
+        const where = !here ? null
+          : here.done ? `سمعتها للآخر · ${item.duration}`
+            : here.seconds >= 1 ? `${playing ? 'وصلت' : 'وقفت عند'} ${clock(here.seconds)} من ${item.duration}` : null
         return (
           <Stagger index={Math.min(index, 8)}>
             <GlassRow
               title={item.title}
-              subtitle={left != null ? `وقفت عند ${clock(left)} من ${item.duration}` : item.duration}
-              active={isCurrent(item)}
+              subtitle={where ?? item.duration}
+              active={here != null}
+              progress={where ? here?.share : undefined}
               leading={<GlassNum value={toArabicNum(item.order)} />}
               trailing={
                 <View style={s.actions}>

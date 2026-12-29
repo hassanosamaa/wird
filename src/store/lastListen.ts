@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import type { AudioItem } from '@/data'
+import { isSeerahAudioSlug } from '@/seerahAudio'
 
 export interface LastListen {
   item: AudioItem
@@ -12,8 +13,22 @@ export interface LastListen {
   savedAt: number
 }
 
+/** Where the listener is in the seerah's episodes. */
+export interface SeerahPlace {
+  slug: string
+  position: number
+  duration: number
+  /** Heard to its end. */
+  done?: boolean
+}
+
 interface LastListenStore {
   entry: LastListen | null
+  /**
+   * The seerah keeps its own place: thirty half-hours are heard over weeks,
+   * and a surah played in between takes `entry` over.
+   */
+  seerah: SeerahPlace | null
   /**
    * Remembers where playback was, so "تابع الاستماع" can pick it back up.
    *
@@ -23,21 +38,30 @@ interface LastListenStore {
    * back as "finished" the moment it is shown.
    */
   save: (item: AudioItem, position: number, duration: number) => void
-  /** Taken down once a track has been heard to its end. */
-  clear: () => void
+  /** A track heard to its end: nothing left in it to resume into. */
+  finish: (item: AudioItem) => void
 }
 
 export const useLastListen = create<LastListenStore>()(
   persist(
     (set) => ({
       entry: null,
+      seerah: null,
 
       save: (item, position, duration) => {
         if (!item.url || item.duration === 'مباشر' || duration <= 0) return
-        set({ entry: { item, position, duration, savedAt: Date.now() } })
+        set({
+          entry: { item, position, duration, savedAt: Date.now() },
+          ...(isSeerahAudioSlug(item.slug) ? { seerah: { slug: item.slug, position, duration } } : null),
+        })
       },
 
-      clear: () => set({ entry: null }),
+      finish: (item) => set((s) => ({
+        entry: s.entry?.item.slug === item.slug ? null : s.entry,
+        seerah: isSeerahAudioSlug(item.slug)
+          ? { slug: item.slug, position: 0, duration: s.seerah?.duration ?? 0, done: true }
+          : s.seerah,
+      })),
     }),
     {
       name: 'islamic-last-listen',
