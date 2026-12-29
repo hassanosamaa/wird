@@ -54,6 +54,3 @@ modules/*/android/build/
 
 # The reels as they came: scripts/build-reels.mjs readies them for R2, and the app plays them from there.
 /assets/ريلز/
-
-# Ahmed Kaseb's recitations as they came (1.5 GB): the app plays them from R2.
-/assets/كاسب/

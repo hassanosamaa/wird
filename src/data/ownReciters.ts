@@ -14,6 +14,8 @@ const BASE = 'https://pub-7dd33f5131f74757a39160e5534d5fae.r2.dev/reciters/'
 
 const SURAHS = Array.from({ length: 114 }, (_, i) => i + 1)
 const ALL_SURAHS = SURAHS.join(',')
+/** Ahmed Kaseb's recordings came without Fussilat. */
+const KASEB_MISSING = [41]
 /** Yousef Al-Soqir's recordings came without al-Fatiha and al-Layl. */
 const SOQIR_MISSING = [1, 92]
 
@@ -32,9 +34,10 @@ const OWN: { rewaya: number; reciter: ApiReciter }[] = [
           id: 900001,
           name: 'حفص عن عاصم - مرتل',
           server: `${BASE}ahmed-kaseb/`,
-          surah_total: 114,
+          surah_total: 114 - KASEB_MISSING.length,
           moshaf_type: 11,
-          surah_list: ALL_SURAHS,
+          surah_list: SURAHS.filter((n) => !KASEB_MISSING.includes(n)).join(','),
+          ext: 'm4a',
         },
       ],
     },
