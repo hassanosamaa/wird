@@ -25,7 +25,7 @@ const keyOf = (t: Turn) => `${t.id}:${t.reply ? 'said' : 'asked'}`
 
 /** «اسأل رفيقك»: ask or tell, and the app's own books answer, with no connection. */
 export default function ChatScreen() {
-  const { colors, spacing, typography } = useTokens()
+  const { spacing } = useTokens()
   const insets = useSafeAreaInsets()
   const { current } = usePlayer()
   const turns = useChat((s) => s.turns)
@@ -68,21 +68,14 @@ export default function ChatScreen() {
           keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
         >
-          {turns.length ? turns.map((t, i) => (
+          <Appear at={0} on={!turns.length}>
+            <BotSays text="اتفضل، معاك" />
+          </Appear>
+          {turns.map((t, i) => (
             <View key={t.id} onLayout={(e) => settle(i, e.nativeEvent.layout.y)}>
               <TurnView turn={t} last={i === turns.length - 1} onAsk={send} />
             </View>
-          )) : (
-            <View style={{ gap: spacing.md }}>
-              <View style={s.hello}><BotFace size={112} /></View>
-              <Text style={[s.text, { color: colors.textPrimary, fontSize: typography.bodyLarge, lineHeight: 30 }]}>
-                احكيلي حاسس بإيه، أو اسأل عن حاجة عايز تعرفها، أو اطلب آية أو حديث أو دعاء.
-              </Text>
-              <Text style={[s.text, { color: colors.textSecondary, fontSize: typography.caption, lineHeight: 20 }]}>
-                بدوّر في الكتب اللي في التطبيق ومش بفتي. كلامك مش بيتبعت لحد، وبيتمسح لما تقفل التطبيق.
-              </Text>
-            </View>
-          )}
+          ))}
         </ScrollView>
         <Composer
           value={text} onChange={setText} onSend={() => send(text)} busy={busy}
@@ -144,24 +137,36 @@ function Chips({ items, onPick }: { items: string[]; onPick: (t: string) => void
   )
 }
 
+/** The bot's own words, in a bubble beside its face. */
+function BotSays({ text }: { text: string }) {
+  const { colors, radius, spacing, typography } = useTokens()
+  return (
+    <View style={[s.bot, { gap: spacing.sm }]}>
+      <BotFace size={40} />
+      <View style={[s.shrink, { borderRadius: radius.xl, backgroundColor: colors.surface2, paddingHorizontal: spacing.md, paddingVertical: spacing.sm }]}>
+        <Text style={[s.text, { color: colors.textPrimary, fontSize: typography.body, lineHeight: 26 }]}>{text}</Text>
+      </View>
+    </View>
+  )
+}
+
 function TurnView({ turn, last, onAsk }: { turn: Turn; last: boolean; onAsk: (t: string) => void }) {
   const { colors, radius, spacing, typography } = useTokens()
   const { reply } = turn
   // Only an answer that was waited for comes in piece by piece; one returned to is simply there.
   const [fresh] = useState(!reply)
+  // What it says first is said beside its face; the texts after it take the whole width.
+  const opens = reply?.parts[0]?.k === 'say' ? reply.parts[0] : null
   const next = reply && last ? [...(reply.more.length ? [MORE] : []), ...reply.next] : []
   return (
     <View style={{ gap: spacing.md }}>
       <View style={[s.asked, { borderRadius: radius.xl, backgroundColor: colors.goldWash, paddingHorizontal: spacing.md, paddingVertical: spacing.sm }]}>
         <Text style={[s.text, { color: colors.textPrimary, fontSize: typography.body, lineHeight: 26 }]}>{turn.asked}</Text>
       </View>
-      <View style={[s.bot, { gap: spacing.sm }]}>
-        <BotFace size={40} />
-        {reply
-          ? <Text style={[s.text, s.strong, { color: colors.textSecondary, fontSize: typography.body, lineHeight: 24 }]}>رفيقك</Text>
-          : <Thinking />}
-      </View>
-      {reply?.parts.map((p, i) => <Appear key={i} at={i} on={fresh}><PartView part={p} /></Appear>)}
+      {opens
+        ? <Appear at={0} on={fresh}><BotSays text={opens.text} /></Appear>
+        : <View style={[s.bot, { gap: spacing.sm }]}><BotFace size={40} />{reply ? null : <Thinking />}</View>}
+      {reply?.parts.map((p, i) => (p === opens ? null : <Appear key={i} at={i} on={fresh}><PartView part={p} /></Appear>))}
       {next.length ? <Appear at={reply!.parts.length} on={fresh}><Chips items={next} onPick={onAsk} /></Appear> : null}
     </View>
   )
@@ -272,9 +277,9 @@ const s = StyleSheet.create({
   shrink: { flexShrink: 1 },
   text: { textAlign: 'left', writingDirection: 'rtl' },
   strong: { fontWeight: '600' },
-  asked: { alignSelf: 'flex-end', maxWidth: '85%' },
-  bot: { flexDirection: 'row', alignItems: 'center' },
-  hello: { alignItems: 'center' },
+  // The reader on the right, the bot on the left: start and end, as the app is laid out from the right.
+  asked: { alignSelf: 'flex-start', maxWidth: '85%' },
+  bot: { alignSelf: 'flex-end', flexDirection: 'row-reverse', alignItems: 'flex-start', maxWidth: '92%' },
   card: { borderWidth: 1 },
   step: { flexDirection: 'row' },
   count: { minWidth: 18, lineHeight: 27, textAlign: 'center' },
