@@ -58,7 +58,7 @@ function sizeText(bytes: number): string {
 }
 
 /** A file's size from its headers alone; undefined when the server is slow or will not say. */
-async function sizeOf(url: string): Promise<number | undefined> {
+export async function sizeOf(url: string): Promise<number | undefined> {
   const ctl = new AbortController()
   const timer = setTimeout(() => ctl.abort(), 1500)
   try {

@@ -10,10 +10,14 @@ import { StatusBar } from 'expo-status-bar'
 import { useVideoPlayer, VideoView } from 'expo-video'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Icon, type IconName } from '@/components/Icons'
+import { showAlert } from '@/components/AppAlert'
 import { NoNetOverlay, useNoNet } from '@/components/NoNet'
 import { PressableScale } from '@/components/PressableScale'
 import { usePlayer } from '@/contexts/PlayerContext'
-import { reelPoster, reelVideo, useReels, type Reel } from '@/reels'
+import { askDownload } from '@/downloadConsent'
+import { toArabicNum } from '@/memorizeMap'
+import { reelVideo, useReels, type Reel } from '@/reels'
+import { canSaveReels, deleteReel, downloadReel, posterOf, savedReelVideo, stopReel, useReelFiles } from '@/services/reelFiles'
 import { ThemeScope, useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 
@@ -101,7 +105,7 @@ function Page({ reel, w, h, active, ready }: { reel: Reel; w: number; h: number;
     <View style={{ width: w, height: h }}>
       {ready
         ? <Playing reel={reel} w={w} h={h} active={active} />
-        : <Image source={{ uri: reelPoster(reel) }} style={{ width: w, height: h }} resizeMode="contain" />}
+        : <Image source={{ uri: posterOf(reel) }} style={{ width: w, height: h }} resizeMode="contain" />}
     </View>
   )
 }
@@ -114,7 +118,11 @@ function Playing({ reel, w, h, active }: { reel: Reel; w: number; h: number; act
   const [paused, setPaused] = useState(false)
   const [drawn, setDrawn] = useState(false)
 
-  const source = useMemo(() => ({ uri: reelVideo(reel) }), [reel])
+  // From the phone if it was there on opening: one that lands midway must not start the reel over.
+  const kept = useReelFiles((s) => s.saved[reel.file] != null)
+  const [local, setLocal] = useState(() => savedReelVideo(reel))
+  useEffect(() => { if (!kept) setLocal(null) }, [kept])
+  const source = useMemo(() => ({ uri: local ?? reelVideo(reel) }), [local, reel])
   const player = useVideoPlayer(source, (p) => {
     p.loop = true
     p.timeUpdateEventInterval = 0.25
@@ -155,7 +163,7 @@ function Playing({ reel, w, h, active }: { reel: Reel; w: number; h: number; act
         onFirstFrameRender={() => setDrawn(true)}
       />
       {/* The poster until the first frame, so a reel never opens on black. */}
-      {drawn ? null : <Image source={{ uri: reelPoster(reel) }} style={[s.over, { width: w, height: h }]} resizeMode="contain" />}
+      {drawn ? null : <Image source={{ uri: posterOf(reel) }} style={[s.over, { width: w, height: h }]} resizeMode="contain" />}
 
       <Pressable
         style={s.cover}
@@ -179,6 +187,7 @@ function Playing({ reel, w, h, active }: { reel: Reel; w: number; h: number; act
         </View>
         <View style={{ gap: spacing.md }}>
           <Round icon={muted ? 'volumeOff' : 'volumeHigh'} label={muted ? 'تشغيل الصوت' : 'كتم الصوت'} onPress={toggleMuted} />
+          {canSaveReels() ? <SaveButton reel={reel} /> : null}
           <Round icon="share" label="مشاركة" onPress={share} />
         </View>
       </View>
@@ -190,13 +199,39 @@ function Playing({ reel, w, h, active }: { reel: Reel; w: number; h: number; act
   )
 }
 
-/** A round button over the picture. */
-function Round({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
-  const { colors, radius } = useTokens()
+/** Keeps the reel on the phone: how far it is while it arrives (a tap stops it), and ✓ once there. */
+function SaveButton({ reel }: { reel: Reel }) {
+  const kept = useReelFiles((s) => s.saved[reel.file] != null)
+  const progress = useReelFiles((s) => s.progress[reel.file])
+
+  const save = async () => {
+    if (!await askDownload({ what: 'الريل ده', url: reelVideo(reel) })) return
+    if (await downloadReel(reel) === 'failed') {
+      showAlert('التحميل ما كملش', 'اتأكد من النت ومن المساحة الفاضية، وجرّب تاني.')
+    }
+  }
+  const remove = () => showAlert('حذف الريل من الموبايل؟', 'هتفضل تقدر تشوفه بالنت، وتحمّله تاني في أي وقت.', [
+    { text: 'إلغاء', style: 'cancel' },
+    { text: 'حذف', style: 'destructive', onPress: () => deleteReel(reel.file) },
+  ])
+
+  if (progress != null) {
+    return <Round icon="x" text={`${toArabicNum(Math.floor(progress * 100))}٪`} label="إيقاف التحميل" onPress={() => stopReel(reel.file)} />
+  }
+  return kept
+    ? <Round icon="check" label="متحمّل، اضغط لحذفه من الموبايل" onPress={remove} />
+    : <Round icon="download" label="تحميل الريل عشان يشتغل من غير نت" onPress={save} />
+}
+
+/** A round button over the picture; `text` is said in the icon's place. */
+function Round({ icon, text, label, onPress }: { icon: IconName; text?: string; label: string; onPress: () => void }) {
+  const { colors, radius, typography } = useTokens()
   return (
     <PressableScale onPress={onPress} haptic="Light" scaleTo={0.9} accessibilityLabel={label}>
       <View style={[s.round, { borderRadius: radius.full, backgroundColor: alpha('#000000', 0.45) }]}>
-        <Icon name={icon} size={20} color={colors.textPrimary} />
+        {text
+          ? <Text style={{ color: colors.textPrimary, fontSize: typography.caption }}>{text}</Text>
+          : <Icon name={icon} size={20} color={colors.textPrimary} />}
       </View>
     </PressableScale>
   )
