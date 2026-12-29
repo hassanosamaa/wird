@@ -97,7 +97,18 @@ export default function SeerahScreen() {
           <Stagger index={index}>
             <GlassRow
               title={item.title}
-              leading={<GlassNum value={toArabicNum(day)} />}
+              subtitle={marks[day] != null ? 'خلّصته' : undefined}
+              leading={
+                <View>
+                  <GlassNum value={toArabicNum(day)} />
+                  {/* Done: a small ✓ on the number's corner, as in the hadith list. */}
+                  {marks[day] != null ? (
+                    <View style={[s.done, { backgroundColor: colors.success, borderColor: colors.surfaceSolid }]}>
+                      <Icon name="check" size={10} color={colors.textOnPrimary} />
+                    </View>
+                  ) : null}
+                </View>
+              }
               trailing={(() => {
                 if (blocker != null) return <Icon name="lock" size={18} color={colors.textSecondary} />
                 const hasQuiz = quizFor(index) != null
@@ -244,6 +255,10 @@ function DownloadAll({ videos }: { videos: Record<string, string> }) {
 }
 
 const s = StyleSheet.create({
+  done: {
+    position: 'absolute', bottom: -3, end: -3, width: 18, height: 18, borderRadius: 9, borderWidth: 1.5,
+    alignItems: 'center', justifyContent: 'center',
+  },
   dl: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   pct: { fontSize: 11, fontWeight: '700' },
   sep: { height: 10 },
