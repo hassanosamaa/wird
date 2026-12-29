@@ -7,7 +7,7 @@ import { PressableScale } from '@/components/PressableScale'
 import { Icon, type IconName } from '@/components/Icons'
 
 export type AyahAction =
-  | 'bookmark' | 'listen' | 'listenRepeat' | 'tafsir' | 'share' | 'favorite'
+  | 'bookmark' | 'listen' | 'listenRepeat' | 'tafsir' | 'share' | 'favorite' | 'memorized'
 
 export interface TooltipAnchor {
   x: number
@@ -17,6 +17,8 @@ export interface TooltipAnchor {
 interface Props {
   anchor: TooltipAnchor
   bookmarked: boolean
+  /** Marked as known by heart. */
+  memorized: boolean
   listening: boolean
   onAction: (action: AyahAction) => void
 }
@@ -33,7 +35,7 @@ const ARM = 10
  * of inline text with no measurable frame of its own.
  */
 export function AyahTooltip({
-  anchor, bookmarked, listening, onAction,
+  anchor, bookmarked, memorized, listening, onAction,
 }: Props) {
   const { colors, radius, shadows } = useTokens()
   const { width: screenW, height: screenH } = useWindowDimensions()
@@ -47,6 +49,8 @@ export function AyahTooltip({
     // Marking a verse is what the reader comes back to, so it says what it
     // does rather than where it goes: the mark itself is on the page.
     { key: 'bookmark', icon: 'bookmark', label: bookmarked ? 'إزالة العلامة' : 'علّم' },
+    // Counted in the memorization progress; the bar stays up to show it took.
+    { key: 'memorized', icon: memorized ? 'check' : 'memorize', label: memorized ? 'محفوظة' : 'حفظتها' },
     // Kept in «المفضلة», this verse or a run from it (SaveSheet).
     { key: 'favorite', icon: 'favorite', label: 'مفضلة' },
     { key: 'share', icon: 'share', label: 'مشاركة' },

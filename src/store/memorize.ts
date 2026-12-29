@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import { dayKey, markRange } from '@/hifz'
+import { sectionById } from '@/memorizeMap'
 
 export type MemorizeScope = 'juz' | 'surah'
 
@@ -43,15 +45,33 @@ interface MemorizeState {
   toggleSection: (id: string) => void
   /** Marks or unmarks a set of sections at once — a whole surah. */
   setSections: (ids: string[], on: boolean) => void
+
+  /** Marked ayat of sections not finished yet, by surah — see `hifz.ts`. */
+  loose: Record<string, number[]>
+  /** Local day → ayat marked that day, less any taken back the same day. */
+  days: Record<string, number>
+  /** Marks or unmarks a run of ayat in a surah. */
+  setAyahs: (surah: number, from: number, to: number, on: boolean) => void
+}
+
+type Marks = Pick<MemorizeState, 'memorized' | 'loose' | 'days'>
+
+/** The one way a mark is written, whether for an ayah, a section or a surah. */
+function withRange(s: Marks, surah: number, from: number, to: number, on: boolean): Marks {
+  const { memorized, loose, delta } = markRange(s, surah, from, to, on)
+  const day = dayKey()
+  return { memorized, loose, days: { ...s.days, [day]: Math.max(0, (s.days[day] ?? 0) + delta) } }
+}
+
+function withSections(s: Marks, ids: string[], on: boolean): Marks {
+  return ids.reduce<Marks>((acc, id) => {
+    const sec = sectionById(id)
+    return sec ? withRange(acc, sec.surah, sec.from, sec.to, on) : acc
+  }, { memorized: s.memorized, loose: s.loose, days: s.days })
 }
 
 /** Local calendar day, which is the day a share of the plan belongs to. */
-function today(): string {
-  const d = new Date()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${d.getFullYear()}-${m}-${day}`
-}
+const today = () => dayKey()
 
 /** Whether today's share has already been marked. */
 export function markedToday(s: Pick<MemorizeState, 'history'>): boolean {
@@ -81,24 +101,17 @@ export const useMemorize = create<MemorizeState>()(
       history: {},
       total: null,
       memorized: {},
+      loose: {},
+      days: {},
 
       toggleSection: (id) =>
-        set((s) => {
-          const next = { ...s.memorized }
-          if (next[id]) delete next[id]
-          else next[id] = true
-          return { memorized: next }
-        }),
+        set((s) => withSections(s, [id], !s.memorized[id])),
 
       setSections: (ids, on) =>
-        set((s) => {
-          const next = { ...s.memorized }
-          for (const id of ids) {
-            if (on) next[id] = true
-            else delete next[id]
-          }
-          return { memorized: next }
-        }),
+        set((s) => withSections(s, ids, on)),
+
+      setAyahs: (surah, from, to, on) =>
+        set((s) => withRange(s, surah, from, to, on)),
 
       setPlan: (plan) => set({ plan, done: 0, history: {}, total: null }),
       setTotal: (total) => set({ total }),

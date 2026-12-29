@@ -4,6 +4,10 @@ import { useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { SURAH_NAMES } from '@/api'
 import { useMemorize } from '@/store/memorize'
+import { hifzStats } from '@/hifz'
+import { ayahCountOf } from '@/memorizeMap'
+import { HifzProgress } from '@/components/HifzProgress'
+import { HifzSheet } from '@/components/HifzSheet'
 import { getSuwar, type ApiSurah } from '@/api'
 import type { IconName } from '@/components/Icons'
 import { useQuranStore } from '@/store/quran'
@@ -35,6 +39,11 @@ export default function SurahsScreen() {
   const { lastRead } = useQuranStore()
   const insets = useSafeAreaInsets()
   const memPlan = useMemorize((st) => st.plan)
+  const memorized = useMemorize((st) => st.memorized)
+  const loose = useMemorize((st) => st.loose)
+  const known = useMemo(() => hifzStats({ memorized, loose }).bySurah, [memorized, loose])
+  /** The surah whose memorization is being marked, if any. */
+  const [marking, setMarking] = useState<number | null>(null)
 
   const [surahs, setSurahs] = useState<ApiSurah[]>([])
   const [query, setQuery] = useState('')
@@ -71,17 +80,26 @@ export default function SurahsScreen() {
     const isMakki = Number(item.makkia ?? 1) === 1
     const startPage = Number(item.start_page ?? 0)
     const origin = isMakki ? 'مكية' : 'مدنية'
+    const have = known[num] ?? 0
+    const whole = have > 0 && have === ayahCountOf(num)
 
     return (
       <Stagger index={index}>
         <TrackRow
           cover={SURAH_THUMB}
           title={item.name ?? `سورة ${num}`}
-          subtitle={[toArabicNum(num), origin, startPage ? `صفحة ${toArabicNum(startPage)}` : null]
+          subtitle={[toArabicNum(num), origin, startPage ? `صفحة ${toArabicNum(startPage)}` : null,
+            whole ? 'محفوظة' : have ? `حفظت ${toArabicNum(have)} من ${toArabicNum(ayahCountOf(num))}` : null]
             .filter(Boolean).join(' · ')}
           active={false}
           playing={false}
           onPress={() => handleSurah(item)}
+          end={num ? {
+            icon: whole ? 'check' : 'memorize',
+            label: `علّم حفظك في سورة ${item.name ?? toArabicNum(num)}`,
+            tint: have ? colors.secondary : undefined,
+            onPress: () => setMarking(num),
+          } : undefined}
         />
       </Stagger>
     )
@@ -98,6 +116,7 @@ export default function SurahsScreen() {
         data={loading || error ? [] : filtered}
         keyExtractor={(item) => String(item.id ?? Math.random())}
         renderItem={renderItem}
+        extraData={known}
         contentContainerStyle={s.list}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -154,6 +173,8 @@ export default function SurahsScreen() {
                 </PressableScale>
               ) : null}
 
+              {/* Out of the way while searching, so the results are on top. */}
+              {query.trim() ? null : <HifzProgress />}
             </View>
           </PlaylistControls>
         }
@@ -183,6 +204,8 @@ export default function SurahsScreen() {
           onPress={() => router.push((memPlan ? '/quran/memorize' : '/quran/memorize-setup') as never)}
         />
       </View>
+
+      <HifzSheet surah={marking} onClose={() => setMarking(null)} />
     </FogScreen>
   )
 }

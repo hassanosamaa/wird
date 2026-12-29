@@ -24,6 +24,7 @@ import { SURAH_NAMES } from '@/api'
 import { useQuranStore, pagesToday, pagesReadToday } from '@/store/quran'
 import { useDaily } from '@/store/daily'
 import { useMemorize, markedToday, todaysRange } from '@/store/memorize'
+import { hifzOfSurah } from '@/hifz'
 import { scopeOf, scopeSpan } from '@/wird'
 import {
   cutIntoPages, pageBoxes, ayahInView, type MushafPageGroup, type Box,
@@ -1173,7 +1174,15 @@ function QuranReaderContent() {
       case 'bookmark': return handleBookmark()
       case 'share': return handleShare()
       case 'favorite': return handleFavorite()
+      case 'memorized': return handleMemorized()
     }
+  }
+
+  /** «حفظتها»: marks the verse known by heart, or takes the mark back. */
+  const handleMemorized = () => {
+    if (!selectedAyah) return
+    const n = selectedAyah.numberInSurah
+    mem.setAyahs(id, n, n, !hifzOfSurah(mem, id).has(n))
   }
 
   /** «مفضلة»: the sheet, starting at this verse; the run can go on from there. */
@@ -2107,6 +2116,7 @@ function QuranReaderContent() {
           <AyahTooltip
             anchor={anchor}
             bookmarked={isBookmarked(id, selectedAyah.numberInSurah)}
+            memorized={hifzOfSurah(mem, id).has(selectedAyah.numberInSurah)}
             listening={voice.loading}
             onAction={handleAyahAction}
           />
