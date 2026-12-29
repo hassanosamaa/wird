@@ -12,6 +12,7 @@ import { useDaily } from '@/store/daily'
 import { DailyChecklist } from '@/components/DailyChecklist'
 import { PrayerSceneBackground } from '@/components/PrayerScene'
 import { PrayerHero } from '@/components/PrayerHero'
+import { BotFab } from '@/components/chat/BotFab'
 import { HomeShelf } from '@/components/HomeShelf'
 import { JourneyCard } from '@/components/JourneyCard'
 import { SunnahTodayCard } from '@/components/sunan/SunnahTodayCard'
@@ -320,6 +321,7 @@ export default function HomeScreen() {
             />
           </Stagger>
         </Animated.View>
+        <BotFab />
       </View>
     </Screen>
   )

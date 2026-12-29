@@ -17,6 +17,12 @@ interface MoreItem {
 
 const GROUPS: { heading: string; items: MoreItem[] }[] = [
   {
+    heading: 'محتاج حاجة؟',
+    items: [
+      { label: 'اسأل رفيقك', desc: 'احكي أو اسأل، والإجابة من كتب التطبيق من غير نت', icon: 'bulb', route: '/chat' },
+    ],
+  },
+  {
     heading: 'القرآن الكريم',
     items: [
       { label: 'البحث في القرآن', desc: 'ابحث في كلمات القرآن الكريم', icon: 'search', route: '/quran/search' },

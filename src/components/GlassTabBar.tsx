@@ -29,7 +29,7 @@ const LOGO_GAP = 0
 /** How far the middle disc rises out of the bar (its negative top margin). */
 const DISC_RISE = 26
 const DISC_SIZE = 62
-const BAR_HEIGHT = 64
+export const BAR_HEIGHT = 64
 /**
  * How far the disc's top actually stands above the bar: the tab centres what
  * is left of the disc after its negative margin, so it rises less than
