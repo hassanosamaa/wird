@@ -11,6 +11,7 @@
     "web": "expo start --web",
     "build:sounds": "node scripts/build-notification-sounds.mjs",
     "build:reflect": "node scripts/build-reflect.mjs",
+    "build:habib": "node scripts/build-seerah-audio.mjs habib",
     "build:icons": "node scripts/build-app-icons.mjs"
   },
   "dependencies": {

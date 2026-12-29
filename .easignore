@@ -75,3 +75,6 @@ expo-env.d.ts
 /r2/
 # The seerah recordings as they came (about 1 GB), played from R2 too.
 /assets/سيره/
+# The recordings of «الحبيب… كأنك تراه» as they came (about 600 MB), and the picture assets/habib.jpg is made from.
+/assets/الحبيب/
+/assets/الحبيب… كأنك تراه.jpeg

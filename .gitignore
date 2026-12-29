@@ -48,3 +48,6 @@ modules/*/android/build/
 # The seerah recordings as they came (about 1 GB): scripts/build-seerah-audio.mjs
 # readies them for R2, and the app plays them from there.
 /assets/سيره/
+
+# The recordings of «الحبيب… كأنك تراه» as they came (about 600 MB): the same script readies them.
+/assets/الحبيب/

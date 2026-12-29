@@ -5,7 +5,7 @@ import type { AudioItem } from '@/data'
 import { useDownloads } from '@/store/downloads'
 
 /** The recorded series with a page of their own, by the `parentId` on their items. */
-export type SeriesId = 'nawawi' | 'prophets' | 'seerah'
+export type SeriesId = 'nawawi' | 'prophets' | 'seerah' | 'habib'
 
 /**
  * «تشغيل الكل», per series and remembered: on, a lesson that ends is
@@ -19,7 +19,7 @@ interface PlayAll {
 export const usePlayAll = create<PlayAll>()(
   persist(
     (set) => ({
-      on: { nawawi: false, prophets: false, seerah: false },
+      on: { nawawi: false, prophets: false, seerah: false, habib: false },
       toggle: (series) => set((s) => ({ on: { ...s.on, [series]: !s.on[series] } })),
     }),
     { name: 'islamic-play-all', storage: createJSONStorage(() => AsyncStorage), partialize: (s) => ({ on: s.on }),

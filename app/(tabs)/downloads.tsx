@@ -5,6 +5,7 @@ import { showAlert } from '@/components/AppAlert'
 import { useDownloads, type DownloadedItem } from '@/store/downloads'
 import { isNawawiSlug } from '@/nawawiAudio'
 import { isProphetSlug } from '@/prophetStories'
+import { isHabibSlug } from '@/habibAudio'
 import { isSeerahAudioSlug } from '@/seerahAudio'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { Screen, ScreenHeader, EmptyState, Stagger } from '@/components/ui'
@@ -45,10 +46,10 @@ function toAudioItem(d: DownloadedItem): AudioItem {
 export default function DownloadsScreen() {
   const player = usePlayer()
   const { colors } = useTokens()
-  // The Nawawi recordings, the prophets' stories and the seerah's are saved here too but
+  // The Nawawi recordings, the prophets' stories, the seerah's and «الحبيب» are saved here too but
   // kept on their own pages.
   const all = useDownloads((s) => s.items)
-  const items = useMemo(() => all.filter((d) => !isNawawiSlug(d.id) && !isProphetSlug(d.id) && !isSeerahAudioSlug(d.id)), [all])
+  const items = useMemo(() => all.filter((d) => !isNawawiSlug(d.id) && !isProphetSlug(d.id) && !isSeerahAudioSlug(d.id) && !isHabibSlug(d.id)), [all])
 
   const queue = useMemo(() => items.map(toAudioItem), [items])
 

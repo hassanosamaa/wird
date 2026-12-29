@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import type { AudioItem } from '@/data'
+import { isHabibSlug } from '@/habibAudio'
 import { isSeerahAudioSlug } from '@/seerahAudio'
 
 export interface LastListen {
@@ -13,8 +14,8 @@ export interface LastListen {
   savedAt: number
 }
 
-/** Where the listener is in the seerah's episodes. */
-export interface SeerahPlace {
+/** Where the listener is in a series' episodes. */
+export interface SeriesPlace {
   slug: string
   position: number
   duration: number
@@ -28,7 +29,9 @@ interface LastListenStore {
    * The seerah keeps its own place: thirty half-hours are heard over weeks,
    * and a surah played in between takes `entry` over.
    */
-  seerah: SeerahPlace | null
+  seerah: SeriesPlace | null
+  /** «الحبيب… كأنك تراه» keeps its own too, for the same reason. */
+  habib: SeriesPlace | null
   /**
    * Remembers where playback was, so "تابع الاستماع" can pick it back up.
    *
@@ -47,12 +50,14 @@ export const useLastListen = create<LastListenStore>()(
     (set) => ({
       entry: null,
       seerah: null,
+      habib: null,
 
       save: (item, position, duration) => {
         if (!item.url || item.duration === 'مباشر' || duration <= 0) return
         set({
           entry: { item, position, duration, savedAt: Date.now() },
           ...(isSeerahAudioSlug(item.slug) ? { seerah: { slug: item.slug, position, duration } } : null),
+          ...(isHabibSlug(item.slug) ? { habib: { slug: item.slug, position, duration } } : null),
         })
       },
 
@@ -61,6 +66,9 @@ export const useLastListen = create<LastListenStore>()(
         seerah: isSeerahAudioSlug(item.slug)
           ? { slug: item.slug, position: 0, duration: s.seerah?.duration ?? 0, done: true }
           : s.seerah,
+        habib: isHabibSlug(item.slug)
+          ? { slug: item.slug, position: 0, duration: s.habib?.duration ?? 0, done: true }
+          : s.habib,
       })),
     }),
     {
