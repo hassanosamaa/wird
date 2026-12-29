@@ -14,7 +14,7 @@ import { PrayerSceneBackground } from '@/components/PrayerScene'
 import { PrayerHero } from '@/components/PrayerHero'
 import { BotFab } from '@/components/chat/BotFab'
 import { HomeShelf } from '@/components/HomeShelf'
-import { JourneyCard } from '@/components/JourneyCard'
+import { HabibCard } from '@/components/HabibCard'
 import { SunnahTodayCard } from '@/components/sunan/SunnahTodayCard'
 import { openSettingsDrawer } from '@/components/SettingsDrawer'
 import { Icon, type IconName } from '@/components/Icons'
@@ -254,9 +254,9 @@ export default function HomeScreen() {
                 locations={[0, 0.3, 1]}
                 style={StyleSheet.absoluteFill}
               />
-              {/* «رحلتي إلى الله»: the way into its fourteen journeys. */}
-              <View style={s.journey}>
-                <JourneyCard />
+              {/* «الحبيب… كأنك تراه»: the podcast, on the episode reached. */}
+              <View style={s.habib}>
+                <HabibCard />
               </View>
               <Text style={[s.paneTitle, { color: colors.textPrimary }]}>تابع</Text>
               <HomeShelf timings={timings ?? undefined} />
@@ -517,7 +517,7 @@ const s = StyleSheet.create({
     gap: 8,
   },
   paneTitle: { fontSize: 16, fontWeight: '800', paddingHorizontal: 12, textAlign: 'left' },
-  journey: { paddingHorizontal: 12, marginBottom: 14 },
+  habib: { paddingHorizontal: 12, marginBottom: 14 },
   nudge: { paddingHorizontal: 12, marginTop: 10 },
   bleed: { marginHorizontal: -14 },
   hero: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 14, paddingTop: 2, paddingBottom: 10 },

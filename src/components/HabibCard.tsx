@@ -1,0 +1,82 @@
+import React, { useEffect, useState } from 'react'
+import { Image, StyleSheet, Text, View } from 'react-native'
+import { useRouter } from 'expo-router'
+import { GlassLayers, useGlass } from '@/components/CoverPage'
+import { Icon } from '@/components/Icons'
+import { PressableScale } from '@/components/PressableScale'
+import { HABIB_TITLE, refreshHabib, useHabibEpisodes } from '@/habibAudio'
+import { useHabibPlay } from '@/hooks/useHabibPlay'
+import { HABIB_CARD_ART } from '@/libraryArt'
+import { toArabicNum } from '@/memorizeMap'
+import { useTokens } from '@/theme/ThemeProvider'
+
+const HEIGHT = 128
+/** How much of the card's width the picture takes, and how much of it the words keep clear of. */
+const ART = 0.62
+const CLEAR = 0.47
+
+/**
+ * The home page's way into «الحبيب… كأنك تراه»: its name and the episode
+ * reached, with its picture at the far end fading toward the words, as on
+ * «سنة اليوم», and a line along the foot for how far into the episode.
+ */
+export function HabibCard() {
+  const router = useRouter()
+  const { colors, radius, spacing, typography } = useTokens()
+  const glass = useGlass()
+  const [w, setW] = useState(0)
+
+  // The episode reached, or the one after it once heard.
+  const { items, count } = useHabibEpisodes()
+  useEffect(() => { void refreshHabib() }, [])
+  const { at, reached } = useHabibPlay()
+  const now = at && reached?.done ? items[at.order] : at
+  const sub = now ? `${toArabicNum(now.order)}. ${now.title}` : `بودكاست السيرة · ${count}`
+  const share = reached && !reached.done ? Math.min(1, reached.share) : null
+
+  return (
+    <PressableScale
+      onPress={() => router.push('/habib' as never)}
+      scaleTo={0.985}
+      accessibilityLabel={`${HABIB_TITLE}، ${sub}`}
+    >
+      <View
+        style={[s.card, { borderRadius: radius.xl, borderColor: colors.borderStrong }]}
+        onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}
+      >
+        <GlassLayers fill={glass.fill} shine={glass.shine} r={radius.xl} />
+        {/* Pixel sizes: on Android a filled image keeps its own shape. */}
+        {w ? <Image source={HABIB_CARD_ART} style={[s.art, { width: Math.round(w * ART), height: HEIGHT }]} resizeMode="cover" /> : null}
+        <View style={{ padding: spacing.md, paddingEnd: w * CLEAR }}>
+          <Text
+            style={[s.title, { color: colors.primary, fontFamily: typography.arabicBookBold, fontSize: typography.title }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}
+          >
+            {HABIB_TITLE}
+          </Text>
+          <View style={s.foot}>
+            <Text style={[s.sub, { color: colors.textSecondary, fontSize: typography.caption }]} numberOfLines={2}>{sub}</Text>
+            <Icon name="arrow" size={18} color={colors.primary} />
+          </View>
+        </View>
+        {share != null ? (
+          <View style={[s.track, { backgroundColor: colors.border }]}>
+            <View style={[s.fill, { width: `${share * 100}%`, backgroundColor: colors.primary }]} />
+          </View>
+        ) : null}
+      </View>
+    </PressableScale>
+  )
+}
+
+const s = StyleSheet.create({
+  card: { minHeight: HEIGHT, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, justifyContent: 'center' },
+  art: { position: 'absolute', top: 0, end: 0 },
+  title: { lineHeight: 40, textAlign: 'left' },
+  foot: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  sub: { flex: 1, lineHeight: 19, textAlign: 'left', writingDirection: 'rtl' },
+  track: { position: 'absolute', start: 0, end: 0, bottom: 0, height: 3 },
+  fill: { position: 'absolute', top: 0, bottom: 0, start: 0 },
+})

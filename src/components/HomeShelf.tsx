@@ -20,9 +20,9 @@ import { CAIRO_QURAN_RADIO } from '@/data/liveStations'
 import { useRadioRecorder } from '@/services/radioRecorder'
 import { showAlert } from '@/components/AppAlert'
 import { RecordSheet } from '@/components/RecordSheet'
-import { HABIB_TITLE, isHabibSlug, refreshHabib, useHabibEpisodes } from '@/habibAudio'
-import { useHabibPlay } from '@/hooks/useHabibPlay'
-import { HABIB_ART } from '@/libraryArt'
+import { isHabibSlug } from '@/habibAudio'
+import { JOURNEY_COUNT, JOURNEY_TITLE } from '@/journey/sections'
+import { JOURNEY_ART } from '@/libraryArt'
 import { artFor } from '@/soundArt'
 import { Icon, type IconName } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
@@ -53,9 +53,8 @@ function leftLabel(seconds: number): string {
 
 /**
  * The things to pick back up, as a row of picture cards that scrolls
- * sideways: the podcast «الحبيب… كأنك تراه», إذاعة القرآن الكريم من
- * القاهرة live, the last page read in the
- * library, the place the mushaf reading stopped, and the
+ * sideways: إذاعة القرآن الكريم من القاهرة live, «رحلتي إلى الله», the
+ * last page read in the library, the place the mushaf reading stopped, and the
  * last recitation listened to, where it left off.
  */
 // `timings` is still accepted, so the home page need not change, though
@@ -156,14 +155,8 @@ export function HomeShelf({ timings }: { timings?: PrayerTimings }) {
       ? { surahId: lastRead.surahId, ayahNum: lastRead.ayahNum, name: lastRead.surahName }
       : null
 
-  // ── The podcast: the episode reached, or the one after it once heard ──
-  const habib = useHabibEpisodes()
-  useEffect(() => { void refreshHabib() }, [])
-  const { at: habibAt, reached: habibReached } = useHabibPlay()
-  const habibNow = habibReached?.done ? habib.items[habibAt!.order] : habibAt
-
   // ── The listening: not while it is the very thing already playing, nor
-  // an episode of the podcast, whose own card says where it stopped ──
+  // an episode of «الحبيب… كأنك تراه», whose own card above the shelf says where it stopped ──
   const listening =
     lastListen && lastListen.item.slug !== player.current?.slug && !isHabibSlug(lastListen.item.slug)
       ? lastListen : null
@@ -177,17 +170,6 @@ export function HomeShelf({ timings }: { timings?: PrayerTimings }) {
       style={s.scroll}
       contentContainerStyle={s.row}
     >
-      {/* «الحبيب… كأنك تراه»: opens its episodes, on the one reached. */}
-      <ShelfCard
-        art={HABIB_ART}
-        kicker="بودكاست السيرة"
-        kickerIcon="headphones"
-        title={HABIB_TITLE}
-        meta={habibNow ? `${toArabicNum(habibNow.order)}. ${habibNow.title}` : habib.count}
-        progress={habibReached && !habibReached.done ? habibReached.share : undefined}
-        onPress={() => router.push('/habib' as never)}
-      />
-
       <ShelfCard
         art={RADIO_ART}
         kicker="الإذاعة"
@@ -200,6 +182,16 @@ export function HomeShelf({ timings }: { timings?: PrayerTimings }) {
         play={radioOn ? 'pause' : 'play'}
         action={{ icon: 'mic', onPress: onRecord, active: recording }}
         onPress={() => (player.current?.slug === radio.slug ? player.toggle() : player.play(radio))}
+      />
+
+      {/* «رحلتي إلى الله»: the way into its journeys. */}
+      <ShelfCard
+        art={JOURNEY_ART}
+        kicker="خطوة بخطوة"
+        kickerIcon="map"
+        title={JOURNEY_TITLE}
+        meta={`${toArabicNum(JOURNEY_COUNT)} رحلة، ابدأ من اللي محتاجه`}
+        onPress={() => router.push('/journey' as never)}
       />
 
       {/* The last page read in the library: a hadith, a Name, the seerah, a book. */}

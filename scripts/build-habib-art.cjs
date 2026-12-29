@@ -1,0 +1,35 @@
+/**
+ * The picture on the «الحبيب… كأنك تراه» card, from «assets/habib.jpg».
+ *
+ * The Kaaba and the houses of Makkah are cut out of it, and the cut fades away
+ * toward the card's words. The fade is in the picture itself, as in
+ * build-journey-art.cjs.
+ *
+ *   node scripts/build-habib-art.cjs
+ */
+const Jimp = require('jimp-compact')
+const path = require('node:path')
+
+const SRC = path.join(__dirname, '../assets/habib.jpg')
+const OUT = path.join(__dirname, '../assets/habib-card.png')
+/** The cut, in the original's pixels, and the size it is kept at. */
+const CUT = { x: 90, y: 180, w: 840, h: 480 }
+const W = 672
+const H = 384
+/** Across the cut: whole up to here, and gone by there. */
+const WHOLE = 0.48
+const GONE = 0.85
+
+async function main() {
+  const art = await Jimp.read(SRC)
+  art.crop(CUT.x, CUT.y, CUT.w, CUT.h).resize(W, H, Jimp.RESIZE_BICUBIC)
+  const { data } = art.bitmap
+  for (let i = 0; i < data.length; i += 4) {
+    const x = ((i / 4) % W) / (W - 1)
+    const t = Math.min(1, Math.max(0, (x - WHOLE) / (GONE - WHOLE)))
+    data[i + 3] = 255 * (1 - t * t * (3 - 2 * t))
+  }
+  await art.rgba(true).deflateLevel(9).writeAsync(OUT)
+}
+
+main().then(() => console.log('built', path.basename(OUT)))
