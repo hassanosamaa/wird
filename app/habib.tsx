@@ -4,12 +4,14 @@ import type { AudioSeries } from '@/components/SeriesActions'
 import { HABIB_READER, HABIB_TITLE, refreshHabib, useHabibEpisodes } from '@/habibAudio'
 import { useHabibPlay } from '@/hooks/useHabibPlay'
 import { HABIB_ART } from '@/libraryArt'
+import { useHabibDone } from '@/store/habibDone'
 
 /** «الحبيب… كأنك تراه»: the podcast's page, opened from its card on the home page. */
 export default function HabibScreen() {
   const { items, bytesOf, secondsOf, count } = useHabibEpisodes()
   const series = useMemo<AudioSeries>(() => ({ id: 'habib', items, bytesOf }), [items, bytesOf])
   useEffect(() => { void refreshHabib() }, [])
+  const { done, toggle } = useHabibDone()
   return (
     <PodcastPage
       series={series}
@@ -19,6 +21,8 @@ export default function HabibScreen() {
       title={HABIB_TITLE}
       host={HABIB_READER}
       count={count}
+      done={done}
+      onToggleDone={toggle}
     />
   )
 }

@@ -9,6 +9,7 @@ import { Icon } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
 import { SeriesHeroActions, useSeriesNote, type AudioSeries } from '@/components/SeriesActions'
 import { ScreenHeader, Stagger, useFogPalette } from '@/components/ui'
+import { nextEpisode, type Done } from '@/store/habibDone'
 import { useTokens } from '@/theme/ThemeProvider'
 
 function toArabicNum(n: number) {
@@ -29,7 +30,7 @@ function hours(seconds: number) {
  * light rows, each with its number, its name, and a pill saying how long it
  * is, or how much of it is left.
  */
-export function PodcastPage({ series, playing: { play, at, reached, isPlaying }, secondsOf, cover, title, host, count }: {
+export function PodcastPage({ series, playing: { play, at, reached, isPlaying }, secondsOf, cover, title, host, count, done, onToggleDone }: {
   series: AudioSeries
   /** The series' own hook, as called by its page. */
   playing: ReturnType<typeof useSeriesPlay>
@@ -40,6 +41,9 @@ export function PodcastPage({ series, playing: { play, at, reached, isPlaying },
   host: string
   /** How many there are, in words: «١٠ حلقات». */
   count: string
+  /** The episodes marked done, by slug. */
+  done: Done
+  onToggleDone: (slug: string) => void
 }) {
   const { colors, spacing, radius, typography } = useTokens()
   const { ON_FOG } = useFogPalette()
@@ -51,9 +55,10 @@ export function PodcastPage({ series, playing: { play, at, reached, isPlaying },
   const artW = Math.min(win.width - spacing.lg * 2, 480)
   const total = items.reduce((sum, it) => sum + secondsOf(it.slug), 0)
 
-  // The episode the button plays: the one reached, the one after it once
-  // that was heard to its end, or the first.
-  const next = (reached?.done ? items[items.indexOf(at!) + 1] : at) ?? items[0]
+  const finished = items.filter((it) => done[it.slug] != null).length
+
+  // The episode the button plays: the one reached, or the next one not done.
+  const next = nextEpisode(items, at, !!reached?.done, !!at && isPlaying(at), done) ?? items[0]
   const midway = at === next && reached && !reached.done && reached.seconds >= 1 ? reached : null
   const on = isPlaying(next)
   const leftOf = (seconds: number, item: AudioItem) => `باقي ${minutes(secondsOf(item.slug) - seconds)}`
@@ -74,7 +79,7 @@ export function PodcastPage({ series, playing: { play, at, reached, isPlaying },
         <Text style={{ color: ON_FOG.text, fontFamily: typography.arabicUI, fontSize: typography.body, lineHeight: typography.body * 1.8 }}>{host}</Text>
       </View>
       <Text style={[s.centred, { color: ON_FOG.muted, fontFamily: typography.arabicUI, fontSize: typography.caption, lineHeight: typography.caption * 1.8 }]}>
-        {`${count} · حوالي ${hours(total)}`}
+        {`${count} · حوالي ${hours(total)}${finished ? ` · خلّصت ${finished === items.length ? 'كلها' : toArabicNum(finished)}` : ''}`}
       </Text>
       {note ? (
         <Text style={[s.centred, { color: ON_FOG.muted, fontFamily: typography.arabicUI, fontSize: typography.caption, lineHeight: typography.caption * 1.8 }]}>
@@ -116,28 +121,33 @@ export function PodcastPage({ series, playing: { play, at, reached, isPlaying },
           showsVerticalScrollIndicator={false}
           // Room at the end for the player bar.
           contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: 200 }}
-          renderItem={({ item, index }) => (
-            <Stagger index={Math.min(index, 8)}>
-              <EpisodeRow
-                item={item}
-                bytes={series.bytesOf(item.slug)}
-                playing={isPlaying(item)}
-                here={at?.slug === item.slug}
-                share={at?.slug === item.slug && reached && (reached.done || reached.seconds >= 1) ? reached.share : null}
-                time={at?.slug !== item.slug || !reached ? minutes(secondsOf(item.slug))
-                  : reached.done ? 'سمعتها'
-                    : reached.seconds >= 1 ? leftOf(reached.seconds, item) : minutes(secondsOf(item.slug))}
-                onPress={() => play(item)}
-              />
-            </Stagger>
-          )}
+          renderItem={({ item, index }) => {
+            const over = done[item.slug] != null
+            // How far into it, while that still matters: not once it is done, unless it is on again.
+            const mid = at?.slug === item.slug && reached && (!over || isPlaying(item)) ? reached : null
+            return (
+              <Stagger index={Math.min(index, 8)}>
+                <EpisodeRow
+                  item={item}
+                  bytes={series.bytesOf(item.slug)}
+                  playing={isPlaying(item)}
+                  here={at?.slug === item.slug && (!over || isPlaying(item))}
+                  share={mid && (mid.done || mid.seconds >= 1) ? mid.share : null}
+                  time={mid?.done ? 'سمعتها' : mid && mid.seconds >= 1 ? leftOf(mid.seconds, item) : minutes(secondsOf(item.slug))}
+                  over={over}
+                  onPress={() => play(item)}
+                  onToggle={() => onToggleDone(item.slug)}
+                />
+              </Stagger>
+            )
+          }}
         />
       </View>
     </FogScreen>
   )
 }
 
-function EpisodeRow({ item, bytes, playing, here, share, time, onPress }: {
+function EpisodeRow({ item, bytes, playing, here, share, time, over, onPress, onToggle }: {
   item: AudioItem
   bytes: number
   playing: boolean
@@ -147,17 +157,37 @@ function EpisodeRow({ item, bytes, playing, here, share, time, onPress }: {
   share: number | null
   /** What the pill says: its length, or what is left. */
   time: string
+  /** Marked done. */
+  over: boolean
   onPress: () => void
+  onToggle: () => void
 }) {
   const { colors, spacing, radius, typography } = useTokens()
   const { dark, ON_FOG, FOG_GLASS } = useFogPalette()
   return (
     <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: dark ? FOG_GLASS.fill : colors.border, paddingVertical: spacing.md }}>
-      <PressableScale onPress={onPress} scaleTo={0.985} accessibilityLabel={`${playing ? 'إيقاف' : 'تشغيل'} الحلقة ${toArabicNum(item.order)}، ${item.title}، ${time}`}>
+      <View style={s.foot}>
         <Text style={[s.start, { color: here ? colors.primary : ON_FOG.muted, fontFamily: typography.arabicUI, fontSize: typography.caption, lineHeight: typography.caption * 1.8 }]}>
           {`الحلقة ${toArabicNum(item.order)}`}
         </Text>
-        <Text style={[s.start, { color: ON_FOG.text, fontFamily: typography.arabicUIBold, fontSize: typography.bodyLarge, lineHeight: typography.bodyLarge * 1.7 }]}>
+        <PressableScale
+          onPress={onToggle}
+          haptic="Light"
+          scaleTo={0.95}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: over }}
+          accessibilityLabel={`خلّصت الحلقة ${toArabicNum(item.order)}`}
+        >
+          <View style={[s.done, { gap: spacing.sm, paddingStart: spacing.md }]}>
+            <Text style={{ color: over ? colors.primary : ON_FOG.muted, fontFamily: typography.arabicUI, fontSize: typography.caption }}>خلّصتها</Text>
+            <View style={[s.box, { borderRadius: radius.full, borderColor: over ? colors.primary : ON_FOG.muted }]}>
+              {over ? <Icon name="check" size={typography.caption} color={colors.primary} /> : null}
+            </View>
+          </View>
+        </PressableScale>
+      </View>
+      <PressableScale onPress={onPress} scaleTo={0.985} accessibilityLabel={`${playing ? 'إيقاف' : 'تشغيل'} الحلقة ${toArabicNum(item.order)}، ${item.title}، ${time}`}>
+        <Text style={[s.start, { color: over && !here ? ON_FOG.muted : ON_FOG.text, fontFamily: typography.arabicUIBold, fontSize: typography.bodyLarge, lineHeight: typography.bodyLarge * 1.7 }]}>
           {item.title}
         </Text>
       </PressableScale>
@@ -192,6 +222,8 @@ const s = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center' },
   main: { height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  done: { minHeight: 44, flexDirection: 'row', alignItems: 'center' },
+  box: { width: 24, height: 24, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   pill: { height: 40, flexDirection: 'row', alignItems: 'center', borderWidth: 1 },
   track: { width: 48, height: 4, overflow: 'hidden' },
 })

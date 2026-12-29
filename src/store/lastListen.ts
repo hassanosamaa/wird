@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import type { AudioItem } from '@/data'
 import { isHabibSlug } from '@/habibAudio'
 import { isSeerahAudioSlug } from '@/seerahAudio'
+import { useHabibDone } from '@/store/habibDone'
 
 export interface LastListen {
   item: AudioItem
@@ -61,15 +62,18 @@ export const useLastListen = create<LastListenStore>()(
         })
       },
 
-      finish: (item) => set((s) => ({
-        entry: s.entry?.item.slug === item.slug ? null : s.entry,
-        seerah: isSeerahAudioSlug(item.slug)
-          ? { slug: item.slug, position: 0, duration: s.seerah?.duration ?? 0, done: true }
-          : s.seerah,
-        habib: isHabibSlug(item.slug)
-          ? { slug: item.slug, position: 0, duration: s.habib?.duration ?? 0, done: true }
-          : s.habib,
-      })),
+      finish: (item) => {
+        if (isHabibSlug(item.slug)) useHabibDone.getState().mark(item.slug)
+        set((s) => ({
+          entry: s.entry?.item.slug === item.slug ? null : s.entry,
+          seerah: isSeerahAudioSlug(item.slug)
+            ? { slug: item.slug, position: 0, duration: s.seerah?.duration ?? 0, done: true }
+            : s.seerah,
+          habib: isHabibSlug(item.slug)
+            ? { slug: item.slug, position: 0, duration: s.habib?.duration ?? 0, done: true }
+            : s.habib,
+        }))
+      },
     }),
     {
       name: 'islamic-last-listen',

@@ -8,6 +8,7 @@ import { HABIB_TITLE, refreshHabib, useHabibEpisodes } from '@/habibAudio'
 import { useHabibPlay } from '@/hooks/useHabibPlay'
 import { HABIB_CARD_ART } from '@/libraryArt'
 import { toArabicNum } from '@/memorizeMap'
+import { nextEpisode, useHabibDone } from '@/store/habibDone'
 import { useTokens } from '@/theme/ThemeProvider'
 
 const HEIGHT = 128
@@ -26,13 +27,14 @@ export function HabibCard() {
   const glass = useGlass()
   const [w, setW] = useState(0)
 
-  // The episode reached, or the one after it once heard.
+  // The episode reached, or the next one not done once it is.
   const { items, count } = useHabibEpisodes()
   useEffect(() => { void refreshHabib() }, [])
-  const { at, reached } = useHabibPlay()
-  const now = at && reached?.done ? items[at.order] : at
+  const { at, reached, isPlaying } = useHabibPlay()
+  const done = useHabibDone((s) => s.done)
+  const now = at ? nextEpisode(items, at, !!reached?.done, isPlaying(at), done) : null
   const sub = now ? `${toArabicNum(now.order)}. ${now.title}` : `بودكاست السيرة · ${count}`
-  const share = reached && !reached.done ? Math.min(1, reached.share) : null
+  const share = reached && !reached.done && now === at ? Math.min(1, reached.share) : null
 
   return (
     <PressableScale
