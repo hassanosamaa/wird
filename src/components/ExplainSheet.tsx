@@ -277,8 +277,8 @@ export function InlineExplain({ book, explainKey, always = false }: {
   )
 }
 
-/** The reading pages' heading brown, for the button. */
-const INK_EXPLAIN = VINTAGE.heading
+/** The reading pages' control brown, for the button. */
+const INK_EXPLAIN = VINTAGE.control
 
 const s = StyleSheet.create({
   flex: { flex: 1 },

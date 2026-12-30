@@ -20,6 +20,7 @@ import { SaveSheetHost } from '@/components/SaveSheet'
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider'
 import { applyUIFont } from '@/theme/applyUIFont'
 import { syncReminders } from '@/reminders'
+import { sameTune } from '@/prayerTune'
 import { usePrayerSettings } from '@/store/prayer'
 import { startPointsSync } from '@/store/points'
 import { startCelebrations } from '@/wallet/celebrate'
@@ -111,11 +112,19 @@ function ThemedStack({ ready }: { ready: boolean }) {
 
   // A new city or a new way of reckoning moves every time: the adhan and the
   // next-prayer card in the shade are booked again from it.
-  useEffect(() => usePrayerSettings.subscribe((now, was) => {
-    if (now.city !== was.city || now.country !== was.country || now.method !== was.method) {
-      void syncReminders()
-    }
-  }), [])
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const off = usePrayerSettings.subscribe((now, was) => {
+      if (now.city !== was.city || now.country !== was.country || now.method !== was.method) {
+        void syncReminders()
+      } else if (!sameTune(now.tune, was.tune)) {
+        // Moved a minute a press: booked once the pressing stops.
+        if (timer) clearTimeout(timer)
+        timer = setTimeout(() => void syncReminders(), 800)
+      }
+    })
+    return () => { off(); if (timer) clearTimeout(timer) }
+  }, [])
 
   /*
    * The navigator's own ground, in the app's colours.
@@ -203,6 +212,8 @@ export default function RootLayout() {
     // The book face: Naskh as religious books are printed in (OFL, aliftype/amiri).
     'Amiri-Regular': require('../assets/fonts/Amiri-Regular.ttf'),
     'Amiri-Bold': require('../assets/fonts/Amiri-Bold.ttf'),
+    // The titles of the framed book pages.
+    'PlaypenSansArabic-SemiBold': require('../assets/fonts/PlaypenSansArabic-SemiBold.ttf'),
     // Ayat quoted in «علوم شرعية», with their full vocalization.
     'AmiriQuran-Regular': require('../assets/fonts/AmiriQuran-Regular.ttf'),
     // The reading pages' controls.

@@ -54,10 +54,10 @@ function ReadingPrefsSheet({ onClose }: { onClose: () => void }) {
               const on = size === x.key
               return (
                 <PressableScale key={x.key} onPress={() => setSize(x.key)} haptic="Light" scaleTo={0.94} style={s.choiceWrap}>
-                  <View style={[s.choice, { borderColor: on ? VINTAGE.heading : VINTAGE.divider, backgroundColor: on ? VINTAGE.heading : 'transparent' }]}>
+                  <View style={[s.choice, { borderColor: on ? VINTAGE.control : VINTAGE.divider, backgroundColor: on ? VINTAGE.control : 'transparent' }]}>
                     {/* Each size shown at its own size, so it is picked by eye. */}
-                    <Text style={[s.sample, { fontSize: x.size, color: on ? VINTAGE.paper : VINTAGE.heading }]}>أ</Text>
-                    <Text style={[s.choiceTxt, { color: on ? VINTAGE.paper : VINTAGE.heading }]}>{x.label}</Text>
+                    <Text style={[s.sample, { fontSize: x.size, color: on ? VINTAGE.paper : VINTAGE.control }]}>أ</Text>
+                    <Text style={[s.choiceTxt, { color: on ? VINTAGE.paper : VINTAGE.control }]}>{x.label}</Text>
                   </View>
                 </PressableScale>
               )
@@ -70,17 +70,17 @@ function ReadingPrefsSheet({ onClose }: { onClose: () => void }) {
 }
 
 const s = StyleSheet.create({
-  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(29,37,35,0.25)' },
+  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(29,22,11,0.25)' },
   sheet: {
     borderTopLeftRadius: 22, borderTopRightRadius: 22,
     borderWidth: 1, borderBottomWidth: 0, borderColor: 'rgba(255,255,255,0.95)',
     overflow: 'hidden',
     paddingHorizontal: 22, paddingTop: 10,
   },
-  veil: { backgroundColor: 'rgba(238,244,241,0.6)' },
+  veil: { backgroundColor: 'rgba(242,235,216,0.6)' },
   shine: { height: 60 },
   grip: { width: 40, height: 4, borderRadius: 2, alignSelf: 'center', backgroundColor: VINTAGE.divider, marginBottom: 10 },
-  title: { fontFamily: VINTAGE_FONTS.amiriBold, ...VINTAGE_TYPE.section, color: VINTAGE.heading, textAlign: 'center' },
+  title: { fontFamily: VINTAGE_FONTS.amiriBold, ...VINTAGE_TYPE.section, color: VINTAGE.control, textAlign: 'center' },
   preview: { textAlign: 'center', writingDirection: 'rtl', marginVertical: 16 },
   row: { flexDirection: 'row', gap: 8 },
   choiceWrap: { flex: 1 },

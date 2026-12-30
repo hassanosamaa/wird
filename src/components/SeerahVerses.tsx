@@ -13,7 +13,7 @@ function toArabicNum(n: number) {
 
 /**
  * «من القرآن» under a seerah section: each verse connected to the event, in
- * Amiri Bold on the pale green of a quotation, with its place in small Cairo
+ * Amiri Bold on the warm tan of a quotation, with its place in small Cairo
  * and one line on how it connects. A tap
  * opens the mushaf on it, for what comes before and after and its tafsir.
  */
@@ -66,7 +66,7 @@ export function SeerahVerses({ verses }: { verses: SeerahVerse[] }) {
 
 const s = StyleSheet.create({
   wrap: { gap: 8, marginTop: 14 },
-  label: { fontFamily: VINTAGE_FONTS.uiBold, textAlign: 'left' },
+  label: { fontFamily: VINTAGE_FONTS.amiriBold, textAlign: 'left' },
   verse: { gap: 4, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 10 },
   text: { textAlign: 'left', writingDirection: 'rtl' },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 5 },

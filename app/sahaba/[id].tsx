@@ -6,7 +6,7 @@ import { SAHABA, SAHABA_KEY, SAHABA_SOURCE, SAHABA_TITLE } from '@/sahaba'
 import { useUnlocks, useItemMarked } from '@/store/unlocks'
 import { toggleItem } from '@/store/progress'
 import { ScreenHeader, EmptyState } from '@/components/ui'
-import { BookScreen, BookPaper, BookText, BookHeading, BookMeta, VintageButton } from '@/components/BookScreen'
+import { BookScreen, BookPaper, BookText, BookHeading, pageOf, BookMeta, VintageButton } from '@/components/BookScreen'
 import { SaveSource } from '@/components/SaveSheet'
 import { ReadingPrefsAction } from '@/components/ReadingPrefs'
 
@@ -44,7 +44,7 @@ export default function SahabiScreen() {
       <ScreenHeader title={sahabi.name} subtitle={SAHABA_TITLE} right={<ReadingPrefsAction />} />
       <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
         {sahabi.sections.map((section, i) => (
-          <BookPaper key={i}>
+          <BookPaper key={i} page={pageOf(i + 1, sahabi.sections.length)}>
             <View style={s.paperBody}>
               {i === 0 ? <BookHeading big>{`${sahabi.name} رضي الله ${sahabi.female ? 'عنها' : 'عنه'}`}</BookHeading> : null}
               {section.title ? <BookHeading>{section.title}</BookHeading> : null}

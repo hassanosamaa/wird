@@ -10,7 +10,7 @@ import { SeerahVerses } from '@/components/SeerahVerses'
 import { useUnlocks, useItemMarked } from '@/store/unlocks'
 import { toggleItem } from '@/store/progress'
 import { ScreenHeader, EmptyState } from '@/components/ui'
-import { BookScreen, BookPaper, BookText, BookHeading, BookMeta, VintageButton } from '@/components/BookScreen'
+import { BookScreen, BookPaper, BookPoint, BookText, BookHeading, pageOf, BookMeta, VintageButton } from '@/components/BookScreen'
 import { SaveSource } from '@/components/SaveSheet'
 import { ReadingPrefsAction } from '@/components/ReadingPrefs'
 import { Reveal, ScrollRevealScope, WordLine } from '@/components/ScrollReveal'
@@ -99,7 +99,7 @@ export default function SeerahChapterScreen() {
         <Animated.ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false} onScroll={onScroll} scrollEventThrottle={16}>
           <ScrollRevealScope scrollY={scrollY}>
             {chapter.sections.map((section, i) => (
-              <BookPaper key={i}>
+              <BookPaper key={i} page={pageOf(i + 1, chapter.sections.length)}>
                 <View style={s.paperBody}>
                   {i === 0 ? <Reveal order={0}><BookHeading big>{chapter.title}</BookHeading></Reveal> : null}
                   {section.title ? <Reveal><BookHeading>{section.title}</BookHeading></Reveal> : null}
@@ -107,7 +107,7 @@ export default function SeerahChapterScreen() {
                     {section.paragraphs.map((p, k) =>
                       // How the events lead into one another: lit word by word as it is read.
                       logical(i) === 1 ? (
-                        <WordLine key={k} text={p} style={{ color: r.color, fontSize: r.fontSize, lineHeight: r.lineHeight, fontFamily: r.fontFamily }} />
+                        <BookPoint key={k}><WordLine text={p} style={{ color: r.color, fontSize: r.fontSize, lineHeight: r.lineHeight, fontFamily: r.fontFamily }} /></BookPoint>
                       ) : (
                         <Reveal key={k} order={k + 1}><BookText>{p}</BookText></Reveal>
                       ),
@@ -124,7 +124,7 @@ export default function SeerahChapterScreen() {
       ) : (
         <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
           {chapter.sections.map((section, i) => (
-            <BookPaper key={i}>
+            <BookPaper key={i} page={pageOf(i + 1, chapter.sections.length)}>
               <View style={s.paperBody}>
                 {i === 0 ? <BookHeading big>{chapter.title}</BookHeading> : null}
                 {section.title ? <BookHeading>{section.title}</BookHeading> : null}
@@ -148,5 +148,5 @@ const s = StyleSheet.create({
   body: { paddingHorizontal: 16, paddingBottom: 200, gap: 14 },
   paperBody: { gap: 4 },
   // The same gap BookText keeps between its paragraphs.
-  paras: { gap: 10 },
+  paras: { gap: 6 },
 })

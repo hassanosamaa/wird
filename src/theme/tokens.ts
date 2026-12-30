@@ -292,7 +292,7 @@ const motion: MotionTokens = {
 // ── LIGHT · نهار — warm ivory, gold dark enough to carry text ───────────────
 
 const lightColors: ColorTokens = {
-  // The reading page's cream paper (assets/bgReading.jpg), under every page.
+  // A cream paper, under every page.
   bgFrom: '#F9F1E5',
   bgTo: '#F9F1E5',
   bgMid: '#F9F1E5',

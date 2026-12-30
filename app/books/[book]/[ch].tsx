@@ -5,7 +5,7 @@ import { useNoteReading } from '@/store/lastReading'
 import { bookById, explainKeyOf } from '@/tazkiyahBooks'
 import { ScreenHeader, EmptyState } from '@/components/ui'
 import { ThemeScope } from '@/theme/ThemeProvider'
-import { BookScreen, BookPaper, BookText, BookHeading, VintageButton } from '@/components/BookScreen'
+import { BookScreen, BookPaper, BookText, BookHeading, pageOf, VintageButton } from '@/components/BookScreen'
 import { SaveSource } from '@/components/SaveSheet'
 import { ReadingPrefsAction } from '@/components/ReadingPrefs'
 import { ExplainButton, ExplainSheet, EXPLAIN_ON, InlineExplain } from '@/components/ExplainSheet'
@@ -44,7 +44,7 @@ function BookChapterContent() {
       <SaveSource value={{ kind: 'book', source: `${book.titleAr} · ${chapter.titleAr}`, route: `/books/${bookId}/${ch}` }}>
       <ScreenHeader title={chapter.titleAr} subtitle={book.titleAr} right={<ReadingPrefsAction />} />
       <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
-        <BookPaper>
+        <BookPaper page={pageOf(index + 1, book.chapters.length)}>
           <View style={s.paperBody}>
             <BookHeading big>{chapter.titleAr}</BookHeading>
             {chapter.entries.flatMap((entry, i) => (EXPLAIN_ON || written ? splitPassages(entry) : [entry]).map((part, j) => (

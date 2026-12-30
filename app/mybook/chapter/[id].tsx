@@ -12,7 +12,7 @@ import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { ThemeScope, useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
-import { BookScreen, BookPaper, BookText, BookHeading, BookMeta, VintageButton } from '@/components/BookScreen'
+import { BookScreen, BookPaper, BookText, BookHeading, pageOf, BookMeta, VintageButton } from '@/components/BookScreen'
 import { ReadingPrefsAction } from '@/components/ReadingPrefs'
 import { ExplainButton, ExplainSheet, EXPLAIN_ON, InlineExplain } from '@/components/ExplainSheet'
 import { hasExplainable, splitPassages } from '@/services/explainSection'
@@ -64,7 +64,7 @@ function MyBookChapterScreenContent() {
         right={<ReadingPrefsAction />}
       />
       <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
-        <BookPaper>
+        <BookPaper page={pageOf(day, book.chapters.length)}>
           <View style={s.paperBody}>
             <BookHeading big>{chapter.titleAr}</BookHeading>
             {/* A book whose explanations are written is cut the way they were

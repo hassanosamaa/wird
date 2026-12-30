@@ -10,7 +10,7 @@ import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { ThemeScope, useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
-import { BookScreen, BookPaper, BookText, BookHeading, BookMeta, VintageButton } from '@/components/BookScreen'
+import { BookScreen, BookPaper, BookText, BookHeading, pageOf, BookMeta, VintageButton } from '@/components/BookScreen'
 import { SaveSource } from '@/components/SaveSheet'
 import { ReadingPrefsAction } from '@/components/ReadingPrefs'
 import { ExplainButton, ExplainSheet, EXPLAIN_ON, InlineExplain } from '@/components/ExplainSheet'
@@ -67,7 +67,7 @@ function RiyadSectionScreenContent() {
         right={<ReadingPrefsAction />}
       />
       <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
-        <BookPaper>
+        <BookPaper page={pageOf(day, RIYAD.length)}>
           <View style={s.paperBody}>
             <BookHeading big>{section.section}</BookHeading>
             {(EXPLAIN_ON || written ? splitPassages(section.content) : [section.content]).map((part, i) => (

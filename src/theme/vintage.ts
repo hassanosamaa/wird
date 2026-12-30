@@ -1,9 +1,9 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // The vintage reading look — the books, Riyad, the hadith and the Names.
 //
-// Warm aged paper with brown ink: the page of
-// an old Arabic novel. Amiri in dark brown for everything read, dark red for titles,
-// Cairo for the few controls. Every reading page takes its colours, faces and
+// Aged paper in a gold frame (assets/bgReading.png): Amiri Bold in brown-black for
+// everything read, Playpen Sans Arabic in gold for the page's title, Cairo for the
+// few controls. Every reading page takes its colours, faces and
 // sizes from here and nowhere else.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -11,22 +11,24 @@ import { sepiaTheme, type Theme } from './tokens'
 
 /** The palette. No pure black, no pure white. */
 export const VINTAGE = {
-  /** The text itself — a green-black. */
-  ink: '#1D2523',
-  /** Titles, headings, the main buttons — dark green. */
-  heading: '#14514A',
+  /** The text itself — a brown-black. */
+  ink: '#1D160B',
+  /** Titles, headings, and the ordinal that opens a point («الثاني:») — gold. */
+  heading: '#B18424',
   /** The small headings and labels — «ببساطة», «مثال من الحياة» — in brown. */
-  secondary: '#8A5A12',
-  /** Icons, ornaments, labels — the same brown. */
-  accent: '#8A5A12',
-  /** References, page numbers, dates: the ink, softened. */
-  muted: '#4F5D59',
-  /** The paper's own colour — for text set on the green. */
-  paper: '#F1DDB3',
-  /** Hairline rules, a faded green. */
-  divider: '#9DBAB1',
+  secondary: '#5D503C',
+  /** Ornaments: the diamond before each paragraph. */
+  accent: '#B18424',
+  /** References, page numbers, dates. */
+  muted: '#5D503C',
+  /** Buttons and icons to press: the gold is too pale on the paper to carry them. */
+  control: '#5D503C',
+  /** The paper's own colour, under its picture and for text on `control`. */
+  paper: '#F2EBD8',
+  /** Hairline rules, a faded gold. */
+  divider: '#D3B878',
   /** Behind an ayah or a hadith quoted in the text. */
-  quoteBg: '#EEF4F1',
+  quoteBg: '#EBDDB9',
 } as const
 
 /**
@@ -46,6 +48,7 @@ export const SCIENCE = {
 export const VINTAGE_FONTS = {
   amiri: 'Amiri-Regular',
   amiriBold: 'Amiri-Bold',
+  title: 'PlaypenSansArabic-SemiBold',
   ui: 'Cairo-Regular',
   uiMedium: 'Cairo-Medium',
   uiBold: 'Cairo-Bold',
@@ -58,7 +61,7 @@ export const VINTAGE_TYPE = {
   pageTitle: { fontSize: 28, lineHeight: 42 },
   entryTitle: { fontSize: 24, lineHeight: 38 },
   section: { fontSize: 20, lineHeight: 32 },
-  body: { fontSize: 19, lineHeight: 33 },
+  body: { fontSize: 20, lineHeight: 32 },
   meta: { fontSize: 15, lineHeight: 24 },
   small: { fontSize: 14, lineHeight: 22 },
   button: { fontSize: 16, lineHeight: 24 },
@@ -74,15 +77,15 @@ export const BOOK_PT = {
   coverTitle: 36,
   /** العنوان الفرعي على الغلاف — Amiri */
   coverSub: 16,
-  /** عنوان الباب — Cairo Bold */
-  chapter: 21,
-  /** عنوان الدرس — Cairo Bold */
-  lesson: 14.5,
+  /** عنوان الباب — Playpen Sans Arabic: 12 on a body of 20 */
+  chapter: 7.5,
+  /** عنوان الدرس — Amiri Bold in gold, the size of the text */
+  lesson: 12.5,
   /** سؤال الباب — Cairo Bold */
   question: 12.5,
-  /** «مثال من الحياة» و«تعمق أكثر» — Cairo Bold, brown */
+  /** «مثال من الحياة» و«تعمق أكثر» — Amiri Bold, brown */
   label: 10.5,
-  /** نص الشرح — Amiri */
+  /** نص الشرح — Amiri Bold */
   body: 12.5,
   /** الآيات والأحاديث — Amiri Bold, on quoteBg */
   quote: 13.5,
@@ -94,12 +97,12 @@ export const BOOK_PT = {
   quizOption: 12.5,
   /** الفهرس — Cairo */
   index: 11,
-  /** رقم الصفحة — Cairo */
-  pageNumber: 9,
+  /** رقم الصفحة — Amiri Bold: 14 on a body of 20 */
+  pageNumber: 8.75,
 } as const
 
 /** Line spacing of the explanation text. */
-export const BODY_LEADING = 1.75
+export const BODY_LEADING = 1.6
 
 /** A part of the book at a given body size: `pt` scaled so `BOOK_PT.body` becomes `body`. */
 export function bookSize(pt: number, body: number) {
@@ -114,12 +117,12 @@ export function bodyLeading(size: number) {
   return Math.round(size * BODY_LEADING)
 }
 
-/** The reader's one choice: how big. The face is Amiri and the ink dark brown, fixed. */
+/** The reader's one choice: how big. The face is Amiri Bold and the ink brown-black, fixed. */
 export const READING_SIZES = [
-  { key: 's', label: 'صغير', size: 17 },
-  { key: 'm', label: 'متوسط', size: 19 },
-  { key: 'l', label: 'كبير', size: 21 },
-  { key: 'xl', label: 'كبير جدًا', size: 24 },
+  { key: 's', label: 'صغير', size: 18 },
+  { key: 'm', label: 'متوسط', size: 20 },
+  { key: 'l', label: 'كبير', size: 22 },
+  { key: 'xl', label: 'كبير جدًا', size: 25 },
 ] as const
 export type ReadingSize = (typeof READING_SIZES)[number]['key']
 
@@ -138,21 +141,21 @@ export const vintageTheme: Theme = {
     glassBackground: 'rgba(233,201,140,0.35)',
     border: 'rgba(185,155,107,0.55)',
     borderStrong: VINTAGE.divider,
-    borderControl: VINTAGE.accent,
+    borderControl: VINTAGE.control,
     separator: 'rgba(185,155,107,0.55)',
     glassBorder: VINTAGE.divider,
-    primary: VINTAGE.heading,
+    primary: VINTAGE.control,
     primaryLight: VINTAGE.secondary,
-    primaryGlow: VINTAGE.heading,
+    primaryGlow: VINTAGE.accent,
     secondary: VINTAGE.secondary,
     secondaryLight: VINTAGE.accent,
     textPrimary: VINTAGE.ink,
     textSecondary: VINTAGE.secondary,
-    textOnPrimary: '#F3E2BE',
+    textOnPrimary: VINTAGE.paper,
     textOnGlass: VINTAGE.ink,
-    quranText: VINTAGE.heading,
-    iconActive: VINTAGE.heading,
-    iconInactive: VINTAGE.accent,
+    quranText: VINTAGE.ink,
+    iconActive: VINTAGE.control,
+    iconInactive: VINTAGE.secondary,
     success: '#5E6B2E',
   },
 }
