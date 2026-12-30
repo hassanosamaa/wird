@@ -1,5 +1,6 @@
 import React from 'react'
 import { Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native'
+import { useRouter } from 'expo-router'
 import { useReminders, type SoundKey } from '@/store/reminders'
 import { useAyahAudio } from '@/store/ayahAudio'
 import { voiceOf } from '@/services/ayahAudio'
@@ -12,7 +13,10 @@ import { MorningRecitationRow } from '@/components/MorningRecitationSettings'
 import { FajrTawashihRow, MaghribIbtihalatRow } from '@/components/FajrTawashihSettings'
 import { MixerIntro, ReminderCard } from '@/components/VolumeMixer'
 import { PressableScale } from '@/components/PressableScale'
-import { adhanFor, REMINDER_SOUNDS, soundFor } from '@/sounds'
+import { ADHAN_KEYS, adhanFor, DUA_AFTER_ADHAN, isAdhanKey, REMINDER_SOUNDS, soundFor } from '@/sounds'
+import { adhanUrl, downloadAdhan, savedAdhan } from '@/services/adhanFiles'
+import { askDownload } from '@/downloadConsent'
+import { PRAYERS } from '@/prayers'
 import { Icon, type IconName } from '@/components/Icons'
 import { IconBadge } from '@/components/ui'
 import { SettingsGroup, SettingsRow, SettingsSwitch } from '@/components/SettingsGroup'
@@ -32,6 +36,7 @@ export function RemindersSection() {
   // False inside Expo Go, where the native side of notifications is absent.
   const remindersUsable = areRemindersSupported()
   const { colors } = useTokens()
+  const router = useRouter()
   // Loudness is Android's alone; elsewhere the cards carry no level line.
   const volume = Platform.OS === 'android' && nativeLevels()
 
@@ -53,7 +58,10 @@ export function RemindersSection() {
       <SettingsGroup>
         <ReminderCard vkey="adhan" volume={volume}>
           <SoundLine kind="adhan" label="الأذان" />
+          <PrayerVoicesLine />
           <PreAdhanLine />
+          {/* A downloaded file, which only the later builds can play. */}
+          {nativeAlarmFiles() ? <DuaLine /> : null}
           <IqamaLine />
         </ReminderCard>
       </SettingsGroup>
@@ -61,6 +69,14 @@ export function RemindersSection() {
         <ReminderCard vkey="fajr" volume={volume}>
           <SoundLine kind="fajr" label="أذان الفجر" />
         </ReminderCard>
+      </SettingsGroup>
+      <SettingsGroup>
+        <SettingsRow
+          icon="clock"
+          label="عدّل مواقيت الصلاة"
+          desc="قدّم أو أخّر أي أذان بالدقيقة، زي مسجدك"
+          onPress={() => router.push('/prayer?edit=1' as never)}
+        />
       </SettingsGroup>
 
       <Text style={[s.section, { color: colors.primary }]}>تنبيهات خفيفة</Text>
@@ -129,6 +145,80 @@ function IqamaLine() {
   )
 }
 
+/** The dua as each adhan ends. Turning it on downloads the recording the first time. */
+function DuaLine() {
+  const { colors } = useTokens()
+  const on = useReminders((st) => st.duaAfterAdhan)
+  const setOn = useReminders((st) => st.setDuaAfterAdhan)
+  /** How far the download has got, 0 to 1; -1 for one that did not finish; null for none. */
+  const [load, setLoad] = React.useState<number | null>(null)
+  const busy = load !== null && load >= 0
+
+  const turn = async (want: boolean) => {
+    if (busy) return
+    if (want && !savedAdhan(DUA_AFTER_ADHAN.id)) {
+      if (!(await askDownload({ what: DUA_AFTER_ADHAN.label, url: adhanUrl(DUA_AFTER_ADHAN) }))) return
+      setLoad(0)
+      try {
+        await downloadAdhan(DUA_AFTER_ADHAN.id, setLoad)
+      } catch {
+        setLoad(-1)
+        return
+      }
+    }
+    setLoad(null)
+    setOn(want)
+    void syncReminders()
+  }
+
+  return (
+    <View>
+      <View style={s.line}>
+        <Icon name="heart" size={16} color={colors.textSecondary} />
+        <Text style={[s.lineLabel, { color: colors.textPrimary }]}>الدعاء بعد الأذان</Text>
+        <Switch
+          value={on || busy}
+          disabled={busy}
+          onValueChange={(v) => void turn(v)}
+          trackColor={{ false: colors.separator, true: colors.primary }}
+          thumbColor={colors.textOnPrimary}
+          ios_backgroundColor={colors.separator}
+          accessibilityLabel="الدعاء بعد الأذان"
+        />
+      </View>
+      {load !== null ? (
+        <Text style={[s.hint, s.hintIndent, { color: load < 0 ? colors.warning : colors.textSecondary }]}>
+          {load < 0 ? 'التحميل ما كملش — جرّب تاني' : `بيتحمّل… ${toArabicNum(Math.round(load * 100))}٪`}
+        </Text>
+      ) : null}
+    </View>
+  )
+}
+
+/** A voice for each prayer on its own, folded away until asked for. Fajr's is in its own card. */
+function PrayerVoicesLine() {
+  const sounds = useReminders((st) => st.sound)
+  const [open, setOpen] = React.useState(false)
+  const own = ADHAN_KEYS.filter((key) => key !== 'adhan' && key !== 'fajr' && sounds[key]).length
+  return (
+    <>
+      <Line
+        icon="prayers"
+        label="صوت لكل صلاة"
+        value={open ? 'اقفل' : own ? 'مختلف' : 'نفس الصوت'}
+        onPress={() => setOpen((v) => !v)}
+      />
+      {open ? (
+        <View style={s.nested}>
+          {PRAYERS.filter((p) => p.key !== 'Fajr').map((p) => (
+            <SoundLine key={p.key} kind={p.key.toLowerCase() as SoundKey} label={'أذان ' + p.label} name={p.label} />
+          ))}
+        </View>
+      ) : null}
+    </>
+  )
+}
+
 /** A small line in a card: icon, name, and what it is set to; a tap opens it. */
 function Line({ icon, label, value, onPress }: { icon: IconName; label: string; value: string; onPress: () => void }) {
   const { colors } = useTokens()
@@ -144,18 +234,17 @@ function Line({ icon, label, value, onPress }: { icon: IconName; label: string; 
   )
 }
 
-/** The voice it rings in, chosen in the sound sheet. */
-function SoundLine({ kind, label }: { kind: SoundKey; label: string }) {
+/** The voice it rings in, chosen in the sound sheet; `name` for the line where several stand together. */
+function SoundLine({ kind, label, name }: { kind: SoundKey; label: string; name?: string }) {
   const sounds = useReminders((st) => st.sound)
   const [open, setOpen] = React.useState(false)
-  const adhan = kind === 'adhan' || kind === 'fajr'
-  const several = adhan || REMINDER_SOUNDS[kind].length > 1
-  const value = kind === 'fajr' && !sounds.fajr
-    ? 'زي باقي الصلوات'
-    : adhan ? adhanFor(kind, sounds).label : soundFor(kind, sounds[kind]).label
+  const several = isAdhanKey(kind) || REMINDER_SOUNDS[kind].length > 1
+  const value = isAdhanKey(kind) && kind !== 'adhan' && !sounds[kind]
+    ? 'زي الصوت الأساسي'
+    : isAdhanKey(kind) ? adhanFor(kind, sounds).label : soundFor(kind, sounds[kind]).label
   return (
     <>
-      <Line icon="volume" label={several ? 'الصوت' : 'اسمع الصوت'} value={value} onPress={() => setOpen(true)} />
+      <Line icon="volume" label={name ?? (several ? 'الصوت' : 'اسمع الصوت')} value={value} onPress={() => setOpen(true)} />
       <SoundPicker kind={kind} title={several ? 'صوت ' + label : label} visible={open} onClose={() => setOpen(false)} />
     </>
   )
@@ -391,6 +480,7 @@ const s = StyleSheet.create({
   flex: { flex: 1 },
   section: { fontSize: 13.5, fontWeight: '800', textAlign: 'left', marginTop: 18, marginBottom: -4 },
   hint: { fontSize: 11, lineHeight: 16, textAlign: 'left', paddingVertical: 6 },
+  nested: { paddingStart: 24 },
   hintIndent: { paddingStart: 24, paddingTop: 0 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9 },
   lineCol: { paddingBottom: 6 },

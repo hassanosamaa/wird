@@ -2,11 +2,13 @@ import { AppState } from 'react-native'
 import { AdhanAlarm } from '../modules/adhan-alarm'
 import { showAlert } from '@/components/AppAlert'
 import { today, useTasbih } from '@/store/tasbih'
+import { useTasbihAuto } from '@/store/tasbihAuto'
 
 /**
  * The beads floating over other apps (build 25 on): left mid-count, the app
  * puts a small ring counter on the screen with the dhikr and its count, and
- * takes the count back when it comes to the front again.
+ * takes the count back when it comes to the front again. Left on «تلقائي», the
+ * ring goes on counting by itself at the same pace (from build 33).
  */
 
 /** Whether this install has the floating beads at all. */
@@ -18,10 +20,11 @@ function unfinished() {
   const d = s.adhkar.find((x) => x.id === s.activeId)
   if (!d) return null
   const count = s.countOf(d.id)
-  if (count <= 0 || count >= d.target) return null
+  const pace = useTasbihAuto.getState().pace
+  if ((count <= 0 && !pace) || count >= d.target) return null
   // Counted today and not hours ago: the beads were really just put down.
-  if (Date.now() - s.touchedAt > 6 * 3600_000) return null
-  return { id: d.id, text: d.text, count, target: d.target, day: today() }
+  if (!pace && Date.now() - s.touchedAt > 6 * 3600_000) return null
+  return { id: d.id, text: d.text, count, target: d.target, day: today(), paceMs: Math.round((pace ?? 0) * 1000) }
 }
 
 function putOut() {
@@ -35,11 +38,13 @@ function takeBack() {
   const raw = AdhanAlarm?.takeTasbihBubble?.()
   if (!raw) return
   try {
-    const r = JSON.parse(raw) as { id: string; count: number; day: string }
+    const r = JSON.parse(raw) as { id: string; count: number; day: string; held?: boolean }
     const s = useTasbih.getState()
     if (r.day !== today() || !s.adhkar.some((d) => d.id === r.id)) return
     // Never less than the app already has: the bubble only ever adds.
-    if (r.count > s.countOf(r.id)) s.setCount(r.id, r.count)
+    const by = Math.max(0, r.count - s.countOf(r.id))
+    if (by) s.setCount(r.id, r.count)
+    useTasbihAuto.setState({ back: { id: r.id, by, held: !!r.held } })
   } catch { /* nothing to take */ }
 }
 

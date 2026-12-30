@@ -8,6 +8,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { create } from 'zustand'
+import { appVisible } from '@/appVisible'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { Directory, File, Paths } from 'expo-file-system'
@@ -90,7 +91,7 @@ export async function downloadSeerahVideo(key: string, url: string): Promise<voi
       idempotent: true,
       signal: ctl.signal,
       onProgress: ({ bytesWritten, totalBytes }) => {
-        patch('progress', key, totalBytes > 0 ? bytesWritten / totalBytes : -1)
+        if (appVisible()) patch('progress', key, totalBytes > 0 ? bytesWritten / totalBytes : -1)
       },
     })
     // A 200 can still be an error page; a few KB is not a video.

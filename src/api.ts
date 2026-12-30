@@ -7,6 +7,8 @@ import azkarData from '@/data/azkar.json'
 import surahsData from '@/data/surahs.json'
 import { ownReciters } from '@/data/ownReciters'
 import { duasIn } from '@/duas'
+import { tuned } from '@/prayerTune'
+import { usePrayerSettings } from '@/store/prayer'
 
 const BASE = 'https://mp3quran.net/api/v3'
 const HISN = 'https://www.hisnmuslim.com/api/ar'
@@ -807,15 +809,25 @@ async function storedPrayerDay(city: string, country: string, method: number): P
   } catch { return null }
 }
 
+/** Times as the reader set them (see prayerTune). What is stored is always the untouched time. */
+const asSet = (t: PrayerTimings) => tuned(t, usePrayerSettings.getState().tune)
+
+/** A day of prayer times for one city, as the reader set them. */
+export async function getPrayerDay(city = 'Cairo', country = 'EG', method = 5): Promise<PrayerDay | null> {
+  const day = await getReckonedDay(city, country, method)
+  return day && { ...day, timings: asSet(day.timings) }
+}
+
 /**
- * A day of prayer times for one city.
+ * A day of prayer times for one city, before any change of the reader's: for
+ * the page that makes those changes.
  *
  * Cached for an hour: the times for a given day do not change, and the hour
  * only matters around midnight when the day turns over. Offline, today's
  * times come from the month stored ahead, or the last day fetched — never
  * from nothing.
  */
-export async function getPrayerDay(
+export async function getReckonedDay(
   city = 'Cairo',
   country = 'EG',
   method = 5,
@@ -857,7 +869,7 @@ export async function getPrayerMonth(
     const out: Record<string, PrayerTimings> = {}
     for (const d of r?.data ?? []) {
       const key = (d.date as { gregorian?: { date?: string } } | undefined)?.gregorian?.date
-      if (key && d.timings) out[key] = d.timings
+      if (key && d.timings) out[key] = asSet(d.timings)
     }
     return out
   } catch { return {} }
@@ -884,7 +896,7 @@ export async function getPrayerMonthDays(
     for (const d of r?.data ?? []) {
       const key = (d.date as { gregorian?: { date?: string } } | undefined)?.gregorian?.date
       if (key && d.timings) {
-        out[key] = { timings: d.timings, hijri: d.date?.hijri?.date ?? '', hijriMonth: d.date?.hijri?.month?.ar ?? '' }
+        out[key] = { timings: asSet(d.timings), hijri: d.date?.hijri?.date ?? '', hijriMonth: d.date?.hijri?.month?.ar ?? '' }
       }
     }
     return out

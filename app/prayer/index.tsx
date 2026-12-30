@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import Svg, { Circle } from 'react-native-svg'
+import { useLocalSearchParams } from 'expo-router'
 import {
-  atCoords, getPrayerDay, methodFor, PRAYER_PLACES, PRAYER_METHODS,
+  atCoords, getReckonedDay, methodFor, PRAYER_PLACES, PRAYER_METHODS,
   type PrayerDay, type PrayerTimings,
 } from '@/api'
+import { tuned, TUNE_MAX, type TunedPrayer } from '@/prayerTune'
 import { usePrayerSettings } from '@/store/prayer'
 import { Icon, type IconName } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
@@ -117,7 +119,7 @@ function CountdownRing({
 export default function PrayerTimesScreen() {
   const { colors, typography } = useTokens()
   const glassCard = useSettingsCard()
-  const { city, country, method, placeLabel: savedLabel, setPlace, setMethod } = usePrayerSettings()
+  const { city, country, method, placeLabel: savedLabel, tune, setPlace, setMethod, nudge, clearTune } = usePrayerSettings()
   const [locating, setLocating] = useState(false)
 
   // A city picked: its times, by the authority its mosques follow.
@@ -155,7 +157,13 @@ export default function PrayerTimesScreen() {
     }
   }
 
-  const [day, setDay] = useState<PrayerDay | null>(null)
+  // As reckoned; what is shown is this with the reader's own minutes on it, so a press shows at once.
+  const [reckoned, setReckoned] = useState<PrayerDay | null>(null)
+  const day = useMemo(() => reckoned && { ...reckoned, timings: tuned(reckoned.timings, tune) }, [reckoned, tune])
+  // «?edit=1»: opened from the adhan's settings, to move the times.
+  const { edit } = useLocalSearchParams<{ edit?: string }>()
+  const [editing, setEditing] = useState(edit === '1')
+  const changed = Object.keys(tune).length > 0
   const [loading, setLoading] = useState(true)
   const [pickPlace, setPickPlace] = useState(false)
   const [pickMethod, setPickMethod] = useState(false)
@@ -170,9 +178,9 @@ export default function PrayerTimesScreen() {
   useEffect(() => {
     let live = true
     setLoading(true)
-    getPrayerDay(city, country, method)
-      .then((d) => { if (live) setDay(d) })
-      .catch(() => { if (live) setDay(null) })
+    getReckonedDay(city, country, method)
+      .then((d) => { if (live) setReckoned(d) })
+      .catch(() => { if (live) setReckoned(null) })
       .finally(() => { if (live) setLoading(false) })
     return () => { live = false }
   }, [city, country, method])
@@ -299,34 +307,55 @@ export default function PrayerTimesScreen() {
           ) : null}
 
           {/* ── The day ──────────────────────────────────────────────── */}
-          <SettingsGroup title="مواقيت اليوم">
+          <SettingsGroup
+            title="مواقيت اليوم"
+            footer={editing ? 'كل ضغطة دقيقة. الأذان والإقامة والتنبيهات والويدجت بيمشوا على الوقت ده. لو هتعدّل الفجر أو المغرب في الصيام، اتأكد من مواعيد مسجدك.' : undefined}
+          >
             {SLOTS.map((slot) => {
               const isNext = slot.key === nextKey
+              const by = slot.prayer ? tune[slot.key as TunedPrayer] ?? 0 : 0
+              const note = [isNext ? 'الصلاة القادمة' : null, by ? movedBy(by) : null].filter(Boolean).join(' · ')
+              const clock = arabicClock(day.timings[slot.key])
               return (
                 <SettingsRow
                   key={slot.key}
                   icon={slot.icon}
                   iconColor={isNext ? colors.secondary : undefined}
                   label={slot.label}
-                  desc={isNext ? 'الصلاة القادمة' : undefined}
+                  desc={note || undefined}
                   right={
-                    <Text
-                      style={[
-                        s.rowTime,
-                        {
-                          color: isNext
-                            ? colors.secondary
-                            : slot.prayer ? colors.textPrimary : colors.textSecondary,
-                          fontWeight: isNext ? '800' : '600',
-                        },
-                      ]}
+                    <Stepper
+                      on={editing && slot.prayer}
+                      label={`${slot.label}، ${clock}`}
+                      by={by}
+                      onStep={(n) => nudge(slot.key as TunedPrayer, n)}
                     >
-                      {arabicClock(day.timings[slot.key])}
-                    </Text>
+                      <Text
+                        style={[
+                          s.rowTime,
+                          editing && slot.prayer ? s.stepTime : null,
+                          {
+                            color: isNext
+                              ? colors.secondary
+                              : slot.prayer ? colors.textPrimary : colors.textSecondary,
+                            fontWeight: isNext ? '800' : '600',
+                          },
+                        ]}
+                      >
+                        {clock}
+                      </Text>
+                    </Stepper>
                   }
                 />
               )
             })}
+            <SettingsRow
+              icon={editing ? 'check' : 'edit'}
+              label={editing ? 'خلصت التعديل' : 'عدّل المواقيت'}
+              desc={editing ? undefined : 'قدّم أو أخّر أي صلاة بالدقيقة، زي مسجدك'}
+              onPress={() => setEditing(!editing)}
+            />
+            {changed ? <SettingsRow icon="repeat" label="رجّع المواقيت الأصلية" onPress={clearTune} /> : null}
           </SettingsGroup>
 
           {/* ── The night, for whoever stands in it ───────────────────── */}
@@ -398,6 +427,35 @@ export default function PrayerTimesScreen() {
       />
     </SettingsPage>
   )
+}
+
+/** «متأخرة ٣ د»: how far a prayer was moved from its reckoned time. */
+const movedBy = (by: number) => `${by > 0 ? 'متأخرة' : 'متقدمة'} ${toArabicNum(Math.abs(by))} د`
+
+/** A time between a − and a +, a minute a press; the time alone when `on` is off. */
+function Stepper({ on, label, by, onStep, children }: {
+  on: boolean; label: string; by: number; onStep: (n: number) => void; children: React.ReactNode
+}) {
+  const { colors, radius, typography } = useTokens()
+  if (!on) return <>{children}</>
+  const button = (n: 1 | -1) => {
+    const off = n > 0 ? by >= TUNE_MAX : by <= -TUNE_MAX
+    return (
+      <PressableScale
+        onPress={() => onStep(n)}
+        disabled={off}
+        haptic="Light"
+        scaleTo={0.9}
+        accessibilityLabel={`${n > 0 ? 'أخّر' : 'قدّم'} ${label} دقيقة`}
+        accessibilityState={{ disabled: off }}
+      >
+        <View style={[s.step, { borderRadius: radius.full, borderColor: colors.borderControl, opacity: off ? 0.35 : 1 }]}>
+          <Text style={[s.stepSign, { color: colors.textPrimary, fontSize: typography.subtitle }]}>{n > 0 ? '+' : '−'}</Text>
+        </View>
+      </PressableScale>
+    )
+  }
+  return <View style={s.stepper}>{button(-1)}{children}{button(1)}</View>
 }
 
 /** One list, used for both the city and the method. */
@@ -486,6 +544,11 @@ const s = StyleSheet.create({
   hijri: { fontSize: 11, textAlign: 'center', marginTop: 10 },
 
   rowTime: { fontSize: 15 },
+  stepper: { flexDirection: 'row', alignItems: 'center' },
+  // One width for every hour, so the buttons stand in two straight columns.
+  stepTime: { width: 84, textAlign: 'center' },
+  step: { width: 44, height: 44, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  stepSign: { fontWeight: '700' },
 
   overlay: { flex: 1, justifyContent: 'flex-end' },
   sheet: {

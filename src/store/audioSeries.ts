@@ -11,15 +11,18 @@ export type SeriesId = 'nawawi' | 'prophets' | 'seerah' | 'habib'
  * «تشغيل الكل», per series and remembered: on, a lesson that ends is
  * followed by the next; off, as it starts, the player stops at its end.
  */
+/** The downloads page has the switch too, by the same `parentId`; on, as it starts. */
+type PlayAllId = SeriesId | 'downloads'
+
 interface PlayAll {
-  on: Record<SeriesId, boolean>
-  toggle: (series: SeriesId) => void
+  on: Record<PlayAllId, boolean>
+  toggle: (series: PlayAllId) => void
 }
 
 export const usePlayAll = create<PlayAll>()(
   persist(
     (set) => ({
-      on: { nawawi: false, prophets: false, seerah: false, habib: false },
+      on: { nawawi: false, prophets: false, seerah: false, habib: false, downloads: true },
       toggle: (series) => set((s) => ({ on: { ...s.on, [series]: !s.on[series] } })),
     }),
     { name: 'islamic-play-all', storage: createJSONStorage(() => AsyncStorage), partialize: (s) => ({ on: s.on }),
@@ -32,7 +35,7 @@ export const usePlayAll = create<PlayAll>()(
 /** Whether the player should stop once this track ends, rather than go on to the next. */
 export function stopsAtEnd(item: AudioItem): boolean {
   const { on } = usePlayAll.getState()
-  return item.parentId in on && !on[item.parentId as SeriesId]
+  return item.parentId in on && !on[item.parentId as PlayAllId]
 }
 
 /**

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="widget_clock_label" translatable="false">رفيق المسلم · الساعة والصلاة الجاية</string>
+  <string name="widget_clock_about" translatable="false">الساعة والتاريخ، والصلاة الجاية بعدّ تنازلي</string>
+  <string name="widget_prayed_label" translatable="false">رفيق المسلم · صلواتي</string>
+  <string name="widget_prayed_about" translatable="false">علّم على كل صلاة صليتها بضغطة</string>
+  <string name="widget_tasbih_label" translatable="false">رفيق المسلم · السبحة</string>
+  <string name="widget_tasbih_about" translatable="false">سبّح من الشاشة الرئيسية، والعدد بيرجع للتطبيق</string>
+  <string name="widget_adhkar_label" translatable="false">رفيق المسلم · أذكار الصباح والمساء</string>
+  <string name="widget_adhkar_about" translatable="false">ذكر ورا ذكر، بضغطة</string>
+  <string name="widget_ayah_label" translatable="false">رفيق المسلم · آية</string>
+  <string name="widget_ayah_about" translatable="false">آية قصيرة بتتغيّر بعد كل صلاة</string>
+  <string name="widget_seasons_label" translatable="false">رفيق المسلم · المواسم الجاية</string>
+  <string name="widget_seasons_about" translatable="false">فاضل كام يوم على رمضان والعيد وباقي المواسم</string>
+  <string name="widget_fast_label" translatable="false">رفيق المسلم · صيام التطوّع</string>
+  <string name="widget_fast_about" translatable="false">أقرب يوم صيامه سنة</string>
+</resources>

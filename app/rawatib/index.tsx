@@ -21,8 +21,8 @@ function toArabicNum(n: number | string) {
 /** The five confirmed sunnahs, each marked in its own prayer's time. */
 export default function RawatibScreen() {
   const { colors, radius } = useTokens()
-  const { city, country, method } = usePrayerSettings()
-  const { data: day } = useApi(() => getPrayerDay(city, country, method), [city, country, method])
+  const { city, country, method, tune } = usePrayerSettings()
+  const { data: day } = useApi(() => getPrayerDay(city, country, method), [city, country, method, tune])
   const timings = day?.timings
   const windows = useMemo(() => prayerWindows(timings), [timings])
 

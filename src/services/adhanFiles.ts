@@ -1,5 +1,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// The adhans that are not in the app but on R2 (the `adhan/` folder).
+// The adhans that are not in the app but on R2 (the `adhan/` folder), and the
+// dua said after them.
 //
 // The alarm service plays a file, not a stream, and an adhan cannot wait on a
 // connection: so each is downloaded once, when it is chosen, and kept in the
@@ -8,11 +9,11 @@
 
 import { Directory, File, Paths } from 'expo-file-system'
 import { canStoreFiles, NO_STORAGE_REASON } from '@/services/storage'
-import { REMOTE_ADHANS, type RemoteAdhan } from '@/sounds'
+import { DUA_AFTER_ADHAN, REMOTE_ADHANS, type RemoteAdhan } from '@/sounds'
 
 const R2 = 'https://pub-7dd33f5131f74757a39160e5534d5fae.r2.dev/adhan/'
 
-export const remoteAdhan = (id: string): RemoteAdhan | undefined => REMOTE_ADHANS.find((a) => a.id === id)
+export const remoteAdhan = (id: string): RemoteAdhan | undefined => [...REMOTE_ADHANS, DUA_AFTER_ADHAN].find((a) => a.id === id)
 
 export const adhanUrl = (a: RemoteAdhan) => R2 + a.file
 

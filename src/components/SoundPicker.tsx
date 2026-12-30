@@ -5,7 +5,7 @@ import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
-import { adhanFor, SOUND_PREVIEW, soundFor, soundOptions } from '@/sounds'
+import { ADHAN_KEYS, adhanFor, isAdhanKey, SOUND_PREVIEW, soundFor, soundOptions } from '@/sounds'
 import { askDownload } from '@/downloadConsent'
 import { adhanUrl, deleteAdhan, downloadAdhan, remoteAdhan, savedAdhan } from '@/services/adhanFiles'
 import { nativeAlarmFiles, previewReminder, syncReminders } from '@/reminders'
@@ -16,7 +16,7 @@ import type { SoundKey } from '@/store/reminders'
 
 const PLAYBACK_STATUS_UPDATE = 'playbackStatusUpdate'
 
-/** The Fajr sheet's first row: no voice of its own. */
+/** The first row for a single prayer: no voice of its own. */
 const SAME = 'same'
 
 function toArabicNum(n: number) {
@@ -42,8 +42,9 @@ interface Props {
  *
  * Some adhans are on R2 rather than in the app: heard from there, and
  * downloaded once when chosen. One becomes the choice only when it is whole
- * on the phone, so the adhan never depends on a connection. Fajr has the
- * same list, its own adhan on top, and a row to follow the other prayers.
+ * on the phone, so the adhan never depends on a connection. A single
+ * prayer has the same list — Fajr with its own adhan on top — and a row to
+ * follow the shared voice.
  */
 export function SoundPicker({ kind, title, visible, onClose }: Props) {
   const { colors, radius, shadows, typography } = useTokens()
@@ -54,12 +55,16 @@ export function SoundPicker({ kind, title, visible, onClose }: Props) {
   const playerRef = useRef<ReturnType<typeof createAudioPlayer> | null>(null)
   const subRef = useRef<{ remove: () => void } | null>(null)
 
-  const adhan = kind === 'adhan' || kind === 'fajr'
+  const adhan = isAdhanKey(kind)
+  /** One prayer's sheet rather than the shared voice's. */
+  const single = adhan && kind !== 'adhan'
+  /** Only Fajr has a level apart from the adhan's. */
+  const level = kind === 'fajr' ? 'fajr' : isAdhanKey(kind) ? 'adhan' : kind
   const options = [
-    ...(kind === 'fajr' ? [{ id: SAME, label: 'زي باقي الصلوات', place: adhanFor('adhan', sounds).label }] : []),
+    ...(single ? [{ id: SAME, label: 'زي الصوت الأساسي', place: adhanFor('adhan', sounds).label }] : []),
     ...soundOptions(kind, nativeAlarmFiles()),
   ]
-  const currentId = kind === 'fajr' && !sounds.fajr
+  const currentId = single && !sounds[kind]
     ? SAME
     : adhan ? adhanFor(kind, sounds).id : soundFor(kind, sounds[kind]).id
   /** How far each download has got, 0 to 1; -1 for one that did not finish. */
@@ -140,7 +145,7 @@ export function SoundPicker({ kind, title, visible, onClose }: Props) {
       playerRef.current = player
       // Played here, on the media volume — so it is scaled by the level the
       // reminder is set to, and turning it down is heard here too.
-      try { player.volume = volumeOf(kind, useReminders.getState().volume) } catch { /* older runtime */ }
+      try { player.volume = volumeOf(level, useReminders.getState().volume) } catch { /* older runtime */ }
 
       let finished = false
       subRef.current = player.addListener(
@@ -199,7 +204,7 @@ export function SoundPicker({ kind, title, visible, onClose }: Props) {
               const remote = remoteAdhan(option.id)
               const saved = !!remote && !!savedAdhan(option.id)
               const load = loads[option.id]
-              const inUse = option.id === adhanFor('adhan', sounds).id || option.id === adhanFor('fajr', sounds).id
+              const inUse = ADHAN_KEYS.some((key) => adhanFor(key, sounds).id === option.id)
               const under = load >= 0
                 ? `بيتحمّل… ${toArabicNum(Math.round(load * 100))}٪`
                 : load === -1
@@ -295,7 +300,7 @@ export function SoundPicker({ kind, title, visible, onClose }: Props) {
             <PressableScale
               onPress={() => {
                 stop()
-                void (kind === 'fajr' ? previewReminder('adhan', 'fajr') : previewReminder(kind))
+                void (isAdhanKey(kind) ? previewReminder('adhan', kind === 'fajr' ? 'fajr' : 'adhan', kind) : previewReminder(kind))
               }}
               haptic="Light"
               scaleTo={0.97}

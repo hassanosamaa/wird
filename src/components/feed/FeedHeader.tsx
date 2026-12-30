@@ -47,11 +47,11 @@ export function findKinds(query: string): PostKind[] {
 }
 
 /**
- * The feed's bar, held at the top while the posts scroll: the app's mark, the
- * search, and the bot at the end side (the left, in RTL). The search names
+ * The feed's bar, held at the top while the posts scroll: the app's mark,
+ * which goes to the home page, the search, and the bot at the end side (the left, in RTL). The search names
  * the kind being shown, with a ✕ that brings every kind back.
  */
-export function FeedHeader({ only, open, query, onOpen, onClose, onQuery, onPick, onTop, onLeave }: {
+export function FeedHeader({ only, open, query, onOpen, onClose, onQuery, onPick, onLeave }: {
   only: PostKind | null
   open: boolean
   query: string
@@ -59,9 +59,7 @@ export function FeedHeader({ only, open, query, onOpen, onClose, onQuery, onPick
   onClose: () => void
   onQuery: (q: string) => void
   onPick: (kind: PostKind | null) => void
-  /** The mark: back to the first post. */
-  onTop: () => void
-  /** Before the chat opens over the page. */
+  /** Before the chat or the home page takes this one's place. */
   onLeave: () => void
 }) {
   const router = useRouter()
@@ -73,7 +71,7 @@ export function FeedHeader({ only, open, query, onOpen, onClose, onQuery, onPick
 
   return (
     <View style={[s.bar, { gap: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderBottomColor: colors.border }]}>
-      <PressableScale onPress={onTop} scaleTo={0.9} accessibilityLabel="رفيق المسلم، ارجع لأول البوستات">
+      <PressableScale onPress={() => { onLeave(); router.dismissTo('/') }} scaleTo={0.9} accessibilityLabel="رفيق المسلم، الصفحة الرئيسية">
         <Image source={LOGO} style={[s.round, { borderRadius: radius.full, borderColor: colors.borderControl }]} />
       </PressableScale>
 

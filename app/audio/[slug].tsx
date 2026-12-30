@@ -10,6 +10,7 @@ import { StatusBar } from 'expo-status-bar'
 import { BlurView } from 'expo-blur'
 import { LinearGradient } from 'expo-linear-gradient'
 import { usePlayer } from '@/contexts/PlayerContext'
+import { usePlayerTime } from '@/store/playerTime'
 import { useDownloads } from '@/store/downloads'
 import { Icon, type IconName } from '@/components/Icons'
 import { DownloadRing } from '@/components/DownloadRing'
@@ -104,6 +105,7 @@ function AudioDetail() {
   const [restH, setRestH] = useState(0)
 
   // The finger is followed on the bar and the audio moved once, on letting go.
+  const time = usePlayerTime(player.current?.slug === slug)
   const seekBar = useScrub((f) => { if (player.current?.slug === slug) player.seek(f) })
   const volBar = useScrub((f) => player.setVolume(f), true)
 
@@ -127,9 +129,7 @@ function AudioDetail() {
   const dlProgress = player.downloading.get(item.slug)
   const isDownloading = dlProgress !== undefined
 
-  const duration = isCurrent ? player.duration : 0
-  const elapsed = isCurrent ? player.currentTime : 0
-  const progress = isCurrent ? player.progress : 0
+  const { duration, currentTime: elapsed, progress } = time
 
 
   const isLive = item.duration === 'مباشر'

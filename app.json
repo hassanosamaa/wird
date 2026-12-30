@@ -110,7 +110,37 @@
               "maxResizeHeight": "300dp",
               "previewImage": "./assets/widget-preview.png",
               "resizeMode": "horizontal|vertical",
-              "widgetCategory": "home_screen",
+              "widgetCategory": "home_screen|keyguard",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "PrayerTimesWide",
+              "label": "رفيق المسلم · الخمس صلوات بالعرض",
+              "description": "مواقيت اليوم كلها جنب بعض، والصلاة الجاية متعلّمة",
+              "minWidth": "250dp",
+              "minHeight": "56dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "maxResizeWidth": "500dp",
+              "maxResizeHeight": "420dp",
+              "previewImage": "./assets/widget-preview-wide.png",
+              "resizeMode": "horizontal|vertical",
+              "widgetCategory": "home_screen|keyguard",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "PrayerTimesTall",
+              "label": "رفيق المسلم · الخمس صلوات بالطول",
+              "description": "مواقيت اليوم كلها تحت بعض، والصلاة الجاية متعلّمة",
+              "minWidth": "110dp",
+              "minHeight": "150dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 3,
+              "maxResizeWidth": "500dp",
+              "maxResizeHeight": "420dp",
+              "previewImage": "./assets/widget-preview-tall.png",
+              "resizeMode": "horizontal|vertical",
+              "widgetCategory": "home_screen|keyguard",
               "updatePeriodMillis": 1800000
             }
           ]

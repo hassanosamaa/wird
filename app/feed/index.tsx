@@ -12,6 +12,7 @@ import { FeedHeader, KindPicker } from '@/components/feed/FeedHeader'
 import { PostCard } from '@/components/feed/PostCard'
 import { ReelsRow } from '@/components/feed/ReelsRow'
 import { usePlayer } from '@/contexts/PlayerContext'
+import { usePlayerTime } from '@/store/playerTime'
 import { useTokens } from '@/theme/ThemeProvider'
 import { typography as type } from '@/theme/tokens'
 import { useFeedVoice } from '@/feed/useFeedVoice'
@@ -30,6 +31,12 @@ function toAudioItem(d: DownloadedItem): AudioItem {
     order: d.surahId ?? 0, duration: '--:--', size: String(Math.round(d.size / (1024 * 1024))),
     description: '', published: true, version: 1, url: d.localUri,
   }
+}
+
+/** A post; one whose track is in the player follows it, and it alone. */
+function TimedPost({ track, progress, ...post }: React.ComponentProps<typeof PostCard> & { track: boolean }) {
+  const time = usePlayerTime(track)
+  return <PostCard {...post} progress={track ? time.progress : progress} />
 }
 
 /**
@@ -222,7 +229,6 @@ export default function FeedScreen() {
         onClose={closeSearch}
         onQuery={setQuery}
         onPick={pickKind}
-        onTop={() => { closeSearch(); list.current?.scrollToOffset({ offset: 0, animated: true }) }}
         onLeave={voice.stop}
       />
       <View style={s.fill}>
@@ -243,11 +249,12 @@ export default function FeedScreen() {
             ? voice.playing === item.id
             : a?.type === 'track' && player.current?.slug === a.item.id && player.playing
           return (
-            <PostCard
+            <TimedPost
+              track={a?.type === 'track' && !!playing}
               post={item}
               ago={agoFor(index, now)}
               playing={!!playing}
-              progress={a?.type === 'clip' ? voice.progress : player.progress}
+              progress={a?.type === 'clip' ? voice.progress : 0}
               onPlay={onPlay}
             />
           )

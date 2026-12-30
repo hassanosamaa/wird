@@ -78,8 +78,17 @@ function hijriText(day?: WidgetDay): string {
   return `${toArabicNum(Number(p[0]))} ${day.hijriMonth} ${toArabicNum(p[2])}`
 }
 
+export interface WidgetPrayer {
+  label: string
+  /** «٣:١٢», the half of the day left out: the order says it. */
+  time: string
+  next: boolean
+}
+
 export interface WidgetView {
   ready: boolean
+  /** The five of the day; after Isha, tomorrow's. */
+  prayers: WidgetPrayer[]
   prayer: string
   time: string
   remaining: string
@@ -129,6 +138,7 @@ export async function widgetView(now = new Date()): Promise<WidgetView> {
   let prayer = ''
   let at: number | null = null
   let left = 0
+  let shown = today
   if (today) {
     for (const p of PRAYERS) {
       const m = minutesOf(today.timings[p.key])
@@ -137,9 +147,14 @@ export async function widgetView(now = new Date()): Promise<WidgetView> {
     // After Isha: tomorrow's Fajr.
     if (at == null && tomorrow) {
       const m = minutesOf(tomorrow.timings.Fajr)
-      if (m != null) { prayer = 'الفجر'; at = m; left = m + 24 * 60 - nowMin }
+      if (m != null) { prayer = 'الفجر'; at = m; left = m + 24 * 60 - nowMin; shown = tomorrow }
     }
   }
+
+  const prayers: WidgetPrayer[] = PRAYERS.map((p) => {
+    const m = minutesOf(shown?.timings[p.key])
+    return { label: p.label, time: m != null ? clock12(m).split(' ')[0] : '—', next: p.label === prayer }
+  })
 
   // The newest of the three: the mushaf, a recitation, a book's page.
   type Quran = { state?: { lastRead?: { surahId?: number; ayahNum?: number; surahName?: string; savedAt?: number } | null } }
@@ -188,10 +203,12 @@ export async function widgetView(now = new Date()): Promise<WidgetView> {
 
   return {
     ready: at != null,
+    prayers,
     prayer,
     time: at != null ? clock12(at % (24 * 60)) : '',
     remaining: at != null ? inText(left) : '',
-    hijri: hijriText(today),
+    // The date goes with the times shown: after Isha, tomorrow's.
+    hijri: hijriText(shown),
     // Saved days from before Sunrise was kept fall back to the clock's guess.
     scene: sceneAt(today?.timings.Sunrise ? (today.timings as unknown as PrayerTimings) : undefined, now),
     city: snap?.city ?? '',

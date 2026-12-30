@@ -12,10 +12,16 @@ interface AdhanAlarmNative {
   /** Build 25 on: the beads floating over other apps. */
   canFloat?(): boolean
   openFloatSettings?(): boolean
-  /** `json`: `{ id, text, count, target, day }`. */
+  /** `json`: `{ id, text, count, target, day, paceMs }`; `paceMs` above 0 counts by itself (build 33 on). */
   showTasbihBubble?(json: string): boolean
-  /** What the bubble counted, as `{ id, count, day }` JSON, and the bubble away; null when none was out. */
+  /** What the bubble counted, as `{ id, count, day, held }` JSON, and the bubble away; null when none was out. */
   takeTasbihBubble?(): string | null
+  /** Build 33 on: what the home screen widgets show (src/widget/homeWidgets.ts). */
+  setWidgetData?(json: string): boolean
+  /** `{ marks?: { day, mask }, beads?: { id, count, day } }` JSON; null when nothing was tapped. */
+  takeWidgetTaps?(): string | null
+  /** The launcher's «add this widget?» prompt, by the widget's name in HomeWidgets.kt. */
+  pinWidget?(name: string): boolean
 }
 
 /**

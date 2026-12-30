@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { getAyatReaders, getAyatTiming, type ApiAyatTiming } from '@/api'
 import { usePlayer } from '@/contexts/PlayerContext'
+import { useLivePlayerTime, usePlayerTimeValue, type PlayerTime } from '@/store/playerTime'
 
 /**
  * Per-ayah start/end times for the surah the player is on, or an empty list
@@ -67,30 +68,14 @@ export function useSurahTimings(surahId: number) {
 
 /** Which ayah is being recited right now, or null. */
 export function useAyatTiming(surahId: number): number | null {
-  const { currentTime } = usePlayer()
   const { timings, isThisSurah } = useSurahTimings(surahId)
-  const [activeAyah, setActiveAyah] = useState<number | null>(null)
 
-  useEffect(() => {
-    if (!isThisSurah || timings.length === 0) {
-      setActiveAyah(null)
-      return
-    }
-
+  return usePlayerTimeValue(useCallback(({ currentTime }: PlayerTime) => {
+    if (!isThisSurah) return null
     const ms = currentTime * 1000
-    let found: number | null = null
-    for (const t of timings) {
-      const start = Number(t.start_time ?? 0)
-      const end = Number(t.end_time ?? 0)
-      if (ms >= start && ms < end) {
-        found = Number(t.ayah ?? 0)
-        break
-      }
-    }
-    setActiveAyah(found)
-  }, [currentTime, timings, isThisSurah])
-
-  return activeAyah
+    const under = timings.find((t) => ms >= Number(t.start_time ?? 0) && ms < Number(t.end_time ?? 0))
+    return under ? Number(under.ayah ?? 0) : null
+  }, [timings, isThisSurah]))
 }
 
 /**
@@ -134,7 +119,9 @@ export function useAyahLoop(
   /** Called when a `one` drill has played its last run. */
   onFinish?: () => void
 ) {
-  const { currentTime, seekTo, playing, toggle, rate } = usePlayer()
+  const { seekTo, playing, toggle, rate } = usePlayer()
+  // Followed with the phone locked too: the drill goes on there.
+  const currentTime = useLivePlayerTime(loop != null)
   const { timings, isThisSurah } = useSurahTimings(surahId)
   // Seeking does not take effect instantly, so without this the same crossing
   // would be detected again on the next tick and burn every repeat at once.

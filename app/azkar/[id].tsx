@@ -73,10 +73,10 @@ export default function AzkarDetailScreen() {
   const afterPrayer = Number(id) === AZKAR_AFTER_PRAYER_ID
   const timed = !!hours || afterPrayer
 
-  const { city, country, method } = usePrayerSettings()
+  const { city, country, method, tune } = usePrayerSettings()
   const { data: prayerDay } = useApi(
     () => (timed ? getPrayerDay(city, country, method) : Promise.resolve(null)),
-    [timed, city, country, method],
+    [timed, city, country, method, tune],
   )
 
   const [now, setNow] = useState(() => new Date())

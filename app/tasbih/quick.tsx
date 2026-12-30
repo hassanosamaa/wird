@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { StyleSheet, Text, TextInput, View } from 'react-native'
 import * as Haptics from 'expo-haptics'
 import { useTasbih } from '@/store/tasbih'
+import { useTasbihAuto } from '@/store/tasbihAuto'
 import { askBubbleOnce } from '@/tasbihBubble'
 import { EMBER, EmberCard, emberSheet } from '@/components/EmberTheme'
 import { Icon } from '@/components/Icons'
@@ -43,6 +44,10 @@ export default function QuickTasbihScreen() {
   const active = adhkar.find((d) => d.id === activeId) ?? null
   // Put down mid-count: offered, once, the beads outside the app.
   useEffect(() => () => askBubbleOnce(), [])
+  // What was counted on the beads outside the app belongs to this sitting too.
+  useEffect(() => useTasbihAuto.subscribe((st, was) => {
+    if (st.back && st.back !== was.back && st.back.id === activeId) setSession((n) => n + st.back!.by)
+  }), [activeId])
   const goal = active?.target ?? 0
   const reached = goal > 0 && session >= goal
 

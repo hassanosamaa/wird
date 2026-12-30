@@ -27,6 +27,10 @@ interface Pick {
 interface SunanState {
   /** How many days each sunnah was done on: what its plant grows by. */
   counts: Record<number, number>
+  /** Which time through the hundred this is, from 1. */
+  round: number
+  /** `counts` as this round began: a sunnah is done in the round once it is past its own. */
+  base: Record<number, number>
   /** How many days each was put forward, so an unanswered one moves on. */
   shown: Record<number, number>
   /** What was done today. */
@@ -38,6 +42,8 @@ interface SunanState {
   eves: boolean
   /** Does it, or takes it back, for today. */
   toggle: (id: number) => void
+  /** All done: through the hundred again. The garden keeps what it grew. */
+  restart: () => void
   setRemind: (r: { id: number; at: number } | null) => void
   setEves: (on: boolean) => void
   settle: (now: Date, times: DayTimes, hijri: Hijri | null) => void
@@ -50,10 +56,17 @@ function keepWird(any: boolean) {
   if (((daily.todayProgress().sunnah ?? 0) > 0) !== any) daily.toggle('sunnah')
 }
 
+type Tally = { counts: Record<number, number>; base: Record<number, number> }
+
+/** How many days a sunnah was done on in this round. */
+const inRound = (s: Tally, id: number) => Math.max(0, (s.counts[id] ?? 0) - (s.base[id] ?? 0))
+
 export const useSunan = create<SunanState>()(
   persist(
     (set, get) => ({
       counts: {},
+      round: 1,
+      base: {},
       shown: {},
       today: { day: '', ids: [] },
       pick: null,
@@ -65,11 +78,22 @@ export const useSunan = create<SunanState>()(
         const ids = get().today.day === day ? get().today.ids : []
         const on = !ids.includes(id)
         const next = on ? [...ids, id] : ids.filter((x) => x !== id)
-        set((s) => ({
-          today: { day, ids: next },
-          counts: { ...s.counts, [id]: Math.max(0, (s.counts[id] ?? 0) + (on ? 1 : -1)) },
-        }))
+        set((s) => {
+          const count = Math.max(0, (s.counts[id] ?? 0) + (on ? 1 : -1))
+          return {
+            today: { day, ids: next },
+            counts: { ...s.counts, [id]: count },
+            // Done before the round began and taken back after: done again, it counts.
+            base: (s.base[id] ?? 0) > count ? { ...s.base, [id]: count } : s.base,
+          }
+        })
         keepWird(next.length > 0)
+      },
+
+      restart: () => {
+        if (doneInRound(get()) < SUNAN.length) return
+        // `shown` too: every one gets its turn again, in the first order.
+        set((s) => ({ round: s.round + 1, base: { ...s.counts }, shown: {} }))
       },
 
       setRemind: (remind) => set({ remind }),
@@ -93,7 +117,8 @@ export const useSunan = create<SunanState>()(
           if (!late && !over) return
         }
         const choice = chooseSunnah(SUNAN, {
-          minute, weekday: now.getDay(), times, hijri, counts: s.counts, shown: s.shown,
+          minute, weekday: now.getDay(), times, hijri,
+          counts: Object.fromEntries(SUNAN.map((x) => [x.n, inRound(s, x.n)])), shown: s.shown,
         })
         if (!choice) return
         set({
@@ -111,6 +136,13 @@ export const useDoneToday = (id: number) =>
 
 /** How many of the hundred have been done at least once. */
 export const useGrown = () => useSunan((s) => Object.values(s.counts).filter((n) => n > 0).length)
+
+const doneInRound = (s: Tally) => SUNAN.filter((x) => inRound(s, x.n) > 0).length
+
+/** How many of the hundred have been done in this round. */
+export const useRoundDone = () => useSunan(doneInRound)
+/** Whether one has been done in this round. */
+export const useInRound = (id: number) => useSunan((s) => inRound(s, id) > 0)
 
 /** A plant's growth: 0 bare earth, then 1, 2 and 3 as it is done again. */
 export const stageOf = (count: number | undefined): 0 | 1 | 2 | 3 =>

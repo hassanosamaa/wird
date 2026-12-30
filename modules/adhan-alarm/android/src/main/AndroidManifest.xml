@@ -25,5 +25,83 @@
       android:name="expo.modules.adhanalarm.AdhanService"
       android:exported="false"
       android:foregroundServiceType="mediaPlayback" />
+    <!-- The home screen widgets (HomeWidgets). -->
+    <receiver
+      android:name="expo.modules.adhanalarm.ClockWidget"
+      android:exported="false"
+      android:label="@string/widget_clock_label">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/home_widget_clock" />
+    </receiver>
+    <receiver
+      android:name="expo.modules.adhanalarm.PrayedWidget"
+      android:exported="false"
+      android:label="@string/widget_prayed_label">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/home_widget_prayed" />
+    </receiver>
+    <receiver
+      android:name="expo.modules.adhanalarm.TasbihWidget"
+      android:exported="false"
+      android:label="@string/widget_tasbih_label">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/home_widget_tasbih" />
+    </receiver>
+    <receiver
+      android:name="expo.modules.adhanalarm.AdhkarWidget"
+      android:exported="false"
+      android:label="@string/widget_adhkar_label">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/home_widget_adhkar" />
+    </receiver>
+    <receiver
+      android:name="expo.modules.adhanalarm.AyahWidget"
+      android:exported="false"
+      android:label="@string/widget_ayah_label">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/home_widget_ayah" />
+    </receiver>
+    <receiver
+      android:name="expo.modules.adhanalarm.SeasonsWidget"
+      android:exported="false"
+      android:label="@string/widget_seasons_label">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/home_widget_seasons" />
+    </receiver>
+    <receiver
+      android:name="expo.modules.adhanalarm.FastWidget"
+      android:exported="false"
+      android:label="@string/widget_fast_label">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/home_widget_fast" />
+    </receiver>
   </application>
 </manifest>

@@ -26,8 +26,8 @@ export default function SunnahScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const sunnah = sunnahById(Number(id))
   const route = `/sunan/${id}`
-  const { city, country, method } = usePrayerSettings()
-  const { data: day } = useApi(() => getPrayerDay(city, country, method), [city, country, method])
+  const { city, country, method, tune } = usePrayerSettings()
+  const { data: day } = useApi(() => getPrayerDay(city, country, method), [city, country, method, tune])
   const n = sunnah?.n ?? 0
   const done = useDoneToday(n)
   const count = useSunan((s) => s.counts[n])

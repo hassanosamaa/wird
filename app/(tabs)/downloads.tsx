@@ -7,6 +7,8 @@ import { isNawawiSlug } from '@/nawawiAudio'
 import { isProphetSlug } from '@/prophetStories'
 import { isHabibSlug } from '@/habibAudio'
 import { isSeerahAudioSlug } from '@/seerahAudio'
+import { usePlayAll } from '@/store/audioSeries'
+import { playerSeconds } from '@/store/playerTime'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { Screen, ScreenHeader, EmptyState, Stagger } from '@/components/ui'
 import { FogScreen } from '@/components/CoverPage'
@@ -32,7 +34,8 @@ function toAudioItem(d: DownloadedItem): AudioItem {
     title: d.title,
     sheikh: d.reciterName ?? '',
     category: 'quran',
-    parentId: '',
+    // Names the page, so «تشغيل الكل» here decides what follows (see audioSeries).
+    parentId: 'downloads',
     order: d.surahId ?? 0,
     duration: '--:--',
     size: String(Math.round(d.size / (1024 * 1024))),
@@ -46,6 +49,8 @@ function toAudioItem(d: DownloadedItem): AudioItem {
 export default function DownloadsScreen() {
   const player = usePlayer()
   const { colors } = useTokens()
+  const onAll = usePlayAll((s) => s.on.downloads)
+  const toggleAll = usePlayAll((s) => s.toggle)
   // The Nawawi recordings, the prophets' stories, the seerah's and «الحبيب» are saved here too but
   // kept on their own pages.
   const all = useDownloads((s) => s.items)
@@ -85,10 +90,28 @@ export default function DownloadsScreen() {
 
   /** The big button: carry on with what is loaded from here, or start the list. */
   const playAll = () => {
-    if (listPlaying) { player.toggle(); return }
     if (queue.length === 0) return
+    if (listPlaying && player.playing) { player.toggle(); return }
+    const at = queue.findIndex((q) => q.slug === player.current?.slug)
+    // Heard to the end of the list: from the top again, not the last one over.
+    const over = at === queue.length - 1 && at > 0 && playerSeconds() < 1
+    if (at >= 0 && !over) {
+      // Started from another page, it would stop at its own end: taken up from
+      // its place with this list after it.
+      if (player.current?.parentId === 'downloads') player.toggle()
+      else player.play(queue[at], queue, playerSeconds())
+      return
+    }
     const first = player.shuffle ? queue[Math.floor(Math.random() * queue.length)] : queue[0]
     player.play(first, queue)
+  }
+
+  /** The switch. Turned on over a track that came from another page alone, it is given the rest of the list. */
+  const switchAll = () => {
+    const at = queue.findIndex((q) => q.slug === player.current?.slug)
+    const rest = at < 0 ? [] : queue.slice(at + 1)
+    if (!onAll && player.queue.length === 1 && rest.length) player.addToQueue(rest)
+    toggleAll('downloads')
   }
 
   /*
@@ -138,7 +161,7 @@ export default function DownloadsScreen() {
         fog
         fadeTail={72}
         title="التحميلات"
-        meta={`${toArabicNum(items.length)} مقطع · تعمل بدون إنترنت`}
+        meta={`${toArabicNum(items.length)} مقطع · ${onAll ? 'تشغيل الكل شغّال' : 'بيقف بعد كل مقطع'}`}
         data={items}
         keyExtractor={(d) => d.id}
         contentContainerStyle={s.list}
@@ -148,6 +171,7 @@ export default function DownloadsScreen() {
             playing={listPlaying && player.playing}
             onPlay={playAll}
             actions={[
+              { icon: onAll ? 'playAllOn' : 'playAll', label: onAll ? 'إيقاف تشغيل الكل' : 'تشغيل الكل', on: onAll, onPress: switchAll },
               { icon: 'shuffle', label: 'ترتيب عشوائي', on: player.shuffle, onPress: () => player.setShuffle(!player.shuffle) },
               { icon: 'trash', label: 'حذف الكل', tint: colors.error, onPress: confirmClearAll },
             ]}

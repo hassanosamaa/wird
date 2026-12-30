@@ -77,7 +77,7 @@ export default function HomeScreen() {
 
   const { lastRead, khatmah, bookmarks } = useQuranStore()
   const taskCount = useDaily((s) => s.tasks.length)
-  const { city, country, method } = usePrayerSettings()
+  const { city, country, method, tune } = usePrayerSettings()
 
   const player = usePlayer()
   const lastListen = useLastListen((s) => s.entry)
@@ -110,7 +110,7 @@ export default function HomeScreen() {
 
   const { data: day } = useApi(
     () => getPrayerDay(city, country, method),
-    [city, country, method],
+    [city, country, method, tune],
   )
 
   const timings = day?.timings ?? null
@@ -262,7 +262,7 @@ export default function HomeScreen() {
               <HomeShelf timings={timings ?? undefined} />
               {/* «سنة اليوم»: one sunnah a day, in its hour. */}
               <View style={s.nudge}>
-                <SunnahTodayCard day={day ?? null} />
+                <SunnahTodayCard day={day ?? null} named />
               </View>
             </View>
           </Stagger>

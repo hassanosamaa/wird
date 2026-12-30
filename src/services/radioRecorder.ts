@@ -10,6 +10,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { create } from 'zustand'
+import { appVisible } from '@/appVisible'
 import * as Legacy from 'expo-file-system/legacy'
 import { useDownloads } from '@/store/downloads'
 import { CAIRO_QURAN_RADIO_URL } from '@/data/liveStations'
@@ -63,7 +64,7 @@ export const useRadioRecorder = create<RecorderState>()((set, get) => ({
       CAIRO_QURAN_RADIO_URL,
       fileUri,
       {},
-      ({ totalBytesWritten }) => set({ written: totalBytesWritten }),
+      ({ totalBytesWritten }) => { if (appVisible()) set({ written: totalBytesWritten }) },
     )
     set({ startedAt: now, until: minutes ? now + minutes * 60_000 : null, written: 0 })
     // A dropped connection ends the download by itself: keep what came.

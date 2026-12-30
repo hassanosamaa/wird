@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { appVisible } from '@/appVisible'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { Directory, File, Paths } from 'expo-file-system'
@@ -90,7 +91,7 @@ async function fetchReel(reel: Reel, ctl: AbortController): Promise<Outcome> {
     await File.downloadFileAsync(reelPoster(reel), at(`${file}.jpg`), opts)
     const video = await File.downloadFileAsync(reelVideo(reel), at(`${file}.mp4`), {
       ...opts,
-      onProgress: ({ bytesWritten, totalBytes }) => { if (totalBytes > 0) show(bytesWritten / totalBytes) },
+      onProgress: ({ bytesWritten, totalBytes }) => { if (totalBytes > 0 && appVisible()) show(bytesWritten / totalBytes) },
     })
     // A 200 can still be an error page; a few KB is not a video.
     if (video.size < 100 * 1024) throw new Error('bad file')

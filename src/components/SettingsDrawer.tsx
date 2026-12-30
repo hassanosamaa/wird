@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect } from 'react'
+import { canHomeWidgets } from '@/widget/homeWidgets'
 import { askToPinPrayerWidget } from '@/widget/syncWidget'
 import { canBubble, toggleBubble } from '@/tasbihBubble'
 import {
@@ -82,7 +83,10 @@ const GROUPS: { title: string; links: DrawerLink[] }[] = [
     title: 'على شاشة الموبايل',
     links: [
       // Not a page: Android's prompt to put the prayer widget on the home screen.
-      { label: 'ويدجت المواقيت', hint: 'ضيفه على شاشة الموبايل بضغطة', icon: 'mosque', route: 'widget:pin' },
+      // From build 33 there is more than one, and a page to choose from.
+      canHomeWidgets()
+        ? { label: 'الويدجات', hint: 'ساعة ومواقيت وسبحة وأذكار على شاشتك', icon: 'mosque', route: '/widgets' }
+        : { label: 'ويدجت المواقيت', hint: 'ضيفه على شاشة الموبايل بضغطة', icon: 'mosque', route: 'widget:pin' },
       // Not a page either: the beads floating over other apps, on or off (build 25 on).
       ...(canBubble() ? [{ label: 'السبحة العايمة', hint: 'سبحة صغيرة فوق أي تطبيق', icon: 'beads' as IconName, route: 'float:toggle' }] : []),
     ],

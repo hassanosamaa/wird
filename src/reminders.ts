@@ -6,9 +6,9 @@ import { RECITAL_STORES, useFajrTawashih, useMaghribIbtihalat, type RecitalKind 
 import { RECITALS, recitalSeconds, refreshRecital, savedRecital } from '@/services/fajrTawashih'
 import { AdhanAlarm } from '../modules/adhan-alarm'
 import { usePrayerSettings } from '@/store/prayer'
-import { useReminders, volumeOf, type ReminderKind, type VolumeKey } from '@/store/reminders'
+import { useReminders, volumeOf, type AdhanKey, type ReminderKind, type VolumeKey } from '@/store/reminders'
 import { ensureNotificationPermission, loadNotifications } from '@/notifications'
-import { adhanFor, REMINDER_SOUNDS, REMOTE_ADHANS, soundFile, soundFor } from '@/sounds'
+import { ADHAN_KEYS, adhanFor, DUA_AFTER_ADHAN, REMINDER_SOUNDS, REMOTE_ADHANS, soundFile, soundFor } from '@/sounds'
 import { adhanUrl, downloadAdhan, remoteAdhan, savedAdhan } from '@/services/adhanFiles'
 import { THEMED_AYAHS, AYAH_TOPICS, type AyahTopic, type ThemedAyah } from '@/data/themedAyahs'
 import { ensureAyah, savedAyah } from '@/services/ayahAudio'
@@ -281,8 +281,30 @@ const ADHAN_SECONDS: Record<string, number> = {
   ...Object.fromEntries(REMOTE_ADHANS.map((a) => [a.id, a.seconds])),
 }
 
+/** How long the adhan a booking names runs: a bundled one by its name, a downloaded one by its file's («…/adhan_majali.mp3»). */
+function adhanSeconds(sound: string): number {
+  return ADHAN_SECONDS[sound.split('@')[0].split('/').pop()!.replace(/\.mp3$/, '')] ?? 260
+}
+
 /**
- * Nothing sounds over the adhan, the iqama or the qiyam alarm. The service
+ * Android refuses an app more than five hundred alarms at once, and the
+ * refusal would fall on whatever is booked last. The rest of the room is for
+ * the notifications booked apart from these (src/timed.ts).
+ */
+const MOST_ALARMS = 390
+
+/** Over the limit, the adhkar furthest off give way; the next opening books them again. */
+function withinLimit(bookings: Booking[]): Booking[] {
+  const over = bookings.length - MOST_ALARMS
+  if (over <= 0) return bookings
+  const dropped = new Set(
+    bookings.filter((b) => b.id.startsWith('soft-azkar-')).sort((a, b) => b.at - a.at).slice(0, over),
+  )
+  return bookings.filter((b) => !dropped.has(b))
+}
+
+/**
+ * Nothing sounds over the adhan, its dua, the iqama or the qiyam alarm. The service
  * plays whatever came last, so a dhikr falling inside an adhan used to cut
  * it off. Each short reminder («soft-…») that lands inside one of them is
  * moved to a few seconds after it ends instead, so it is still heard.
@@ -296,9 +318,8 @@ function keepClearOfCalls(bookings: Booking[]): Booking[] {
     for (const kind of ['fajr', 'maghrib'] as const) {
       if (b.id.startsWith(RECITALS[kind].idPrefix)) tawashih.push([b.at - 30_000, b.at + recitalSeconds(kind) * 1000])
     }
-    // A bundled adhan by its name, a downloaded one by its file's («…/adhan_majali.mp3»).
-    const name = b.sound.split('@')[0].split('/').pop()!.replace(/\.mp3$/, '')
-    if (b.id.startsWith('adhan-')) windows.push([b.at - 60_000, b.at + (ADHAN_SECONDS[name] ?? 260) * 1000])
+    if (b.id.startsWith('adhan-')) windows.push([b.at - 60_000, b.at + adhanSeconds(b.sound) * 1000])
+    else if (b.id.startsWith('dua-')) windows.push([b.at - 30_000, b.at + DUA_AFTER_ADHAN.seconds * 1000])
     else if (b.id.startsWith('iqama-')) windows.push([b.at - 30_000, b.at + 20_000])
     else if (b.id.startsWith('qiyam-')) windows.push([b.at - 30_000, b.at + 90_000])
   }
@@ -322,7 +343,7 @@ async function bookAll(): Promise<boolean> {
   } finally {
     const held = queue
     queue = null
-    for (const b of keepClearOfCalls(held)) AdhanAlarm?.schedule(b.id, b.at, b.sound, b.title, b.body)
+    for (const b of withinLimit(keepClearOfCalls(held))) AdhanAlarm?.schedule(b.id, b.at, b.sound, b.title, b.body)
   }
 }
 
@@ -563,15 +584,17 @@ export function previewLevel(kind: PreviewKind, key: VolumeKey = kind): void {
   }, 8000)
 }
 
-export async function previewReminder(kind: ReminderKind, key: VolumeKey = kind): Promise<boolean> {
+export async function previewReminder(
+  kind: ReminderKind, key: VolumeKey = kind, voice: AdhanKey = key === 'fajr' ? 'fajr' : 'adhan',
+): Promise<boolean> {
   // The adhan and qiyam are played by the alarm service; try them the same way.
   if (AdhanAlarm && callsOut(kind)) {
     const label = kind === 'adhan'
-      ? adhanFor(key === 'fajr' ? 'fajr' : 'adhan', useReminders.getState().sound).label
+      ? adhanFor(voice, useReminders.getState().sound).label
       : soundFor(kind, chosenSound(kind)).label
     // The qiyam is tried at the level it will ring at.
     // Tried at the level it will ring at — the adhan's, or Fajr's.
-    return AdhanAlarm.playNow(alarmSound(kind, key), CHANNEL_NAME[kind], label)
+    return AdhanAlarm.playNow(alarmSound(kind, key, voice), CHANNEL_NAME[kind], label)
   }
   // The adhkar and salawat too, when they ring through the alarm service.
   if (AdhanAlarm && nativeLevels() && (kind === 'salawat' || kind === 'azkar')) {
@@ -652,25 +675,33 @@ async function timingsAhead(place: Place, days: number): Promise<Record<string, 
  */
 function fetchMissingAdhans(): void {
   if (!nativeAlarmFiles()) return
-  const { sound } = useReminders.getState()
-  for (const id of new Set([adhanFor('adhan', sound).id, adhanFor('fajr', sound).id])) {
+  const { sound, duaAfterAdhan } = useReminders.getState()
+  const wanted = ADHAN_KEYS.map((key) => adhanFor(key, sound).id)
+  if (duaAfterAdhan) wanted.push(DUA_AFTER_ADHAN.id)
+  for (const id of new Set(wanted)) {
     const adhan = remoteAdhan(id)
     if (!adhan || savedAdhan(id)) continue
     void offerDownload(`adhan-${id}`, {
-      what: `أذان «${adhan.label}» اللي اخترته`,
+      what: id === DUA_AFTER_ADHAN.id ? adhan.label : `أذان «${adhan.label}» اللي اخترته`,
       url: adhanUrl(adhan),
-      note: 'الملف مش موجود على الموبايل، ولحد ما يتحمّل هيأذّن الصوت الأساسي.',
+      note: id === DUA_AFTER_ADHAN.id
+        ? 'الملف مش موجود على الموبايل، ومش هيشتغل لحد ما يتحمّل.'
+        : 'الملف مش موجود على الموبايل، ولحد ما يتحمّل هيأذّن الصوت الأساسي.',
     }).then((ok) => (ok ? downloadAdhan(id).then(() => syncReminders()) : null)).catch(() => { /* tried again at the next opening */ })
   }
 }
+
+/** Between the adhan's last word and the dua: an alarm can start a second or two late. */
+const DUA_GAP_SECONDS = 4
 
 async function bookNativeAdhan(today: PrayerTimings, place: Place): Promise<void> {
   if (!AdhanAlarm) return
   fetchMissingAdhans()
   const ahead = await timingsAhead(place, AHEAD_DAYS)
-  // Fajr has a level and a voice of its own: it comes in the quiet of the night.
-  const sound = alarmSound('adhan')
-  const fajrSound = alarmSound('adhan', 'fajr')
+  // Each prayer in its own voice, and Fajr at a level of its own too: it comes in the quiet of the night.
+  const sounds = PRAYERS.map((p) =>
+    alarmSound('adhan', p.key === 'Fajr' ? 'fajr' : 'adhan', p.key.toLowerCase() as AdhanKey))
+  const dua = useReminders.getState().duaAfterAdhan && nativeAlarmFiles() ? savedAdhan(DUA_AFTER_ADHAN.id) : null
   const now = Date.now()
   for (let d = 0; d < AHEAD_DAYS; d++) {
     const day = addDays(new Date(), d)
@@ -680,9 +711,18 @@ async function bookNativeAdhan(today: PrayerTimings, place: Place): Promise<void
       if (!t) continue
       if (PRAYERS[i].key === 'Fajr' && useReminders.getState().fajrOff) continue
       const at = atTime(day, t)
+      // The dua as the voice falls silent. Looked at before the adhan's own
+      // time: the app opened during the adhan must not lose the dua after it.
+      const after = at + (adhanSeconds(sounds[i]) + DUA_GAP_SECONDS) * 1000
+      if (dua && after > now) {
+        bookAlarm(
+          `dua-${d}-${i}`, after, fileAlarmSound(dua, PRAYERS[i].key === 'Fajr' ? 'fajr' : 'adhan'),
+          DUA_AFTER_ADHAN.label, 'اللهم ربَّ هذه الدعوة التامة، والصلاة القائمة',
+        )
+      }
       if (at <= now) continue
       bookAlarm(
-        `adhan-${d}-${i}`, at, PRAYERS[i].key === 'Fajr' ? fajrSound : sound,
+        `adhan-${d}-${i}`, at, sounds[i],
         `حان الآن موعد صلاة ${PRAYERS[i].label}`,
         'حيّ على الصلاة، حيّ على الفلاح',
       )
@@ -994,12 +1034,15 @@ export function nativeLevels(): boolean {
 /**
  * Any reminder's sound for the alarm service, with its level when below the
  * loudest. `key` picks whose level: the dawn adhan keeps one of its own.
+ * `voice` picks whose adhan, as every prayer can have its own.
  */
-function alarmSound(kind: ReminderKind, key: VolumeKey = kind): string {
+function alarmSound(
+  kind: ReminderKind, key: VolumeKey = kind, voice: AdhanKey = key === 'fajr' ? 'fajr' : 'adhan',
+): string {
   let sound = chosenSound(kind)
   if (kind === 'adhan') {
     const chosen = useReminders.getState().sound
-    const pick = adhanFor(key === 'fajr' ? 'fajr' : 'adhan', chosen)
+    const pick = adhanFor(voice, chosen)
     if (!remoteAdhan(pick.id)) {
       sound = pick.id
     } else {

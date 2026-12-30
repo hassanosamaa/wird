@@ -12,6 +12,7 @@ import android.content.IntentFilter
 import android.os.SystemClock
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.VolumeProvider
@@ -68,6 +69,7 @@ class AdhanService : Service() {
         when (intent?.action) {
           Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF -> {
             if (SystemClock.elapsedRealtime() < armAt) return
+            silencedByReader()
             finish()
           }
           VOLUME_CHANGED -> onVolumeChanged(intent)
@@ -192,6 +194,7 @@ class AdhanService : Service() {
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     if (intent?.action == ACTION_STOP) {
+      silencedByReader()
       finish()
       return START_NOT_STICKY
     }
@@ -213,10 +216,68 @@ class AdhanService : Service() {
     ownVolume = null
     callPlaying = intent.getBooleanExtra(EXTRA_CALL, false)
     ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(title, body), type)
+    adhanPlaying = intent.getBooleanExtra(EXTRA_ADHAN, false)
+    if (adhanPlaying) {
+      adhanSilenced = false
+      silenceOthers()
+    }
     play(sound)
     // Every sound, soft or not: power stops it, the volume buttons move it.
     if (player != null) listenForButtons()
     return START_NOT_STICKY
+  }
+
+  /** What is sounding is an adhan (or its dua), not a reminder. */
+  private var adhanPlaying = false
+
+  /** Stopped by a button rather than by reaching its end: its dua is let go too (AlarmReceiver). */
+  private fun silencedByReader() {
+    if (adhanPlaying) adhanSilenced = true
+  }
+
+  /** Held while an adhan sounds, so nothing else plays under it. */
+  private var focus: AudioFocusRequest? = null
+  private val focusListener = AudioManager.OnAudioFocusChangeListener { }
+
+  /**
+   * Pauses whatever is playing — the radio, a recitation, a video, another
+   * app — as the adhan starts. Asked for a while only: letting go of it at
+   * the end (releaseFocus) is what tells each player to carry on from its
+   * place. Refused (during a call), the adhan sounds anyway.
+   */
+  @Suppress("DEPRECATION")
+  private fun silenceOthers() {
+    try {
+      val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        val request = focus ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+          .setAudioAttributes(
+            AudioAttributes.Builder()
+              .setUsage(AudioAttributes.USAGE_ALARM)
+              .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+              .build()
+          )
+          .setOnAudioFocusChangeListener(focusListener)
+          .build()
+        focus = request
+        audio.requestAudioFocus(request)
+      } else {
+        audio.requestAudioFocus(focusListener, AudioManager.STREAM_ALARM, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+      }
+    } catch (_: Exception) {}
+  }
+
+  @Suppress("DEPRECATION")
+  private fun releaseFocus() {
+    try {
+      val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        focus?.let { audio.abandonAudioFocusRequest(it) }
+        focus = null
+      } else {
+        audio.abandonAudioFocus(focusListener)
+      }
+    } catch (_: Exception) {}
   }
 
   private fun play(sound: String) {
@@ -462,10 +523,12 @@ class AdhanService : Service() {
 
   private fun finish() {
     callPlaying = false
+    adhanPlaying = false
     // First, so the volume put back below is not taken for a button press.
     stopListening()
     releasePlayer()
     restoreMediaVolume()
+    releaseFocus()
     ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
     stopSelf()
   }
@@ -475,6 +538,7 @@ class AdhanService : Service() {
     stopListening()
     releasePlayer()
     restoreMediaVolume()
+    releaseFocus()
     super.onDestroy()
   }
 
@@ -485,6 +549,7 @@ class AdhanService : Service() {
     const val EXTRA_BODY = "body"
     const val EXTRA_SOFT = "soft"
     const val EXTRA_CALL = "call"
+    const val EXTRA_ADHAN = "adhan"
 
     /**
      * An adhan, an iqama or the qiyam alarm is sounding. A short reminder that
@@ -492,6 +557,9 @@ class AdhanService : Service() {
      */
     @Volatile
     var callPlaying = false
+    /** The last adhan was stopped by the reader before its end. */
+    @Volatile
+    var adhanSilenced = false
     /** Long enough for the screen to light for the adhan and our own volume change to settle. */
     private const val ARM_DELAY_MS = 2500L
     private const val VOLUME_CHANGED = "android.media.VOLUME_CHANGED_ACTION"
@@ -507,13 +575,14 @@ class AdhanService : Service() {
     private const val HOLD_EVERY_MS = 500L
     private const val HOLD_CHECKS = 12
 
-    fun start(context: Context, sound: String, title: String, body: String, soft: Boolean = false, call: Boolean = false) {
+    fun start(context: Context, sound: String, title: String, body: String, soft: Boolean = false, call: Boolean = false, adhan: Boolean = false) {
       val intent = Intent(context, AdhanService::class.java)
         .putExtra(EXTRA_SOUND, sound)
         .putExtra(EXTRA_TITLE, title)
         .putExtra(EXTRA_BODY, body)
         .putExtra(EXTRA_SOFT, soft)
         .putExtra(EXTRA_CALL, call)
+        .putExtra(EXTRA_ADHAN, adhan)
       startService(context, intent)
     }
 

@@ -12,6 +12,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
 import android.text.TextUtils
 import android.util.TypedValue
@@ -33,6 +34,9 @@ import kotlin.math.abs
  * the small button) puts it away, «فتح» at the top left goes back to the
  * tasbih in the app.
  *
+ * Left on «تلقائي» in the app, it counts by itself at the same pace; the big
+ * button then stops it and starts it again, as a tap does in the app.
+ *
  * The count is kept on disk with every bead, so it is never lost: the app
  * takes it back (and the bubble away) when it comes to the front again.
  * A visible overlay keeps the process perceptible, so no service is needed.
@@ -42,6 +46,10 @@ object TasbihBubble {
   private val main = Handler(Looper.getMainLooper())
   private var view: View? = null
   private var lcd: TextView? = null
+  /** The thin line over the count: the dhikr, or that the auto beads are stopped. */
+  private var line: TextView? = null
+  /** The auto beads' next count, while they run. */
+  private var beat: Runnable? = null
 
   private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -54,7 +62,7 @@ object TasbihBubble {
     try { ctx.startActivity(intent) } catch (_: Exception) {}
   }
 
-  /** `json`: `{ id, text, count, target, day }`. False without the permission. */
+  /** `json`: `{ id, text, count, target, day, paceMs }`; `paceMs` above 0 counts by itself. False without the permission. */
   fun show(ctx: Context, json: String): Boolean {
     if (!canDraw(ctx)) return false
     val o = try { JSONObject(json) } catch (_: Exception) { return false }
@@ -64,10 +72,12 @@ object TasbihBubble {
       .putInt("count", o.optInt("count"))
       .putInt("target", o.optInt("target"))
       .putString("day", o.optString("day"))
+      .putInt("paceMs", o.optInt("paceMs"))
+      .putBoolean("held", false)
       .putBoolean("live", true)
       .apply()
     val app = ctx.applicationContext
-    main.post { attach(app) }
+    main.post { attach(app); runAuto(app) }
     return true
   }
 
@@ -78,8 +88,9 @@ object TasbihBubble {
       .put("id", p.getString("id", ""))
       .put("count", p.getInt("count", 0))
       .put("day", p.getString("day", ""))
+      .put("held", p.getBoolean("held", false))
       .toString() else null
-    p.edit().remove("id").remove("text").remove("count").remove("target").remove("day").putBoolean("live", false).apply()
+    p.edit().remove("id").remove("text").remove("count").remove("target").remove("day").remove("paceMs").remove("held").putBoolean("live", false).apply()
     main.post { detach(ctx.applicationContext) }
     return out
   }
@@ -137,7 +148,7 @@ object TasbihBubble {
       gravity = Gravity.CENTER
       setPadding(u(24), u(10), u(24), u(8))
     }
-    screen.addView(TextView(ctx).apply {
+    val words = TextView(ctx).apply {
       text = p.getString("text", "")
       setTextColor(gold)
       alpha = 0.8f
@@ -147,7 +158,9 @@ object TasbihBubble {
       gravity = Gravity.CENTER
       includeFontPadding = false
       typeface = Typeface.DEFAULT_BOLD
-    }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(ctx, 11f)))
+    }
+    line = words
+    screen.addView(words, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(ctx, 11f)))
     val counter = TextView(ctx).apply {
       text = screenText(ctx)
       setTextColor(Color.parseColor("#FBE9A0"))
@@ -171,7 +184,7 @@ object TasbihBubble {
     body.addView(View(ctx).apply {
       background = press(true)
       contentDescription = "سبّح"
-      setOnClickListener { v -> count(ctx, v) }
+      setOnClickListener { v -> press(ctx, v) }
     }, at(526 - 200, 982 - 200, 400, 400))
 
     // Over the top corners, half off the body: «فتح» on the left, × on the right.
@@ -264,8 +277,61 @@ object TasbihBubble {
       wm.addView(frame, lp)
       view = frame
     } catch (_: Exception) {
-      view = null; lcd = null
+      view = null; lcd = null; line = null
     }
+  }
+
+  /** Whether it counts by itself and has not reached the target yet. */
+  private fun auto(ctx: Context): Boolean {
+    val p = prefs(ctx)
+    return p.getInt("paceMs", 0) > 0 && p.getInt("count", 0) < p.getInt("target", 0)
+  }
+
+  /** The big button: one more; or, counting by itself, stop and carry on. */
+  private fun press(ctx: Context, v: View) {
+    if (!auto(ctx)) { count(ctx, v); return }
+    val p = prefs(ctx)
+    p.edit().putBoolean("held", !p.getBoolean("held", false)).apply()
+    v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+    runAuto(ctx)
+  }
+
+  private fun stopAuto() {
+    beat?.let { main.removeCallbacks(it) }
+    beat = null
+    view?.keepScreenOn = false
+  }
+
+  /** Starts the counting, or stops it, as things now stand. The screen stays lit while it counts, as in the app. */
+  private fun runAuto(ctx: Context) {
+    stopAuto()
+    val p = prefs(ctx)
+    val held = p.getBoolean("held", false) && auto(ctx)
+    line?.text = if (held) "متوقّف · دوس تكمّل" else p.getString("text", "")
+    val shown = view ?: return
+    if (held || !auto(ctx)) return
+    shown.keepScreenOn = true
+    val pace = p.getInt("paceMs", 0).coerceAtLeast(500).toLong()
+    val next = object : Runnable {
+      override fun run() {
+        if (view == null) return
+        // The screen put off: nobody is saying it, so nothing is counted.
+        val power = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (power.isInteractive) {
+          val now = p.getInt("count", 0) + 1
+          p.edit().putInt("count", now).apply()
+          lcd?.text = screenText(ctx)
+          if (!auto(ctx)) {
+            stopAuto()
+            shown.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            return
+          }
+        }
+        main.postDelayed(this, pace)
+      }
+    }
+    beat = next
+    main.postDelayed(next, pace)
   }
 
   private fun count(ctx: Context, v: View) {
@@ -279,7 +345,9 @@ object TasbihBubble {
 
   /** «×»: the bubble goes, the count stays on disk for the app to take back. */
   private fun hideKeepingCount(ctx: Context) {
-    prefs(ctx).edit().putBoolean("live", false).apply()
+    val p = prefs(ctx)
+    // Put away while counting by itself: the app comes back to it stopped.
+    p.edit().putBoolean("live", false).putBoolean("held", p.getInt("paceMs", 0) > 0).apply()
     detach(ctx)
   }
 
@@ -296,9 +364,11 @@ object TasbihBubble {
   }
 
   private fun detach(ctx: Context) {
+    stopAuto()
     val v = view ?: return
     try { (ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(v) } catch (_: Exception) {}
     view = null
     lcd = null
+    line = null
   }
 }

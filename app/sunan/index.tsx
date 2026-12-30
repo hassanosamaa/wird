@@ -22,8 +22,8 @@ const NONE: Sunnah[] = []
 export default function SunanScreen() {
   const router = useRouter()
   const { colors } = useTokens()
-  const { city, country, method } = usePrayerSettings()
-  const { data: day } = useApi(() => getPrayerDay(city, country, method), [city, country, method])
+  const { city, country, method, tune } = usePrayerSettings()
+  const { data: day } = useApi(() => getPrayerDay(city, country, method), [city, country, method, tune])
   const grown = useGrown()
   const counts = useSunan((s) => s.counts)
   const eves = useSunan((s) => s.eves)

@@ -32,7 +32,7 @@ function hours(seconds: number) {
  * light rows, each with its number, its name, and a pill saying how long it
  * is, or how much of it is left.
  */
-export function PodcastPage({ series, playing: { play, at, reached, isPlaying }, secondsOf, cover, art, title, host, count, done, onToggleDone }: {
+export function PodcastPage({ series, playing: { play, at, reached, isPlaying }, secondsOf, cover, art, title, host, count, done, onToggleDone, under }: {
   series: AudioSeries
   /** The series' own hook, as called by its page. */
   playing: ReturnType<typeof useSeriesPlay>
@@ -48,6 +48,8 @@ export function PodcastPage({ series, playing: { play, at, reached, isPlaying },
   /** The episodes marked done, by slug. */
   done: Done
   onToggleDone: (slug: string) => void
+  /** What the podcast adds under an episode's row. */
+  under?: (item: AudioItem) => React.ReactNode
 }) {
   const { colors, spacing, radius, typography } = useTokens()
   const { ON_FOG } = useFogPalette()
@@ -125,6 +127,7 @@ export function PodcastPage({ series, playing: { play, at, reached, isPlaying },
                   over={over}
                   onPress={() => play(item)}
                   onToggle={() => onToggleDone(item.slug)}
+                  under={under?.(item)}
                 />
               </Stagger>
             )
@@ -136,7 +139,7 @@ export function PodcastPage({ series, playing: { play, at, reached, isPlaying },
   )
 }
 
-function EpisodeRow({ item, bytes, playing, here, share, time, over, onPress, onToggle }: {
+function EpisodeRow({ item, bytes, playing, here, share, time, over, onPress, onToggle, under }: {
   item: AudioItem
   bytes: number
   playing: boolean
@@ -150,6 +153,7 @@ function EpisodeRow({ item, bytes, playing, here, share, time, over, onPress, on
   over: boolean
   onPress: () => void
   onToggle: () => void
+  under?: React.ReactNode
 }) {
   const { colors, spacing, radius, typography } = useTokens()
   const { dark, ON_FOG, FOG_GLASS } = useFogPalette()
@@ -199,6 +203,7 @@ function EpisodeRow({ item, bytes, playing, here, share, time, over, onPress, on
         </PressableScale>
         <SaveButton item={item} bytes={bytes} color={ON_FOG.muted} />
       </View>
+      {under}
     </View>
   )
 }

@@ -62,6 +62,24 @@ class AdhanAlarmModule : Module() {
       TasbihBubble.take(ctx)
     }
 
+    /** Build 33 on: everything the home screen widgets show, and a redraw (see HomeWidgets). */
+    Function("setWidgetData") { json: String ->
+      val ctx = appContext.reactContext ?: return@Function false
+      HomeWidgets.setData(ctx, json)
+      true
+    }
+
+    /** What was tapped on the widgets since last asked; null for nothing. */
+    Function("takeWidgetTaps") {
+      val ctx = appContext.reactContext ?: return@Function null
+      WidgetData.takeTaps(ctx)
+    }
+
+    Function("pinWidget") { name: String ->
+      val ctx = appContext.reactContext ?: return@Function false
+      HomeWidgets.pin(ctx, name)
+    }
+
     Function("stop") {
       val ctx = appContext.reactContext ?: return@Function false
       AdhanService.stop(ctx)

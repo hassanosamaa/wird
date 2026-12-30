@@ -1,12 +1,15 @@
 import type { IconName } from '@/components/Icons'
 import { contentWords, riyadHadith, searchCorpus, type Doc, type DocKind, type Hit } from '@/chat/corpus'
+import { DAILY, type Daily } from '@/chat/daily'
 import { FAQ } from '@/chat/faq'
 import { FAQ_MORE } from '@/chat/faqMore'
 import { FAQ_WIDE } from '@/chat/faqWide'
+import { followUp, inPassing, isTelling, isTroubled, listen, OPINION, WANTS_COMFORT, type Memory } from '@/chat/followup'
 import { HOWTOS, type HowTo } from '@/chat/howto'
 import { afterGreeting, smallTalk } from '@/chat/smalltalk'
+import { workedOut } from '@/chat/tools'
 import { inDanger, subjectsFor } from '@/journey/ask'
-import type { Subject } from '@/journey/data/ask'
+import { SUBJECTS, type Subject } from '@/journey/data/ask'
 import { momentById } from '@/journey/data/moments'
 import { ayahPlace, mushafAyah, sourceOf, type AyahSource } from '@/journey/sources'
 import type { Href, Ref } from '@/journey/types'
@@ -20,7 +23,9 @@ import { getEasyAyah } from '@/services/easyTafsir'
  *
  * No model and no network. The question is read for what it is — a feeling, a
  * «how do I», a surah, a fact — and the answer is put together from the app's
- * own books, each text with its source. The connecting words are the app's;
+ * own books, each text with its source. Everyday life is answered with plain
+ * advice of the app's own (`daily`), and what is merely told is listened to
+ * (`followup`). The connecting words are the app's;
  * an ayah or a hadith is never composed, and a ruling is never given.
  */
 export type Part =
@@ -38,6 +43,8 @@ export interface Reply {
   next: string[]
   /** What «كمان» brings, a helping at a time. */
   more: Part[][]
+  /** What the conversation has to remember after it. */
+  mem?: Memory
 }
 
 export const MORE = 'كمان'
@@ -51,6 +58,7 @@ const folded = (re: RegExp) => new RegExp(re.source.replace(/ء/g, ''))
 const asked = (list: HowTo[]) => list.map((h) => ({ h, asks: h.asks.map(folded) }))
 const FAQS = asked([...FAQ_WIDE, ...FAQ_MORE, ...FAQ])
 const HOWS = asked(HOWTOS)
+const DAYS = DAILY.map((h) => ({ h, asks: h.asks.map(folded) }))
 
 const has = (text: string, words: string) => new RegExp(`(^| )(?:ال)?(${words})( |$)`).test(text)
 
@@ -171,6 +179,30 @@ async function ofHowTo(h: HowTo): Promise<Reply> {
   )
 }
 
+/** For someone troubled the ayah is said first, and what to do after it. */
+async function ofDay(h: Daily): Promise<Reply> {
+  const said = await ofHowTo(h)
+  if (h.soothe) {
+    const ayat = said.parts.filter((p) => p.k === 'ayah')
+    const [open, ...rest] = said.parts.filter((p) => p.k !== 'ayah')
+    const steps: Part[] = h.steps ? [{ k: 'say', text: 'ومع الدعاء، خد بالأسباب:' }] : []
+    said.parts = [open, { k: 'say', text: 'وربنا بيقول:' }, ...ayat, ...steps, ...rest]
+  }
+  return { ...said, mem: { then: h.then } }
+}
+
+/** A trouble no subject names: heard, and answered with what comforts any of them. */
+async function comfort(): Promise<Reply> {
+  const sad = SUBJECTS.find((s) => s.id === 'sad')
+  const [ayat, duas] = await Promise.all([ofRefs(['q:94:5-6', 'q:2:286', 'q:13:28', 'q:2:186']), ofRefs(sad?.duas ?? [])])
+  return reply([
+    { k: 'say', text: 'سامعك، وحاسس إن الموضوع تقيل عليك. ربنا شايفك وعارف اللي في قلبك من غير ما تشرح، ومش هيسيبك لوحدك. قال ربنا:' },
+    ...ayat.slice(0, 1),
+    ...(duas[0] ? [{ k: 'say', text: 'وادعي بالدعاء ده:' } as Part, duas[0]] : []),
+    { k: 'say', text: 'ولو حابب تفضفض، احكيلي حصل إيه.' },
+  ], [], ayat.slice(1).map((p) => [p]))
+}
+
 /** The app's own words to someone in a state, before the books speak. */
 const COMFORT: Record<string, string> = {
   sad: 'سلامة قلبك. الحزن مش ضعف، وسيدنا يعقوب حزن وبكى. خد نفس، وبص ربنا بيقول إيه:',
@@ -264,8 +296,14 @@ async function ofSearch(question: string, want: Want | null, factual: boolean): 
 
 const RULING_NOTE = 'ده سؤال حكم شرعي، وأنا مش بفتي. اسأل دار الإفتاء أو عالم تثق فيه.'
 
-/** `before` is the last answer, for «كمان». */
+/** `before` is the last answer: «كمان», «ليه؟» and «وبعدين؟» are said about it. The name is kept past it. */
 export async function answer(question: string, before: Reply | null): Promise<Reply> {
+  const said = await respond(question, before)
+  const name = said.mem?.name ?? before?.mem?.name
+  return name ? { ...said, mem: { ...said.mem, name } } : said
+}
+
+async function respond(question: string, before: Reply | null): Promise<Reply> {
   const text = fold(question)
 
   if (inDanger(question)) {
@@ -285,6 +323,17 @@ export async function answer(question: string, before: Reply | null): Promise<Re
     return now ? reply(now, [], rest) : reply([{ k: 'say', text: 'ده كل اللي عندي في الموضوع ده. اسألني في حاجة تانية.' }], STARTERS.slice(0, 4))
   }
   const said = before?.parts[0]?.k === 'say' ? before.parts[0].text : undefined
+  // After someone spoke of harm, a short word is not small talk nor a riddle's answer: they are kept company.
+  if (before?.parts[0]?.k === 'urgent' && !placeOf(question) && (text.split(' ').length <= 3 || isTelling(question))) {
+    return { ...before, parts: [{ ...before.parts[0], title: 'أنا سامعك، وكلامك مهم', text: 'أنا برنامج، ومش كفاية لوحدي في حاجة زي دي. كلّم دلوقتي حد بتثق فيه وقوله: «أنا مش كويس، خليك معايا». ولو حاسس بخطر، اتصل بالطوارئ حالًا.' }], next: [], more: [] }
+  }
+  const worked = workedOut(question)
+  if (worked) return reply([{ k: 'say', text: worked }])
+  const follows = followUp(question, before?.mem ?? {}, !!before, !!before?.more.length)
+  if (follows) {
+    const [now, ...rest] = follows.more ? before!.more : []
+    return { ...reply([{ k: 'say', text: follows.say }, ...(now ?? [])], follows.next, now ? rest : []), mem: follows.mem }
+  }
   const talk = smallTalk(question, said)
   if (talk) return reply([{ k: 'say', text: talk.say }, ...(talk.link ? [{ k: 'link', ...talk.link } as Part] : [])])
   const greeted = afterGreeting(question)
@@ -297,6 +346,14 @@ export async function answer(question: string, before: Reply | null): Promise<Re
   const want = factual ? null : wanted(text)
   const ruling = has(text, RULING) || /(^| )(هل|هو|هي) .*حرام|[^ ]+ حرام$/.test(text)
 
+  // Asked for an ayah, a hadith or a dua, the books answer; for the rest of life, plain advice.
+  // «هدفي إيه في الحياة» only looks like «آية في …».
+  const book = want !== null && want !== 'story' && !(want === 'ayah' && /(^| )ايه (في|من)( |$)/.test(text) && !/قران/.test(text))
+  const day = ruling || book ? undefined : DAYS.find((x) => x.asks.some((re) => re.test(text)))?.h
+  if (day) return ofDay(day)
+  // «حديث يطمّن القلب»: the kind asked for, from what the books say to the sad.
+  if ((book || /^ايه /.test(text)) && /(^| )(ي|ت)(طمن|طمني|ريح|ريحني|هدي|هديني|صبرني|واسيني)( |$)/.test(text)) return ofSubject(SUBJECTS.find((s) => s.id === 'sad')!, [], want ?? 'ayah')
+  if (!ruling && !factual && !book && text.split(' ').length <= 9 && WANTS_COMFORT.test(text)) return comfort()
   const known = FAQS.find((x) => (!ruling || x.h.settled) && x.asks.some((re) => re.test(text)))?.h
   if (known) return ofHowTo(known)
   const place = placeOf(question)
@@ -307,7 +364,8 @@ export async function answer(question: string, before: Reply | null): Promise<Re
     if (h && (!want || want === 'ayah' || h.id !== 'closer')) return ofHowTo(h)
   }
 
-  const subjects = subjectsFor(question)
+  const near = subjectsFor(question)
+  const subjects = near.length && inPassing(question, near[0].id) ? [] : near
   const words = contentWords(question)
   // A question that says more than its subject does («متى مات النبي») is looked for first.
   const covered = words.every((w) => subjectsFor(w).some((x) => x.id === subjects[0]?.id))
@@ -320,13 +378,17 @@ export async function answer(question: string, before: Reply | null): Promise<Re
     if (top?.titled >= SURE) return (await ofSearch(question, want, false)) ?? feel()
   }
   if (feel && !specific) return feel()
+  // Told, not asked: a passage that shares a word with it is no answer.
+  if (!ruling && !want && isTelling(question)) return isTroubled(question) ? comfort() : reply([{ k: 'say', text: listen(question, said) }])
   const found = await ofSearch(question, want, factual)
   if (found) return ruling ? { ...found, parts: [{ k: 'say', text: `${RULING_NOTE} ده اللي في كتب التطبيق عن الموضوع:` }, ...found.parts.filter((p) => p.k !== 'say')] } : found
   if (feel && !factual) return feel()
   if (ruling) return reply([{ k: 'say', text: RULING_NOTE }])
+  if (!factual && !want && isTroubled(question)) return comfort()
+  if (OPINION.test(text)) return reply([{ k: 'say', text: 'أنا برنامج، فماليش رأي زيك. بس أساعدك تفكّر: إيه اللي عاجبك فيه، وإيه اللي مقلقك؟' }])
 
   return reply([
-    { k: 'say', text: 'مش لاقي إجابة لده في كتب التطبيق، ومش هألّف لك إجابة. جرّب تسأل بكلمات تانية، أو اختار من دول:' },
+    { k: 'say', text: 'دي مش عندي، ومش هألّف لك إجابة. جرّب تسأل بكلمات تانية، أو احكيلي أكتر عن اللي محتاجه، أو اختار من دول:' },
     ...(words.length ? [{ k: 'link', title: 'دوّر في القرآن', icon: 'search', href: `/quran/search?q=${encodeURIComponent(words.join(' '))}` } as Part] : []),
   ], STARTERS)
 }

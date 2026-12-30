@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { appVisible } from '@/appVisible'
 import { askDownload } from '@/downloadConsent'
 import {
   APPROX_TOTAL_BYTES, downloadOfflineQuran, offlineState, removeOfflineQuran,
@@ -90,7 +91,7 @@ export const useOfflineQuran = create<OfflineQuranStore>()((set, get) => {
         // ── 1. the text and Al-Muyassar, unless already here ──
         if (!offlineState().ready) {
           const handle = downloadOfflineQuran(({ fraction, label }) => {
-            if (mine === run) set({ progress: fraction * MUSHAF_SHARE, label })
+            if (mine === run && appVisible()) set({ progress: fraction * MUSHAF_SHARE, label })
           })
           cancelCurrent = handle.cancel
           try {
@@ -106,7 +107,7 @@ export const useOfflineQuran = create<OfflineQuranStore>()((set, get) => {
         // ── 2. the simple tafsir — whatever is missing of it ──
         set({ progress: MUSHAF_SHARE, label: 'التفسير المبسّط' })
         const simple = downloadSimpleTafsir((f) => {
-          if (mine === run) set({ progress: MUSHAF_SHARE + f * (1 - MUSHAF_SHARE), label: 'التفسير المبسّط' })
+          if (mine === run && appVisible()) set({ progress: MUSHAF_SHARE + f * (1 - MUSHAF_SHARE), label: 'التفسير المبسّط' })
         })
         cancelCurrent = simple.cancel
         // What has come down is kept: the next press carries on from there.

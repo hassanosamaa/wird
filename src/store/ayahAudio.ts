@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { appVisible } from '@/appVisible'
 import { askDownload, MB } from '@/downloadConsent'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import AsyncStorage from '@react-native-async-storage/async-storage'
@@ -92,7 +93,7 @@ export const useAyahAudio = create<AyahAudioState>()(
           controllers.set(voice, controller)
           const signal = controller.signal
           patch(voice, { status: 'downloading', failed: 0 })
-          downloadAll(voice, (done) => patch(voice, { done }), signal)
+          downloadAll(voice, (done) => { if (appVisible()) patch(voice, { done }) }, signal)
             .then(({ failed }) => {
               if (signal.aborted) return
               controllers.delete(voice)

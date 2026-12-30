@@ -1,6 +1,6 @@
 import { Platform } from 'react-native'
 import Constants from 'expo-constants'
-import type { ReminderKind, SoundKey } from '@/store/reminders'
+import type { AdhanKey, ReminderKind, SoundKey } from '@/store/reminders'
 
 export interface ReminderSound {
   /**
@@ -61,23 +61,36 @@ export const REMOTE_ADHANS: RemoteAdhan[] = [
   { id: 'adhan_tarek_fathy', label: 'طارق فتحي أحمد', file: 'tarek-fathy.mp3', seconds: 164 },
 ]
 
+/**
+ * The dua said as the adhan ends, kept beside the adhans on R2 and downloaded
+ * when it is switched on. Not among them: it is never offered as a voice.
+ */
+export const DUA_AFTER_ADHAN: RemoteAdhan = {
+  id: 'dua_after_adhan', label: 'الدعاء بعد الأذان', file: 'doaa-after-azan.mp3', seconds: 18,
+}
+
+/** The shared voice, then the prayers that can each have their own. */
+export const ADHAN_KEYS: AdhanKey[] = ['adhan', 'fajr', 'dhuhr', 'asr', 'maghrib', 'isha']
+
+export const isAdhanKey = (key: SoundKey): key is AdhanKey => (ADHAN_KEYS as SoundKey[]).includes(key)
+
 /** What can be chosen for each; `remote` when the installed build can play a downloaded adhan. */
 export function soundOptions(key: SoundKey, remote: boolean): (ReminderSound | RemoteAdhan)[] {
-  if (key !== 'adhan' && key !== 'fajr') return REMINDER_SOUNDS[key]
+  if (!isAdhanKey(key)) return REMINDER_SOUNDS[key]
   const far = remote ? REMOTE_ADHANS : []
   return key === 'fajr'
     ? [...far.filter((a) => a.fajrOnly), ...REMINDER_SOUNDS.adhan, ...far.filter((a) => !a.fajrOnly)]
     : [...REMINDER_SOUNDS.adhan, ...far.filter((a) => !a.fajrOnly)]
 }
 
-/** The adhan chosen for Fajr or for the other four; Fajr follows them until it is given its own. */
+/** The adhan a prayer is called in: its own, or the shared one until it is given one. */
 export function adhanFor(
-  key: 'adhan' | 'fajr',
+  key: AdhanKey,
   chosen: Partial<Record<SoundKey, string>>,
 ): ReminderSound | RemoteAdhan {
   const own = soundOptions(key, true).find((a) => a.id === chosen[key])
   if (own) return own
-  return key === 'fajr' ? adhanFor('adhan', chosen) : REMINDER_SOUNDS.adhan[0]
+  return key === 'adhan' ? REMINDER_SOUNDS.adhan[0] : adhanFor('adhan', chosen)
 }
 
 /** The app's Android package, where its `res/raw` lives. */

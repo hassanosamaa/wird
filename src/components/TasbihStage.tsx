@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import { AppState, Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -16,6 +16,7 @@ import { Icon } from '@/components/Icons'
 import { useTokens } from '@/theme/ThemeProvider'
 import { dhikrEnglish } from '@/dhikrEnglish'
 import { useTasbih } from '@/store/tasbih'
+import { useTasbihAuto } from '@/store/tasbihAuto'
 
 const ART = require('../../assets/tasabih.jpg')
 /** Dry land, rain, a river, a garden — walked through one share per count. */
@@ -128,7 +129,25 @@ export function TasbihStage({ text, count, goal, done, onTap, footer, right }: {
   const pace = savedPace ?? paceFor(text)
   const [auto, setAuto] = useState(false)
   const [paused, setPaused] = useState(false)
-  const running = auto && !paused && !done
+  // Out of the app the beads over other apps count, not these (see tasbihBubble).
+  const [away, setAway] = useState(false)
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'background') setAway(true)
+      else if (st === 'active') setAway(false)
+    })
+    return () => sub.remove()
+  }, [])
+  const counting = auto && !paused && !done
+  const running = counting && !away
+  useEffect(() => {
+    useTasbihAuto.setState({ pace: counting ? pace : null })
+    return () => useTasbihAuto.setState({ pace: null })
+  }, [counting, pace])
+  // Stopped out there, they come back stopped.
+  useEffect(() => useTasbihAuto.subscribe((st, was) => {
+    if (st.back !== was.back && st.back?.held) setPaused(true)
+  }), [])
   const beat = useSharedValue(0)
   const tapRef = useRef(onTap)
   tapRef.current = onTap

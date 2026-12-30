@@ -20,6 +20,8 @@ import { useDownloads } from '@/store/downloads'
 import { isOnline } from '@/hooks/useOnline'
 import { showAlert } from '@/components/AppAlert'
 import { useLastListen } from '@/store/lastListen'
+import { resetPlayerTime, setPlayerTime } from '@/store/playerTime'
+import { appVisible } from '@/appVisible'
 import { stopsAtEnd } from '@/store/audioSeries'
 import { askDownload } from '@/downloadConsent'
 import { canStoreFiles } from '@/services/storage'
@@ -29,13 +31,11 @@ import { downloadAudio, deleteAudio, deleteAudioAt, type DownloadHandle } from '
 
 export type RepeatMode = 'none' | 'one' | 'all'
 
+/** Where the track is — seconds, length, share — is not here: see usePlayerTime. */
 export interface PlayerState {
   current: AudioItem | null
   queue: AudioItem[]
   playing: boolean
-  progress: number
-  currentTime: number  // seconds
-  duration: number     // seconds
   rate: number
   shuffle: boolean
   repeat: RepeatMode
@@ -115,9 +115,6 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const [current, setCurrent] = useState<AudioItem | null>(null)
   const [queue, setQueue] = useState<AudioItem[]>([])
   const [playing, setPlaying] = useState(false)
-  const [progress, setProgress] = useState(0)
-  const [currentTime, setCurrentTime] = useState(0)
-  const [duration, setDuration] = useState(0)
   const [rate, setRate] = useState(1)
   const [shuffle, setShuffle] = useState(false)
   const [repeat, setRepeat] = useState<RepeatMode>('none')
@@ -307,9 +304,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
     setCurrent(item)
     setQueue(q ?? [item])
-    setProgress(0)
-    setCurrentTime(0)
-    setDuration(0)
+    resetPlayerTime()
     setPlaying(false)
 
     if (!item.url && item.asset == null) {
@@ -365,9 +360,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
         const dur = status.duration ?? 0
         const t = status.currentTime ?? 0
-        setCurrentTime(t)
-        setDuration(dur)
-        if (dur > 0) setProgress(t / dur)
+        setPlayerTime({ currentTime: t, duration: dur, ...(dur > 0 ? { progress: t / dur } : null) })
         setPlaying(status.playing)
 
         if (!sought && dur > 0) {
@@ -382,9 +375,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
          * on every status tick — the position does not need to be exact to
          * the half-second, only close enough that "تابع الاستماع" lands
          * back in the right place. Skipped in the last moments of a track:
-         * that position is not worth resuming into.
+         * that position is not worth resuming into. Less often in the
+         * background, where each save is a redraw left waiting (see appVisible).
          */
-        if (dur > 0 && t > 3 && t < dur - 3 && Date.now() - lastSavedAt > 8000) {
+        if (dur > 0 && t > 3 && t < dur - 3 && Date.now() - lastSavedAt > (appVisible() ? 8000 : 30_000)) {
           lastSavedAt = Date.now()
           useLastListen.getState().save(item, t, dur)
         }
@@ -415,8 +409,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
             player.pause()
             player.seekTo(0).catch(() => {})
             setPlaying(false)
-            setProgress(0)
-            setCurrentTime(0)
+            setPlayerTime({ currentTime: 0, progress: 0 })
             return
           }
 
@@ -426,8 +419,13 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           if (next) {
             playItem(next, currentQ)
           } else {
+            // Wound back, as a lone lesson is above: at its end the player
+            // does not answer play.
+            finished = false
+            player.pause()
+            player.seekTo(0).catch(() => {})
             setPlaying(false)
-            setProgress(1)
+            setPlayerTime({ currentTime: 0, progress: 0 })
           }
         }
       })
@@ -462,9 +460,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     setCurrent(null)
     setQueue([])
     setPlaying(false)
-    setProgress(0)
-    setCurrentTime(0)
-    setDuration(0)
+    resetPlayerTime()
   }, [teardownPlayer])
 
   const toggle = useCallback(() => {
@@ -474,7 +470,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   const seek = useCallback((v: number) => {
-    setProgress(v)
+    setPlayerTime({ progress: v })
     const player = playerRef.current
     if (player && player.isLoaded && player.duration > 0) {
       player.seekTo(v * player.duration).catch(() => {})
@@ -563,7 +559,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       const handle = downloadAudio(item, (fraction) => {
         // A progress tick can land after the stop; it must not bring the
         // ring back.
-        if (!cancelled.current.has(item.slug)) setProgressFor(item.slug, fraction)
+        if (appVisible() && !cancelled.current.has(item.slug)) setProgressFor(item.slug, fraction)
       })
       handles.current.set(item.slug, handle)
       const { uri, size } = await handle.promise
@@ -635,9 +631,6 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       current,
       queue,
       playing,
-      progress,
-      currentTime,
-      duration,
       rate,
       shuffle,
       repeat,
@@ -668,7 +661,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       clearDownloadError,
     }),
     [
-      current, queue, playing, progress, currentTime, duration, rate,
+      current, queue, playing, rate,
       shuffle, repeat, sleepTimerEnd, downloaded, downloading, playItem,
       trackRepeatsLeft, setTrackRepeats,
       stop, toggle, seek, seekTo, volume, setVolume, setRateHandler, goNext, goPrev, setShuffle,

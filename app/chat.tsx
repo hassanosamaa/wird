@@ -56,7 +56,7 @@ export default function ChatScreen() {
     <Screen>
       <ScreenHeader
         title="اسأل رفيقك"
-        subtitle="إجابات من كتب التطبيق، من غير نت"
+        subtitle="دردشة وإجابات، من غير نت"
         right={turns.length ? <HeaderAction icon="trash" label="امسح المحادثة" onPress={clear} /> : undefined}
       />
       <KeyboardAvoidingView style={s.fill} behavior="padding">

@@ -1,13 +1,17 @@
 import React, { useEffect, useMemo } from 'react'
+import { HabibLearnButton } from '@/components/HabibLearnButton'
 import { HabibScene } from '@/components/HabibScene'
 import { PodcastPage } from '@/components/PodcastPage'
 import type { AudioSeries } from '@/components/SeriesActions'
+import type { AudioItem } from '@/data'
 import { HABIB_READER, HABIB_TITLE, refreshHabib, useHabibEpisodes } from '@/habibAudio'
 import { useHabibPlay } from '@/hooks/useHabibPlay'
 import { HABIB_ART } from '@/libraryArt'
 import { useHabibDone } from '@/store/habibDone'
 
 const art = (width: number, height: number) => <HabibScene shot="cover" width={width} height={height} />
+
+const learn = (item: AudioItem) => <HabibLearnButton item={item} />
 
 /** «الحبيب… كأنك تراه»: the podcast's page, opened from its card on the home page. */
 export default function HabibScreen() {
@@ -27,6 +31,7 @@ export default function HabibScreen() {
       count={count}
       done={done}
       onToggleDone={toggle}
+      under={learn}
     />
   )
 }

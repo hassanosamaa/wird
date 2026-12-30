@@ -1,5 +1,6 @@
 import type { AudioItem } from '@/data'
 import { usePlayer } from '@/contexts/PlayerContext'
+import { usePlayerTime } from '@/store/playerTime'
 import { useLastListen, type SeriesPlace } from '@/store/lastListen'
 
 /**
@@ -20,9 +21,10 @@ export function useSeriesPlay(items: AudioItem[], kept: SeriesPlace | null) {
     !isCurrent(item) && place?.slug === item.slug && !place.done ? place.position : undefined
   /** The episode the listener is at: the one loaded now, or else the last one heard. */
   const at = items.find(isCurrent) ?? items.find((it) => it.slug === place?.slug)
+  const time = usePlayerTime(!!at && isCurrent(at))
   /** How far into `at`, for showing: seconds and a share of the whole. */
   const reached = !at ? null
-    : isCurrent(at) ? { seconds: player.currentTime, share: player.progress, done: false }
+    : isCurrent(at) ? { seconds: time.currentTime, share: time.progress, done: false }
       : {
           seconds: place?.position ?? 0,
           share: place?.done ? 1 : place?.duration ? place.position / place.duration : 0,

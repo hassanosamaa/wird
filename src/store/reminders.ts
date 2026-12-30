@@ -11,8 +11,11 @@ export type ReminderKind = 'salawat' | 'adhan' | 'qiyam' | 'azkar'
  */
 export type VolumeKey = ReminderKind | 'fajr' | 'morning' | 'ayah' | 'tawashih' | 'ibtihalat'
 
-/** What a voice is chosen for: any reminder, and the dawn adhan on its own. */
-export type SoundKey = ReminderKind | 'fajr'
+/** Whose adhan a voice is chosen for: the shared one («adhan»), or one prayer's own. */
+export type AdhanKey = 'adhan' | 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha'
+
+/** What a voice is chosen for: any reminder, and each prayer's adhan on its own. */
+export type SoundKey = ReminderKind | AdhanKey
 
 export interface ReminderSetting {
   enabled: boolean
@@ -87,11 +90,11 @@ interface RemindersStore {
    * Left empty until something is chosen, and read through `soundFor`, so a
    * name that no longer ships falls back to the first on the list rather than
    * asking the system for a file that is not there. An adhan is read through
-   * `adhanFor`: Fajr without one of its own is called in the others' voice.
+   * `adhanFor`: a prayer without one of its own is called in the shared voice.
    */
   sound: Partial<Record<SoundKey, string>>
   set: (kind: ReminderKind, next: Partial<ReminderSetting>) => void
-  /** `undefined` puts Fajr back on the voice of the other prayers. */
+  /** `undefined` puts a prayer back on the shared voice. */
   setSound: (key: SoundKey, id: string | undefined) => void
   setQiyamHour: (hour: number) => void
   setQiyamMinute: (minute: number) => void
@@ -110,6 +113,9 @@ interface RemindersStore {
   /** «قد قامت الصلاة» a quarter of an hour after each adhan, while the adhan is on. */
   iqama: boolean
   setIqama: (on: boolean) => void
+  /** The dua as each adhan ends. Off until asked for: its recording is downloaded. */
+  duaAfterAdhan: boolean
+  setDuaAfterAdhan: (on: boolean) => void
   /** The next prayer and the time left to it, kept in the notification shade (Android). */
   prayerBar: boolean
   setPrayerBar: (on: boolean) => void
@@ -145,6 +151,8 @@ export const useReminders = create<RemindersStore>()(
       setFajrOff: (fajrOff) => set({ fajrOff }),
       iqama: true,
       setIqama: (iqama) => set({ iqama }),
+      duaAfterAdhan: false,
+      setDuaAfterAdhan: (duaAfterAdhan) => set({ duaAfterAdhan }),
       prayerBar: true,
       setPrayerBar: (prayerBar) => set({ prayerBar }),
 

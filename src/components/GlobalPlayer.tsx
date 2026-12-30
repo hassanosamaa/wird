@@ -17,6 +17,7 @@ import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 import { useLowEndDevice } from '@/hooks/useLowEndDevice'
 import { usePlayer } from '@/contexts/PlayerContext'
+import { usePlayerTime } from '@/store/playerTime'
 import { useTabBar } from '@/store/tabBar'
 import { useFocus } from '@/store/focus'
 import { Icon } from '@/components/Icons'
@@ -48,6 +49,33 @@ function clock(seconds: number): string {
 let keptLift = 0
 let keptHidden = false
 
+/** The quieter white, on the card's picture. */
+const SOFT = 'rgba(255,255,255,0.7)'
+
+/** Where in the track, and how long is left: the only part that redraws as it plays. */
+function SeekRow({ onSeek }: { onSeek: (f: number) => void }) {
+  const time = usePlayerTime()
+  // Followed under the finger, and the audio moved once on letting go.
+  const seekBar = useScrub(onSeek)
+  return (
+    <View style={s.progress}>
+      <View ref={seekBar.ref} style={s.barHit} {...seekBar.handlers}>
+        <View style={[s.barTrack, seekBar.drag != null && s.barTrackActive]}>
+          <View style={[s.barFill, { width: `${Math.min(100, (seekBar.shown ?? time.progress) * 100)}%` }]} />
+        </View>
+      </View>
+      <View style={s.times}>
+        <Text style={[s.time, { color: SOFT }]}>
+          {clock(seekBar.shown != null ? seekBar.shown * time.duration : time.currentTime)}
+        </Text>
+        <Text style={[s.time, { color: SOFT }]}>
+          {time.duration > 0 ? `‎-${clock(time.duration - time.currentTime)}` : ''}
+        </Text>
+      </View>
+    </View>
+  )
+}
+
 export function GlobalPlayer() {
   const player = usePlayer()
   const router = useRouter()
@@ -57,8 +85,6 @@ export function GlobalPlayer() {
   const focus = useFocus((st) => st.on)
   const insets = useSafeAreaInsets()
   const segments = useSegments()
-  // Followed under the finger, and the audio moved once on letting go.
-  const seekBar = useScrub((f) => player.seek(f))
 
   /**
    * Whether a tab bar is actually on screen under this card.
@@ -188,7 +214,6 @@ export function GlobalPlayer() {
 
 
   const WHITE = '#FFFFFF'
-  const SOFT = 'rgba(255,255,255,0.7)'
 
   if (hidden) {
     // Put away: a small round button with the picture, the sound still playing.
@@ -311,21 +336,7 @@ export function GlobalPlayer() {
 
         {/* Where in it, and how long is left. A live stream has no length. */}
         {!isLive ? (
-          <View style={s.progress}>
-            <View ref={seekBar.ref} style={s.barHit} {...seekBar.handlers}>
-              <View style={[s.barTrack, seekBar.drag != null && s.barTrackActive]}>
-                <View style={[s.barFill, { width: `${Math.min(100, (seekBar.shown ?? player.progress) * 100)}%` }]} />
-              </View>
-            </View>
-            <View style={s.times}>
-              <Text style={[s.time, { color: SOFT }]}>
-                {clock(seekBar.shown != null ? seekBar.shown * player.duration : player.currentTime)}
-              </Text>
-              <Text style={[s.time, { color: SOFT }]}>
-                {player.duration > 0 ? `‎-${clock(player.duration - player.currentTime)}` : ''}
-              </Text>
-            </View>
-          </View>
+          <SeekRow onSeek={player.seek} />
         ) : null}
       </Animated.View>
 
