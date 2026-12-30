@@ -15,11 +15,12 @@ import { alertOpen, showAlert } from '@/components/AppAlert'
  */
 
 /**
- * The version live on Google Play. Raise it only once a release has reached
- * everyone there, then publish over the air to the older versions too: that
- * is how a phone still on one learns of it.
+ * The build (versionCode) live on Google Play. Raise it only once a release has
+ * reached everyone there, then publish over the air to the older versions too:
+ * that is how a phone still on one learns of it. The build and not the version
+ * name, which two releases can share: 32 and 33 are both 1.1.0.
  */
-const STORE_VERSION = '1.1.0'
+const STORE_BUILD = 33
 
 const PACKAGE = 'com.islamicaudio.library'
 const STORE_ASKED = 'islamic-store-update-asked'
@@ -33,21 +34,12 @@ const LOOK_AGAIN_MS = 3 * 60 * 60 * 1000
 /** Longer than any store waits before writing (see debouncedStorage). */
 const SETTLE_MS = 900
 
-/** Whether version `a` comes before `b`: «1.0.0» before «1.1.0», «1.9.0» before «1.10.0». */
-export function isOlder(a: string, b: string): boolean {
-  const x = a.split('.').map(Number)
-  const y = b.split('.').map(Number)
-  for (let i = 0; i < Math.max(x.length, y.length); i++) {
-    const d = (x[i] || 0) - (y[i] || 0)
-    if (d !== 0) return d < 0
-  }
-  return false
-}
-
-function installedVersion(): string | null {
+/** The build on this phone; null where it cannot be read. */
+function installedBuild(): number | null {
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    return (require('expo-application') as { nativeApplicationVersion?: string | null }).nativeApplicationVersion ?? null
+    const app = require('expo-application') as { nativeBuildVersion?: string | null }
+    return Number(app.nativeBuildVersion) || null
   } catch {
     return null
   }
@@ -79,8 +71,8 @@ async function otaDeclined(id: string): Promise<boolean> {
 /** Whether to tell of the newer build on Google Play: an older one here, and not told these three days. */
 async function storeDue(): Promise<boolean> {
   if (Platform.OS !== 'android') return false
-  const here = installedVersion()
-  if (!here || !isOlder(here, STORE_VERSION)) return false
+  const here = installedBuild()
+  if (!here || here >= STORE_BUILD) return false
   const asked = Number(await AsyncStorage.getItem(STORE_ASKED)) || 0
   return Date.now() - asked > STORE_AGAIN_MS
 }
