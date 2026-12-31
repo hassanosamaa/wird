@@ -6,16 +6,25 @@ import { ALL_TOPICS, type AyahTopic } from '@/data/themedAyahs'
 export type ReminderKind = 'salawat' | 'adhan' | 'qiyam' | 'azkar'
 
 /**
- * What a volume is kept for: any reminder, the dawn adhan on its own, the
- * morning recitation and the ayah notifications' recitation.
+ * What a volume is kept for: any reminder, the dawn adhan on its own, the dua
+ * after the adhan, the morning recitation and the ayah notifications' recitation.
  */
-export type VolumeKey = ReminderKind | 'fajr' | 'morning' | 'ayah' | 'tawashih' | 'ibtihalat'
+export type VolumeKey = ReminderKind | 'fajr' | 'dua' | 'morning' | 'ayah' | 'tawashih' | 'ibtihalat'
 
 /** Whose adhan a voice is chosen for: the shared one («adhan»), or one prayer's own. */
 export type AdhanKey = 'adhan' | 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha'
 
 /** What a voice is chosen for: any reminder, and each prayer's adhan on its own. */
 export type SoundKey = ReminderKind | AdhanKey
+
+/** An adhan the reader added from their own phone, kept as a copy (src/services/adhanFiles.ts). */
+export interface MyAdhan {
+  id: string
+  label: string
+  /** How long it runs, so nothing else is booked over it. */
+  seconds: number
+  mine: true
+}
 
 export interface ReminderSetting {
   enabled: boolean
@@ -93,6 +102,11 @@ interface RemindersStore {
    * `adhanFor`: a prayer without one of its own is called in the shared voice.
    */
   sound: Partial<Record<SoundKey, string>>
+  /** Beside `sound`, so a choice and the adhan it names are read back together. */
+  myAdhans: MyAdhan[]
+  addMyAdhan: (adhan: MyAdhan) => void
+  renameMyAdhan: (id: string, label: string) => void
+  removeMyAdhan: (id: string) => void
   set: (kind: ReminderKind, next: Partial<ReminderSetting>) => void
   /** `undefined` puts a prayer back on the shared voice. */
   setSound: (key: SoundKey, id: string | undefined) => void
@@ -147,6 +161,11 @@ export const useReminders = create<RemindersStore>()(
       ayahPerDay: 1,
       ayahTopics: ALL_TOPICS,
       sound: {},
+      myAdhans: [],
+      addMyAdhan: (adhan) => set((s) => ({ myAdhans: [...s.myAdhans, adhan] })),
+      renameMyAdhan: (id, label) =>
+        set((s) => ({ myAdhans: s.myAdhans.map((a) => (a.id === id ? { ...a, label } : a)) })),
+      removeMyAdhan: (id) => set((s) => ({ myAdhans: s.myAdhans.filter((a) => a.id !== id) })),
       fajrOff: false,
       setFajrOff: (fajrOff) => set({ fajrOff }),
       iqama: true,
@@ -228,6 +247,8 @@ export const MIN_LEVEL = 0.1
 export function volumeOf(key: VolumeKey, volume: Partial<Record<VolumeKey, number>> | undefined): number {
   const v = volume?.[key]
   if (v != null) return v
+  // It rang at the adhan's level before it had one of its own.
+  if (key === 'dua') return volumeOf('adhan', volume)
   if (key === 'morning' || key === 'ayah' || key === 'tawashih' || key === 'ibtihalat') return 0.6
   return key === 'qiyam' || key === 'adhan' || key === 'fajr' ? 1 : 0.5
 }

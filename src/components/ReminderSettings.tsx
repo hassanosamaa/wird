@@ -11,7 +11,7 @@ import { SoundPicker } from '@/components/SoundPicker'
 import { QiyamAlarmSheet } from '@/components/QiyamAlarmSheet'
 import { MorningRecitationRow } from '@/components/MorningRecitationSettings'
 import { FajrTawashihRow, MaghribIbtihalatRow } from '@/components/FajrTawashihSettings'
-import { MixerIntro, ReminderCard } from '@/components/VolumeMixer'
+import { MixerIntro, ReminderCard, setChannelOn } from '@/components/VolumeMixer'
 import { PressableScale } from '@/components/PressableScale'
 import { ADHAN_KEYS, adhanFor, DUA_AFTER_ADHAN, isAdhanKey, REMINDER_SOUNDS, soundFor } from '@/sounds'
 import { adhanUrl, downloadAdhan, savedAdhan } from '@/services/adhanFiles'
@@ -60,8 +60,6 @@ export function RemindersSection() {
           <SoundLine kind="adhan" label="الأذان" />
           <PrayerVoicesLine />
           <PreAdhanLine />
-          {/* A downloaded file, which only the later builds can play. */}
-          {nativeAlarmFiles() ? <DuaLine /> : null}
           <IqamaLine />
         </ReminderCard>
       </SettingsGroup>
@@ -78,6 +76,14 @@ export function RemindersSection() {
           onPress={() => router.push('/prayer?edit=1' as never)}
         />
       </SettingsGroup>
+
+      {/* A downloaded file, which only the later builds can play. */}
+      {nativeAlarmFiles() ? (
+        <>
+          <Text style={[s.section, { color: colors.primary }]}>بعد الأذان</Text>
+          <DuaCard volume={volume} />
+        </>
+      ) : null}
 
       <Text style={[s.section, { color: colors.primary }]}>تنبيهات خفيفة</Text>
       {/* The adhkar and the salawat in one: a switch, and a voice to hear. */}
@@ -145,11 +151,12 @@ function IqamaLine() {
   )
 }
 
-/** The dua as each adhan ends. Turning it on downloads the recording the first time. */
-function DuaLine() {
+/**
+ * The dua as each adhan ends, with a level of its own. Turning it on downloads
+ * the recording the first time, and it is on only once that is on the phone.
+ */
+function DuaCard({ volume }: { volume: boolean }) {
   const { colors } = useTokens()
-  const on = useReminders((st) => st.duaAfterAdhan)
-  const setOn = useReminders((st) => st.setDuaAfterAdhan)
   /** How far the download has got, 0 to 1; -1 for one that did not finish; null for none. */
   const [load, setLoad] = React.useState<number | null>(null)
   const busy = load !== null && load >= 0
@@ -167,31 +174,20 @@ function DuaLine() {
       }
     }
     setLoad(null)
-    setOn(want)
-    void syncReminders()
+    setChannelOn('dua', 'dua', want)
   }
 
   return (
-    <View>
-      <View style={s.line}>
-        <Icon name="heart" size={16} color={colors.textSecondary} />
-        <Text style={[s.lineLabel, { color: colors.textPrimary }]}>الدعاء بعد الأذان</Text>
-        <Switch
-          value={on || busy}
-          disabled={busy}
-          onValueChange={(v) => void turn(v)}
-          trackColor={{ false: colors.separator, true: colors.primary }}
-          thumbColor={colors.textOnPrimary}
-          ios_backgroundColor={colors.separator}
-          accessibilityLabel="الدعاء بعد الأذان"
-        />
-      </View>
+    <SettingsGroup>
+      <ReminderCard vkey="dua" volume={volume} onToggle={(v) => void turn(v)}>
+        <Text style={[s.hint, { color: colors.textSecondary }]}>في الفجر مش هيعلى عن صوت أذان الفجر.</Text>
+      </ReminderCard>
       {load !== null ? (
-        <Text style={[s.hint, s.hintIndent, { color: load < 0 ? colors.warning : colors.textSecondary }]}>
+        <Text style={[s.hint, s.cardStatus, { color: load < 0 ? colors.warning : colors.textSecondary }]}>
           {load < 0 ? 'التحميل ما كملش — جرّب تاني' : `بيتحمّل… ${toArabicNum(Math.round(load * 100))}٪`}
         </Text>
       ) : null}
-    </View>
+    </SettingsGroup>
   )
 }
 
@@ -481,6 +477,7 @@ const s = StyleSheet.create({
   section: { fontSize: 13.5, fontWeight: '800', textAlign: 'left', marginTop: 18, marginBottom: -4 },
   hint: { fontSize: 11, lineHeight: 16, textAlign: 'left', paddingVertical: 6 },
   nested: { paddingStart: 24 },
+  cardStatus: { paddingHorizontal: 12, paddingTop: 0, paddingBottom: 12 },
   hintIndent: { paddingStart: 24, paddingTop: 0 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9 },
   lineCol: { paddingBottom: 6 },

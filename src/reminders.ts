@@ -9,7 +9,7 @@ import { usePrayerSettings } from '@/store/prayer'
 import { useReminders, volumeOf, type AdhanKey, type ReminderKind, type VolumeKey } from '@/store/reminders'
 import { ensureNotificationPermission, loadNotifications } from '@/notifications'
 import { ADHAN_KEYS, adhanFor, DUA_AFTER_ADHAN, REMINDER_SOUNDS, REMOTE_ADHANS, soundFile, soundFor } from '@/sounds'
-import { adhanUrl, downloadAdhan, remoteAdhan, savedAdhan } from '@/services/adhanFiles'
+import { adhanUrl, downloadAdhan, myAdhan, remoteAdhan, savedAdhan } from '@/services/adhanFiles'
 import { THEMED_AYAHS, AYAH_TOPICS, type AyahTopic, type ThemedAyah } from '@/data/themedAyahs'
 import { ensureAyah, savedAyah } from '@/services/ayahAudio'
 import { canStoreFiles } from '@/services/storage'
@@ -283,7 +283,8 @@ const ADHAN_SECONDS: Record<string, number> = {
 
 /** How long the adhan a booking names runs: a bundled one by its name, a downloaded one by its file's («…/adhan_majali.mp3»). */
 function adhanSeconds(sound: string): number {
-  return ADHAN_SECONDS[sound.split('@')[0].split('/').pop()!.replace(/\.mp3$/, '')] ?? 260
+  const id = sound.split('@')[0].split('/').pop()!.replace(/\.mp3$/, '')
+  return ADHAN_SECONDS[id] ?? myAdhan(id)?.seconds ?? 260
 }
 
 /**
@@ -576,6 +577,7 @@ export function previewLevel(kind: PreviewKind, key: VolumeKey = kind): void {
     else if (kind === 'tawashih') previewRecital('fajr')
     else if (kind === 'ibtihalat') previewRecital('maghrib')
     else if (kind === 'ayah') void previewAyah()
+    else if (kind === 'dua') previewDua()
     else void previewReminder(kind, key)
   }, 250)
   previewStop = setTimeout(() => {
@@ -694,6 +696,8 @@ function fetchMissingAdhans(): void {
 /** Between the adhan's last word and the dua: an alarm can start a second or two late. */
 const DUA_GAP_SECONDS = 4
 
+const DUA_TEXT = 'اللهم ربَّ هذه الدعوة التامة، والصلاة القائمة'
+
 async function bookNativeAdhan(today: PrayerTimings, place: Place): Promise<void> {
   if (!AdhanAlarm) return
   fetchMissingAdhans()
@@ -702,6 +706,9 @@ async function bookNativeAdhan(today: PrayerTimings, place: Place): Promise<void
   const sounds = PRAYERS.map((p) =>
     alarmSound('adhan', p.key === 'Fajr' ? 'fajr' : 'adhan', p.key.toLowerCase() as AdhanKey))
   const dua = useReminders.getState().duaAfterAdhan && nativeAlarmFiles() ? savedAdhan(DUA_AFTER_ADHAN.id) : null
+  // At its own level, but at dawn never louder than the Fajr adhan before it.
+  const { volume } = useReminders.getState()
+  const duaAtFajr: VolumeKey = volumeOf('fajr', volume) < volumeOf('dua', volume) ? 'fajr' : 'dua'
   const now = Date.now()
   for (let d = 0; d < AHEAD_DAYS; d++) {
     const day = addDays(new Date(), d)
@@ -716,8 +723,8 @@ async function bookNativeAdhan(today: PrayerTimings, place: Place): Promise<void
       const after = at + (adhanSeconds(sounds[i]) + DUA_GAP_SECONDS) * 1000
       if (dua && after > now) {
         bookAlarm(
-          `dua-${d}-${i}`, after, fileAlarmSound(dua, PRAYERS[i].key === 'Fajr' ? 'fajr' : 'adhan'),
-          DUA_AFTER_ADHAN.label, 'اللهم ربَّ هذه الدعوة التامة، والصلاة القائمة',
+          `dua-${d}-${i}`, after, fileAlarmSound(dua, PRAYERS[i].key === 'Fajr' ? duaAtFajr : 'dua'),
+          DUA_AFTER_ADHAN.label, DUA_TEXT,
         )
       }
       if (at <= now) continue
@@ -1043,7 +1050,7 @@ function alarmSound(
   if (kind === 'adhan') {
     const chosen = useReminders.getState().sound
     const pick = adhanFor(voice, chosen)
-    if (!remoteAdhan(pick.id)) {
+    if (!remoteAdhan(pick.id) && !myAdhan(pick.id)) {
       sound = pick.id
     } else {
       const file = nativeAlarmFiles() ? savedAdhan(pick.id) : null
@@ -1055,8 +1062,14 @@ function alarmSound(
   return v < 1 && nativeLevels() ? `${sound}@${v.toFixed(2)}` : sound
 }
 
-/** What a volume line can try: a reminder's sound, or one of the two recitations. */
-export type PreviewKind = ReminderKind | 'morning' | 'ayah' | 'tawashih' | 'ibtihalat'
+/** The dua after the adhan, now, at its level; nothing when it is not on the phone. */
+function previewDua(): void {
+  const file = nativeAlarmFiles() ? savedAdhan(DUA_AFTER_ADHAN.id) : null
+  if (file) AdhanAlarm?.playNow(fileAlarmSound(file, 'dua'), DUA_AFTER_ADHAN.label, DUA_TEXT)
+}
+
+/** What a volume line can try: a reminder's sound, the dua, or a recitation. */
+export type PreviewKind = ReminderKind | 'dua' | 'morning' | 'ayah' | 'tawashih' | 'ibtihalat'
 
 /**
  * Whether the installed build's alarm service plays a downloaded file at a

@@ -22,6 +22,8 @@ const CHANNELS: { key: VolumeKey; kind: PreviewKind; label: string; icon: IconNa
     what: 'أذان كامل في الظهر والعصر والمغرب والعشاء' },
   { key: 'fajr', kind: 'adhan', label: 'الفجر', icon: 'fajr',
     what: 'أذان الفجر لوحده، تخفّضه عشان ما يصحّيش حد' },
+  { key: 'dua', kind: 'dua', label: 'الدعاء بعد الأذان', icon: 'heart',
+    what: '«اللهم ربَّ هذه الدعوة التامة» أول ما الأذان يخلص' },
   { key: 'salawat', kind: 'salawat', label: 'الصلاة على النبي ﷺ', icon: 'heart',
     what: 'صوت قصير، كذا مرة في اليوم' },
   { key: 'azkar', kind: 'azkar', label: 'الأذكار', icon: 'beads',
@@ -41,7 +43,10 @@ const CHANNELS: { key: VolumeKey; kind: PreviewKind; label: string; icon: IconNa
 /** Whether a channel rings at all: its reminder on, and the dawn adhan not silenced on its own. */
 function useChannelOn(key: VolumeKey, kind: PreviewKind) {
   const on = useReminders((s) =>
-    kind === 'ayah' ? s.ayahEnabled : kind === 'morning' || kind === 'tawashih' || kind === 'ibtihalat' ? false : s[kind].enabled)
+    kind === 'ayah' ? s.ayahEnabled
+      // It follows the adhan, so with the adhan off it is never heard.
+      : kind === 'dua' ? s.duaAfterAdhan && s.adhan.enabled
+      : kind === 'morning' || kind === 'tawashih' || kind === 'ibtihalat' ? false : s[kind].enabled)
   const morningOn = useMorningRecitation((s) => s.enabled)
   const tawashihOn = useFajrTawashih((s) => s.enabled)
   const ibtihalatOn = useMaghribIbtihalat((s) => s.enabled)
@@ -53,7 +58,7 @@ function useChannelOn(key: VolumeKey, kind: PreviewKind) {
 }
 
 /** Turns one channel on or off, from its switch under the bar. */
-function setChannelOn(key: VolumeKey, kind: PreviewKind, on: boolean) {
+export function setChannelOn(key: VolumeKey, kind: PreviewKind, on: boolean) {
   const st = useReminders.getState()
   if (kind === 'morning') {
     useMorningRecitation.getState().setEnabled(on)
@@ -64,6 +69,9 @@ function setChannelOn(key: VolumeKey, kind: PreviewKind, on: boolean) {
     useMaghribIbtihalat.getState().setEnabled(on)
   } else if (kind === 'ayah') {
     st.setAyahEnabled(on)
+  } else if (kind === 'dua') {
+    st.setDuaAfterAdhan(on)
+    if (on && !st.adhan.enabled) st.set('adhan', { enabled: true })
   } else if (key === 'fajr') {
     st.setFajrOff(!on)
     // Asking for the dawn adhan with the adhan off turns the adhan on too.
@@ -107,13 +115,15 @@ export function MixerIntro() {
  * switch), the volume line, and under them whatever else belongs to it — the
  * voice, the warning before the adhan, the hour, how many times a day.
  */
-export function ReminderCard({ vkey, children, volume = true, note }: {
+export function ReminderCard({ vkey, children, volume = true, note, onToggle }: {
   vkey: VolumeKey
   children?: React.ReactNode
   /** The level line; off where the platform has no say over loudness. */
   volume?: boolean
   /** A small warning under the level line, e.g. that it needs a newer build. */
   note?: string
+  /** Takes the switch over, for a card with something to do before it is on. */
+  onToggle?: (on: boolean) => void
 }) {
   const c = CHANNELS.find((x) => x.key === vkey)!
   const { colors, radius } = useTokens()
@@ -134,7 +144,7 @@ export function ReminderCard({ vkey, children, volume = true, note }: {
           <Text style={[s.pct, { color: on ? colors.primary : colors.textSecondary }]}>{toArabicNum(pct)}٪</Text>
         ) : null}
         <Pressable
-          onPress={() => setChannelOn(c.key, c.kind, !on)}
+          onPress={() => (onToggle ? onToggle(!on) : setChannelOn(c.key, c.kind, !on))}
           hitSlop={8}
           accessibilityRole="switch"
           accessibilityState={{ checked: on }}

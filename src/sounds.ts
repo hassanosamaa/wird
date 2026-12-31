@@ -1,6 +1,6 @@
 import { Platform } from 'react-native'
 import Constants from 'expo-constants'
-import type { AdhanKey, ReminderKind, SoundKey } from '@/store/reminders'
+import { useReminders, type AdhanKey, type MyAdhan, type ReminderKind, type SoundKey } from '@/store/reminders'
 
 export interface ReminderSound {
   /**
@@ -74,20 +74,21 @@ export const ADHAN_KEYS: AdhanKey[] = ['adhan', 'fajr', 'dhuhr', 'asr', 'maghrib
 
 export const isAdhanKey = (key: SoundKey): key is AdhanKey => (ADHAN_KEYS as SoundKey[]).includes(key)
 
-/** What can be chosen for each; `remote` when the installed build can play a downloaded adhan. */
-export function soundOptions(key: SoundKey, remote: boolean): (ReminderSound | RemoteAdhan)[] {
+/** What can be chosen for each, the reader's own first; `remote` when the installed build can play an adhan from a file. */
+export function soundOptions(key: SoundKey, remote: boolean): (ReminderSound | RemoteAdhan | MyAdhan)[] {
   if (!isAdhanKey(key)) return REMINDER_SOUNDS[key]
   const far = remote ? REMOTE_ADHANS : []
+  const mine = remote ? useReminders.getState().myAdhans : []
   return key === 'fajr'
-    ? [...far.filter((a) => a.fajrOnly), ...REMINDER_SOUNDS.adhan, ...far.filter((a) => !a.fajrOnly)]
-    : [...REMINDER_SOUNDS.adhan, ...far.filter((a) => !a.fajrOnly)]
+    ? [...mine, ...far.filter((a) => a.fajrOnly), ...REMINDER_SOUNDS.adhan, ...far.filter((a) => !a.fajrOnly)]
+    : [...mine, ...REMINDER_SOUNDS.adhan, ...far.filter((a) => !a.fajrOnly)]
 }
 
 /** The adhan a prayer is called in: its own, or the shared one until it is given one. */
 export function adhanFor(
   key: AdhanKey,
   chosen: Partial<Record<SoundKey, string>>,
-): ReminderSound | RemoteAdhan {
+): ReminderSound | RemoteAdhan | MyAdhan {
   const own = soundOptions(key, true).find((a) => a.id === chosen[key])
   if (own) return own
   return key === 'adhan' ? REMINDER_SOUNDS.adhan[0] : adhanFor('adhan', chosen)
