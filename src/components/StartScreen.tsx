@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Animated, Dimensions, Image, StyleSheet, View } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import * as SplashScreen from 'expo-splash-screen'
+import { HijriMonthArt } from '@/components/HijriMonthArt'
+import { reckonedMonth, savedMonth } from '@/hijriMonth'
 
 const BG = require('../../assets/bgStart.jpg')
 const EMBLEM = require('../../assets/logo-splash.png')
@@ -9,6 +11,11 @@ const EMBLEM = require('../../assets/logo-splash.png')
 /** How long the picture holds before it fades, and the fade itself. */
 const HOLD_MS = 1400
 const FADE_MS = 450
+
+const EMBLEM_H = Math.round(200 * 780 / 536)
+/** The hijri month's picture, and its distance under the emblem. */
+const MONTH_SIZE = 132
+const MONTH_GAP = 24
 
 /** Shown once per launch, not again when a screen remounts. */
 let shownThisLaunch = false
@@ -24,6 +31,15 @@ let shownThisLaunch = false
 export function StartScreen({ ready }: { ready: boolean }) {
   const [gone, setGone] = useState(shownThisLaunch)
   const fade = useRef(new Animated.Value(1)).current
+
+  // Asked of the phone alone: the opening never waits for a connection.
+  const [month, setMonth] = useState<number | null>(null)
+  useEffect(() => {
+    if (shownThisLaunch) return
+    let on = true
+    savedMonth().then((m) => { if (on) setMonth(m ?? reckonedMonth()) })
+    return () => { on = false }
+  }, [])
 
   useEffect(() => {
     if (gone || !ready) return
@@ -53,6 +69,12 @@ export function StartScreen({ ready }: { ready: boolean }) {
       <View style={s.center}>
         <Image source={EMBLEM} style={s.emblem} resizeMode="contain" />
       </View>
+      {/* Under the emblem, which stays where the system splash drew it. */}
+      {month ? (
+        <View style={[s.month, { top: height / 2 + EMBLEM_H / 2 + MONTH_GAP }]}>
+          <HijriMonthArt month={month} size={MONTH_SIZE} />
+        </View>
+      ) : null}
     </Animated.View>
   )
 }
@@ -62,5 +84,6 @@ const s = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   // The same size the native splash draws it at, so the switch is seamless.
   // logo-splash is 536×780 (رفيق المسلم); the native splash draws it 200 wide.
-  emblem: { width: 200, height: Math.round(200 * 780 / 536) },
+  emblem: { width: 200, height: EMBLEM_H },
+  month: { position: 'absolute', start: 0, end: 0, alignItems: 'center' },
 })

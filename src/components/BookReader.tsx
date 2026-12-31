@@ -25,6 +25,8 @@ const SHEET = 386
 /** Head and foot: the running title and its rule, the page number and the two buttons. */
 const BAND = 62
 const MARGIN = 34
+/** Between the rule at the head and the first line. */
+const LEAD = 18
 /** Head and foot keep between the frame's corner ornaments. */
 const CORNER = 62
 
@@ -73,7 +75,7 @@ function Reader({ book, blocks, turnTo }: { book: string; blocks: Block[] | null
   const k = Math.max(1, width / SHEET)
   const room = {
     width: width - MARGIN * k * 2,
-    height: height - insets.top - insets.bottom - BAND * k * 2,
+    height: height - insets.top - insets.bottom - (BAND * 2 + LEAD) * k,
   }
 
   /* ── the pages ── */
@@ -235,7 +237,7 @@ function Reader({ book, blocks, turnTo }: { book: string; blocks: Block[] | null
                       </View>
                       <View style={s.rule} />
                     </View>
-                    <View style={[s.body, { paddingHorizontal: MARGIN * k, gap: r.lineHeight * GAP }]}>
+                    <View style={[s.body, { paddingTop: LEAD * k, paddingHorizontal: MARGIN * k, gap: r.lineHeight * GAP }]}>
                       {isNode(b) ? <Controls>{b.node}</Controls> : p.map((x) => {
                         const part = blocks![x.block]
                         return isNode(part) ? (

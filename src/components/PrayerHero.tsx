@@ -1,8 +1,11 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { Animated, AppState, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { router } from 'expo-router'
+import { router, useIsFocused } from 'expo-router'
 import { LinearGradient } from 'expo-linear-gradient'
 import { Icon } from '@/components/Icons'
+import { HijriMonthArt } from '@/components/HijriMonthArt'
+import { reckonedMonth } from '@/hijriMonth'
+import { parseHijri } from '@/sunnahDay'
 import { showAlert } from '@/components/AppAlert'
 import { previewRecital, stopMorningRecitation } from '@/reminders'
 import { savedRecital } from '@/services/fajrTawashih'
@@ -13,6 +16,12 @@ import type { PrayerDay } from '@/api'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 import { LIGHT_GLASS } from '@/theme/glass'
+import { duration } from '@/animations/motion'
+
+/** The month's picture: as tall as the room above the small cards. */
+const MONTH_SIZE = 96
+/** The tall card of the next prayer. */
+const BIG_WIDTH = 128
 
 function toArabicNum(n: number | string) {
   return String(n).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
@@ -144,6 +153,10 @@ export function PrayerHero({
   const pad = (n: number) => toArabicNum(String(n).padStart(2, '0'))
 
   const hijri = hijriLine(day)
+  // The month as the date line has it; the phone's own reckoning until that is known.
+  const reckoned = useMemo(() => reckonedMonth(), [])
+  const month = parseHijri(day?.hijri)?.month ?? reckoned
+  const focused = useIsFocused()
 
   /*
    * Tapping Fajr or Maghrib plays its recording, the way the alarm will; a
@@ -293,6 +306,15 @@ export function PrayerHero({
           )
         })}
       </ScrollView>
+      {/* The month's picture, in the room the small cards leave beside the tall one. */}
+      {month ? (
+        <View style={s.monthRow} pointerEvents="none">
+          <View style={s.monthSkip} />
+          <View style={s.month}>
+            <HijriMonthArt month={month} size={MONTH_SIZE} delay={duration.slow} still={!focused} />
+          </View>
+        </View>
+      ) : null}
       </Animated.View>
     </View>
   )
@@ -308,8 +330,13 @@ const s = StyleSheet.create({
   rowScroll: { marginTop: 8, marginHorizontal: -14 },
   row: { paddingHorizontal: 14, gap: 8, alignItems: 'flex-end' },
 
+  // A row, so it passes over the tall card whichever way the page runs.
+  monthRow: { position: 'absolute', top: 0, start: 0, end: 0, flexDirection: 'row' },
+  monthSkip: { width: BIG_WIDTH },
+  month: { flex: 1, alignItems: 'center' },
+
   big: {
-    width: 128,
+    width: BIG_WIDTH,
     paddingHorizontal: 12,
     paddingTop: 11,
     paddingBottom: 11,

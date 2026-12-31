@@ -61,6 +61,9 @@ expo-env.d.ts
 /assets/رحلتى الي الله.jpeg
 /assets/رحلتى الي الله 2.jpeg
 
+# The hijri months' pictures as they came: scripts/build-month-art.py makes assets/months from them.
+/assets/موسم الهجرى/
+
 # Notes and leftovers.
 /patches.sdk54.bak
 /api-1.yaml
