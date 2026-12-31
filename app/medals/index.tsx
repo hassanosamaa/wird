@@ -6,10 +6,9 @@ import { CoverScrollPage } from '@/components/CoverPage'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { AwardTile } from '@/components/achievements/AwardTile'
-import { toArabicNum } from '@/achievements/tracks'
-import { pounds } from '@/achievements/format'
+import { fmt, toArabicNum } from '@/achievements/tracks'
 import { useAchievements } from '@/store/achievements'
-import { balanceOf, toPounds, useWallet } from '@/store/wallet'
+import { balanceOf, useWallet } from '@/store/wallet'
 import { syncPoints } from '@/store/points'
 import { useTokens } from '@/theme/ThemeProvider'
 
@@ -56,8 +55,8 @@ export default function MedalsScreen() {
         <View style={[s.wallet, { backgroundColor: FOG_GLASS.fill, borderColor: FOG_GLASS.rim, borderRadius: radius.xl }]}>
           <Icon name="trophy" size={22} color={colors.primary} />
           <View style={s.flex}>
-            <Text style={[s.walletBig, { color: ON_FOG.text }]}>محفظتي · {pounds(toPounds(balance))}</Text>
-            <Text style={[s.walletSmall, { color: ON_FOG.muted }]}>رصيدك ونقاطك وجوايزك الأسبوعية</Text>
+            <Text style={[s.walletBig, { color: ON_FOG.text }]}>محفظتي · {fmt(balance)} نقطة</Text>
+            <Text style={[s.walletSmall, { color: ON_FOG.muted }]}>نقطك وجوايزك الأسبوعية</Text>
           </View>
           <Icon name="chevron" size={16} color={ON_FOG.muted} />
         </View>

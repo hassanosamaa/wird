@@ -1,5 +1,5 @@
 import {
-  DHIKR_CYCLE, DHIKR_REWARD, FAST_DAYS, FAST_POINTS, POINTS_PER_POUND,
+  DHIKR_CYCLE, DHIKR_REWARD, FAST_DAYS, FAST_POINTS,
   STREAKS, type StreakId,
 } from './config'
 import type { Reward } from '@/store/wallet'

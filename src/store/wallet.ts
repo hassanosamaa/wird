@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { POINTS_PER_POUND, type WalletCat } from '@/wallet/config'
+import type { WalletCat } from '@/wallet/config'
 
 /**
  * The wallet: points earned inside Wird and spent inside Wird.
@@ -77,7 +77,7 @@ export const useWallet = create<WalletState>()(
       buy: (item) => {
         const s = get()
         if (s.owned[item.id]) return { ok: true }
-        const cost = Math.round(item.price * POINTS_PER_POUND)
+        const cost = item.price
         if (balanceOf(s.log) < cost) return { error: 'رصيدك مش كفاية للشراء ده' }
         const now = Date.now()
         set({
@@ -105,7 +105,8 @@ export function balanceOf(log: WalletTx[]): number {
   return n
 }
 
-export const toPounds = (points: number) => points / POINTS_PER_POUND
+/** A «علوم شرعية» book's id in the shop. */
+export const bookItemId = (book: string) => `book:${book}`
 
 export interface WalletTotals {
   balance: number

@@ -4,10 +4,15 @@ import { BlurView } from 'expo-blur'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { PressableScale } from '@/components/PressableScale'
-import { Icon } from '@/components/Icons'
+import { Icon, type IconName } from '@/components/Icons'
 import { toArabicNum, type SciBookEntry } from '@/sciences'
 import { bookPrice, buyBook, restorePurchases } from '@/sciences/purchase'
-import { useSciences } from '@/store/sciences'
+import { useBookOwned } from '@/store/sciences'
+import { balanceOf, bookItemId, useWallet } from '@/store/wallet'
+import { confirmBuy } from '@/wallet/buy'
+import { itemOf } from '@/wallet/catalog'
+import { BOOK_POINTS } from '@/wallet/config'
+import { fmt } from '@/achievements/tracks'
 import { VINTAGE_FONTS } from '@/theme/vintage'
 import { alpha, darkTheme } from '@/theme/tokens'
 
@@ -16,12 +21,12 @@ const C = darkTheme.colors
 
 /**
  * A locked chapter of a «علوم شرعية» book: it does not open — this sheet says
- * the book must be bought, and buys it or restores an earlier purchase.
+ * the book must be bought, and offers three ways: the phone line's balance or
+ * a card, both through Google Play, or the points earned in the app.
  *
  * Dark glass in the app's theme: the page frosted behind it under a deep,
  * nearly opaque veil — so nothing behind shows through where blur is not
- * available — a faint light edge and a soft shine along its top, and the
- * one gold button.
+ * available — a faint light edge and a soft shine along its top.
  */
 export function BuyBookSheet({ entry, chapter, onClose }: {
   entry: SciBookEntry
@@ -31,7 +36,7 @@ export function BuyBookSheet({ entry, chapter, onClose }: {
 }) {
   const insets = useSafeAreaInsets()
   const [price, setPrice] = useState<string | null>(null)
-  const [busy, setBusy] = useState<'buy' | 'restore' | null>(null)
+  const [busy, setBusy] = useState<'line' | 'card' | 'restore' | null>(null)
   const visible = chapter != null
 
   // The price as Google Play has it for this country.
@@ -44,7 +49,8 @@ export function BuyBookSheet({ entry, chapter, onClose }: {
   const [coding, setCoding] = useState(false)
   const [code, setCode] = useState('')
   const redeeming = useRef(false)
-  const owned = useSciences((st) => st.owned.includes(entry.id))
+  const owned = useBookOwned(entry.id)
+  const points = useWallet((w) => balanceOf(w.log))
   useEffect(() => {
     if (visible && owned) onClose()
   }, [visible, owned])
@@ -66,11 +72,11 @@ export function BuyBookSheet({ entry, chapter, onClose }: {
     })
   }
 
-  const run = async (kind: 'buy' | 'restore') => {
+  const run = async (kind: 'line' | 'card' | 'restore') => {
     if (busy) return
     setBusy(kind)
     try {
-      if (kind === 'buy') {
+      if (kind !== 'restore') {
         if (await buyBook(entry)) onClose()
       } else {
         await restorePurchases()
@@ -78,6 +84,12 @@ export function BuyBookSheet({ entry, chapter, onClose }: {
     } finally {
       setBusy(null)
     }
+  }
+
+  // The sheet closes itself once the book is owned.
+  const payPoints = () => {
+    const item = itemOf(bookItemId(entry.id))
+    if (item && !busy) confirmBuy(item)
   }
 
   return (
@@ -109,26 +121,15 @@ export function BuyBookSheet({ entry, chapter, onClose }: {
           </View>
 
           <Text style={s.body}>
-            {`الباب الأول من «${entry.title}» ببلاش. علشان تقرا باقي الأبواب لازم تشتري الكتاب مرة واحدة من متجر Google Play، فيفتحلك الـ${toArabicNum(entry.chapters)} باب كلهم ويفضلوا معاك من غير نت.`}
+            {`الباب الأول من «${entry.title}» ببلاش. علشان تقرا باقي الأبواب اشتري الكتاب مرة واحدة، فيفتحلك الـ${toArabicNum(entry.chapters)} باب كلهم ويفضلوا معاك من غير نت.`}
           </Text>
 
-          {/* Not everyone has a card: Google Play takes the phone line's balance too. */}
-          <View style={s.pay}>
-            <Text style={s.payTxt}>
-              {'تقدر تدفع بالفيزا، أو من '}
-              <Text style={s.payStrong}>رصيد خطك</Text>
-              {' فودافون أو اتصالات — من شاشة الدفع اختار الخط بدل الكارت.'}
-            </Text>
+          {/* The first two end in Google Play's own screen, where the line or the card is picked. */}
+          <View style={s.ways}>
+            <Way icon="phone" title="رصيد الخط" note="فودافون أو اتصالات — اختار الخط من شاشة Google Play" price={busy === 'line' ? 'لحظة…' : price} disabled={busy != null} onPress={() => run('line')} />
+            <Way icon="card" title="فيزا" note="من شاشة Google Play" price={busy === 'card' ? 'لحظة…' : price} disabled={busy != null} onPress={() => run('card')} />
+            <Way icon="trophy" title="نقط" note={`معاك ${fmt(points)} نقطة في محفظتك`} price={`${fmt(BOOK_POINTS)} نقطة`} disabled={busy != null} onPress={payPoints} />
           </View>
-
-          <PressableScale onPress={() => run('buy')} haptic="Medium" scaleTo={0.97} disabled={busy != null}>
-            <View style={[s.btn, s.main, busy ? s.dim : null]}>
-              <Icon name="lock" size={16} color={C.textOnPrimary} />
-              <Text style={[s.btnTxt, { color: C.textOnPrimary }]}>
-                {busy === 'buy' ? 'لحظة…' : price ? `اشترِ الكتاب · ${price}` : 'اشترِ الكتاب'}
-              </Text>
-            </View>
-          </PressableScale>
 
           {coding ? (
             <View style={s.codeRow}>
@@ -175,6 +176,24 @@ export function BuyBookSheet({ entry, chapter, onClose }: {
   )
 }
 
+/** One way to pay: what it is, a line on it, and its price. */
+function Way({ icon, title, note, price, disabled, onPress }: {
+  icon: IconName; title: string; note: string; price: string | null; disabled: boolean; onPress: () => void
+}) {
+  return (
+    <PressableScale onPress={onPress} haptic="Medium" scaleTo={0.97} disabled={disabled}>
+      <View style={[s.way, disabled && s.dim]}>
+        <Icon name={icon} size={22} color={C.primary} />
+        <View style={s.flex}>
+          <Text style={s.wayTitle}>{title}</Text>
+          <Text style={s.wayNote}>{note}</Text>
+        </View>
+        {price ? <Text style={s.wayPrice}>{price}</Text> : null}
+      </View>
+    </PressableScale>
+  )
+}
+
 const s = StyleSheet.create({
   flex: { flex: 1 },
   overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: alpha('#000000', 0.5) },
@@ -197,7 +216,6 @@ const s = StyleSheet.create({
   body: { fontFamily: VINTAGE_FONTS.amiri, fontSize: 16, lineHeight: 28, color: C.textPrimary, textAlign: 'left', writingDirection: 'rtl' },
   actions: { flexDirection: 'row', gap: 10 },
   btn: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12, borderRadius: 12 },
-  main: { backgroundColor: C.primary },
   ghost: { borderWidth: 1, borderColor: C.borderControl, backgroundColor: alpha('#FFFFFF', 0.04) },
   dim: { opacity: 0.6 },
   codeLink: { alignSelf: 'center', paddingVertical: 2 },
@@ -209,11 +227,14 @@ const s = StyleSheet.create({
     color: C.textPrimary, fontFamily: VINTAGE_FONTS.uiBold, fontSize: 15, letterSpacing: 1, textAlign: 'left',
   },
   codeBtn: { paddingHorizontal: 18 },
-  pay: {
+  ways: { gap: 10 },
+  way: {
+    minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 12,
     borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10,
-    backgroundColor: alpha('#FFFFFF', 0.05), borderWidth: 1, borderColor: C.border,
+    borderWidth: 1, borderColor: C.borderControl, backgroundColor: alpha('#FFFFFF', 0.05),
   },
-  payTxt: { fontFamily: VINTAGE_FONTS.ui, fontSize: 13.5, lineHeight: 22, color: C.textSecondary, textAlign: 'left', writingDirection: 'rtl' },
-  payStrong: { fontFamily: VINTAGE_FONTS.uiBold, color: C.textPrimary },
+  wayTitle: { fontFamily: VINTAGE_FONTS.uiBold, fontSize: 15, lineHeight: 24, color: C.textPrimary, textAlign: 'left' },
+  wayNote: { fontFamily: VINTAGE_FONTS.ui, fontSize: 12.5, lineHeight: 20, color: C.textSecondary, textAlign: 'left' },
+  wayPrice: { fontFamily: VINTAGE_FONTS.uiBold, fontSize: 14, color: C.primary },
   btnTxt: { fontFamily: VINTAGE_FONTS.uiBold, fontSize: 15, color: C.textPrimary },
 })

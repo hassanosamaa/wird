@@ -34,7 +34,7 @@ const GROUPS: { heading: string; items: MoreItem[] }[] = [
   {
     heading: 'العبادة',
     items: [
-      { label: 'محفظتي', desc: 'رصيدك ونقاطك وجوايزك الأسبوعية', icon: 'trophy', route: '/wallet' },
+      { label: 'محفظتي', desc: 'نقطك وجوايزك، واشتري بيها كتب', icon: 'trophy', route: '/wallet' },
       { label: 'أوسمتي', desc: 'الأوسمة اللي كسبتها', icon: 'medal', route: '/medals' },
       { label: 'اعمل وردك', desc: 'اختار وردك اليومي من التطبيق أو من عندك', icon: 'check', route: '/wird/build' },
       { label: 'إحصاءاتك', desc: 'ما مضى من أيامك، شهرًا شهرًا', icon: 'school', route: '/stats' },

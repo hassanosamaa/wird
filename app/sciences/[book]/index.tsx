@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { allLessons, hasWholeBook, sciEntry, toArabicNum, type Chapter } from '@/sciences'
 import { useBookDownload, useSciBook } from '@/sciences/useBook'
-import { useChapterOpen, useSciProgress, useSciences } from '@/store/sciences'
+import { useBookOwned, useChapterOpen, useSciProgress } from '@/store/sciences'
 import { CoverScrollPage, GlassNum, GlassRow } from '@/components/CoverPage'
 import { EmptyState, IconBadge, ScreenHeader, Screen, SectionHeading, Stagger, useFogPalette } from '@/components/ui'
 import { BuyBookSheet } from '@/components/BuyBookSheet'
@@ -22,7 +22,7 @@ export default function SciBookHome() {
   const book = useSciBook(String(id))
   const progress = useSciProgress(String(id))
   const isOpen = useChapterOpen(String(id))
-  const owned = useSciences((s) => s.owned.includes(String(id)))
+  const owned = useBookOwned(String(id))
   const download = useBookDownload(String(id))
   const whole = !book || hasWholeBook(book)
   const fog = useFogPalette()

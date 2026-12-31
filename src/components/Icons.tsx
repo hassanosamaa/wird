@@ -17,7 +17,7 @@ export type IconName =
   | 'mosque' | 'share' | 'settings' | 'live' | 'sun'
   | 'options' | 'textSize' | 'school' | 'expand' | 'palette' | 'scroll'
   | 'bookmarkFilled' | 'plus' | 'edit' | 'more' | 'shuffle'
-  | 'eyeOff' | 'fast' | 'flame' | 'alarm' | 'trophy' | 'medal' | 'bulb' | 'erase' | 'pin' | 'timer' | 'lock' | 'link' | 'map' | 'games' | 'favorite' | 'favoriteOn' | 'leaf' | 'food' | 'travel'
+  | 'eyeOff' | 'fast' | 'flame' | 'alarm' | 'trophy' | 'medal' | 'bulb' | 'erase' | 'pin' | 'timer' | 'lock' | 'link' | 'map' | 'games' | 'favorite' | 'favoriteOn' | 'leaf' | 'food' | 'travel' | 'phone' | 'card'
   // Drawn for this app, and named for what they mean in it rather than for
   // the shape they happen to be.
   | 'prayers' | 'quranWird' | 'jamaah' | 'fajr' | 'mushaf' | 'tafsir'
@@ -142,6 +142,9 @@ const MAP: Partial<Record<IconName, keyof typeof Ionicons.glyphMap>> = {
   leaf: 'leaf-outline',
   food: 'restaurant-outline',
   travel: 'airplane-outline',
+  /** The ways to pay for a book: the phone line's balance, a bank card. */
+  phone: 'phone-portrait-outline',
+  card: 'card-outline',
 }
 
 /**

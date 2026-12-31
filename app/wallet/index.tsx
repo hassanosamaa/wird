@@ -7,10 +7,11 @@ import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { fmt } from '@/achievements/tracks'
 import { usePoints, syncPoints } from '@/store/points'
-import { totalsOfWallet, toPounds, useWallet } from '@/store/wallet'
+import { bookItemId, totalsOfWallet, useWallet } from '@/store/wallet'
 import {
-  DHIKR_CYCLE, DHIKR_REWARD, FAST_POINTS, POINTS_PER_POUND, STREAKS,
+  DHIKR_CYCLE, DHIKR_REWARD, FAST_POINTS, STREAKS,
 } from '@/wallet/config'
+import { useSciences } from '@/store/sciences'
 import { CATALOG } from '@/wallet/catalog'
 import { confirmBuy } from '@/wallet/buy'
 import { readWallet } from '@/wallet/engine'
@@ -26,7 +27,6 @@ const TABS = [
 
 const COVER = require('../../assets/sadaqah.jpg')
 const pts = (n: number) => `${fmt(n)} نقطة`
-const lb = (n: number) => `${fmt(n)} جنيه`
 
 /**
  * «محفظتي»: what has been earned inside Wird and what it can buy inside Wird.
@@ -46,7 +46,7 @@ export default function WalletScreen() {
     <CoverScrollPage
       cover={COVER}
       title="محفظتي"
-      meta={`رصيدك ${lb(toPounds(totals.balance))}`}
+      meta={`رصيدك ${pts(totals.balance)}`}
       pinned={<SegmentedControl segments={TABS} selected={tab} onSelect={setTab} />}
     >
       {page}
@@ -84,26 +84,29 @@ function Balance({ totals }: { totals: ReturnType<typeof totalsOfWallet> }) {
   const { ON_FOG } = useFogPalette()
   const { colors } = useTokens()
   const owned = useWallet((s) => s.owned)
+  // A book bought in Google Play is theirs here too.
+  const played = useSciences((s) => s.owned)
   const router = useRouter()
   return (
     <View style={s.col}>
       <Card style={s.hero}>
         <Text style={[s.heroLabel, { color: ON_FOG.muted }]}>رصيدك</Text>
-        <Text style={[s.heroBig, { color: colors.primary }]}>{lb(toPounds(totals.balance))}</Text>
-        <Text style={[s.heroPts, { color: ON_FOG.text }]}>{pts(totals.balance)}</Text>
+        <Text style={[s.heroBig, { color: colors.primary }]}>{fmt(totals.balance)}</Text>
+        <Text style={[s.heroPts, { color: ON_FOG.text }]}>نقطة</Text>
         <Text style={[s.heroNote, { color: ON_FOG.muted }]}>
-          كل {fmt(POINTS_PER_POUND)} نقط = جنيه · رصيد جوه ورد بتشتري بيه كتب ومحتوى، مش فلوس تتسحب
+          بتشتري بيها كتب جوه ورد، مش فلوس تتسحب
         </Text>
         {totals.spent > 0 ? (
           <Text style={[s.heroNote, { color: ON_FOG.muted }]}>
-            كسبت {lb(toPounds(totals.earned))} · صرفت {lb(toPounds(totals.spent))}
+            كسبت {pts(totals.earned)} · صرفت {pts(totals.spent)}
           </Text>
         ) : null}
       </Card>
 
       <Heading text="المتجر" />
       {CATALOG.length ? CATALOG.map((item) => {
-        const mine = !!owned[item.id]
+        const mine = !!owned[item.id] || played.some((b) => bookItemId(b) === item.id)
+        const open = () => { if (item.route) router.push(item.route as never) }
         return (
           <Card key={item.id} style={s.shopRow}>
             <View style={s.flex}>
@@ -111,13 +114,13 @@ function Balance({ totals }: { totals: ReturnType<typeof totalsOfWallet> }) {
               <Text style={[s.shopDesc, { color: ON_FOG.muted }]}>{item.desc}</Text>
             </View>
             <PressableScale
-              onPress={() => confirmBuy(item, () => { if (item.route) router.push(item.route as never) })}
+              onPress={() => (mine ? open() : confirmBuy(item, open))}
               haptic="Medium"
               scaleTo={0.95}
             >
               <View style={[s.buy, { backgroundColor: mine ? alpha(colors.success, 0.16) : colors.primary }]}>
                 <Text style={[s.buyTxt, { color: mine ? colors.success : colors.textOnPrimary }]}>
-                  {mine ? 'معاك' : lb(item.price)}
+                  {mine ? 'معاك' : pts(item.price)}
                 </Text>
               </View>
             </PressableScale>
@@ -158,7 +161,7 @@ function Rewards() {
                 <Text style={[s.progTitle, { color: ON_FOG.text }]}>{rule.title}</Text>
                 <Text style={[s.progHow, { color: ON_FOG.muted }]}>{rule.how}</Text>
               </View>
-              <Text style={[s.progPrize, { color: colors.primary }]}>{lb(toPounds(rule.points))}</Text>
+              <Text style={[s.progPrize, { color: colors.primary }]}>{pts(rule.points)}</Text>
             </View>
             <Bar pct={run / rule.days} />
             <Text style={[s.progCount, { color: ON_FOG.muted }]}>
@@ -171,7 +174,7 @@ function Rewards() {
       <Heading text="الأذكار" />
       <Card style={s.prog}>
         <Text style={[s.progHow, { color: ON_FOG.muted }]}>
-          كل {fmt(DHIKR_CYCLE)} مرة من أي ذكر على السبحة = {pts(DHIKR_REWARD)} ({lb(toPounds(DHIKR_REWARD))})، وكل ذكر بيتعد لوحده
+          كل {fmt(DHIKR_CYCLE)} مرة من أي ذكر على السبحة = {pts(DHIKR_REWARD)}، وكل ذكر بيتعد لوحده
         </Text>
         {out.dhikr.length ? out.dhikr.map((d) => {
           const into = d.total % DHIKR_CYCLE

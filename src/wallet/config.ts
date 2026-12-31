@@ -9,8 +9,8 @@ import type { IconName } from '@/components/Icons'
  * they were worth.
  */
 
-/** How many points make one pound of balance. */
-export const POINTS_PER_POUND = 5
+/** What a whole book of «علوم شرعية» costs in points, beside its price in Google Play. */
+export const BOOK_POINTS = 300
 
 /** Every this many of one dhikr on the beads, counted per dhikr, earns DHIKR_REWARD. */
 export const DHIKR_CYCLE = 5000

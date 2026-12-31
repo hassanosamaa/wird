@@ -1,7 +1,7 @@
 import { router } from 'expo-router'
 import { alertOpen, showAlert } from '@/components/AppAlert'
 import { fmt } from '@/achievements/tracks'
-import { toPounds, useWallet } from '@/store/wallet'
+import { useWallet } from '@/store/wallet'
 
 /**
  * Tells the reader of a reward as it lands: «ما شاء الله! 🎉» and what it
@@ -23,7 +23,7 @@ export function startCelebrations(): () => void {
     const why = got.length === 1 ? `${got[0].reason}\n\n` : `${got.slice(0, 4).map((t) => `• ${t.reason}`).join('\n')}${got.length > 4 ? `\n• و${fmt(got.length - 4)} كمان` : ''}\n\n`
     showAlert(
       'ما شاء الله! 🎉',
-      `${why}حصلت على ${fmt(toPounds(points))} جنيه (${fmt(points)} نقطة) أضيفت إلى محفظتك في ورد`,
+      `${why}حصلت على ${fmt(points)} نقطة أضيفت إلى محفظتك في ورد`,
       [
         { text: 'تمام' },
         { text: 'افتح المحفظة', onPress: () => router.push('/wallet' as never) },

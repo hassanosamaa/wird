@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import { bookItemId, useWallet } from '@/store/wallet'
 import type { ReadingPathId } from '@/sciences/types'
 
 /** The reader's place in one book of «علوم شرعية», kept on the device. */
@@ -46,8 +47,8 @@ const EMPTY: SciProgress = { done: [], path: 'understand', reflections: {}, task
 interface SciState {
   books: Record<string, SciProgress>
   /**
-   * Books bought. Filled from Google Play once purchases are wired in;
-   * until then nothing past the first chapter opens.
+   * Books bought in Google Play, as it last told us. Those bought with
+   * points are in the wallet: ask `useBookOwned` for either.
    */
   owned: string[]
   /** The paid chapters' version kept on the phone, per book. */
@@ -153,9 +154,20 @@ export function useSciProgress(book: string): SciProgress {
   return useSciences((s) => s.books[book]) ?? EMPTY
 }
 
+/**
+ * Whether the whole book is the reader's: bought in Google Play, or with
+ * points. The two are kept apart, as `owned` is rewritten from the store at
+ * every launch and would drop a book Google Play knows nothing of.
+ */
+export function useBookOwned(book: string): boolean {
+  const played = useSciences((s) => s.owned.includes(book))
+  const withPoints = useWallet((s) => !!s.owned[bookItemId(book)])
+  return played || withPoints
+}
+
 /** The first chapter is free; the rest open once the book is bought. */
 export function useChapterOpen(book: string) {
-  const owned = useSciences((s) => s.owned.includes(book))
+  const owned = useBookOwned(book)
   return (chapterOrder: number) => owned || chapterOrder <= 1
 }
 
