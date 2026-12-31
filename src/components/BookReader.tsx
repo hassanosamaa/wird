@@ -1,0 +1,415 @@
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { PixelRatio, Pressable, ScrollView, StyleSheet, Text, View, type ViewInstance } from 'react-native'
+import { LinearGradient } from 'expo-linear-gradient'
+import { StatusBar } from 'expo-status-bar'
+import { Gesture, GestureDetector } from 'react-native-gesture-handler'
+import Animated, {
+  runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue,
+} from 'react-native-reanimated'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { easing } from '@/animations/motion'
+import { Icon, type IconName } from '@/components/Icons'
+import { PaperFrame } from '@/components/PaperFrame'
+import { PressableScale } from '@/components/PressableScale'
+import { ReadingPrefsSheet } from '@/components/ReadingPrefs'
+import { openSave, useSaveSource } from '@/components/SaveSheet'
+import { BookLabel, BookPoint, pageOf } from '@/components/BookScreen'
+import { usePlayer } from '@/contexts/PlayerContext'
+import { isNode, layOut, pageKey, type Block, type Heights, type Page, type TextBlock } from '@/reading/pages'
+import { shareView } from '@/services/shareImage'
+import { useReadingStyle } from '@/store/readingPrefs'
+import { ThemeOverride } from '@/theme/ThemeProvider'
+import { BOOK_PT, VINTAGE, VINTAGE_FONTS, vintageTheme } from '@/theme/vintage'
+
+/** The page's measures on the paper picture's 386-wide print; all grow with the sheet. */
+const SHEET = 386
+/** Head and foot: the running title and its rule, the page number and the two buttons. */
+const BAND = 62
+const MARGIN = 34
+/** Head and foot keep between the frame's corner ornaments. */
+const CORNER = 62
+
+const TURN_MS = 320
+/** How much of the page a finger must drag to turn it, or how fast it must flick. */
+const TURN_AT = 0.22
+const FLICK = 450
+
+/** Where the reader is: a block, and how far into its text. It outlives a change of type size. */
+interface Place { block: number; from: number }
+
+/**
+ * A book, read by turning its pages: each fills the screen, one paragraph to
+ * a page, the book's name and a rule at its head and its number at the foot.
+ * Pages turn as an Arabic book's do — the finger drags toward the right for
+ * the next one — and nothing scrolls. Each page can be sent as a picture.
+ *
+ * `blocks` is null while the text is still being fetched.
+ */
+export function BookReader({ book, blocks, turnTo }: {
+  /** The running title. */
+  book: string
+  blocks: Block[] | null
+  /** A block to turn to when it changes. */
+  turnTo?: number | null
+}) {
+  return (
+    <ThemeOverride theme={vintageTheme}>
+      <StatusBar style="dark" />
+      <Reader book={book} blocks={blocks} turnTo={turnTo} />
+    </ThemeOverride>
+  )
+}
+
+function Reader({ book, blocks, turnTo }: { book: string; blocks: Block[] | null; turnTo?: number | null }) {
+  const insets = useSafeAreaInsets()
+  const r = useReadingStyle()
+  const reduced = useReducedMotion()
+  const [size, setSize] = useState({ width: 0, height: 0 })
+  const { width, height } = size
+  const k = Math.max(1, width / SHEET)
+  const room = {
+    width: width - MARGIN * k * 2,
+    height: height - insets.top - insets.bottom - BAND * k * 2,
+  }
+
+  /* ── the pages ── */
+
+  const scale = PixelRatio.getFontScale()
+  const setting = `${room.width}:${r.fontSize}:${scale}`
+  const store = useRef<{ setting: string; heights: Heights }>({ setting, heights: new Map() })
+  if (store.current.setting !== setting) store.current = { setting, heights: new Map() }
+  const heights = store.current.heights
+  const [measured, setMeasured] = useState(0)
+
+  const { pages, pending, done } = useMemo(
+    () =>
+      blocks && width
+        ? layOut(blocks, { ...room, fontSize: r.fontSize * scale, lineHeight: r.lineHeight * scale }, heights)
+        : { pages: [], pending: [], done: false },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [blocks, setting, room.height, measured],
+  )
+
+  const onMeasured = (key: string, h: number) => {
+    if (heights.has(key)) return
+    heights.set(key, h)
+    if (pending.every((p) => heights.has(pageKey(blocks![p.block] as TextBlock, p)))) setMeasured((n) => n + 1)
+  }
+
+  /* ── where the reader is ── */
+
+  const [place, setPlace] = useState<Place>({ block: 0, from: 0 })
+  const index = useMemo(() => {
+    const last = pages[pages.length - 1]
+    // Not laid out as far as the reader's place yet.
+    if (!last || (!done && last.block < place.block)) return -1
+    let at = 0
+    for (let i = 0; i < pages.length; i++) {
+      const p = pages[i]
+      if (p.block < place.block || (p.block === place.block && p.from <= place.from)) at = i
+    }
+    return at
+  }, [pages, done, place])
+
+  /** The page on top, a fraction while one is turning. */
+  const pos = useSharedValue(0)
+  const at = useSharedValue(0)
+  const count = useSharedValue(0)
+  const turning = useRef<number | null>(null)
+
+  useLayoutEffect(() => { count.value = pages.length }, [pages.length, count])
+  useLayoutEffect(() => {
+    if (index < 0) return
+    at.value = index
+    // A page turned by hand is already on its way there; any other move lands at once.
+    if (turning.current !== index) pos.value = index
+    turning.current = null
+  }, [index, at, pos])
+
+  const arrive = useCallback((to: number) => {
+    const p = pages[to]
+    if (!p) return
+    turning.current = to
+    setPlace({ block: p.block, from: p.from })
+  }, [pages])
+
+  const turn = (to: number) => {
+    if (to < 0 || to >= pages.length || to === index) return
+    pos.value = reduced ? to : withTiming(to, { duration: TURN_MS, easing: easing.out })
+    arrive(to)
+  }
+
+  useEffect(() => {
+    if (turnTo != null) setPlace({ block: turnTo, from: 0 })
+  }, [turnTo])
+
+  // Letting go of a page over its words is not a tap on them.
+  const turnedAt = useRef(0)
+  const noteTurn = useCallback(() => { turnedAt.current = Date.now() }, [])
+  const wasTurn = useCallback(() => Date.now() - turnedAt.current < 300, [])
+
+  const start = useSharedValue(0)
+  const pan = Gesture.Pan()
+    .activeOffsetX([-14, 14])
+    .failOffsetY([-24, 24])
+    .onStart(() => { start.value = pos.value })
+    .onUpdate((e) => {
+      const to = start.value + e.translationX / width
+      // No further than the page on either side, and only a tug past the covers.
+      const low = Math.max(at.value - 1, -0.06)
+      const high = Math.min(at.value + 1, count.value - 1 + 0.06)
+      pos.value = Math.min(high, Math.max(low, to))
+    })
+    .onEnd((e) => {
+      runOnJS(noteTurn)()
+      const moved = pos.value - at.value
+      const step =
+        (moved > TURN_AT && e.velocityX > -FLICK) || (moved > 0 && e.velocityX > FLICK) ? 1
+        : (moved < -TURN_AT && e.velocityX < FLICK) || (moved < 0 && e.velocityX < -FLICK) ? -1
+        : 0
+      const to = Math.min(count.value - 1, Math.max(0, at.value + step))
+      pos.value = withTiming(to, { duration: reduced ? 0 : TURN_MS, easing: easing.out })
+      if (to !== at.value) {
+        at.value = to
+        runOnJS(arrive)(to)
+      }
+    })
+
+  /* ── the page as a picture, and the type size ── */
+
+  const sheet = useRef<ViewInstance>(null)
+  const [busy, setBusy] = useState(false)
+  const [sizing, setSizing] = useState(false)
+  const page = index < 0 ? null : pages[index]
+  const block = page && blocks ? blocks[page.block] : null
+  const readable = !!block && !isNode(block)
+
+  const share = async () => {
+    if (!sheet.current || !page || busy) return
+    setBusy(true)
+    await shareView(sheet.current, `${page.text}\n\n— ${book}`, 'مشاركة الصفحة')
+    setBusy(false)
+  }
+
+  // Lower pages lie on top; the ones a quick second turn may still show stay mounted.
+  const shown = index < 0 ? [] : [index + 1, index, index - 1, index - 2].filter((i) => i >= 0 && i < pages.length)
+  const paper = (
+    <PaperFrame
+      page
+      width={width}
+      height={height - insets.top - insets.bottom}
+      bleedTop={insets.top}
+      bleedBottom={insets.bottom}
+    />
+  )
+  const band = { height: BAND * k, paddingHorizontal: CORNER * k }
+
+  return (
+    <View
+      style={s.fill}
+      onLayout={(e) => {
+        const l = e.nativeEvent.layout
+        setSize((was) => (was.width === l.width && was.height === l.height ? was : { width: l.width, height: l.height }))
+      }}
+    >
+      {index < 0 && width ? paper : null}
+      <GestureDetector gesture={pan}>
+        <View style={s.stack}>
+          {shown.map((i) => {
+            const p = pages[i]
+            const b = blocks![p.block]
+            return (
+              <Leaf key={i} i={i} pos={pos} width={width} current={i === index}>
+                <View ref={i === index ? sheet : undefined} collapsable={false} style={s.sheet}>
+                  {paper}
+                  <View style={[s.inner, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+                    <View style={[s.head, band]}>
+                      <Text style={s.book} numberOfLines={1} maxFontSizeMultiplier={1.2}>{book}</Text>
+                      <View style={s.rule} />
+                    </View>
+                    <View style={[s.body, { paddingHorizontal: MARGIN * k }]}>
+                      {isNode(b) ? <Controls>{b.node}</Controls> : <PageText block={b} page={p} wasTurn={wasTurn} />}
+                    </View>
+                    <View
+                      style={[s.foot, band]}
+                      accessible
+                      accessibilityRole="adjustable"
+                      accessibilityLabel={`صفحة ${done ? pageOf(i + 1, pages.length) : pageOf(i + 1)}`}
+                      accessibilityActions={[{ name: 'increment', label: 'الصفحة التالية' }, { name: 'decrement', label: 'الصفحة السابقة' }]}
+                      onAccessibilityAction={(e) => turn(index + (e.nativeEvent.actionName === 'increment' ? 1 : -1))}
+                    >
+                      <Text style={s.number} maxFontSizeMultiplier={1.2}>
+                        {done ? pageOf(i + 1, pages.length) : pageOf(i + 1)}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+              </Leaf>
+            )
+          })}
+        </View>
+      </GestureDetector>
+
+      {/* Over the page, not on it: the picture sent has no buttons. */}
+      {page ? (
+        <View style={[s.tools, band, { bottom: insets.bottom }]} pointerEvents="box-none">
+          <Tool icon="textSize" label="حجم الخط" onPress={() => setSizing(true)} />
+          {readable ? <Tool icon="share" label="مشاركة الصفحة صورة" onPress={() => void share()} faded={busy} /> : null}
+        </View>
+      ) : null}
+      {sizing ? <ReadingPrefsSheet onClose={() => setSizing(false)} /> : null}
+
+      {/* Pages near full, set out of sight to be measured. */}
+      {pending.length ? (
+        <View style={[s.measure, { width: room.width }]} pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
+          {pending.map((p) => {
+            const b = blocks![p.block] as TextBlock
+            const key = pageKey(b, p)
+            return (
+              <View key={`${setting}:${p.block}:${p.from}:${p.text.length}`} onLayout={(e) => onMeasured(key, e.nativeEvent.layout.height)}>
+                <PageText block={b} page={p} />
+              </View>
+            )
+          })}
+        </View>
+      ) : null}
+    </View>
+  )
+}
+
+/** One leaf of the book: drawn aside to the right as it turns, its shadow on the one under it. */
+function Leaf({ i, pos, width, current, children }: {
+  i: number
+  pos: SharedValue<number>
+  width: number
+  current: boolean
+  children: React.ReactNode
+}) {
+  const moved = useAnimatedStyle(() => ({
+    transform: [{ translateX: Math.min(1.1, Math.max(0, pos.value - i)) * width }],
+  }))
+  const edge = useAnimatedStyle(() => ({ opacity: pos.value > i && pos.value < i + 1 ? 1 : 0 }))
+  const shade = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.max(0, i - pos.value)) * 0.22 }))
+  return (
+    <Animated.View
+      style={[StyleSheet.absoluteFill, moved]}
+      pointerEvents={current ? 'auto' : 'none'}
+      aria-hidden={!current}
+      importantForAccessibility={current ? 'auto' : 'no-hide-descendants'}
+    >
+      {children}
+      <Animated.View style={[StyleSheet.absoluteFill, s.shade, shade]} pointerEvents="none" />
+      <Animated.View style={[s.edge, edge]} pointerEvents="none">
+        <LinearGradient colors={['rgba(29,22,11,0)', 'rgba(29,22,11,0.28)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.fill} />
+      </Animated.View>
+    </Animated.View>
+  )
+}
+
+/** The buttons that close a chapter. Only this may scroll, when large type outgrows the page. */
+function Controls({ children }: { children: React.ReactNode }) {
+  const playing = usePlayer().current != null
+  return (
+    <ScrollView
+      style={s.fill}
+      contentContainerStyle={[s.controls, playing && s.overPlayer]}
+      showsVerticalScrollIndicator={false}
+    >
+      {children}
+    </ScrollView>
+  )
+}
+
+function Tool({ icon, label, onPress, faded }: { icon: IconName; label: string; onPress: () => void; faded?: boolean }) {
+  return (
+    <PressableScale onPress={onPress} haptic="Light" scaleTo={0.9} accessibilityLabel={label}>
+      <View style={[s.tool, faded && s.faded]}>
+        <Icon name={icon} size={18} color={VINTAGE.control} />
+      </View>
+    </PressableScale>
+  )
+}
+
+const LISTED = /^[–•-]\s+/
+
+/** A page's words: ayah, hadith and explanation all in the same face, size and ink. */
+const PageText = React.memo(function PageText({ block, page, wasTurn }: {
+  block: TextBlock
+  page: Page
+  /** Whether a press just now was the end of a page turn. */
+  wasTurn?: () => boolean
+}) {
+  const r = useReadingStyle()
+  const from = useSaveSource()
+  const text = { color: r.color, fontFamily: r.fontFamily, fontSize: r.fontSize, lineHeight: r.lineHeight }
+  const title = r.pt(BOOK_PT.pageTitle)
+  const ref = r.pt(BOOK_PT.ref)
+
+  // A tap keeps the whole paragraph, though the page may hold only part of it.
+  const save = (line: string) => {
+    if (!from || wasTurn?.()) return
+    const whole = block.text.split('\n').find((l) => l.includes(line)) ?? line
+    openSave({ ...from, text: whole.replace(LISTED, '') })
+  }
+
+  return (
+    <View style={s.text}>
+      {page.first && block.title ? (
+        <Text style={[s.title, { fontSize: title, lineHeight: Math.round(title * 1.7) }]}>{block.title}</Text>
+      ) : null}
+      {page.first && block.heading ? (
+        <Text style={[s.heading, { fontFamily: r.boldFamily, fontSize: r.fontSize, lineHeight: r.lineHeight }]}>{block.heading}</Text>
+      ) : null}
+      {page.first && block.label ? <BookLabel>{block.label}</BookLabel> : null}
+      {page.text.split('\n').map((line, i) => {
+        const words = (
+          <Text
+            selectable
+            suppressHighlighting
+            onPress={from ? () => save(line) : undefined}
+            style={[s.words, text]}
+          >
+            {line.replace(LISTED, '')}
+          </Text>
+        )
+        return LISTED.test(line) ? <BookPoint key={i}>{words}</BookPoint> : <View key={i}>{words}</View>
+      })}
+      {page.last && block.source ? (
+        <Pressable onPress={() => { if (!wasTurn?.()) block.onSource?.() }} disabled={!block.onSource} hitSlop={10} accessibilityRole={block.onSource ? 'link' : undefined} style={s.source}>
+          {block.onSource ? <Icon name="mushaf" size={13} color={VINTAGE.muted} /> : null}
+          <Text style={[s.sourceText, { fontSize: ref, lineHeight: Math.round(ref * 1.6) }]}>{block.source}</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  )
+})
+
+const EDGE = 22
+
+const s = StyleSheet.create({
+  fill: { flex: 1 },
+  stack: { flex: 1, overflow: 'hidden', backgroundColor: VINTAGE.paper },
+  sheet: { flex: 1, backgroundColor: VINTAGE.paper },
+  inner: { flex: 1 },
+  shade: { backgroundColor: VINTAGE.ink },
+  // Under forced RTL the end is the left: the side the next page appears from.
+  edge: { position: 'absolute', top: 0, bottom: 0, end: -EDGE, width: EDGE },
+  head: { justifyContent: 'flex-end', paddingBottom: 10, gap: 3 },
+  book: { textAlign: 'center', writingDirection: 'rtl', color: VINTAGE.heading, fontFamily: VINTAGE_FONTS.amiriBold, fontSize: 15, lineHeight: 24 },
+  rule: { height: 1, backgroundColor: VINTAGE.accent },
+  body: { flex: 1, justifyContent: 'center' },
+  foot: { alignItems: 'center', justifyContent: 'center' },
+  number: { color: VINTAGE.muted, fontFamily: VINTAGE_FONTS.amiriBold, fontSize: 14, lineHeight: 22 },
+  tools: { position: 'absolute', start: 0, end: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  tool: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  faded: { opacity: 0.4 },
+  controls: { flexGrow: 1, justifyContent: 'center', gap: 14, paddingVertical: 8 },
+  overPlayer: { paddingBottom: 130 },
+  measure: { position: 'absolute', top: 0, start: 0, opacity: 0 },
+  text: { gap: 6 },
+  title: { textAlign: 'center', writingDirection: 'rtl', color: VINTAGE.heading, fontFamily: VINTAGE_FONTS.title, marginBottom: 10 },
+  heading: { textAlign: 'start', writingDirection: 'rtl', color: VINTAGE.heading, marginBottom: 4 },
+  words: { textAlign: 'start', writingDirection: 'rtl' },
+  source: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 },
+  sourceText: { flexShrink: 1, textAlign: 'start', writingDirection: 'rtl', color: VINTAGE.muted, fontFamily: VINTAGE_FONTS.ui },
+})

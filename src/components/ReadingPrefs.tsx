@@ -19,7 +19,8 @@ export function ReadingPrefsAction() {
   )
 }
 
-function ReadingPrefsSheet({ onClose }: { onClose: () => void }) {
+/** The sheet itself, for a page with a button of its own. */
+export function ReadingPrefsSheet({ onClose }: { onClose: () => void }) {
   const insets = useSafeAreaInsets()
   const { size, setSize } = useReadingPrefs()
   const r = useReadingStyle()

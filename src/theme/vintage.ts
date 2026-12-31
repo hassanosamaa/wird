@@ -27,8 +27,6 @@ export const VINTAGE = {
   paper: '#F2EBD8',
   /** Hairline rules, a faded gold. */
   divider: '#D3B878',
-  /** Behind an ayah or a hadith quoted in the text. */
-  quoteBg: '#EBDDB9',
 } as const
 
 /**
@@ -79,6 +77,8 @@ export const BOOK_PT = {
   coverSub: 16,
   /** عنوان الباب — Playpen Sans Arabic: 12 on a body of 20 */
   chapter: 7.5,
+  /** عنوان الباب على صفحة الكتاب الكاملة: 24 on a body of 20 */
+  pageTitle: 15,
   /** عنوان الدرس — Amiri Bold in gold, the size of the text */
   lesson: 12.5,
   /** سؤال الباب — Cairo Bold */
@@ -87,8 +87,6 @@ export const BOOK_PT = {
   label: 10.5,
   /** نص الشرح — Amiri Bold */
   body: 12.5,
-  /** الآيات والأحاديث — Amiri Bold, on quoteBg */
-  quote: 13.5,
   /** مرجع الآية أو الحديث — Cairo */
   ref: 9,
   /** أسئلة الاختبار — Cairo Bold */

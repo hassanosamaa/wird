@@ -1,23 +1,19 @@
-import React, { useEffect, useState } from 'react'
-import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import React, { useEffect, useMemo, useState } from 'react'
+import { StyleSheet, View } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
 import { useNoteReading } from '@/store/lastReading'
 import { HADITHS } from '@/hadithNawawi'
 import { useUnlocks, useLap, useItemMarked } from '@/store/unlocks'
 import { toggleItem } from '@/store/progress'
 import { StageBanner, RevealGate, ShareButton, markLabel } from '@/components/LapStage'
-import { Screen, ScreenHeader, SurfaceCard, EmptyState } from '@/components/ui'
-import { PressableScale } from '@/components/PressableScale'
-import { Icon } from '@/components/Icons'
-import { ThemeScope, useTokens } from '@/theme/ThemeProvider'
-import { alpha } from '@/theme/tokens'
-import { BookScreen, BookPaper, BookQuote, BookProse, BookText, BookHeading, BookLabel, BookMeta, VintageButton } from '@/components/BookScreen'
+import { ScreenHeader, EmptyState } from '@/components/ui'
+import { ThemeScope } from '@/theme/ThemeProvider'
+import { BookHeading, BookMeta, BookScreen, pageOf, VintageButton } from '@/components/BookScreen'
+import { BookReader } from '@/components/BookReader'
 import { SaveSource } from '@/components/SaveSheet'
-import { ReadingPrefsAction } from '@/components/ReadingPrefs'
-import { ExplainButton, ExplainSheet, EXPLAIN_ON, type ExplainNote } from '@/components/ExplainSheet'
 import { AudioRow } from '@/components/AudioRow'
 import { nawawiAudioOf } from '@/nawawiAudio'
-import { hasExplainable, splitPassages } from '@/services/explainSection'
+import { textBlocks } from '@/reading/pages'
 
 const KEY = 'hadith'
 
@@ -25,18 +21,15 @@ function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
 }
 
-/** One hadith: its meaning in short and how to live by it, the long commentary folded under them. */
+/** One hadith: its meaning in short and how to live by it, the long commentary folded after them. */
 function HadithDetailScreenContent() {
   const { id } = useLocalSearchParams<{ id: string }>()
-  const { colors, radius } = useTokens()
 
   const hadith = HADITHS.find((h) => h.index === Number(id))
   const ensureStarted = useUnlocks((s) => s.ensureStarted)
   const lap = useLap(KEY, HADITHS.length)
   const isToday = hadith?.index === lap.today
   const [revealed, setRevealed] = useState(false)
-  /** The passage «اشرحلي» was pressed on, if the sheet is open. */
-  const [explain, setExplain] = useState<{ title: string; text: string; notes: ExplainNote[]; key?: string } | null>(null)
   /** The long commentary, folded until asked for. */
   const [full, setFull] = useState(false)
   const audio = nawawiAudioOf(hadith?.index ?? 0)
@@ -50,6 +43,25 @@ function HadithDetailScreenContent() {
 
   useNoteReading('الأربعون النووية', hadith ? (hidden ? `الحديث ${toArabicNum(hadith.index)}` : hadith.title) : undefined, `/hadith/${id}`)
 
+  const text = useMemo(() => {
+    if (!hadith) return []
+    const life = hadith.life
+    return [
+      ...textBlocks(hadith.text, { title: hadith.name }),
+      ...(life
+        ? [
+            ...textBlocks(life.simple, { label: 'ببساطة' }),
+            ...textBlocks(life.life.map((t) => `– ${t}`).join('\n'), { heading: 'إزاي أستفيد بيه في حياتي؟' }),
+            ...textBlocks(life.today, { label: 'جرّب النهارده' }),
+          ]
+        : []),
+    ]
+  }, [hadith])
+  const commentary = useMemo(
+    () => textBlocks((hadith?.description ?? '').replace(/^شرح وفوائد الحديث\s*/, ''), { heading: 'شرح وفوائد الحديث' }),
+    [hadith],
+  )
+
   if (!hadith) {
     return (
       <BookScreen>
@@ -59,129 +71,60 @@ function HadithDetailScreenContent() {
     )
   }
 
-  return (
-    <BookScreen>
-      {/* A tap on a paragraph offers to keep it in «المفضلة». */}
-      <SaveSource value={{ kind: 'hadith', source: `الأربعون النووية · ${hadith.title}`, route: `/hadith/${id}` }}>
-      <ScreenHeader
-        title={hidden ? `الحديث ${toArabicNum(hadith.index)}` : hadith.title}
-        subtitle={isToday ? 'حديث اليوم' : undefined}
-        right={<ReadingPrefsAction />}
-      />
-      <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
-        {isToday ? <StageBanner lap={lap} /> : null}
+  const today = isToday ? <StageBanner lap={lap} /> : null
+  const end = (
+    <>
+      {today}
+      {/* Its spoken explanation. The queue is this hadith's own parts, so
+          the player does not run on into one nobody asked for. */}
+      {audio.length > 0 ? (
+        <View style={s.audio}>
+          <BookHeading>اسمع الشرح</BookHeading>
+          {audio.map((it) => <AudioRow key={it.slug} item={it} queue={audio} />)}
+        </View>
+      ) : null}
 
-        {hidden ? <RevealGate onReveal={() => setRevealed(true)} /> : (
-        <>
-        <BookPaper>
-          <View style={s.paperBody}>
-            <BookHeading big>{hadith.name}</BookHeading>
-            <BookQuote>{hadith.text}</BookQuote>
-            {hadith.life ? (
-              <>
-                <View style={s.part}>
-                  <BookLabel>ببساطة</BookLabel>
-                  <BookText>{hadith.life.simple}</BookText>
-                </View>
-                <View style={s.part}>
-                  <BookHeading>إزاي أستفيد بيه في حياتي؟</BookHeading>
-                  <BookText>{hadith.life.life.map((t) => `– ${t}`).join('\n')}</BookText>
-                </View>
-                <View style={s.part}>
-                  <BookLabel>جرّب النهارده</BookLabel>
-                  <BookText>{hadith.life.today}</BookText>
-                </View>
-              </>
-            ) : null}
-          </View>
-        </BookPaper>
-
-        {/* Its spoken explanation. The queue is this hadith's own parts, so
-            the player does not run on into one nobody asked for. */}
-        {audio.length > 0 ? (
-          <View style={s.audio}>
-            <BookHeading>اسمع الشرح</BookHeading>
-            {audio.map((it) => <AudioRow key={it.slug} item={it} queue={audio} />)}
-          </View>
-        ) : null}
-
-        {hadith.description ? (
-          <VintageButton
-            icon={full ? 'x' : 'book'}
-            onPress={() => setFull((f) => !f)}
-            label={full ? 'اقفل الشرح الكامل' : 'اقرا الشرح الكامل'}
-          />
-        ) : null}
-        {hadith.description && full ? (
-          <BookPaper>
-            <View style={s.paperBody}>
-              <BookHeading>شرح وفوائد الحديث</BookHeading>
-              {(EXPLAIN_ON
-                ? splitPassages(hadith.description.replace(/^شرح وفوائد الحديث\s*/, ''))
-                : [hadith.description.replace(/^شرح وفوائد الحديث\s*/, '')]
-              ).map((part, i) => (
-                <View key={i} style={s.passage}>
-                  <BookProse>{part}</BookProse>
-                  {hasExplainable(part) ? (
-                    <ExplainButton
-                      onPress={() => setExplain({ title: 'شرح الحديث · جزء ' + toArabicNum(i + 1), text: part, notes: [] })}
-                    />
-                  ) : null}
-                </View>
-              ))}
-            </View>
-          </BookPaper>
-        ) : null}
-
-        <ExplainSheet
-          visible={explain != null}
-          onClose={() => setExplain(null)}
-          title={explain?.title ?? ''}
-          text={explain?.text}
-          notes={explain?.notes}
-          simple={explain?.key ? { book: 'nawawi', key: explain.key } : undefined}
-        />
-        </>
-        )}
-
-        {isToday && lap.stage === 'teach' ? (
-          <ShareButton message={`${hadith.title}\n\n${hadith.text}`} />
-        ) : null}
-
-        {/* Only today's own hadith carries the wird — reading one found
-            through the full list is not the same claim. */}
+      {hadith.description ? (
         <VintageButton
-          solid={isToday || !marked}
-          done={marked}
-          icon="check"
-          onPress={() => toggleItem('hadith', KEY, hadith.index, HADITHS.length)}
-          label={marked ? 'خلّصته ✓ — اضغط لو عايز تشيل العلامة' : isToday ? markLabel(lap.stage, false) : 'خلّصته — علّم عليه'}
+          icon={full ? 'x' : 'book'}
+          onPress={() => setFull((f) => !f)}
+          label={full ? 'اقفل الشرح الكامل' : 'اقرا الشرح الكامل'}
         />
+      ) : null}
 
-        <BookMeta center>
-          الحديث {toArabicNum(hadith.index)} من {toArabicNum(HADITHS.length)}
-        </BookMeta>
-      </ScrollView>
-      </SaveSource>
-    </BookScreen>
+      {isToday && lap.stage === 'teach' ? (
+        <ShareButton message={`${hadith.title}\n\n${hadith.text}`} />
+      ) : null}
+
+      {/* Only today's own hadith carries the wird — reading one found
+          through the full list is not the same claim. */}
+      <VintageButton
+        solid={isToday || !marked}
+        done={marked}
+        icon="check"
+        onPress={() => toggleItem('hadith', KEY, hadith.index, HADITHS.length)}
+        label={marked ? 'خلّصته ✓ — اضغط لو عايز تشيل العلامة' : isToday ? markLabel(lap.stage, false) : 'خلّصته — علّم عليه'}
+      />
+
+      <BookMeta center>الحديث {pageOf(hadith.index, HADITHS.length)}</BookMeta>
+    </>
+  )
+
+  // The long commentary follows the closing page, once asked for.
+  const blocks = hidden
+    ? [{ node: <>{today}<RevealGate onReveal={() => setRevealed(true)} /></> }]
+    : [...text, { node: end }, ...(full ? commentary : [])]
+
+  return (
+    // A tap on a paragraph offers to keep it in «المفضلة».
+    <SaveSource value={{ kind: 'hadith', source: `الأربعون النووية · ${hadith.title}`, route: `/hadith/${id}` }}>
+      <BookReader key={id} book="الأربعون النووية" blocks={blocks} turnTo={full ? text.length + 1 : null} />
+    </SaveSource>
   )
 }
 
 const s = StyleSheet.create({
-  body: { paddingHorizontal: 16, paddingBottom: 200, gap: 14 },
-  paperBody: { gap: 4 },
-  part: { gap: 4, marginTop: 12 },
-  audio: { gap: 8, paddingHorizontal: 8 },
-  passage: { gap: 2, marginBottom: 10 },
-  footer: { fontSize: 11, textAlign: 'center', marginTop: 4, writingDirection: 'rtl' },
-  markBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 14,
-  },
-  markTxt: { fontSize: 14, fontWeight: '700' },
+  audio: { gap: 8 },
 })
 
 /**

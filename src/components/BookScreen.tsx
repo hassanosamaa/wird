@@ -17,8 +17,8 @@ import { PaperFrame } from '@/components/PaperFrame'
  *
  * Sheets of aged paper in a gold frame (BookPaper): the text in Amiri Bold, a
  * gold diamond before each paragraph, the title in gold under the app's
- * logo, ayat and hadith on a warm tan ground — all scaled together to the
- * size the reader chose. Colours, faces and sizes come from theme/vintage.ts.
+ * logo — all scaled together to the size the reader chose. The books
+ * themselves are read a page at a time (BookReader). Colours, faces and sizes come from theme/vintage.ts.
  * «علوم شرعية» has its own look and takes nothing from here.
  */
 export function BookScreen({ children, backdrop }: {
@@ -99,9 +99,9 @@ export function BookPaper({ children, page }: { children: React.ReactNode; page?
   )
 }
 
-/** «٢ / ٦» for a sheet's foot. */
-export function pageOf(n: number, total: number) {
-  return `${n} / ${total}`.replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
+/** «٢ / ٦» for a sheet's foot, or «٢» while the total is not known. */
+export function pageOf(n: number, total?: number) {
+  return (total == null ? `${n}` : `${n} / ${total}`).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
 }
 
 /** The main ink — brown-black, never pure black. */
@@ -178,11 +178,6 @@ export function BookText({ children }: { children: React.ReactNode; size?: numbe
   )
 }
 
-/** The explanation under a text: the same face and size as the text. */
-export function BookProse({ children }: { children: React.ReactNode }) {
-  return <BookText>{children}</BookText>
-}
-
 /**
  * A heading in gold. `big` is the sheet's title (عنوان الباب), small and
  * centred under the logo; otherwise a lesson's (عنوان الدرس), in the
@@ -218,22 +213,21 @@ export function BookLabel({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * An ayah or a hadith quoted in the text: Amiri Bold, a size above the
- * explanation, on a warm tan ground, its reference under it in small Cairo.
+ * An ayah or a hadith quoted in the text: the same face, size and paper as
+ * the words around it, its reference under it in small Cairo.
  */
 export function BookQuote({ children, source }: { children: React.ReactNode; source?: React.ReactNode }) {
   const r = useReadingStyle()
-  const size = r.pt(BOOK_PT.quote)
   const ref = r.pt(BOOK_PT.ref)
   const from = useSaveSource()
   const text = typeof children === 'string' ? children.trim() : children
   return (
-    <View style={[s.quote, { backgroundColor: VINTAGE.quoteBg }]}>
+    <View style={s.quote}>
       <Text
         selectable
         onPress={from && typeof text === 'string' ? () => openSave({ ...from, text }) : undefined}
         suppressHighlighting
-        style={[s.matn, { color: VINTAGE.ink, fontSize: size, lineHeight: Math.round(size * BODY_LEADING), fontFamily: VINTAGE_FONTS.amiriBold }]}
+        style={[s.matn, { color: r.color, fontSize: r.fontSize, lineHeight: r.lineHeight, fontFamily: r.fontFamily }]}
       >
         {text}
       </Text>
@@ -254,17 +248,6 @@ export function BookMeta({ children, center = false }: { children: React.ReactNo
     <Text style={[s.meta, center && s.center, { fontSize: size, lineHeight: Math.round(size * 1.6), color: VINTAGE.muted, fontFamily: VINTAGE_FONTS.amiriBold }]}>
       {children}
     </Text>
-  )
-}
-
-/** A quiet antique-gold rule with a small diamond at its middle. */
-export function AntiqueDivider() {
-  return (
-    <View style={s.divider}>
-      <View style={[s.dividerLine, { backgroundColor: VINTAGE.divider }]} />
-      <View style={[s.diamond, { borderColor: VINTAGE.accent }]} />
-      <View style={[s.dividerLine, { backgroundColor: VINTAGE.divider }]} />
-    </View>
   )
 }
 
@@ -327,12 +310,9 @@ const s = StyleSheet.create({
   heading: { textAlign: 'left', writingDirection: 'rtl', flexShrink: 1 },
   meta: { textAlign: 'left', writingDirection: 'rtl' },
   label: { textAlign: 'left', writingDirection: 'rtl', marginTop: 4 },
-  quote: { borderRadius: 10, paddingVertical: 12, paddingHorizontal: 14, gap: 4 },
+  quote: { gap: 4 },
   quoteRef: { textAlign: 'left', writingDirection: 'rtl' },
   center: { textAlign: 'center' },
-  divider: { flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 14, paddingHorizontal: 24 },
-  dividerLine: { flex: 1, height: StyleSheet.hairlineWidth * 2 },
-  diamond: { width: 7, height: 7, borderWidth: 1, transform: [{ rotate: '45deg' }] },
   btn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
     borderWidth: 1.2, borderRadius: 10, paddingVertical: 12, paddingHorizontal: 18,
