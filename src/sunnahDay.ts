@@ -104,13 +104,18 @@ export interface DayContext {
   /** How many times each was done, and how many days each was put forward. */
   counts: Record<number, number>
   shown: Record<number, number>
+  /** The everyday one still waiting to be done: it stays until it is. */
+  held?: number | null
 }
+
+/** Whether a sunnah belongs to any day, rather than to a season or an occasion. */
+export const isEveryday = (m: SunnahMeta) => !m.occasion && !m.season
 
 /** The everyday ones, the sections taken in turn rather than one after another. */
 export function journeyOrder(list: { n: number; section: string; meta: SunnahMeta }[]): number[] {
   const bySection = new Map<string, number[]>()
   for (const s of list) {
-    if (s.meta.occasion || s.meta.season) continue
+    if (!isEveryday(s.meta)) continue
     bySection.set(s.section, [...(bySection.get(s.section) ?? []), s.n])
   }
   return [...bySection.values()]
@@ -130,6 +135,9 @@ export function chooseSunnah(list: { n: number; section: string; meta: SunnahMet
       .sort((a, b) => used(a.n) - used(b.n) || a.n - b.n)
     if (open.length) return eve ? { id: open[0].n, eve } : { id: open[0].n }
   }
+
+  // A season takes only its own day; after it, the one left undone comes back.
+  if (ctx.held != null && list.some((s) => s.n === ctx.held && isEveryday(s.meta))) return { id: ctx.held }
 
   const order = journeyOrder(list)
   const rank = new Map(order.map((id, i) => [id, i]))

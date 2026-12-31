@@ -38,7 +38,7 @@ export default function SunanScreen() {
       cover={SUNAN_ART}
       gilt="rows"
       title={SUNAN_TITLE}
-      meta={`سنة كل يوم في وقتها · زرعت ${toArabicNum(grown)} من ${toArabicNum(SUNAN.length)}`}
+      meta={`سنة معاك لحد ما تطبّقها · زرعت ${toArabicNum(grown)} من ${toArabicNum(SUNAN.length)}`}
       pinned={<SearchField value={search} onChangeText={setSearch} placeholder="ابحث في السنن…" />}
       data={found}
       keyExtractor={(x) => String(x.n)}

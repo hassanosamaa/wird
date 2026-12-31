@@ -8,14 +8,14 @@ import { minutesOfClock } from '@/prayers'
 import { useDaily } from '@/store/daily'
 import { SUNAN, sunnahById } from '@/sunan'
 import {
-  chooseSunnah, parseHijri, seasonsOf, slotState, USUAL_TIMES, type DayTimes, type Hijri,
+  chooseSunnah, isEveryday, parseHijri, seasonsOf, slotState, USUAL_TIMES, type DayTimes, type Hijri,
 } from '@/sunnahDay'
 
 export function dayKey(d: Date = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-interface Pick {
+interface DayPick {
   day: string
   id: number
   /** Said the day before: tomorrow is the day itself. */
@@ -35,7 +35,9 @@ interface SunanState {
   shown: Record<number, number>
   /** What was done today. */
   today: { day: string; ids: number[] }
-  pick: Pick | null
+  pick: DayPick | null
+  /** The everyday sunnah that stays until it is done, and its count when it was put forward. */
+  held: { id: number; count: number } | null
   /** The reminder last asked for, to say it on the card. */
   remind: { id: number; at: number } | null
   /** The word on the eve of Arafah and Ashura. */
@@ -58,6 +60,21 @@ function keepWird(any: boolean) {
 
 type Tally = { counts: Record<number, number>; base: Record<number, number> }
 
+const everyday = (id: number) => {
+  const s = sunnahById(id)
+  return !!s && isEveryday(s.meta)
+}
+
+/** The everyday sunnah still waiting to be done, if any. */
+function waiting(s: Pick<SunanState, 'held' | 'counts' | 'pick' | 'today'>): SunanState['held'] {
+  // Told by the count, so taking the tick back makes it wait again.
+  if (s.held) return (s.counts[s.held.id] ?? 0) > s.held.count ? null : s.held
+  // Put forward before `held` was kept.
+  const p = s.pick
+  if (!p || !everyday(p.id) || (s.today.day === p.day && s.today.ids.includes(p.id))) return null
+  return { id: p.id, count: s.counts[p.id] ?? 0 }
+}
+
 /** How many days a sunnah was done on in this round. */
 const inRound = (s: Tally, id: number) => Math.max(0, (s.counts[id] ?? 0) - (s.base[id] ?? 0))
 
@@ -70,6 +87,7 @@ export const useSunan = create<SunanState>()(
       shown: {},
       today: { day: '', ids: [] },
       pick: null,
+      held: null,
       remind: null,
       eves: true,
 
@@ -104,14 +122,16 @@ export const useSunan = create<SunanState>()(
         const day = dayKey(now)
         const minute = now.getHours() * 60 + now.getMinutes()
         const kept = s.pick?.day === day ? s.pick : null
+        const held = waiting(s)
         if (kept) {
           if (s.today.day === day && s.today.ids.includes(kept.id)) return
           const slot = sunnahById(kept.id)?.meta.slot ?? 'any'
-          const over = !kept.eve && slotState(slot, times, minute).state === 'over'
+          // The one waiting stays even past its hour: it is there again tomorrow.
+          const over = !kept.eve && kept.id !== held?.id && slotState(slot, times, minute).state === 'over'
           // The hijri date came late, and today turns out to have a sunnah of its own.
           const late = !kept.dated && hijri != null
           if (late && !over && !seasonsOf(hijri, now.getDay()).length) {
-            set({ pick: { ...kept, dated: true } })
+            set({ pick: { ...kept, dated: true }, held })
             return
           }
           if (!late && !over) return
@@ -119,10 +139,12 @@ export const useSunan = create<SunanState>()(
         const choice = chooseSunnah(SUNAN, {
           minute, weekday: now.getDay(), times, hijri,
           counts: Object.fromEntries(SUNAN.map((x) => [x.n, inRound(s, x.n)])), shown: s.shown,
+          held: held?.id,
         })
         if (!choice) return
         set({
           pick: { day, ...choice, dated: hijri != null },
+          held: held ?? (everyday(choice.id) ? { id: choice.id, count: s.counts[choice.id] ?? 0 } : null),
           shown: choice.id === kept?.id ? s.shown : { ...s.shown, [choice.id]: (s.shown[choice.id] ?? 0) + 1 },
         })
       },
