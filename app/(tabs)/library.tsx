@@ -14,7 +14,8 @@ import { BOOKS_ART, HADITH_ART, LIBRARY_COVER, NAMES_ART, PROPHETS_ART, SAHABA_A
 import { Stagger } from '@/components/ui'
 import { PlaylistPage } from '@/components/Playlist'
 import { FogScreen } from '@/components/CoverPage'
-import { FOG_GOLD } from '@/components/ui/FogScope'
+import { FOG_GOLD, useFogPalette } from '@/components/ui/FogScope'
+import { ReadingSoundControl } from '@/components/ReadingSound'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { LIBRARY_NEWS, useHeroNews, useNews } from '@/store/news'
@@ -68,6 +69,7 @@ export default function LibraryScreen() {
           cover={LIBRARY_COVER}
           fog
           heroBadge={fresh ? <NewsBadge onPress={openNews} onClose={() => useNews.getState().seeHero()} /> : null}
+          heroFoot={<HeroSound />}
           title="المكتبة"
           meta="السيرة · قصص الأنبياء · الصحابة · السنن · أسماء الله · الأحاديث · الكتب · العلوم الشرعية"
           data={rows}
@@ -90,6 +92,20 @@ export default function LibraryScreen() {
           )}
         />
     </FogScreen>
+  )
+}
+
+/** The soft sound under the reading, set here for every book. */
+function HeroSound() {
+  const { colors } = useTokens()
+  const { ON_FOG, FOG_GLASS } = useFogPalette()
+  return (
+    <View style={s.sound}>
+      <ReadingSoundControl
+        preview
+        look={{ text: ON_FOG.text, accent: colors.primary, track: alpha(ON_FOG.text, 0.25), fill: FOG_GLASS.fill, rim: FOG_GLASS.rim }}
+      />
+    </View>
   )
 }
 
@@ -161,6 +177,7 @@ const s = StyleSheet.create({
   list: { paddingHorizontal: PAD, paddingBottom: 200, paddingTop: 8 },
   columns: { gap: GAP },
   gap: { height: 12 },
+  sound: { marginTop: 10 },
   sep: { height: GAP },
   card: { borderRadius: 20, overflow: 'hidden', borderWidth: 1 },
   text: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 12, paddingBottom: 12, gap: 2 },

@@ -5,6 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { HeaderAction } from '@/components/ui'
 import { PressableScale } from '@/components/PressableScale'
+import { ReadingSoundControl } from '@/components/ReadingSound'
 import { useReadingPrefs, useReadingStyle } from '@/store/readingPrefs'
 import { READING_SIZES, VINTAGE, VINTAGE_FONTS, VINTAGE_TYPE } from '@/theme/vintage'
 
@@ -21,10 +22,50 @@ export function ReadingPrefsAction() {
 
 /** The sheet itself, for a page with a button of its own. */
 export function ReadingPrefsSheet({ onClose }: { onClose: () => void }) {
-  const insets = useSafeAreaInsets()
   const { size, setSize } = useReadingPrefs()
   const r = useReadingStyle()
 
+  return (
+    <PaperSheet title="حجم الخط" onClose={onClose}>
+      {/* The change shows here at once, before the sheet is closed. */}
+      <Text style={[s.preview, { fontFamily: r.fontFamily, fontSize: r.fontSize, lineHeight: r.lineHeight, color: r.color }]}>
+        الحمد لله الذي بنعمته تتم الصالحات.
+      </Text>
+
+      <View style={s.row}>
+        {READING_SIZES.map((x) => {
+          const on = size === x.key
+          return (
+            <PressableScale key={x.key} onPress={() => setSize(x.key)} haptic="Light" scaleTo={0.94} style={s.choiceWrap}>
+              <View style={[s.choice, { borderColor: on ? VINTAGE.control : VINTAGE.divider, backgroundColor: on ? VINTAGE.control : 'transparent' }]}>
+                {/* Each size shown at its own size, so it is picked by eye. */}
+                <Text style={[s.sample, { fontSize: x.size, color: on ? VINTAGE.paper : VINTAGE.control }]}>أ</Text>
+                <Text style={[s.choiceTxt, { color: on ? VINTAGE.paper : VINTAGE.control }]}>{x.label}</Text>
+              </View>
+            </PressableScale>
+          )
+        })}
+      </View>
+    </PaperSheet>
+  )
+}
+
+/** The soft sound under the reading: on or off, and how loud. */
+export function ReadingSoundSheet({ onClose }: { onClose: () => void }) {
+  return (
+    <PaperSheet title="صوت مع القراءة" onClose={onClose}>
+      <View style={s.sound}>
+        <ReadingSoundControl look={SOUND_LOOK} />
+      </View>
+    </PaperSheet>
+  )
+}
+
+const SOUND_LOOK = { text: VINTAGE.ink, accent: VINTAGE.control, track: VINTAGE.divider, fill: 'transparent', rim: VINTAGE.control }
+
+/** The frosted sheet the reading page's settings rise on. */
+function PaperSheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  const insets = useSafeAreaInsets()
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={s.overlay} onPress={onClose}>
@@ -43,27 +84,8 @@ export function ReadingPrefsSheet({ onClose }: { onClose: () => void }) {
             pointerEvents="none"
           />
           <View style={s.grip} />
-          <Text style={s.title}>حجم الخط</Text>
-
-          {/* The change shows here at once, before the sheet is closed. */}
-          <Text style={[s.preview, { fontFamily: r.fontFamily, fontSize: r.fontSize, lineHeight: r.lineHeight, color: r.color }]}>
-            الحمد لله الذي بنعمته تتم الصالحات.
-          </Text>
-
-          <View style={s.row}>
-            {READING_SIZES.map((x) => {
-              const on = size === x.key
-              return (
-                <PressableScale key={x.key} onPress={() => setSize(x.key)} haptic="Light" scaleTo={0.94} style={s.choiceWrap}>
-                  <View style={[s.choice, { borderColor: on ? VINTAGE.control : VINTAGE.divider, backgroundColor: on ? VINTAGE.control : 'transparent' }]}>
-                    {/* Each size shown at its own size, so it is picked by eye. */}
-                    <Text style={[s.sample, { fontSize: x.size, color: on ? VINTAGE.paper : VINTAGE.control }]}>أ</Text>
-                    <Text style={[s.choiceTxt, { color: on ? VINTAGE.paper : VINTAGE.control }]}>{x.label}</Text>
-                  </View>
-                </PressableScale>
-              )
-            })}
-          </View>
+          <Text style={s.title}>{title}</Text>
+          {children}
         </Pressable>
       </Pressable>
     </Modal>
@@ -84,6 +106,7 @@ const s = StyleSheet.create({
   title: { fontFamily: VINTAGE_FONTS.amiriBold, ...VINTAGE_TYPE.section, color: VINTAGE.control, textAlign: 'center' },
   preview: { textAlign: 'center', writingDirection: 'rtl', marginVertical: 16 },
   row: { flexDirection: 'row', gap: 8 },
+  sound: { marginVertical: 16 },
   choiceWrap: { flex: 1 },
   choice: { alignItems: 'center', justifyContent: 'flex-end', borderWidth: 1, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 4, minHeight: 74 },
   sample: { fontFamily: VINTAGE_FONTS.amiriBold, lineHeight: 40 },

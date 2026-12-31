@@ -11,12 +11,14 @@ import { easing } from '@/animations/motion'
 import { Icon, type IconName } from '@/components/Icons'
 import { PaperFrame } from '@/components/PaperFrame'
 import { PressableScale } from '@/components/PressableScale'
-import { ReadingPrefsSheet } from '@/components/ReadingPrefs'
+import { ReadingPrefsSheet, ReadingSoundSheet } from '@/components/ReadingPrefs'
+import { ReadingSound } from '@/components/ReadingSound'
 import { BookLabel, BookPoint, pageOf } from '@/components/BookScreen'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { isNode, layOut, pieceKey, type Block, type Heights, type Piece, type TextBlock } from '@/reading/pages'
 import { shareView } from '@/services/shareImage'
 import { useReadingStyle } from '@/store/readingPrefs'
+import { useReadingSound } from '@/store/readingSound'
 import { ThemeOverride } from '@/theme/ThemeProvider'
 import { BOOK_PT, VINTAGE, VINTAGE_FONTS, vintageTheme } from '@/theme/vintage'
 
@@ -61,6 +63,7 @@ export function BookReader({ book, blocks, turnTo }: {
   return (
     <ThemeOverride theme={vintageTheme}>
       <StatusBar style="dark" />
+      <ReadingSound />
       <Reader book={book} blocks={blocks} turnTo={turnTo} />
     </ThemeOverride>
   )
@@ -186,6 +189,8 @@ function Reader({ book, blocks, turnTo }: { book: string; blocks: Block[] | null
   const sheet = useRef<ViewInstance>(null)
   const [busy, setBusy] = useState(false)
   const [sizing, setSizing] = useState(false)
+  const [sounding, setSounding] = useState(false)
+  const soundOn = useReadingSound((x) => x.enabled)
   const page = index < 0 ? null : pages[index]
   const readable = !!page && page.some((p) => p.text)
 
@@ -271,11 +276,15 @@ function Reader({ book, blocks, turnTo }: { book: string; blocks: Block[] | null
       {/* Over the page, not on it: the picture sent has no buttons. */}
       {page ? (
         <View style={[s.tools, band, { bottom: insets.bottom }]} pointerEvents="box-none">
-          <Tool icon="textSize" label="حجم الخط" onPress={() => setSizing(true)} />
+          <View style={s.toolPair}>
+            <Tool icon="textSize" label="حجم الخط" onPress={() => setSizing(true)} />
+            <Tool icon={soundOn ? 'volumeHigh' : 'volumeOff'} label="صوت مع القراءة" onPress={() => setSounding(true)} />
+          </View>
           {readable ? <Tool icon="share" label="مشاركة الصفحة صورة" onPress={() => void share()} faded={busy} /> : null}
         </View>
       ) : null}
       {sizing ? <ReadingPrefsSheet onClose={() => setSizing(false)} /> : null}
+      {sounding ? <ReadingSoundSheet onClose={() => setSounding(false)} /> : null}
 
       {/* What comes next, set out of sight to be measured. */}
       {pending.length ? (
@@ -415,6 +424,7 @@ const s = StyleSheet.create({
   foot: { alignItems: 'center', justifyContent: 'center' },
   number: { color: VINTAGE.muted, fontFamily: VINTAGE_FONTS.amiriBold, fontSize: 14, lineHeight: 22 },
   tools: { position: 'absolute', start: 0, end: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  toolPair: { flexDirection: 'row' },
   tool: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   faded: { opacity: 0.4 },
   controls: { flexGrow: 1, justifyContent: 'center', gap: 14, paddingVertical: 8 },

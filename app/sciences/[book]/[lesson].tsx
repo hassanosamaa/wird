@@ -22,6 +22,7 @@ import { BAR, Believe, GOLD, Look, NAVY, Pinned, Think } from '@/components/scie
 import { Reveal, ScrollContext, Section, useInView, useSideInset } from '@/components/sciences/Scroll'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
+import { ReadingSound, ReadingSoundControl } from '@/components/ReadingSound'
 import { EmptyState, Screen, ScreenHeader } from '@/components/ui'
 import { FONT_MAX, FONT_MIN, useChapterOpen, useSciences } from '@/store/sciences'
 import { finishLesson } from '@/store/progress'
@@ -337,6 +338,8 @@ function Settings({ top, fs, page, focus, onClose }: { top: number; fs: number; 
           <PanelButton label="ليل" on={page === 'night'} onPress={() => st.setPage('night')} />
           <PanelButton label="سراج" hint="سراج: ألوان دافئة للقراءة قبل النوم" on={page === 'lamp'} onPress={() => st.setPage('lamp')} />
         </View>
+        <Text style={[rtl, s.panelLabel]}>صوت مع القراءة</Text>
+        <ReadingSoundControl look={PANEL_SOUND} />
         <Text style={[rtl, s.panelLabel]}>وضع التركيز</Text>
         <View style={s.panelRow}>
           <PanelButton label="مطفأ" on={!focus} onPress={() => st.setFocus(false)} />
@@ -347,6 +350,8 @@ function Settings({ top, fs, page, focus, onClose }: { top: number; fs: number; 
     </>
   )
 }
+
+const PANEL_SOUND = { text: '#E6E2D8', accent: GOLD, track: 'rgba(255,255,255,0.14)', fill: 'transparent', rim: 'rgba(255,255,255,0.14)' }
 
 function PanelButton({ label, hint, on, disabled, onPress }: { label: string; hint?: string; on?: boolean; disabled?: boolean; onPress: () => void }) {
   return (
@@ -807,7 +812,13 @@ function AyahVoice({ children }: { children: React.ReactNode }) {
     else voice.playSurah(e.surah!, { from, to })
   }, [playing, voice])
   const value = useMemo(() => ({ playing, loading: voice.loading, failed, toggle }), [playing, voice.loading, failed, toggle])
-  return <VoiceContext.Provider value={value}>{children}</VoiceContext.Provider>
+  return (
+    <VoiceContext.Provider value={value}>
+      {/* Silent under a recitation. */}
+      <ReadingSound quiet={!!playing} />
+      {children}
+    </VoiceContext.Provider>
+  )
 }
 
 function Listen({ e, c }: { e: Extract<Evidence, { type: 'quran' }>; c: SciLook }) {
