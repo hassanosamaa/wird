@@ -8,7 +8,7 @@ import { toggleItem } from '@/store/progress'
 import { BookDoneCard, useMyBookFinished } from '@/components/BookDoneCard'
 import { ScreenHeader, EmptyState } from '@/components/ui'
 import { ThemeScope } from '@/theme/ThemeProvider'
-import { BookMeta, BookScreen, pageOf, VintageButton } from '@/components/BookScreen'
+import { actionsHeight, BookActions, BookScreen, pageOf } from '@/components/BookScreen'
 import { BookReader } from '@/components/BookReader'
 import { useChapterBlocks } from '@/reading/chapterBlocks'
 
@@ -43,22 +43,30 @@ function MyBookChapterScreenContent() {
     )
   }
 
-  const end = (
-    <>
-      {/* Every chapter can be marked; marking one ticks the day's wird. */}
-      <VintageButton
-        solid={isToday || !marked}
-        done={marked}
-        icon="check"
-        onPress={() => toggleItem('mybook', key, day, book.chapters.length)}
-        label={marked ? 'خلّصته ✓ — اضغط لو عايز تشيل العلامة' : isToday ? 'قرأته — علّمه في وردك' : 'خلّصته — علّم عليه'}
-      />
-      {finished ? <BookDoneCard title={book.titleAr} /> : null}
-      <BookMeta center>{isToday ? 'باب اليوم · ' : ''}الباب {pageOf(day, book.chapters.length)}</BookMeta>
-    </>
-  )
+  const meta = `${isToday ? 'باب اليوم · ' : ''}الباب ${pageOf(day, book.chapters.length)}`
+  const end = {
+    // The card for a finished book needs a page.
+    height: finished ? undefined : actionsHeight(meta),
+    node: (
+      <>
+        {finished ? <BookDoneCard title={book.titleAr} /> : null}
+        {/* Every chapter can be marked; marking one ticks the day's wird. */}
+        <BookActions
+          meta={meta}
+          actions={[{
+            icon: 'check',
+            solid: true,
+            done: marked,
+            caption: isToday ? 'قرأته' : 'خلّصته',
+            label: marked ? 'خلّصته — اضغط لو عايز تشيل العلامة' : isToday ? 'قرأته — علّمه في وردك' : 'خلّصته — علّم عليه',
+            onPress: () => toggleItem('mybook', key, day, book.chapters.length),
+          }]}
+        />
+      </>
+    ),
+  }
 
-  return <BookReader key={`${bookId}/${id}`} book={book.titleAr} blocks={text && [...text, { node: end }]} />
+  return <BookReader key={`${bookId}/${id}`} book={book.titleAr} blocks={text && [...text, end]} />
 }
 
 /**

@@ -1,10 +1,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// A reading text cut into the pages of a book.
+// A reading text set on the pages of a book.
 //
-// Each paragraph is a page of its own. Two things bend that: a crumb — a verse
-// of poetry, «قال تعالى:», a stray half line — keeps to the paragraph it
-// belongs with, and a paragraph taller than the page runs on to the next one,
-// cut at the end of a sentence.
+// Paragraphs follow one another down the page, well apart, until it is full.
+// A crumb — a verse of poetry, «قال تعالى:», a stray half line — keeps close
+// to the paragraph it belongs with, and a paragraph too tall for what is left
+// of the page runs on to the next one, cut at the end of a sentence.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { ReactNode } from 'react'
@@ -12,7 +12,7 @@ import type { ReactNode } from 'react'
 /** One paragraph of the book, with what is set above and under it. */
 export interface TextBlock {
   text: string
-  /** The chapter's title, large over its first page. */
+  /** The chapter's title, large at the head of a new page. */
   title?: string
   /** A lesson's heading. */
   heading?: string
@@ -24,9 +24,11 @@ export interface TextBlock {
   onSource?: () => void
 }
 
-/** A page of controls — «خلّصته», the next chapter — rather than text. */
+/** Controls — «خلّصته», the next chapter — rather than text: a page of their own. */
 export interface NodeBlock {
   node: ReactNode
+  /** Their height, where they may close the last page of text if it has that much left. */
+  height?: number
 }
 
 export type Block = TextBlock | NodeBlock
@@ -38,7 +40,7 @@ const letters = (t: string) => t.replace(MARKS, '').length
 
 /* ───────────────────────── paragraphs ───────────────────────── */
 
-/** Shorter than this and a paragraph does not stand on a page alone. */
+/** Shorter than this and a paragraph does not stand alone. */
 const CRUMB = 60
 /** Crumbs gather up to about this much. */
 const GATHERED = 420
@@ -46,14 +48,14 @@ const LISTED = /^[–•-]\s+/
 const POETRY = /\S\s*\.\.\.\s*\S/
 const ENDED = /[.؟?!»"}\])﴾]\s*$/
 
-/** A text's paragraphs, each the text of one page. `title` is dropped where the text opens by repeating it. */
+/** A text's paragraphs, the crumbs gathered in. `title` is dropped where the text opens by repeating it. */
 export function paragraphs(text: string, title?: string): string[] {
   const all = text.split(/\n+/).map((p) => p.trim()).filter(Boolean)
   const bare = (t: string) => t.replace(MARKS, '').replace(/[\s.:]+/g, ' ').trim()
   if (title && all.length > 1 && bare(all[0]) === bare(title)) all.shift()
 
   const out: string[] = []
-  // Whether the page being gathered is waiting for what comes after it.
+  // Whether the paragraph being gathered is waiting for what comes after it.
   let open = false
   let was = ''
   for (const p of all) {
@@ -75,23 +77,27 @@ export function paragraphs(text: string, title?: string): string[] {
   return out
 }
 
-/** A text as blocks, `first` set over its first page. */
+/** A text as blocks, `first` set over its first paragraph. */
 export function textBlocks(text: string, first: Omit<TextBlock, 'text'> = {}): TextBlock[] {
   return paragraphs(text, first.title).map((p, i) => (i === 0 ? { ...first, text: p } : { text: p }))
 }
 
 /* ───────────────────────── pages ───────────────────────── */
 
-/** A block, or a run of its text, set on one page. */
-export interface Page {
+/** A block, or a run of its text, as it is set on a page. */
+export interface Piece {
   block: number
-  /** Where in the block's text this page starts. */
+  /** Where in the block's text it starts and ends. */
   from: number
+  to: number
   text: string
-  /** The block's first page carries its title, its last one the source. */
+  /** The block's first piece carries its title, its last one the source. */
   first: boolean
   last: boolean
 }
+
+/** A page: the pieces down it, or a lone empty one for a page of controls. */
+export type Page = Piece[]
 
 export interface PageShape {
   /** The room for text on a page. */
@@ -99,31 +105,24 @@ export interface PageShape {
   height: number
   fontSize: number
   lineHeight: number
+  /** Between one paragraph and the next. */
+  gap: number
 }
 
-/** What a page of text measures, by `pageKey`. */
+/** What a piece of text measures, by `pieceKey`. */
 export type Heights = Map<string, number>
 
-export const pageKey = (b: TextBlock, p: Page) =>
+export const pieceKey = (b: TextBlock, p: Piece) =>
   [p.first ? `${b.title ?? ''}|${b.heading ?? ''}|${b.label ?? ''}` : '', p.last ? b.source ?? '' : '', p.text].join('¦')
 
-/** A letter's width against the type size, on the generous side: text that fits by this fits. */
-const LETTER = 0.52
-/** Under this share of the page by the estimate, a page is not measured. */
-const SURE = 0.7
-
-function estimate(b: TextBlock, p: Page, shape: PageShape) {
-  const perLine = shape.width / (shape.fontSize * LETTER)
-  const lines = (t: string, scale = 1) => Math.ceil((letters(t) * scale) / perLine) * scale
-  let n = p.text.split('\n').reduce((sum, l) => sum + lines(l) + 0.3, 0)
-  if (p.first) {
-    if (b.title) n += lines(b.title, 1.4) + 1
-    if (b.heading) n += lines(b.heading) + 0.6
-    if (b.label) n += 1
-  }
-  if (p.last && b.source) n += lines(b.source) + 0.5
-  return n * shape.lineHeight
-}
+/** A letter's width against the type size, roughly. */
+const LETTER = 0.42
+/** Taller than this many pages by the estimate, a text is cut before it is measured. */
+const TALL = 2.5
+/** Less of the page than this left, and a paragraph that does not fit starts the next one. */
+const WORTH = 0.35
+/** A paragraph up to this share of a page is never cut in two. */
+const WHOLE = 0.5
 
 /** The nearest good place to end a page at or before `max`: a paragraph's end, a sentence's, a comma, a word. */
 function cutAt(text: string, max: number): number {
@@ -138,55 +137,117 @@ function cutAt(text: string, max: number): number {
   return space > 0 ? space + 1 : text.length
 }
 
-/** A page's text cut into pages of at most `max` characters, the last never a mere line or two. */
-function cut(p: Page, max: number): Page[] {
-  const out: Page[] = []
-  let from = 0
-  while (from < p.text.length) {
-    const rest = p.text.length - from
-    const room = rest > max && rest < max * 1.35 ? Math.ceil(rest * 0.6) : max
-    const len = cutAt(p.text.slice(from), room)
-    out.push({ block: p.block, from: p.from + from, text: p.text.slice(from, from + len).trim(), first: false, last: false })
-    from += len
+interface Run { piece: Piece; key: string; size: number }
+/**
+ * What was worked out for a block, kept while it lives: a long chapter is laid
+ * out again each time a little more of it is measured.
+ */
+const known = new WeakMap<TextBlock, { runs: Map<string, Run>; cuts: Map<string, number> }>()
+
+function memoOf(b: TextBlock) {
+  let m = known.get(b)
+  if (!m) known.set(b, (m = { runs: new Map(), cuts: new Map() }))
+  return m
+}
+
+function runOf(b: TextBlock, block: number, from: number, to: number): Run {
+  const { runs } = memoOf(b)
+  const id = `${block}:${from}:${to}`
+  let run = runs.get(id)
+  if (!run) {
+    const text = b.text.slice(from, to).trim()
+    const piece = { block, from, to, text, first: from === 0, last: to === b.text.length }
+    runs.set(id, (run = { piece, key: pieceKey(b, piece), size: letters(text) }))
   }
-  const pages = out.filter((x) => x.text)
-  pages[0].first = p.first
-  pages[pages.length - 1].last = p.last
-  return pages
+  return run
+}
+
+/** The length of the run from `from` that ends well within `max`. */
+function cutOf(b: TextBlock, from: number, to: number, max: number): number {
+  const { cuts } = memoOf(b)
+  const id = `${from}:${to}:${max}`
+  let cut = cuts.get(id)
+  if (cut == null) cuts.set(id, (cut = cutAt(b.text.slice(from, to), max)))
+  return cut
 }
 
 /**
- * The pages known so far. A page near full is measured before it is trusted:
- * `pending` is what still has to be, and `pages` runs up to the first block
- * waiting on it, so reading starts before a long chapter is all laid out.
+ * The pages known so far. Every piece is measured before it is placed:
+ * `pending` is what still has to be, and `pages` runs up to there, so reading
+ * starts before a long chapter is all laid out.
  */
-export function layOut(blocks: Block[], shape: PageShape, heights: Heights, batch = 8) {
+export function layOut(blocks: Block[], shape: PageShape, heights: Heights, batch = 16) {
   const pages: Page[] = []
-  const pending: Page[] = []
-  for (let i = 0; i < blocks.length; i++) {
+  const pending: Piece[] = []
+  let page: Page = []
+  let used = 0
+  const close = () => {
+    if (page.length) pages.push(page)
+    page = []
+    used = 0
+  }
+
+  for (let i = 0; i < blocks.length && pending.length < batch; i++) {
     const b = blocks[i]
     if (isNode(b)) {
-      if (!pending.length) pages.push({ block: i, from: 0, text: '', first: true, last: true })
+      if (pending.length) continue
+      if (!page.length || b.height == null || used + shape.gap + b.height > shape.height) close()
+      page.push({ block: i, from: 0, to: 0, text: '', first: true, last: true })
+      close()
       continue
     }
-    const done: Page[] = []
-    let settled = true
-    const queue: Page[] = [{ block: i, from: 0, text: b.text, first: true, last: true }]
-    while (queue.length) {
-      const p = queue.shift()!
-      const guess = estimate(b, p, shape)
-      if (guess < shape.height * SURE) { done.push(p); continue }
-      let h = heights.get(pageKey(b, p))
-      // Many pages long by any reckoning: cut by the estimate, then measure the parts.
-      if (h == null && guess > shape.height * 2.5) h = guess * 0.8
-      if (h == null) { settled = false; pending.push(p); continue }
-      if (h <= shape.height || !/\s/.test(p.text)) { done.push(p); continue }
-      const parts = cut(p, Math.max(20, Math.floor(p.text.length * (shape.height / h) * 0.95)))
-      if (parts.length < 2) { done.push(p); continue }
-      queue.unshift(...parts)
+    if (!pending.length && b.title) close()
+
+    const end = b.text.length
+    let from = 0
+    /** Where the piece being tried ends, when it is the head of a longer run. */
+    let to = end
+    while (from < end) {
+      const { piece: p, key, size } = runOf(b, i, from, to)
+      let h = heights.get(key)
+      const guess = Math.ceil((size * shape.fontSize * LETTER) / shape.width) * shape.lineHeight
+      const exact = h != null || guess < shape.height * TALL
+      if (h == null) {
+        if (exact) { pending.push(p); break }
+        h = guess
+      }
+      // Something before it is still unmeasured: only measuring ahead now.
+      if (pending.length) break
+
+      const room = shape.height - used - (page.length ? shape.gap : 0)
+      if (exact && h <= room) {
+        used = shape.height - room + h
+        page.push(p)
+        // The rest of a cut paragraph is the next page's.
+        if (to < end) close()
+        from = to
+        to = end
+        continue
+      }
+      const whole = to === end
+      if (whole && page.length && (room < shape.height * WORTH || (exact && h <= shape.height * WHOLE))) {
+        close()
+        continue
+      }
+      const length = to - from
+      let max = Math.floor(length * (room / h) * 0.95)
+      // Not down to a last line or two left for the page after.
+      if (whole && length - max < max * 0.3) max = Math.floor(max * 0.75)
+      const cut = max > 0 ? cutOf(b, from, to, max) : length
+      if (cut < length && b.text.slice(from, from + cut).trim()) {
+        to = from + cut
+      } else if (page.length) {
+        close()
+        to = end
+      } else {
+        // One unbroken word, taller than the page: set as it is.
+        page.push(p)
+        close()
+        from = to
+        to = end
+      }
     }
-    if (settled && !pending.length) pages.push(...done)
-    if (pending.length >= batch) break
   }
+  if (!pending.length) close()
   return { pages, pending, done: pending.length === 0 }
 }

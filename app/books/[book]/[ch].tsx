@@ -4,9 +4,8 @@ import { useNoteReading } from '@/store/lastReading'
 import { bookById } from '@/tazkiyahBooks'
 import { ScreenHeader, EmptyState } from '@/components/ui'
 import { ThemeScope } from '@/theme/ThemeProvider'
-import { BookMeta, BookScreen, pageOf, VintageButton } from '@/components/BookScreen'
+import { actionsHeight, BookActions, BookScreen, pageOf } from '@/components/BookScreen'
 import { BookReader } from '@/components/BookReader'
-import { SaveSource } from '@/components/SaveSheet'
 import { useChapterBlocks } from '@/reading/chapterBlocks'
 
 /**
@@ -33,26 +32,26 @@ function BookChapterContent() {
   }
 
   const next = book.chapters[index + 1]
-  const end = (
-    <>
-      {next ? (
-        <VintageButton
-          solid
-          icon="arrowLeft"
-          label={`الباب التالي: ${next.titleAr}`}
-          onPress={() => router.replace(`/books/${bookId}/${index + 1}` as never)}
-        />
-      ) : null}
-      <BookMeta center>الباب {pageOf(index + 1, book.chapters.length)}</BookMeta>
-    </>
-  )
+  const meta = `الباب ${pageOf(index + 1, book.chapters.length)}`
+  const end = {
+    height: actionsHeight(meta),
+    node: (
+      <BookActions
+        meta={meta}
+        actions={[
+          !!next && {
+            icon: 'arrowLeft',
+            solid: true,
+            caption: 'الباب التالي',
+            label: `الباب التالي: ${next.titleAr}`,
+            onPress: () => router.replace(`/books/${bookId}/${index + 1}` as never),
+          },
+        ]}
+      />
+    ),
+  }
 
-  return (
-    // A tap on a paragraph offers to keep it in «المفضلة».
-    <SaveSource value={{ kind: 'book', source: `${book.titleAr} · ${chapter.titleAr}`, route: `/books/${bookId}/${ch}` }}>
-      <BookReader key={`${bookId}/${ch}`} book={book.titleAr} blocks={text && [...text, { node: end }]} />
-    </SaveSource>
-  )
+  return <BookReader key={`${bookId}/${ch}`} book={book.titleAr} blocks={text && [...text, end]} />
 }
 
 /** Read inside the sepia scope, like every book page. */

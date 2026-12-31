@@ -5,9 +5,8 @@ import { SAHABA, SAHABA_KEY, SAHABA_SOURCE, SAHABA_TITLE } from '@/sahaba'
 import { useUnlocks, useItemMarked } from '@/store/unlocks'
 import { toggleItem } from '@/store/progress'
 import { ScreenHeader, EmptyState } from '@/components/ui'
-import { BookMeta, BookScreen, pageOf, VintageButton } from '@/components/BookScreen'
+import { actionsHeight, BookActions, BookScreen, pageOf } from '@/components/BookScreen'
 import { BookReader } from '@/components/BookReader'
-import { SaveSource } from '@/components/SaveSheet'
 import { textBlocks } from '@/reading/pages'
 
 /** One Companion's story, a book like the others. */
@@ -45,28 +44,31 @@ export default function SahabiScreen() {
     )
   }
 
-  const end = (
-    <>
-      <VintageButton
-        solid={!marked}
-        done={marked}
-        icon="check"
-        onPress={() => toggleItem(SAHABA_KEY, SAHABA_KEY, item, SAHABA.length)}
-        label={marked ? 'قريتها ✓ — اضغط لو عايز تشيل العلامة' : 'قريتها — علّم عليها'}
+  const meta = `القصة ${pageOf(item, SAHABA.length)} · ${SAHABA_SOURCE}`
+  const end = {
+    height: actionsHeight(meta),
+    node: (
+      <BookActions
+        meta={meta}
+        actions={[
+          {
+            icon: 'check',
+            solid: true,
+            done: marked,
+            caption: 'قريتها',
+            label: marked ? 'قريتها — اضغط لو عايز تشيل العلامة' : 'قريتها — علّم عليها',
+            onPress: () => toggleItem(SAHABA_KEY, SAHABA_KEY, item, SAHABA.length),
+          },
+          {
+            icon: 'link',
+            caption: sahabi.female ? 'علاقاتها' : 'علاقاته',
+            label: `علاقات${sahabi.female ? 'ها' : 'ه'} بالصحابة — على الخريطة`,
+            onPress: () => router.push({ pathname: '/sahaba/map', params: { id: sahabi.id } } as never),
+          },
+        ]}
       />
-      <VintageButton
-        icon="link"
-        onPress={() => router.push({ pathname: '/sahaba/map', params: { id: sahabi.id } } as never)}
-        label={`علاقات${sahabi.female ? 'ها' : 'ه'} بالصحابة — على الخريطة`}
-      />
-      <BookMeta center>القصة {pageOf(item, SAHABA.length)} · {SAHABA_SOURCE}</BookMeta>
-    </>
-  )
+    ),
+  }
 
-  return (
-    // A tap on a paragraph offers to keep it in «المفضلة».
-    <SaveSource value={{ kind: 'sahaba', source: `${SAHABA_TITLE} · ${sahabi.name}`, route: `/sahaba/${id}` }}>
-      <BookReader key={id} book={SAHABA_TITLE} blocks={[...text, { node: end }]} />
-    </SaveSource>
-  )
+  return <BookReader key={id} book={SAHABA_TITLE} blocks={[...text, end]} />
 }

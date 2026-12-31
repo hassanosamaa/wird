@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { PixelRatio, Pressable, ScrollView, StyleSheet, Text, View, type ViewInstance } from 'react-native'
+import { Image, PixelRatio, Pressable, ScrollView, StyleSheet, Text, View, type ViewInstance } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
 import { StatusBar } from 'expo-status-bar'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
@@ -12,10 +12,9 @@ import { Icon, type IconName } from '@/components/Icons'
 import { PaperFrame } from '@/components/PaperFrame'
 import { PressableScale } from '@/components/PressableScale'
 import { ReadingPrefsSheet } from '@/components/ReadingPrefs'
-import { openSave, useSaveSource } from '@/components/SaveSheet'
 import { BookLabel, BookPoint, pageOf } from '@/components/BookScreen'
 import { usePlayer } from '@/contexts/PlayerContext'
-import { isNode, layOut, pageKey, type Block, type Heights, type Page, type TextBlock } from '@/reading/pages'
+import { isNode, layOut, pieceKey, type Block, type Heights, type Piece, type TextBlock } from '@/reading/pages'
 import { shareView } from '@/services/shareImage'
 import { useReadingStyle } from '@/store/readingPrefs'
 import { ThemeOverride } from '@/theme/ThemeProvider'
@@ -29,6 +28,10 @@ const MARGIN = 34
 /** Head and foot keep between the frame's corner ornaments. */
 const CORNER = 62
 
+/** Between paragraphs, in lines of text. */
+const GAP = 0.8
+const LOGO = require('../../assets/logo-mark.png')
+
 const TURN_MS = 320
 /** How much of the page a finger must drag to turn it, or how fast it must flick. */
 const TURN_AT = 0.22
@@ -38,8 +41,9 @@ const FLICK = 450
 interface Place { block: number; from: number }
 
 /**
- * A book, read by turning its pages: each fills the screen, one paragraph to
- * a page, the book's name and a rule at its head and its number at the foot.
+ * A book, read by turning its pages: each fills the screen, its paragraphs
+ * well apart, the book's name, the app's small logo and a rule at its head and
+ * its number at the foot.
  * Pages turn as an Arabic book's do — the finger drags toward the right for
  * the next one — and nothing scrolls. Each page can be sent as a picture.
  *
@@ -84,7 +88,7 @@ function Reader({ book, blocks, turnTo }: { book: string; blocks: Block[] | null
   const { pages, pending, done } = useMemo(
     () =>
       blocks && width
-        ? layOut(blocks, { ...room, fontSize: r.fontSize * scale, lineHeight: r.lineHeight * scale }, heights)
+        ? layOut(blocks, { ...room, fontSize: r.fontSize * scale, lineHeight: r.lineHeight * scale, gap: r.lineHeight * GAP }, heights)
         : { pages: [], pending: [], done: false },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [blocks, setting, room.height, measured],
@@ -93,7 +97,7 @@ function Reader({ book, blocks, turnTo }: { book: string; blocks: Block[] | null
   const onMeasured = (key: string, h: number) => {
     if (heights.has(key)) return
     heights.set(key, h)
-    if (pending.every((p) => heights.has(pageKey(blocks![p.block] as TextBlock, p)))) setMeasured((n) => n + 1)
+    if (pending.every((p) => heights.has(pieceKey(blocks![p.block] as TextBlock, p)))) setMeasured((n) => n + 1)
   }
 
   /* ── where the reader is ── */
@@ -102,10 +106,10 @@ function Reader({ book, blocks, turnTo }: { book: string; blocks: Block[] | null
   const index = useMemo(() => {
     const last = pages[pages.length - 1]
     // Not laid out as far as the reader's place yet.
-    if (!last || (!done && last.block < place.block)) return -1
+    if (!last || (!done && last[last.length - 1].block < place.block)) return -1
     let at = 0
     for (let i = 0; i < pages.length; i++) {
-      const p = pages[i]
+      const p = pages[i][0]
       if (p.block < place.block || (p.block === place.block && p.from <= place.from)) at = i
     }
     return at
@@ -127,7 +131,7 @@ function Reader({ book, blocks, turnTo }: { book: string; blocks: Block[] | null
   }, [index, at, pos])
 
   const arrive = useCallback((to: number) => {
-    const p = pages[to]
+    const p = pages[to]?.[0]
     if (!p) return
     turning.current = to
     setPlace({ block: p.block, from: p.from })
@@ -143,7 +147,7 @@ function Reader({ book, blocks, turnTo }: { book: string; blocks: Block[] | null
     if (turnTo != null) setPlace({ block: turnTo, from: 0 })
   }, [turnTo])
 
-  // Letting go of a page over its words is not a tap on them.
+  // Letting go of a page over a verse's place is not a tap on it.
   const turnedAt = useRef(0)
   const noteTurn = useCallback(() => { turnedAt.current = Date.now() }, [])
   const wasTurn = useCallback(() => Date.now() - turnedAt.current < 300, [])
@@ -181,13 +185,14 @@ function Reader({ book, blocks, turnTo }: { book: string; blocks: Block[] | null
   const [busy, setBusy] = useState(false)
   const [sizing, setSizing] = useState(false)
   const page = index < 0 ? null : pages[index]
-  const block = page && blocks ? blocks[page.block] : null
-  const readable = !!block && !isNode(block)
+  const readable = !!page && page.some((p) => p.text)
 
   const share = async () => {
     if (!sheet.current || !page || busy) return
     setBusy(true)
-    await shareView(sheet.current, `${page.text}\n\n— ${book}`, 'مشاركة الصفحة')
+    // A frame for the icons to step off the page.
+    await new Promise<void>((next) => requestAnimationFrame(() => requestAnimationFrame(() => next())))
+    await shareView(sheet.current, `${page.map((p) => p.text).filter(Boolean).join('\n\n')}\n\n— ${book}`, 'مشاركة الصفحة')
     setBusy(false)
   }
 
@@ -195,7 +200,6 @@ function Reader({ book, blocks, turnTo }: { book: string; blocks: Block[] | null
   const shown = index < 0 ? [] : [index + 1, index, index - 1, index - 2].filter((i) => i >= 0 && i < pages.length)
   const paper = (
     <PaperFrame
-      page
       width={width}
       height={height - insets.top - insets.bottom}
       bleedTop={insets.top}
@@ -217,18 +221,30 @@ function Reader({ book, blocks, turnTo }: { book: string; blocks: Block[] | null
         <View style={s.stack}>
           {shown.map((i) => {
             const p = pages[i]
-            const b = blocks![p.block]
+            const b = blocks![p[0].block]
             return (
               <Leaf key={i} i={i} pos={pos} width={width} current={i === index}>
                 <View ref={i === index ? sheet : undefined} collapsable={false} style={s.sheet}>
                   {paper}
                   <View style={[s.inner, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
                     <View style={[s.head, band]}>
-                      <Text style={s.book} numberOfLines={1} maxFontSizeMultiplier={1.2}>{book}</Text>
+                      <View style={s.headRow}>
+                        <View style={s.logoSpace} />
+                        <Text style={s.book} numberOfLines={1} maxFontSizeMultiplier={1.2}>{book}</Text>
+                        <Image source={LOGO} fadeDuration={0} style={s.logo} />
+                      </View>
                       <View style={s.rule} />
                     </View>
-                    <View style={[s.body, { paddingHorizontal: MARGIN * k }]}>
-                      {isNode(b) ? <Controls>{b.node}</Controls> : <PageText block={b} page={p} wasTurn={wasTurn} />}
+                    <View style={[s.body, { paddingHorizontal: MARGIN * k, gap: r.lineHeight * GAP }]}>
+                      {isNode(b) ? <Controls>{b.node}</Controls> : p.map((x) => {
+                        const part = blocks![x.block]
+                        return isNode(part) ? (
+                          // At the foot of the last page, and not in its picture.
+                          <View key="end" style={[s.end, busy && s.gone]}>{part.node}</View>
+                        ) : (
+                          <PieceText key={`${x.block}:${x.from}`} block={part} piece={x} wasTurn={wasTurn} />
+                        )
+                      })}
                     </View>
                     <View
                       style={[s.foot, band]}
@@ -259,15 +275,15 @@ function Reader({ book, blocks, turnTo }: { book: string; blocks: Block[] | null
       ) : null}
       {sizing ? <ReadingPrefsSheet onClose={() => setSizing(false)} /> : null}
 
-      {/* Pages near full, set out of sight to be measured. */}
+      {/* What comes next, set out of sight to be measured. */}
       {pending.length ? (
         <View style={[s.measure, { width: room.width }]} pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
           {pending.map((p) => {
             const b = blocks![p.block] as TextBlock
-            const key = pageKey(b, p)
+            const key = pieceKey(b, p)
             return (
               <View key={`${setting}:${p.block}:${p.from}:${p.text.length}`} onLayout={(e) => onMeasured(key, e.nativeEvent.layout.height)}>
-                <PageText block={b} page={p} />
+                <PieceText block={b} piece={p} />
               </View>
             )
           })}
@@ -332,41 +348,31 @@ function Tool({ icon, label, onPress, faded }: { icon: IconName; label: string; 
 
 const LISTED = /^[–•-]\s+/
 
-/** A page's words: ayah, hadith and explanation all in the same face, size and ink. */
-const PageText = React.memo(function PageText({ block, page, wasTurn }: {
+/** A paragraph: ayah, hadith and explanation all in the same face, size and ink. */
+const PieceText = React.memo(function PieceText({ block, piece, wasTurn }: {
   block: TextBlock
-  page: Page
+  piece: Piece
   /** Whether a press just now was the end of a page turn. */
   wasTurn?: () => boolean
 }) {
   const r = useReadingStyle()
-  const from = useSaveSource()
   const text = { color: r.color, fontFamily: r.fontFamily, fontSize: r.fontSize, lineHeight: r.lineHeight }
   const title = r.pt(BOOK_PT.pageTitle)
   const ref = r.pt(BOOK_PT.ref)
 
-  // A tap keeps the whole paragraph, though the page may hold only part of it.
-  const save = (line: string) => {
-    if (!from || wasTurn?.()) return
-    const whole = block.text.split('\n').find((l) => l.includes(line)) ?? line
-    openSave({ ...from, text: whole.replace(LISTED, '') })
-  }
-
   return (
     <View style={s.text}>
-      {page.first && block.title ? (
+      {piece.first && block.title ? (
         <Text style={[s.title, { fontSize: title, lineHeight: Math.round(title * 1.7) }]}>{block.title}</Text>
       ) : null}
-      {page.first && block.heading ? (
+      {piece.first && block.heading ? (
         <Text style={[s.heading, { fontFamily: r.boldFamily, fontSize: r.fontSize, lineHeight: r.lineHeight }]}>{block.heading}</Text>
       ) : null}
-      {page.first && block.label ? <BookLabel>{block.label}</BookLabel> : null}
-      {page.text.split('\n').map((line, i) => {
+      {piece.first && block.label ? <BookLabel>{block.label}</BookLabel> : null}
+      {piece.text.split('\n').map((line, i) => {
         const words = (
           <Text
             selectable
-            suppressHighlighting
-            onPress={from ? () => save(line) : undefined}
             style={[s.words, text]}
           >
             {line.replace(LISTED, '')}
@@ -374,7 +380,7 @@ const PageText = React.memo(function PageText({ block, page, wasTurn }: {
         )
         return LISTED.test(line) ? <BookPoint key={i}>{words}</BookPoint> : <View key={i}>{words}</View>
       })}
-      {page.last && block.source ? (
+      {piece.last && block.source ? (
         <Pressable onPress={() => { if (!wasTurn?.()) block.onSource?.() }} disabled={!block.onSource} hitSlop={10} accessibilityRole={block.onSource ? 'link' : undefined} style={s.source}>
           {block.onSource ? <Icon name="mushaf" size={13} color={VINTAGE.muted} /> : null}
           <Text style={[s.sourceText, { fontSize: ref, lineHeight: Math.round(ref * 1.6) }]}>{block.source}</Text>
@@ -382,7 +388,9 @@ const PageText = React.memo(function PageText({ block, page, wasTurn }: {
       ) : null}
     </View>
   )
-})
+  // The pages are laid out anew as more is measured; the same words are not drawn again.
+}, (was, now) => was.block === now.block && was.piece.text === now.piece.text
+  && was.piece.first === now.piece.first && was.piece.last === now.piece.last)
 
 const EDGE = 22
 
@@ -394,16 +402,22 @@ const s = StyleSheet.create({
   shade: { backgroundColor: VINTAGE.ink },
   // Under forced RTL the end is the left: the side the next page appears from.
   edge: { position: 'absolute', top: 0, bottom: 0, end: -EDGE, width: EDGE },
-  head: { justifyContent: 'flex-end', paddingBottom: 10, gap: 3 },
-  book: { textAlign: 'center', writingDirection: 'rtl', color: VINTAGE.heading, fontFamily: VINTAGE_FONTS.amiriBold, fontSize: 15, lineHeight: 24 },
+  head: { justifyContent: 'flex-end', paddingBottom: 10, gap: 4 },
+  headRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  logo: { width: 24, height: 24, borderRadius: 12 },
+  // As wide as the logo, so the title stays at the page's middle.
+  logoSpace: { width: 24 },
+  book: { flex: 1, textAlign: 'center', writingDirection: 'rtl', color: VINTAGE.heading, fontFamily: VINTAGE_FONTS.amiriBold, fontSize: 15, lineHeight: 24 },
   rule: { height: 1, backgroundColor: VINTAGE.accent },
-  body: { flex: 1, justifyContent: 'center' },
+  body: { flex: 1 },
   foot: { alignItems: 'center', justifyContent: 'center' },
   number: { color: VINTAGE.muted, fontFamily: VINTAGE_FONTS.amiriBold, fontSize: 14, lineHeight: 22 },
   tools: { position: 'absolute', start: 0, end: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   tool: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   faded: { opacity: 0.4 },
   controls: { flexGrow: 1, justifyContent: 'center', gap: 14, paddingVertical: 8 },
+  end: { marginTop: 'auto', gap: 14 },
+  gone: { opacity: 0 },
   overPlayer: { paddingBottom: 130 },
   measure: { position: 'absolute', top: 0, start: 0, opacity: 0 },
   text: { gap: 6 },

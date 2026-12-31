@@ -1,25 +1,19 @@
-import React, { useState } from 'react'
+import React from 'react'
 import { Dimensions, Image, useWindowDimensions, StyleSheet, Text, View, type ImageSourcePropType, type TextStyle } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
 import { StatusBar } from 'expo-status-bar'
 import { Screen, HeaderButtonToneContext } from '@/components/ui'
-import { openSave, useSaveSource } from '@/components/SaveSheet'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon, type IconName } from '@/components/Icons'
 import { ThemeOverride } from '@/theme/ThemeProvider'
-import { BODY_LEADING, BOOK_PT, VINTAGE, VINTAGE_FONTS, VINTAGE_TYPE, vintageTheme } from '@/theme/vintage'
+import { BOOK_PT, VINTAGE, VINTAGE_FONTS, VINTAGE_TYPE, vintageTheme } from '@/theme/vintage'
 import { useReadingStyle } from '@/store/readingPrefs'
-import { PaperFrame } from '@/components/PaperFrame'
 
 /**
- * The shell for reading pages — the hadith, the Names, the reader's book,
- * Riyad as-Salihin.
- *
- * Sheets of aged paper in a gold frame (BookPaper): the text in Amiri Bold, a
- * gold diamond before each paragraph, the title in gold under the app's
- * logo — all scaled together to the size the reader chose. The books
- * themselves are read a page at a time (BookReader). Colours, faces and sizes come from theme/vintage.ts.
- * «علوم شرعية» has its own look and takes nothing from here.
+ * The shell around the books — their lists, and what shows when a page is not
+ * found — and the pieces their pages are set from. The books themselves are
+ * read a page at a time in BookReader. Colours, faces and sizes come from
+ * theme/vintage.ts. «علوم شرعية» has its own look and takes nothing from here.
  */
 export function BookScreen({ children, backdrop }: {
   children: React.ReactNode
@@ -65,40 +59,6 @@ function Shell({ children, backdrop }: { children: React.ReactNode; backdrop?: I
   )
 }
 
-/**
- * A white page standing over a picture backdrop: the reading itself, with
- * the picture showing above it and around its edge.
- */
-export function WhitePage({ children }: { children: React.ReactNode }) {
-  return <View style={s.whitePage}>{children}</View>
-}
-
-/* ───────────────────────── the printed page ───────────────────────── */
-
-/**
- * One sheet of the book: the framed paper, as wide as the screen and as tall
- * as its text. `page` is the number at its foot, «٢ / ٦».
- */
-export function BookPaper({ children, page }: { children: React.ReactNode; page?: string }) {
-  const [size, setSize] = useState({ width: 0, height: 0 })
-  const screen = useWindowDimensions()
-  // The frame grows with the sheet's width, so on a tablet its margins do too.
-  const k = Math.max(1, (size.width || screen.width) / 386)
-  return (
-    <View
-      style={[s.paper, { paddingTop: 58 * k, paddingBottom: 48 * k, paddingHorizontal: 34 * k }]}
-      onLayout={(e) => {
-        const { width, height } = e.nativeEvent.layout
-        setSize((was) => (was.width === width && was.height === height ? was : { width, height }))
-      }}
-    >
-      <PaperFrame width={size.width} height={size.height} />
-      {children}
-      {page ? <View style={s.page}><BookMeta>{page}</BookMeta></View> : null}
-    </View>
-  )
-}
-
 /** «٢ / ٦» for a sheet's foot, or «٢» while the total is not known. */
 export function pageOf(n: number, total?: number) {
   return (total == null ? `${n}` : `${n} / ${total}`).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
@@ -110,9 +70,6 @@ export const INK = VINTAGE.ink
 /** Back and «Aa»: frosted glass on the paper, the icon in brown. */
 const INK_BUTTONS = { bg: 'rgba(255,250,240,0.38)', fg: VINTAGE.control, glass: true, border: 'rgba(255,255,255,0.8)' }
 
-/** Line height as a multiple of size. */
-export const LEADING = BODY_LEADING
-
 /** One point on the page: a gold diamond on its first line, the text beside it. */
 export function BookPoint({ children }: { children: React.ReactNode }) {
   const r = useReadingStyle()
@@ -121,60 +78,6 @@ export function BookPoint({ children }: { children: React.ReactNode }) {
       <View style={[s.bullet, { marginTop: Math.round((r.lineHeight - BULLET) / 2) }]} />
       <View style={s.pointText}>{children}</View>
     </View>
-  )
-}
-
-const TASHKEEL = /[\u064B-\u0652\u0670\u0640]/g
-const ORDINAL = /^(ال(أول|أولى|ثاني|ثالث|رابع|خامس|سادس|سابع|ثامن|تاسع|عاشر|حادي|حادية)ة?( عشرة?)?|أولا|ثانيا|ثالثا|رابعا|خامسا|سادسا|سابعا|ثامنا|تاسعا|عاشرا)$/
-
-/** The length of the ordinal a paragraph opens with, colon included — «الثاني:» — or 0. */
-function ordinalEnd(p: string) {
-  const colon = p.indexOf(':')
-  if (colon < 1 || colon > 40) return 0
-  return ORDINAL.test(p.slice(0, colon).replace(TASHKEEL, '').trim()) ? colon + 1 : 0
-}
-
-/**
- * A run of text, each paragraph a point of its own. A dash that listed the
- * paragraph gives way to the diamond, and an ordinal opening it is in gold.
- */
-function Paragraphs({ text, style }: { text: React.ReactNode; style: TextStyle }) {
-  const from = useSaveSource()
-  if (typeof text !== 'string') return <Text selectable style={[s.matn, style]}>{text}</Text>
-  const paras = text.split(/\n+/).map((p) => p.trim().replace(/^–\s+/, '')).filter(Boolean)
-  return (
-    <View style={s.paras}>
-      {paras.map((p, i) => {
-        const lead = ordinalEnd(p)
-        // Selectable: a long press picks words out to copy, as in any book app.
-        // On a page that says where it is from, a tap offers to keep the
-        // paragraph in «المفضلة».
-        return (
-          <BookPoint key={i}>
-            <Text
-              selectable
-              onPress={from ? () => openSave({ ...from, text: p }) : undefined}
-              suppressHighlighting
-              style={[s.matn, style]}
-            >
-              {lead ? <Text style={{ color: VINTAGE.heading }}>{p.slice(0, lead)}</Text> : null}
-              {p.slice(lead)}
-            </Text>
-          </BookPoint>
-        )
-      })}
-    </View>
-  )
-}
-
-/** The text itself — the matn — in the reader's face, size and ink. */
-export function BookText({ children }: { children: React.ReactNode; size?: number }) {
-  const r = useReadingStyle()
-  return (
-    <Paragraphs
-      text={children}
-      style={{ color: r.color, fontSize: r.fontSize, lineHeight: r.lineHeight, fontFamily: r.fontFamily }}
-    />
   )
 }
 
@@ -212,34 +115,6 @@ export function BookLabel({ children }: { children: React.ReactNode }) {
   )
 }
 
-/**
- * An ayah or a hadith quoted in the text: the same face, size and paper as
- * the words around it, its reference under it in small Cairo.
- */
-export function BookQuote({ children, source }: { children: React.ReactNode; source?: React.ReactNode }) {
-  const r = useReadingStyle()
-  const ref = r.pt(BOOK_PT.ref)
-  const from = useSaveSource()
-  const text = typeof children === 'string' ? children.trim() : children
-  return (
-    <View style={s.quote}>
-      <Text
-        selectable
-        onPress={from && typeof text === 'string' ? () => openSave({ ...from, text }) : undefined}
-        suppressHighlighting
-        style={[s.matn, { color: r.color, fontSize: r.fontSize, lineHeight: r.lineHeight, fontFamily: r.fontFamily }]}
-      >
-        {text}
-      </Text>
-      {source ? (
-        <Text style={[s.quoteRef, { fontSize: ref, lineHeight: Math.round(ref * 1.6), color: VINTAGE.muted, fontFamily: VINTAGE_FONTS.ui }]}>
-          {source}
-        </Text>
-      ) : null}
-    </View>
-  )
-}
-
 /** Dates, sources, «الحديث ٣ من ٤٢», «٢ / ٦» — small Amiri Bold in brown. */
 export function BookMeta({ children, center = false }: { children: React.ReactNode; center?: boolean }) {
   const r = useReadingStyle()
@@ -251,31 +126,49 @@ export function BookMeta({ children, center = false }: { children: React.ReactNo
   )
 }
 
-/**
- * A button on the paper: outlined in brown by default, solid brown when it
- * is the page's one main action. Cairo, as every control here.
- */
-export function VintageButton({
-  label, onPress, icon, solid = false, done = false,
-}: {
-  label: string
+/** One of the small round buttons that close a chapter. */
+export interface BookActionProps {
+  icon: IconName
+  /** A word or two under it. */
+  caption: string
+  /** What it does in full, for a screen reader; the caption where left out. */
+  label?: string
   onPress: () => void
-  icon?: IconName
+  /** The page's one main action. */
   solid?: boolean
-  /** Already done: a softer outline in olive. */
+  /** Already done: in olive. */
   done?: boolean
-}) {
+}
+
+function BookAction({ icon, caption, label = caption, onPress, solid = false, done = false }: BookActionProps) {
   const edge = done ? vintageTheme.colors.success : VINTAGE.control
-  const fg = solid && !done ? VINTAGE.paper : edge
+  const full = solid || done
   return (
-    <PressableScale onPress={onPress} haptic={solid ? 'Medium' : 'Light'} scaleTo={0.97}>
-      <View style={[s.btn, { borderColor: edge, backgroundColor: solid && !done ? VINTAGE.control : 'transparent' }]}>
-        {icon ? <Icon name={icon} size={16} color={fg} /> : null}
-        <Text style={[s.btnTxt, { color: fg }]}>{label}</Text>
+    <PressableScale onPress={onPress} haptic={solid ? 'Medium' : 'Light'} scaleTo={0.92} accessibilityLabel={label}>
+      <View style={s.action}>
+        <View style={[s.disc, { borderColor: edge, backgroundColor: full ? edge : 'transparent' }]}>
+          <Icon name={done ? 'check' : icon} size={20} color={full ? VINTAGE.paper : edge} />
+        </View>
+        <Text style={[s.caption, { color: edge }]} numberOfLines={1} maxFontSizeMultiplier={1.2}>{caption}</Text>
       </View>
     </PressableScale>
   )
 }
+
+/** The chapter's closing row: its actions as icons, and a line on where it stands. */
+export function BookActions({ actions, meta }: { actions: (BookActionProps | null | false)[]; meta?: string }) {
+  return (
+    <View style={s.closing}>
+      <View style={s.actions}>
+        {actions.map((a) => (a ? <BookAction key={a.icon} {...a} /> : null))}
+      </View>
+      {meta ? <BookMeta center>{meta}</BookMeta> : null}
+    </View>
+  )
+}
+
+/** The room `BookActions` takes with this `meta`, a little to spare; up to four actions keep to one row. */
+export const actionsHeight = (meta = '') => 96 + Math.ceil(meta.length / 36) * 30
 
 const SCREEN = Dimensions.get('screen')
 /** The diamond's side, and the gap between points: 16 of the design's 1080. */
@@ -289,18 +182,7 @@ const s = StyleSheet.create({
     width: SCREEN.width,
     height: SCREEN.height,
   },
-  whitePage: {
-    backgroundColor: '#FFFFFF', borderRadius: 20,
-    paddingVertical: 8, paddingHorizontal: 10,
-    shadowColor: '#000000', shadowOpacity: 0.25, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 6,
-  },
-  // Out over the page's own 16 of padding, edge to edge; the text then clears
-  // the logo at the top and the frame's lines at the sides (BookPaper's padding).
-  paper: { marginHorizontal: -16, minHeight: 200, backgroundColor: VINTAGE.paper },
-  page: { marginTop: 14 },
   // forceRTL swaps 'left': this right-aligns.
-  matn: { writingDirection: 'rtl', textAlign: 'left' },
-  paras: { gap: BULLET },
   point: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   pointText: { flex: 1 },
   bullet: { width: BULLET, height: BULLET, backgroundColor: VINTAGE.accent, transform: [{ rotate: '45deg' }] },
@@ -310,12 +192,10 @@ const s = StyleSheet.create({
   heading: { textAlign: 'left', writingDirection: 'rtl', flexShrink: 1 },
   meta: { textAlign: 'left', writingDirection: 'rtl' },
   label: { textAlign: 'left', writingDirection: 'rtl', marginTop: 4 },
-  quote: { gap: 4 },
-  quoteRef: { textAlign: 'left', writingDirection: 'rtl' },
   center: { textAlign: 'center' },
-  btn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    borderWidth: 1.2, borderRadius: 10, paddingVertical: 12, paddingHorizontal: 18,
-  },
-  btnTxt: { fontFamily: VINTAGE_FONTS.uiMedium, ...VINTAGE_TYPE.button },
+  closing: { gap: 10 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
+  action: { width: 76, alignItems: 'center', gap: 4 },
+  disc: { width: 48, height: 48, borderRadius: 24, borderWidth: 1.2, alignItems: 'center', justifyContent: 'center' },
+  caption: { fontFamily: VINTAGE_FONTS.uiMedium, fontSize: 12, lineHeight: 20 },
 })

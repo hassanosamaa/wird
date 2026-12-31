@@ -6,9 +6,8 @@ import { SEERAH, SEERAH_KEY, SEERAH_SOURCE, SEERAH_TITLE, lessonFor, versesFor, 
 import { useUnlocks, useItemMarked } from '@/store/unlocks'
 import { toggleItem } from '@/store/progress'
 import { ScreenHeader, EmptyState } from '@/components/ui'
-import { BookMeta, BookScreen, pageOf, VintageButton } from '@/components/BookScreen'
+import { actionsHeight, BookActions, BookScreen, pageOf } from '@/components/BookScreen'
 import { BookReader } from '@/components/BookReader'
-import { SaveSource } from '@/components/SaveSheet'
 import { textBlocks, type TextBlock } from '@/reading/pages'
 
 /** The heading of the section that follows the story in every chapter. */
@@ -85,28 +84,33 @@ export default function SeerahChapterScreen() {
     )
   }
 
-  const end = (
-    <>
-      {/* Every chapter can be marked; marking one ticks the day's wird. */}
-      <VintageButton
-        solid={!marked}
-        done={marked}
-        icon="check"
-        onPress={() => toggleItem(SEERAH_KEY, SEERAH_KEY, day, SEERAH.length)}
-        label={marked ? 'خلّصته ✓ — اضغط لو عايز تشيل العلامة' : 'خلّصته — علّم عليه'}
+  const meta = `الباب ${pageOf(day, SEERAH.length)} · ${SEERAH_SOURCE}`
+  const end = {
+    height: actionsHeight(meta),
+    node: (
+      <BookActions
+        meta={meta}
+        actions={[
+          // Every chapter can be marked; marking one ticks the day's wird.
+          {
+            icon: 'check',
+            solid: true,
+            done: marked,
+            caption: 'خلّصته',
+            label: marked ? 'خلّصته — اضغط لو عايز تشيل العلامة' : 'خلّصته — علّم عليه',
+            onPress: () => toggleItem(SEERAH_KEY, SEERAH_KEY, day, SEERAH.length),
+          },
+          // The chapter's questions, to answer when the reader likes.
+          !!quizFor(index) && {
+            icon: 'bulb',
+            caption: 'الأسئلة',
+            label: 'الأسئلة على الباب',
+            onPress: () => router.push(`/seerah/quiz?id=${index}` as never),
+          },
+        ]}
       />
-      {/* The chapter's questions, to answer when the reader likes. */}
-      {quizFor(index) ? (
-        <VintageButton icon="bulb" onPress={() => router.push(`/seerah/quiz?id=${index}` as never)} label="الأسئلة على الباب" />
-      ) : null}
-      <BookMeta center>الباب {pageOf(day, SEERAH.length)} · {SEERAH_SOURCE}</BookMeta>
-    </>
-  )
+    ),
+  }
 
-  return (
-    // A tap on a paragraph offers to keep it in «المفضلة».
-    <SaveSource value={{ kind: 'seerah', source: `${SEERAH_TITLE} · ${chapter.title}`, route: `/seerah/${id}` }}>
-      <BookReader key={id} book={SEERAH_TITLE} blocks={[...text, { node: end }]} />
-    </SaveSource>
-  )
+  return <BookReader key={id} book={SEERAH_TITLE} blocks={[...text, end]} />
 }

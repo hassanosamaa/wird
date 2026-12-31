@@ -6,9 +6,8 @@ import { useUnlocks } from '@/store/unlocks'
 import { useDaily } from '@/store/daily'
 import { ScreenHeader, EmptyState } from '@/components/ui'
 import { ThemeScope } from '@/theme/ThemeProvider'
-import { BookMeta, BookScreen, pageOf, VintageButton } from '@/components/BookScreen'
+import { actionsHeight, BookActions, BookScreen, pageOf } from '@/components/BookScreen'
 import { BookReader } from '@/components/BookReader'
-import { SaveSource } from '@/components/SaveSheet'
 import { useExplainedBlocks } from '@/reading/chapterBlocks'
 import { splitPassages } from '@/services/explainSection'
 import { hasBookExplain } from '@/services/bookExplain'
@@ -53,24 +52,29 @@ function RiyadSectionScreenContent() {
     )
   }
 
-  const end = (
-    <>
-      {/* Only today's own chapter carries the wird — reading one found
-          through the full book is not the same claim. */}
-      {isToday ? (
-        <VintageButton solid done={marked} icon="check" onPress={() => toggle('riyad')} label={marked ? 'تمّ تعليمه في وردك' : 'قرأته — علّمه في وردك'} />
-      ) : null}
-      <BookMeta center>{section.book}</BookMeta>
-      <BookMeta center>{isToday ? 'باب اليوم · ' : ''}الباب {pageOf(day, RIYAD.length)}</BookMeta>
-    </>
-  )
+  const meta = `${section.book} · ${isToday ? 'باب اليوم · ' : ''}الباب ${pageOf(day, RIYAD.length)}`
+  const end = {
+    height: actionsHeight(meta),
+    node: (
+      <BookActions
+        meta={meta}
+        actions={[
+          // Only today's own chapter carries the wird — reading one found
+          // through the full book is not the same claim.
+          isToday && {
+            icon: 'check',
+            solid: true,
+            done: marked,
+            caption: 'قرأته',
+            label: marked ? 'تمّ تعليمه في وردك' : 'قرأته — علّمه في وردك',
+            onPress: () => toggle('riyad'),
+          },
+        ]}
+      />
+    ),
+  }
 
-  return (
-    // A tap on a paragraph offers to keep it in «المفضلة».
-    <SaveSource value={{ kind: 'hadith', source: `${section.book} · ${section.section}`, route: `/riyad/section/${id}` }}>
-      <BookReader key={id} book="رياض الصالحين" blocks={text && [...text, { node: end }]} />
-    </SaveSource>
-  )
+  return <BookReader key={id} book="رياض الصالحين" blocks={text && [...text, end]} />
 }
 
 /**

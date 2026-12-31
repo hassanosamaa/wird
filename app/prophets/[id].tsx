@@ -6,9 +6,8 @@ import { useProphetPlay } from '@/hooks/useProphetPlay'
 import { useNoteReading } from '@/store/lastReading'
 import { ScreenHeader, EmptyState } from '@/components/ui'
 import { ThemeScope } from '@/theme/ThemeProvider'
-import { BookMeta, BookScreen, VintageButton } from '@/components/BookScreen'
+import { actionsHeight, BookActions, BookScreen } from '@/components/BookScreen'
 import { BookReader } from '@/components/BookReader'
-import { SaveSource } from '@/components/SaveSheet'
 import { textBlocks, type TextBlock } from '@/reading/pages'
 
 /** One lesson to read, with its recording a tap away: the prophets it tells of, one after another. */
@@ -41,26 +40,31 @@ function ProphetStoryContent() {
     ? 'إيقاف مؤقت'
     : story === current || story === resume ? 'كمّل الاستماع للدرس' : `اسمع الدرس كامل (${clock(story.seconds)})`
 
-  const end = (
-    <>
-      <VintageButton solid icon={sounding ? 'pause' : 'play'} label={listen} onPress={() => play(story)} />
-      {next ? (
-        <VintageButton
-          icon="arrowLeft"
-          label={`القصة اللي بعدها: ${next.name}${next.note ? ` · ${next.note}` : ''}`}
-          onPress={() => router.replace(`/prophets/${next.file}` as never)}
-        />
-      ) : null}
-      <BookMeta center>{PROPHETS_NOTE}</BookMeta>
-    </>
-  )
+  const end = {
+    height: actionsHeight(PROPHETS_NOTE),
+    node: (
+      <BookActions
+        meta={PROPHETS_NOTE}
+        actions={[
+          {
+            icon: sounding ? 'pause' : 'play',
+            solid: true,
+            caption: sounding ? 'إيقاف مؤقت' : story === current || story === resume ? 'كمّل الدرس' : 'اسمع الدرس',
+            label: listen,
+            onPress: () => play(story),
+          },
+          !!next && {
+            icon: 'arrowLeft',
+            caption: 'اللي بعدها',
+            label: `القصة اللي بعدها: ${next.name}${next.note ? ` · ${next.note}` : ''}`,
+            onPress: () => router.replace(`/prophets/${next.file}` as never),
+          },
+        ]}
+      />
+    ),
+  }
 
-  return (
-    // A tap on a paragraph offers to keep it in «المفضلة».
-    <SaveSource value={{ kind: 'book', source: `${PROPHETS_TITLE} · ${story.name}`, route: `/prophets/${id}` }}>
-      <BookReader key={id} book={PROPHETS_TITLE} blocks={[...text, { node: end }]} />
-    </SaveSource>
-  )
+  return <BookReader key={id} book={PROPHETS_TITLE} blocks={[...text, end]} />
 }
 
 /** The series' opening, before the first story. */

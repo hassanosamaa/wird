@@ -59,17 +59,14 @@ export function RevealGate({ onReveal }: { onReveal: () => void }) {
   )
 }
 
+/** `markLabel` in a word, for under the icon. */
+export function markCaption(stage: Stage): string {
+  return stage === 'recite' ? 'سمّعته' : stage === 'teach' ? 'شرحته' : 'قرأته'
+}
+
 /** Hands the text to whichever app the reader uses to send it on. */
-export function ShareButton({ message }: { message: string }) {
-  const { colors, radius } = useTokens()
-  return (
-    <PressableScale onPress={() => Share.share({ message }).catch(() => {})} haptic="Light" scaleTo={0.97}>
-      <View style={[s.share, { borderColor: colors.borderControl, borderRadius: radius.md }]}>
-        <Icon name="share" size={16} color={colors.textPrimary} />
-        <Text style={[s.btnTxt, { color: colors.textPrimary }]}>ابعته لحد</Text>
-      </View>
-    </PressableScale>
-  )
+export function sendText(message: string) {
+  void Share.share({ message }).catch(() => {})
 }
 
 const s = StyleSheet.create({
@@ -78,12 +75,4 @@ const s = StyleSheet.create({
   gate: { alignItems: 'center', gap: 10 },
   btn: { borderWidth: 1, paddingVertical: 9, paddingHorizontal: 22 },
   btnTxt: { fontSize: 14, fontWeight: '700' },
-  share: {
-    borderWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 12,
-  },
 })

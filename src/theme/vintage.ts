@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // The vintage reading look — the books, Riyad, the hadith and the Names.
 //
-// Aged paper in a gold frame (assets/bgReading.png): Amiri Bold in brown-black for
+// Aged paper in a gold frame (assets/bgPage.png): Amiri Bold in brown-black for
 // everything read, Playpen Sans Arabic in gold for the page's title, Cairo for the
 // few controls. Every reading page takes its colours, faces and
 // sizes from here and nowhere else.

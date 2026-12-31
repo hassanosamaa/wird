@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native'
 import { create } from 'zustand'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -38,16 +38,6 @@ const useSaveSheet = create<{ open: SaveRequest | null }>(() => ({ open: null })
 /** Opens the sheet: «أضف للمفضلة», and for verses how far the run goes. */
 export const openSave = (req: SaveRequest) => useSaveSheet.setState({ open: req })
 const closeSave = () => useSaveSheet.setState({ open: null })
-
-/**
- * Where the paragraphs of a reading page come from. Under it, a tap on a
- * paragraph offers to keep it (see BookScreen's Paragraphs).
- */
-const SaveSourceContext = createContext<TextSource | null>(null)
-export const SaveSource = ({ value, children }: { value: TextSource; children: React.ReactNode }) => (
-  <SaveSourceContext.Provider value={value}>{children}</SaveSourceContext.Provider>
-)
-export const useSaveSource = () => useContext(SaveSourceContext)
 
 /** The longest run of verses kept as one. */
 const MAX_RUN = 50
