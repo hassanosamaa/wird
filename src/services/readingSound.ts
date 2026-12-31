@@ -1,10 +1,12 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // The soft sound under the reading, in every book of the library.
 //
-// One file on R2 (reading/background.mp3), downloaded once when it is first
+// One file on R2 (reading/background-2.mp3), downloaded once when it is first
 // turned on, then looped from the phone for as long as a page is being read.
-// To change the recording, upload it under a new name and put it in FILE: the
-// phones that have the old one fetch the new when it is next turned on.
+// To change the recording, upload it under a new name, put it in FILE and add
+// the old name to OLD: the phones that have the old one go on playing it while
+// the new comes down by itself, then change over and delete it. They are not
+// asked again: they said yes to this sound when they first turned it on.
 //
 // A player of its own, outside the page, so going on to the next chapter does
 // not start it over. It is silent whenever a voice is heard (a recitation, a
@@ -19,7 +21,9 @@ import { askDownload } from '@/downloadConsent'
 import { canStoreFiles } from '@/services/storage'
 import { useReadingSound } from '@/store/readingSound'
 
-const FILE = 'background.mp3'
+const FILE = 'background-2.mp3'
+/** The names it had before. */
+const OLD = ['background.mp3']
 const URL = `https://pub-7dd33f5131f74757a39160e5534d5fae.r2.dev/reading/${FILE}`
 
 /* ── the file ── */
@@ -41,13 +45,37 @@ function source(): string | null {
   }
 }
 
-async function download(): Promise<void> {
+/** A recording from before, still on the phone. */
+function oldSource(): string | null {
+  if (!canStoreFiles()) return null
+  try {
+    return OLD.map((name) => new File(dir(), name)).find((f) => f.exists && f.size > 1024)?.uri ?? null
+  } catch {
+    return null
+  }
+}
+
+function deleteOld() {
+  if (!canStoreFiles()) return
+  for (const name of OLD) {
+    for (const n of [name, `part-${name}`]) {
+      try {
+        const f = new File(dir(), n)
+        if (f.exists) f.delete()
+      } catch { /* tried again the next time it plays */ }
+    }
+  }
+}
+
+/** `silent`: nobody is waiting for it, so its progress is not shown. */
+async function download(silent = false): Promise<void> {
   const temp = new File(dir(), `part-${FILE}`)
   try { if (temp.exists) temp.delete() } catch { /* fresh start */ }
   const got = await File.downloadFileAsync(URL, temp, {
     idempotent: true,
-    onProgress: ({ bytesWritten, totalBytes }) =>
-      useReadingSound.setState({ progress: totalBytes > 0 ? bytesWritten / totalBytes : 0 }),
+    onProgress: ({ bytesWritten, totalBytes }) => {
+      if (!silent) useReadingSound.setState({ progress: totalBytes > 0 ? bytesWritten / totalBytes : 0 })
+    },
   })
   // A few hundred bytes is an error page, not a recording.
   if (got.size < 1024) {
@@ -59,6 +87,25 @@ async function download(): Promise<void> {
   await got.move(target)
 }
 
+let updating = false
+
+/** Brings the new recording in place of the old one, which plays until it is here. */
+async function update(): Promise<void> {
+  if (updating) return
+  updating = true
+  try {
+    await download(true)
+    // The old one may be playing: let go of it, and the new starts in its place.
+    release()
+    deleteOld()
+    settle()
+  } catch {
+    // No internet: the old one stays, and it is tried again another time.
+  } finally {
+    updating = false
+  }
+}
+
 let asking = false
 
 /** Turns it on, fetching the file first if it is not here; true once it is on. */
@@ -66,7 +113,8 @@ export async function turnOnReadingSound(): Promise<boolean> {
   if (asking) return false
   asking = true
   try {
-    if (!source()) {
+    // With an old one here it plays at once, and the new comes by itself.
+    if (!source() && !oldSource()) {
       if (!(await askDownload({ what: 'صوت القراءة', url: URL }))) return false
       useReadingSound.setState({ progress: 0 })
       await download()
@@ -116,7 +164,8 @@ function start() {
   starting = null
   try {
     if (!player) {
-      const uri = source()
+      const current = source()
+      const uri = current ?? oldSource()
       if (!uri) {
         // Its file is gone from the phone: turning it on again fetches it.
         useReadingSound.getState().setEnabled(false)
@@ -124,6 +173,8 @@ function start() {
       }
       player = createAudioPlayer({ uri })
       player.loop = true
+      if (current) deleteOld()
+      else void update()
     }
     player.volume = loudness()
     if (!player.playing) player.play()
