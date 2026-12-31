@@ -34,16 +34,22 @@ export interface Palette {
   border: ColorProp
   chipBg: ColorProp
   chipBorder: ColorProp
+  /** What the letters cast, to be read over a picture; nothing on the plain card. */
+  shade: { textShadowColor?: ColorProp; textShadowRadius?: number; textShadowOffset?: { width: number; height: number } }
 }
 
-/** Over the night picture: light gold and white. */
+/** Thin, so the picture behind is what is seen. */
+export const VEIL = { from: 'rgba(10, 9, 7, 0.25)', to: 'rgba(10, 9, 7, 0.4)', orientation: 'TOP_BOTTOM' } as const
+
+/** Over the picture: light gold and white. */
 export const DARK: Palette = {
   gold: '#E8C46E',
   text: '#FFFFFF',
-  soft: 'rgba(255, 255, 255, 0.72)',
+  soft: 'rgba(255, 255, 255, 0.92)',
   border: 'rgba(232, 196, 110, 0.45)',
-  chipBg: 'rgba(232, 196, 110, 0.16)',
-  chipBorder: 'rgba(232, 196, 110, 0.35)',
+  chipBg: 'rgba(16, 14, 10, 0.44)',
+  chipBorder: 'rgba(232, 196, 110, 0.45)',
+  shade: { textShadowColor: 'rgba(0, 0, 0, 0.9)', textShadowRadius: 8, textShadowOffset: { width: 0, height: 2 } },
 }
 
 /** The white card: the app's light gold and near-black, straight from Nova's light theme. */
@@ -55,4 +61,5 @@ export const LIGHT: Palette = {
   border: L.borderStrong,
   chipBg: L.surface2,
   chipBorder: L.border,
+  shade: {},
 }

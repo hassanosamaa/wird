@@ -132,6 +132,8 @@ export function dressHomeWidgets(colors: Theme['colors']): void {
   look = {
     surface: colors.surface, chip: colors.surface2, border: colors.borderStrong,
     gold: colors.primary, onGold: colors.textOnPrimary, text: colors.textPrimary, soft: colors.textSecondary,
+    // The hour's picture behind, with light letters of its own; false gives the plain card in the colours above.
+    picture: true,
   }
   pushHomeWidgets()
 }

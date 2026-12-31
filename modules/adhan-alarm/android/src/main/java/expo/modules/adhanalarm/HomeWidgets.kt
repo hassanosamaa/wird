@@ -64,7 +64,7 @@ abstract class HomeWidget : AppWidgetProvider() {
   internal fun render(ctx: Context, w: Float, h: Float, now: Long = System.currentTimeMillis()): RemoteViews {
     val data = WidgetData.read(ctx)
     val p = WidgetPainter(ctx, w, h, WidgetData.Look(data.optJSONObject("look")))
-    p.card()
+    p.card(WidgetData.scene(data, now))
     val v = RemoteViews(ctx.packageName, layout)
     v.setOnClickPendingIntent(R.id.widget_root, open(ctx, ""))
     draw(ctx, p, data, now)
@@ -149,7 +149,7 @@ class PrayedWidget : HomeWidget() {
         p.star(x, y, r, p.look.gold)
         p.tick(x, y, r, p.look.onGold)
       } else {
-        p.star(x, y, r, if (open) p.look.gold else p.faded(p.look.soft, 0.5f), hollow = true)
+        p.star(x, y, r, if (open) p.look.gold else p.faded(p.look.soft, if (p.look.pictured) 0.75f else 0.5f), hollow = true)
       }
       p.line(prayer.name, x, p.h * 0.80f, minOf(15f, p.h * 0.17f), if (done || open) p.look.text else p.look.soft, max = cell - 4)
     }

@@ -236,19 +236,46 @@ internal object WidgetData {
     return Ayah(o.optString("text"), o.optString("ref"), o.optString("uri"))
   }
 
+  // ── The picture behind ────────────────────────────────────────────────────
+
+  /** The picture for this hour, the one the app's home page shows (assets/widget has the same six). */
+  fun scene(data: JSONObject, now: Long): Int {
+    val t = today(data, now).map { it.at }
+    val hour = Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.HOUR_OF_DAY)
+    // The app hands over the five prayers without the sunrise, some hour and a half after Fajr.
+    val part = if (t.isEmpty()) when (hour) { in 5..5 -> 0; in 6..11 -> 1; in 12..14 -> 2; in 15..17 -> 3; in 18..18 -> 4; else -> 5 }
+      else when {
+        now < t[0] -> 5
+        now < t[0] + 85 * 60_000L -> 0
+        now < t[1] -> 1
+        now < t[2] -> 2
+        now < t[3] -> 3
+        now < t[4] -> 4
+        else -> 5
+      }
+    return SCENES[part]
+  }
+
+  private val SCENES = intArrayOf(
+    R.drawable.widget_scene_fajr, R.drawable.widget_scene_sunrise, R.drawable.widget_scene_dhuhr,
+    R.drawable.widget_scene_asr, R.drawable.widget_scene_maghrib, R.drawable.widget_scene_isha,
+  )
+
   // ── The look ──────────────────────────────────────────────────────────────
 
   /** The app's own colours for the look it is set to, handed over with the rest (src/widget/homeWidgets.ts). */
   class Look(o: JSONObject?) {
     private val from = o ?: JSONObject()
-    private fun color(key: String, fallback: String) =
-      try { Color.parseColor(from.optString(key, fallback)) } catch (_: Exception) { Color.parseColor(fallback) }
-    val surface = color("surface", "#131316")
-    val chip = color("chip", "#1C1C20")
-    val border = color("border", "#3F3F49")
-    val gold = color("gold", "#E7C963")
-    val onGold = color("onGold", "#1A1206")
-    val text = color("text", "#F5F1E8")
-    val soft = color("soft", "#9C9488")
+    /** A picture behind, and so light letters whatever the app's own look: the app says (`picture`). */
+    val pictured = from.optBoolean("picture", true)
+    private fun color(key: String, fallback: String, over: String) =
+      if (pictured) Color.parseColor(over) else try { Color.parseColor(from.optString(key, fallback)) } catch (_: Exception) { Color.parseColor(fallback) }
+    val surface = color("surface", "#131316", "#131316")
+    val chip = color("chip", "#1C1C20", "#70100E0A")
+    val border = color("border", "#3F3F49", "#73E8C46E")
+    val gold = color("gold", "#E7C963", "#E8C46E")
+    val onGold = color("onGold", "#1A1206", "#1A1206")
+    val text = color("text", "#F5F1E8", "#FFFFFF")
+    val soft = color("soft", "#9C9488", "#EBFFFFFF")
   }
 }

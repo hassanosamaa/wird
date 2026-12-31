@@ -2,10 +2,15 @@ package expo.modules.adhanalarm
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
 import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.text.Layout
 import android.text.StaticLayout
@@ -43,9 +48,35 @@ internal class WidgetPainter(private val ctx: Context, val w: Float, val h: Floa
   private fun stroke(color: Int, width: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; this.color = color; strokeWidth = width }
   fun filled(color: Int) = fill.apply { this.color = color }
 
+  /** Light ink over a picture casts a shadow, to be read on a bright sky; dark ink, on gold, needs none. */
+  private fun <T : Paint> T.shaded(): T = apply {
+    if (look.pictured && color != look.onGold) setShadowLayer(3.5f, 0f, 0.8f, SHADE)
+  }
+
   fun faded(color: Int, share: Float) = (color and 0x00FFFFFF) or ((255 * share).toInt() shl 24)
 
-  fun card() = box(RectF(0.5f, 0.5f, w - 0.5f, h - 0.5f), 22f, look.surface, look.border)
+  /** The ground: a picture under a thin veil where the look has one, else the plain surface. */
+  fun card(scene: Int) {
+    val r = RectF(0.5f, 0.5f, w - 0.5f, h - 0.5f)
+    val picture = if (look.pictured) picture(scene) else null
+    if (picture == null) return box(r, 22f, look.surface, look.border)
+    // Cut to the card's shape, keeping its middle.
+    val by = maxOf(w / picture.width, h / picture.height)
+    val fit = Matrix().apply {
+      setScale(by, by)
+      postTranslate((w - picture.width * by) / 2, (h - picture.height * by) / 2)
+    }
+    val ink = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    ink.shader = BitmapShader(picture, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(fit) }
+    c.drawRoundRect(r, 22f, 22f, ink)
+    ink.shader = LinearGradient(0f, 0f, 0f, h, VEIL_TOP, VEIL_FOOT, Shader.TileMode.CLAMP)
+    c.drawRoundRect(r, 22f, 22f, ink)
+    c.drawRoundRect(r, 22f, 22f, stroke(look.border, 1f))
+  }
+
+  private fun picture(id: Int): Bitmap? = try {
+    BitmapFactory.decodeResource(ctx.resources, id, BitmapFactory.Options().apply { inScaled = false })
+  } catch (_: Throwable) { null }
 
   fun box(r: RectF, radius: Float, color: Int, edge: Int? = null) {
     c.drawRoundRect(r, radius, radius, filled(color))
@@ -54,7 +85,7 @@ internal class WidgetPainter(private val ctx: Context, val w: Float, val h: Floa
 
   /** One line, centred on `y`, made smaller to fit `max` and cut only when it would be too small to read. */
   fun line(s: String, x: Float, y: Float, size: Float, color: Int, align: Paint.Align = Paint.Align.CENTER, face: Typeface = ui, max: Float = w - 20f) {
-    val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = size; this.color = color; typeface = face; textAlign = align }
+    val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = size; this.color = color; typeface = face; textAlign = align }.shaded()
     val wide = p.measureText(s)
     if (wide > max) p.textSize = maxOf(size * 0.65f, size * max / wide)
     val shown = if (p.measureText(s) > max) TextUtils.ellipsize(s, p, max, TextUtils.TruncateAt.END).toString() else s
@@ -66,7 +97,7 @@ internal class WidgetPainter(private val ctx: Context, val w: Float, val h: Floa
   fun paragraph(s: String, r: RectF, most: Float, least: Float, color: Int, face: Typeface, spacing: Float = 1f): Boolean {
     var size = most
     while (true) {
-      val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = size; this.color = color; typeface = face }
+      val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = size; this.color = color; typeface = face }.shaded()
       fun build(lines: Int) = StaticLayout.Builder.obtain(s, 0, s.length, p, r.width().toInt())
         .setAlignment(Layout.Alignment.ALIGN_CENTER)
         .setTextDirection(TextDirectionHeuristics.RTL)
@@ -101,7 +132,7 @@ internal class WidgetPainter(private val ctx: Context, val w: Float, val h: Floa
       if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
     }
     path.close()
-    c.drawPath(path, if (hollow) stroke(color, 1.4f) else filled(color))
+    c.drawPath(path, if (hollow) stroke(color, 1.6f).shaded() else filled(color))
   }
 
   fun tick(x: Float, y: Float, r: Float, color: Int) {
@@ -129,9 +160,10 @@ internal class WidgetPainter(private val ctx: Context, val w: Float, val h: Floa
   fun beads(x: Float, y: Float, r: Float, share: Float, n: Int = 33) {
     val bead = r * 0.075f
     val lit = (share * n).toInt()
+    val ink = Paint(Paint.ANTI_ALIAS_FLAG).shaded()
     for (i in 0 until n) {
       val a = 2 * PI * (i + 0.5) / n - PI / 2
-      c.drawCircle(x + (r * cos(a)).toFloat(), y + (r * sin(a)).toFloat(), bead, filled(if (i < lit) look.gold else faded(look.soft, 0.35f)))
+      c.drawCircle(x + (r * cos(a)).toFloat(), y + (r * sin(a)).toFloat(), bead, ink.apply { color = if (i < lit) look.gold else faded(look.soft, if (look.pictured) 0.55f else 0.35f) })
     }
   }
 
@@ -152,5 +184,9 @@ internal class WidgetPainter(private val ctx: Context, val w: Float, val h: Floa
 
   private companion object {
     const val MOST_PIXELS = 1_100_000f
+    /** Thin, so the picture is what is seen: the letters stand out by their own shadow (`shaded`). */
+    const val VEIL_TOP = 0x400A0907
+    const val VEIL_FOOT = 0x610A0907
+    const val SHADE = 0xE6000000.toInt()
   }
 }

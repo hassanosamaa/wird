@@ -1,6 +1,6 @@
 import React from 'react'
 import { FlexWidget, ImageWidget, OverlapWidget, TextWidget } from 'react-native-android-widget'
-import { DARK, FONT, L, LIGHT, SCENE_BG, type Palette } from './look'
+import { DARK, FONT, L, LIGHT, SCENE_BG, VEIL, type Palette } from './look'
 import type { WidgetResume, WidgetView } from './widgetData'
 
 /**
@@ -37,7 +37,7 @@ export function PrayerWidget({ view, width, height }: { view: WidgetView; width:
         borderColor: p.border,
         ...(view.light
           ? { backgroundColor: L.surface }
-          : { backgroundGradient: { from: 'rgba(10, 9, 7, 0.35)', to: 'rgba(10, 9, 7, 0.82)', orientation: 'TOP_BOTTOM' as const } }),
+          : { backgroundGradient: VEIL }),
         paddingHorizontal: narrow ? 10 : 14,
         paddingVertical: compact ? 8 : 12,
         flexDirection: 'column',
@@ -53,39 +53,39 @@ export function PrayerWidget({ view, width, height }: { view: WidgetView; width:
       {view.ready ? (
         <FlexWidget style={{ flexDirection: 'column', alignItems: 'center', width: 'match_parent' }}>
           {tiny ? null : (
-            <TextWidget text="الصلاة الجاية" style={{ fontSize: 11, color: p.soft, fontFamily: FONT, textAlign: 'center' }} />
+            <TextWidget text="الصلاة الجاية" style={{ fontSize: 11, color: p.soft, fontFamily: FONT, ...p.shade, textAlign: 'center' }} />
           )}
           {narrow ? (
             <FlexWidget style={{ flexDirection: 'column', alignItems: 'center', width: 'match_parent' }}>
-              <TextWidget text={view.prayer} style={{ fontSize: tiny ? 20 : 24, color: p.gold, fontFamily: FONT, textAlign: 'center' }} maxLines={1} />
-              <TextWidget text={view.time} style={{ fontSize: tiny ? 15 : 17, color: p.text, fontFamily: FONT, textAlign: 'center' }} maxLines={1} />
+              <TextWidget text={view.prayer} style={{ fontSize: tiny ? 20 : 24, color: p.gold, fontFamily: FONT, ...p.shade, textAlign: 'center' }} maxLines={1} />
+              <TextWidget text={view.time} style={{ fontSize: tiny ? 15 : 17, color: p.text, fontFamily: FONT, ...p.shade, textAlign: 'center' }} maxLines={1} />
             </FlexWidget>
           ) : (
             <TextWidget
               text={`${view.prayer}  ${view.time}`}
-              style={{ fontSize: compact ? 24 : 30, color: p.gold, fontFamily: FONT, textAlign: 'center' }}
+              style={{ fontSize: compact ? 24 : 30, color: p.gold, fontFamily: FONT, ...p.shade, textAlign: 'center' }}
               maxLines={1}
             />
           )}
           <TextWidget
             text={view.remaining}
-            style={{ fontSize: narrow ? 11 : 14, color: narrow ? p.soft : p.text, fontFamily: FONT, textAlign: 'center' }}
+            style={{ fontSize: narrow ? 11 : 14, color: narrow ? p.soft : p.text, fontFamily: FONT, ...p.shade, textAlign: 'center' }}
             maxLines={1}
           />
           {showHijri ? (
             <TextWidget
               text={view.city ? `${view.hijri} · ${view.city}` : view.hijri}
-              style={{ fontSize: 11, color: p.soft, fontFamily: FONT, textAlign: 'center', marginTop: 2 }}
+              style={{ fontSize: 11, color: p.soft, fontFamily: FONT, ...p.shade, textAlign: 'center', marginTop: 2 }}
               maxLines={1}
             />
           ) : null}
         </FlexWidget>
       ) : (
         <FlexWidget style={{ flexDirection: 'column', alignItems: 'center', width: 'match_parent' }}>
-          <TextWidget text="رفيق المسلم" maxLines={1} style={{ fontSize: narrow ? 18 : 24, color: p.gold, fontFamily: FONT, textAlign: 'center' }} />
+          <TextWidget text="رفيق المسلم" maxLines={1} style={{ fontSize: narrow ? 18 : 24, color: p.gold, fontFamily: FONT, ...p.shade, textAlign: 'center' }} />
           <TextWidget
             text={narrow ? 'افتح التطبيق مرة وانت معاك نت' : 'افتح التطبيق مرة وانت معاك نت عشان المواقيت تظهر هنا'}
-            style={{ fontSize: narrow ? 11 : 12, color: p.text, fontFamily: FONT, textAlign: 'center' }}
+            style={{ fontSize: narrow ? 11 : 12, color: p.text, fontFamily: FONT, ...p.shade, textAlign: 'center' }}
             maxLines={narrow ? 3 : 2}
           />
         </FlexWidget>
@@ -136,12 +136,12 @@ function ResumeChip({ item, slim, p }: { item: WidgetResume; slim: boolean; p: P
     >
       <TextWidget
         text={`${item.icon}  ${item.title}`}
-        style={{ fontSize: slim ? 11 : 13, color: p.text, fontFamily: FONT, textAlign: 'center' }}
+        style={{ fontSize: slim ? 11 : 13, color: p.text, fontFamily: FONT, ...p.shade, textAlign: 'center' }}
         maxLines={1}
         truncate="END"
       />
       {slim ? null : (
-        <TextWidget text={item.sub} style={{ fontSize: 10, color: p.gold, fontFamily: FONT, textAlign: 'center' }} maxLines={1} truncate="END" />
+        <TextWidget text={item.sub} style={{ fontSize: 10, color: p.gold, fontFamily: FONT, ...p.shade, textAlign: 'center' }} maxLines={1} truncate="END" />
       )}
     </FlexWidget>
   )

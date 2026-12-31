@@ -1,6 +1,6 @@
 import React from 'react'
 import { FlexWidget, ImageWidget, OverlapWidget, TextWidget } from 'react-native-android-widget'
-import { DARK, FONT, L, LIGHT, SCENE_BG, SCENE_RATIO, type Palette } from './look'
+import { DARK, FONT, L, LIGHT, SCENE_BG, SCENE_RATIO, VEIL, type Palette } from './look'
 import type { WidgetPrayer, WidgetView } from './widgetData'
 
 const EDGE = 10
@@ -51,7 +51,7 @@ export function PrayerTimesWidget({ view, width, height }: { view: WidgetView; w
           borderColor: p.border,
           ...(view.light
             ? { backgroundColor: L.surface }
-            : { backgroundGradient: { from: 'rgba(10, 9, 7, 0.55)', to: 'rgba(10, 9, 7, 0.85)', orientation: 'TOP_BOTTOM' as const } }),
+            : { backgroundGradient: VEIL }),
           paddingHorizontal: EDGE - 1,
           flexDirection: 'column',
           alignItems: 'center',
@@ -69,11 +69,11 @@ export function PrayerTimesWidget({ view, width, height }: { view: WidgetView; w
 function Empty({ p }: { p: Palette }) {
   return (
     <FlexWidget style={{ flexDirection: 'column', alignItems: 'center', width: 'match_parent' }}>
-      <TextWidget text="رفيق المسلم" maxLines={1} style={{ fontSize: 18, color: p.gold, fontFamily: FONT, textAlign: 'center' }} />
+      <TextWidget text="رفيق المسلم" maxLines={1} style={{ fontSize: 18, color: p.gold, fontFamily: FONT, ...p.shade, textAlign: 'center' }} />
       <TextWidget
         text="افتح التطبيق مرة وانت معاك نت"
         maxLines={2}
-        style={{ fontSize: 12, color: p.text, fontFamily: FONT, textAlign: 'center' }}
+        style={{ fontSize: 12, color: p.text, fontFamily: FONT, ...p.shade, textAlign: 'center' }}
       />
     </FlexWidget>
   )
@@ -102,7 +102,7 @@ function Wide({ view, p, width, height }: { view: WidgetView; p: Palette; width:
           maxLines={1}
           truncate="END"
           allowFontScaling={false}
-          style={{ fontSize: big ? 13 : 12, color: p.soft, fontFamily: FONT, textAlign: 'center', width: 'match_parent', marginBottom: 8 }}
+          style={{ fontSize: big ? 13 : 12, color: p.soft, fontFamily: FONT, ...p.shade, textAlign: 'center', width: 'match_parent', marginBottom: 8 }}
         />
       ) : null}
       <OverlapWidget style={{ width: 'match_parent', height: cellHeight }}>
@@ -132,13 +132,13 @@ function Wide({ view, p, width, height }: { view: WidgetView; p: Palette; width:
                 text={x.label}
                 maxLines={1}
                 allowFontScaling={false}
-                style={{ fontSize: big ? 14 : 12, color: x.next ? p.gold : p.soft, fontFamily: FONT, textAlign: 'center' }}
+                style={{ fontSize: big ? 14 : 12, color: x.next ? p.gold : p.soft, fontFamily: FONT, ...p.shade, textAlign: 'center' }}
               />
               <TextWidget
                 text={x.time}
                 maxLines={1}
                 allowFontScaling={false}
-                style={{ fontSize: big ? 18 : 15, color: x.next ? p.gold : p.text, fontFamily: FONT, textAlign: 'center' }}
+                style={{ fontSize: big ? 18 : 15, color: x.next ? p.gold : p.text, fontFamily: FONT, ...p.shade, textAlign: 'center' }}
               />
             </FlexWidget>
           </FlexWidget>
@@ -160,7 +160,7 @@ function Tall({ view, p, height }: { view: WidgetView; p: Palette; height: numbe
           maxLines={1}
           truncate="END"
           allowFontScaling={false}
-          style={{ fontSize: 12, color: p.soft, fontFamily: FONT, textAlign: 'center', width: 'match_parent', marginBottom: 6 }}
+          style={{ fontSize: 12, color: p.soft, fontFamily: FONT, ...p.shade, textAlign: 'center', width: 'match_parent', marginBottom: 6 }}
         />
       ) : null}
       {view.prayers.map((x) => <TallRow key={x.label} x={x} p={p} row={row} size={size} />)}
@@ -181,7 +181,7 @@ function TallRow({ x, p, row, size }: { x: WidgetPrayer; p: Palette; row: number
         style={{
           fontSize: size,
           color: x.next ? p.gold : p.text,
-          fontFamily: FONT,
+          fontFamily: FONT, ...p.shade,
           textAlign: side,
           width: 'match_parent',
         }}
