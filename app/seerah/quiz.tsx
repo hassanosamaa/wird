@@ -15,7 +15,6 @@ import type { IconName } from '@/components/Icons'
 import { BOOK_PT, VINTAGE_FONTS, bookPx } from '@/theme/vintage'
 import { SEERAH, SEERAH_KEY, SEERAH_TITLE } from '@/seerah'
 import { quizFor, shuffled, useSeerahGate, useSeerahQuiz, type QuizItem } from '@/seerahQuiz'
-import { useSeerahVideos } from '@/seerahVideos'
 import { progressOf, useUnlocks } from '@/store/unlocks'
 import { toggleItem } from '@/store/progress'
 
@@ -135,7 +134,6 @@ function QuizBody() {
   useSeerahGate(index)
   const reduced = useReducedMotion()
   const pass = useSeerahQuiz((s) => s.pass)
-  const videos = useSeerahVideos((s) => s.videos)
 
   const [asked, setAsked] = useState(() => (items ? deal(items) : []))
   const [at, setAt] = useState(0)
@@ -188,8 +186,7 @@ function QuizBody() {
   const right = answered && picked === cur.right
   const allRight = missed === 0
   const next = index + 1 < SEERAH.length ? index + 1 : null
-  const hasVideo = !!videos[String(index + 1)]
-  const chapterRoute = (k: number) => (videos[String(k + 1)] ? `/seerah/video?id=${k}` : `/seerah/${k}`)
+  const chapterRoute = (k: number) => `/seerah/${k}`
 
   const pick = (k: number) => {
     if (answered) return
@@ -258,8 +255,8 @@ function QuizBody() {
                 <>
                   <GlassButton solid icon="repeat" label="جرّب الأسئلة تاني" onPress={again} />
                   <GlassButton
-                    icon={hasVideo ? 'play' : 'book'}
-                    label={hasVideo ? 'اتفرج على الفيديو تاني' : 'اقرا الباب تاني'}
+                    icon="book"
+                    label="اقرا الباب تاني"
                     onPress={() => router.replace(chapterRoute(index) as never)}
                   />
                 </>

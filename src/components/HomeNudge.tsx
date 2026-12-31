@@ -229,7 +229,7 @@ export function HomeNudge({ timings }: { timings?: PrayerTimings }) {
     const open = ([
       { id: 'istighfar', icon: 'astaghfirullah', kicker: 'دقيقة فاضية؟', title: 'أستغفر الله', note: 'املأ صحيفتك — مئة استغفار في دقيقتين.', href: '/tasbih?dhikr=istighfar&target=100' },
       { id: 'ayah', icon: 'tafsir', kicker: 'آية اليوم', title: 'آية وتفسيرها', note: 'آية واحدة تقف عندها وتفهمها.', href: '/quran/ayah' },
-      { id: 'seerah', icon: 'read', kicker: 'من السيرة', title: 'السيرة النبوية', note: 'اتفرّج على فصل من حياة النبي ﷺ.', href: '/seerah' },
+      { id: 'seerah', icon: 'read', kicker: 'من السيرة', title: 'السيرة النبوية', note: 'اقرا أو اسمع فصل من حياة النبي ﷺ.', href: '/seerah' },
       { id: 'trivia', icon: 'games', kicker: 'العب واستفد', title: 'سؤال وجواب', note: 'اختبر معلوماتك الدينية في دقيقتين.', href: '/trivia' },
       ...(bookId ? [{ id: 'mybook', icon: 'book' as IconName, kicker: 'كتابك', title: 'اقرأ في كتابك', note: 'صفحة النهارده من الكتاب اللي بدأته.', href: '/mybook' }] : []),
       { id: 'dua', icon: 'heart', kicker: 'ادعُ', title: 'دعاء من السنة', note: 'ادعُ ربك بدعاء النبي ﷺ.', href: '/sunnah-duas' },

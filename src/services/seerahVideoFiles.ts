@@ -157,6 +157,13 @@ export function cancelAllSeerahVideos(): void {
   Object.keys(handles).forEach((k) => handles[k]?.abort())
 }
 
+/** Takes off the phone the files whose link is no longer the listed one: they would never play again. */
+export function dropOldSeerahVideos(videos: Record<string, string>): void {
+  for (const [key, s] of Object.entries(useSeerahVideoFiles.getState().saved)) {
+    if (videos[key] !== s.url && !handles[key]) deleteSeerahVideo(key)
+  }
+}
+
 /** Takes every chapter's video off the phone. */
 export function deleteAllSeerahVideos(): void {
   Object.keys(useSeerahVideoFiles.getState().saved).forEach(deleteSeerahVideo)

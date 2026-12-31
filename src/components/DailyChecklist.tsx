@@ -601,7 +601,7 @@ export function DailyChecklist({
         router.push('/names' as never)
         return
       case 'seerah':
-        // All the chapters, to read and mark in whatever order.
+        // To read, listen or watch, as the reader likes.
         router.push('/seerah' as never)
         return
       case 'tafsir':

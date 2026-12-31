@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { Body, Btn, Head, JourneyPage, Lead, Line, List, Mark, Need, Pane, Steps, Tick, Title } from '@/components/journey/kit'
 import { Quiz } from '@/components/journey/Quiz'
@@ -6,7 +6,6 @@ import { Quotes } from '@/components/journey/SourceBlock'
 import { EmptyState, Screen, ScreenHeader } from '@/components/ui'
 import { STAGES, STAGE_DAYS, STAGE_PASS, stageById, type Stage } from '@/journey/data/stages'
 import { toArabicNum } from '@/memorizeMap'
-import { refreshSeerahVideos, useSeerahVideos } from '@/seerahVideos'
 import { stageDone, stagesDone, useJourney, useStage } from '@/store/journey'
 import { dayKey } from '@/store/sunan'
 
@@ -30,9 +29,7 @@ function StagePage({ stage, at }: { stage: Stage; at: number }) {
   const router = useRouter()
   const rec = useStage(stage.id)
   const { toggleTask, setChallenge, scoreStage } = useJourney.getState()
-  const videos = useSeerahVideos((s) => s.videos)
   const [quiz, setQuiz] = useState(false)
-  useEffect(() => { void refreshSeerahVideos() }, [])
 
   const today = rec.today.day === dayKey() ? rec.today.ids : []
   const days = Math.min(STAGE_DAYS, rec.days.length)
@@ -88,14 +85,13 @@ function StagePage({ stage, at }: { stage: Stage; at: number }) {
 
       <Head title="مقاطع المرحلة" />
       <List>{stage.clips.map((c) => {
-        const video = c.seerah != null && !!videos[String(c.seerah + 1)]
-        const href = c.hadith != null ? `/hadith/${c.hadith}` : video ? `/seerah/video?id=${c.seerah}` : `/seerah/${c.seerah}`
+        const href = c.hadith != null ? `/hadith/${c.hadith}` : `/seerah/${c.seerah}`
         return (
           <Line
             key={c.title}
             title={c.title}
-            hint={c.seerah != null && !video ? 'من السيرة، للقراءة' : c.note}
-            leading={<Mark icon={video ? 'play' : c.hadith != null ? 'headphones' : 'read'} />}
+            hint={c.seerah != null ? 'من السيرة، للقراءة' : c.note}
+            leading={<Mark icon={c.hadith != null ? 'headphones' : 'read'} />}
             onPress={() => router.push(href as never)}
           />
         )
