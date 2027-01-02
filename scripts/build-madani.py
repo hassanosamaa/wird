@@ -1,0 +1,155 @@
+"""Builds src/data/madani.json: the 604 pages of the Madani mushaf, line by line.
+
+    python scripts/build-madani.py <cache folder>
+
+The words and the line each is printed on come from api.quran.com (the 1405H
+print, "code_v1"), and the page fonts are the King Fahd Complex's own, one a
+page. Both are kept in the cache folder, so a second run fetches nothing.
+Needs fontTools.
+
+A page is { w, b, l }:
+  w  the width of each line in ems, x1000 (0 where no words are)
+  b  the exact size of the page's font file, to know a whole download by
+  l  its lines: null (blank), a surah number (its title), "b" (the basmalah),
+     or [surah, ayah, glyphs, ...] with "|" before the verse's number
+
+It stops rather than write anything that does not add up: a verse missing or
+out of order, a glyph the page's font lacks, a line of the wrong width.
+"""
+import json
+import os
+import sys
+import unicodedata
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+
+from fontTools.ttLib import TTFont
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+API = ('https://api.quran.com/api/v4/verses/by_page/{}?words=true'
+       '&word_fields=code_v1,line_number,v1_page,text_uthmani&per_page=50&mushaf=2')
+FONT = 'https://verses.quran.foundation/fonts/quran/hafs/v1/ttf/p{}.ttf'
+
+# Glyphs the source puts at the end of a line that open the next one in print.
+# The widths prove it: each pair of lines comes out even once they are moved.
+# (page, line): how many glyphs go down.
+MOVE_DOWN = {(177, 11): 1, (443, 12): 1, (454, 11): 1}
+
+
+def fetch(job):
+    url, path = job
+    if os.path.exists(path) and os.path.getsize(path) > 2000:
+        return
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with urllib.request.urlopen(url, timeout=60) as r, open(path, 'wb') as f:
+        f.write(r.read())
+
+
+def main(cache):
+    jobs = []
+    for p in range(1, 605):
+        jobs.append((API.format(p), f'{cache}/pages/{p}.json'))
+        jobs.append((FONT.format(p), f'{cache}/fonts/p{p}.ttf'))
+    with ThreadPoolExecutor(6) as ex:
+        list(ex.map(fetch, jobs))
+
+    with open(f'{ROOT}/src/data/ayahCounts.json', encoding='utf8') as f:
+        counts = json.load(f)
+    expected = [(s + 1, a + 1) for s, n in enumerate(counts) for a in range(n)]
+
+    seen, pages, words = [], [], 0
+    for p in range(1, 605):
+        with open(f'{cache}/pages/{p}.json', encoding='utf8') as f:
+            verses = json.load(f)['verses']
+        font_path = f'{cache}/fonts/p{p}.ttf'
+        font = TTFont(font_path, lazy=True)
+        cmap, hmtx, upm = font.getBestCmap(), font['hmtx'], font['head'].unitsPerEm
+
+        # Each line as a run of (surah, ayah, glyph, is the verse's number).
+        lines = {}
+        for v in verses:
+            s, a = map(int, v['verse_key'].split(':'))
+            seen.append((s, a))
+            ends = [w for w in v['words'] if w['char_type_name'] == 'end']
+            assert len(ends) == 1 and v['words'][-1] is ends[0], (p, s, a)
+            for w in v['words']:
+                assert w['v1_page'] == p, (p, s, a)
+                words += 1
+                for g in w['code_v1']:
+                    assert ord(g) in cmap, (p, s, a, hex(ord(g)))
+                    assert g == ' ' or unicodedata.bidirectional(g) in ('AL', ''), hex(ord(g))
+                    lines.setdefault(w['line_number'], []).append((s, a, g, w is ends[0]))
+
+        for (mp, ml), n in MOVE_DOWN.items():
+            if mp == p:
+                moved = lines[ml][-n:]
+                lines[ml] = lines[ml][:-n]
+                lines[ml + 1] = moved + lines[ml + 1]
+                while lines[ml][-1][2] == ' ':
+                    lines[ml].pop()
+
+        rows, widths = [], []
+        for i in range(1, (8 if p <= 2 else 15) + 1):
+            run = lines.pop(i, None)
+            if run is None:
+                rows.append(None)
+                widths.append(0)
+                continue
+            out = []
+            for s, a, g, end in run:
+                if not out or out[-3:-1] != [s, a]:
+                    out += [s, a, '']
+                out[-1] += ('|' if end else '') + g
+            rows.append(out)
+            widths.append(round(sum(hmtx[cmap[ord(g)]][0] for _, _, g, _ in run) / upm * 1000))
+        assert not lines, (p, 'lines past the page', list(lines))
+        pages.append({'w': widths, 'b': os.path.getsize(font_path), 'l': rows})
+
+    assert seen == expected, 'verses missing or out of order'
+
+    # The titles and basmalahs: the blank lines just before each first verse.
+    flat = [(p, i) for p, page in enumerate(pages) for i in range(len(page['l']))]
+    at = {k: n for n, k in enumerate(flat)}
+    for p, page in enumerate(pages):
+        for i, row in enumerate(page['l']):
+            if not isinstance(row, list):
+                continue
+            for s, a in zip(row[0::3], row[1::3]):
+                first = a == 1 and (i == 0 or not isinstance(page['l'][i - 1], list) or
+                                    (s, 1) not in zip(page['l'][i - 1][0::3], page['l'][i - 1][1::3]))
+                if not first:
+                    continue
+                n = at[(p, i)]
+                if s not in (1, 9):
+                    bp, bi = flat[n - 1]
+                    assert pages[bp]['l'][bi] is None, (s, 'no room for the basmalah')
+                    pages[bp]['l'][bi] = 'b'
+                    n -= 1
+                tp, ti = flat[n - 1]
+                assert pages[tp]['l'][ti] is None, (s, 'no room for the title')
+                pages[tp]['l'][ti] = s
+    titles = [r for page in pages for r in page['l'] if isinstance(r, int)]
+    assert titles == list(range(1, 115)), titles
+    blank = [(p + 1, i + 1) for p, page in enumerate(pages) for i, r in enumerate(page['l']) if r is None]
+    assert not blank, blank
+
+    # Every full line of a page is as wide as the others.
+    for p, page in enumerate(pages[2:], 3):
+        full = sorted(w for w in page['w'] if w)
+        mid = full[len(full) // 2]
+        for i, w in enumerate(page['w']):
+            assert w <= mid * 1.04, (p, i + 1, w, mid)
+            if w and w < mid * 0.94:
+                row = page['l'][i]
+                print(f'  page {p} line {i + 1}: short, {w / mid:.2f} (ends {row[-3]}:{row[-2]})')
+
+    dest = f'{ROOT}/src/data/madani.json'
+    with open(dest, 'w', encoding='utf8', newline='\n') as f:
+        json.dump(pages, f, ensure_ascii=False, separators=(',', ':'))
+    print(f'{len(seen)} verses, {words} words, fonts {sum(x["b"] for x in pages) / 2**20:.0f} MB, '
+          f'{os.path.getsize(dest) / 1024:.0f} KB written')
+
+
+if __name__ == '__main__':
+    sys.stdout.reconfigure(encoding='utf8')
+    main(sys.argv[1])

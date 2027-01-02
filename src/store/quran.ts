@@ -78,6 +78,8 @@ export interface WirdReminder {
 }
 
 export type QuranDisplayMode = 'surah' | 'page'
+/** The flowing mushaf, sized to taste, or the Madani print page by page. */
+export type MushafStyle = 'flow' | 'madani'
 export type TabMode = 'reading' | 'listening'
 
 interface QuranStore {
@@ -106,6 +108,9 @@ interface QuranStore {
 
   displayMode: QuranDisplayMode
   setDisplayMode: (m: QuranDisplayMode) => void
+
+  mushafStyle: MushafStyle
+  setMushafStyle: (m: MushafStyle) => void
 
   // Tab toggle in surahs tab
   tabMode: TabMode
@@ -277,6 +282,9 @@ export const useQuranStore = create<QuranStore>()(
 
       displayMode: 'surah',
       setDisplayMode: (displayMode) => set({ displayMode }),
+
+      mushafStyle: 'flow',
+      setMushafStyle: (mushafStyle) => set({ mushafStyle }),
 
       tabMode: 'reading',
       setTabMode: (tabMode) => set({ tabMode }),

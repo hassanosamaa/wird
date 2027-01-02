@@ -45,6 +45,8 @@ interface Props {
   autoScrollSpeed: number
   onAutoScrollSpeed: (next: number) => void
   onFocusMode: () => void
+  /** Opens the choice between this mushaf and the Madani one. */
+  onMushafStyle: () => void
   /** Opens the self-test over a juz, hizb or quarter. */
   onTest: () => void
   /** Opens the whole-surah listening, in Al-Husary's voice. */
@@ -66,7 +68,7 @@ export function ReaderMenu({
   memorizeMode, onMemorizeMode,
   tajweed, onTajweed, onTajweedLegend,
   autoScroll, onAutoScroll, autoScrollSpeed, onAutoScrollSpeed,
-  onFocusMode, onTest, onListenSurah,
+  onFocusMode, onMushafStyle, onTest, onListenSurah,
 }: Props) {
   const { colors, radius, shadows, typography } = useTokens()
   const insets = useSafeAreaInsets()
@@ -157,6 +159,13 @@ export function ReaderMenu({
               title="اسمع السورة كلها"
               hint="آية آية بصوت القارئ اللي تختاره — الحصري أو المنشاوي أو البنا أو عبد الباسط أو مشاري"
               onPress={() => { commit(); onListenSurah() }}
+            />
+
+            <LinkRow
+              icon="mushaf"
+              title="شكل المصحف"
+              hint="المصحف ده، أو مصحف المدينة بصفحاته وخطه"
+              onPress={() => { commit(); onMushafStyle() }}
             />
 
             {/* ── Font size ─────────────────────────────────────────────── */}

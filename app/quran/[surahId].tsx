@@ -16,7 +16,7 @@ import { kashidaPoints, planKashida, stretchText, TATWEEL, type KashidaLine } fr
 import { TajweedLegend } from '@/components/TajweedLegend'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import {
-  getQuranSurah, getQuranSurahWithTranslation, getAyahTafsir,
+  getQuranSurah, getQuranSurahWithTranslation,
   ayahBracket, BISMILLAH, NO_BISMILLAH,
   type QuranAyah,
 } from '@/quranApi'
@@ -43,15 +43,17 @@ import { PageFrame, SurahPlate } from '@/components/MushafOrnaments'
 import { AyahShareCard, type ShareAyah } from '@/components/AyahShareCard'
 import { openSave } from '@/components/SaveSheet'
 import { AyahTooltip, type AyahAction, type TooltipAnchor } from '@/components/AyahTooltip'
-import { AyahFooter, type FooterContent } from '@/components/AyahFooter'
-import { getSimpleExplanation, getSimpleSurah } from '@/services/simpleTafsir'
-import { getEasyAyah, getEasySurah } from '@/services/easyTafsir'
+import { AyahFooter } from '@/components/AyahFooter'
+import { getSimpleSurah } from '@/services/simpleTafsir'
+import { getEasySurah } from '@/services/easyTafsir'
 import type { TafsirStyle } from '@/store/quran'
 import { ListenPicker } from '@/components/ListenPicker'
 import { ReaderMenu } from '@/components/ReaderMenu'
 import { AyahListenCard } from '@/components/AyahListenCard'
 import { SurahListenSheet } from '@/components/SurahListenSheet'
 import { useFocus } from '@/store/focus'
+import { useTafsirPanel } from '@/hooks/useTafsirPanel'
+import { MadaniReader } from '@/components/MadaniReader'
 import { useTokens, ThemeScope } from '@/theme/ThemeProvider'
 import { alpha, type Theme } from '@/theme/tokens'
 import { StatusBar } from 'expo-status-bar'
@@ -723,8 +725,8 @@ function QuranReaderContent() {
   const [selectedAyah, setSelectedAyah] = useState<QuranAyah | null>(null)
   /** Where the reader last tapped an ayah; null means no tooltip is open. */
   const [anchor, setAnchor] = useState<TooltipAnchor | null>(null)
-  /** What the docked panel is showing, if anything. */
-  const [footer, setFooter] = useState<FooterContent | null>(null)
+  /** The docked panel; its tabs change it alone, and the page stays where it is. */
+  const tafsir = useTafsirPanel()
   /** The ayah the listen sheet is open for, if it is open. */
   const [listenFor, setListenFor] = useState<QuranAyah | null>(null)
   /** Index of the ayah nearest the top of the viewport, which is what the
@@ -1090,87 +1092,23 @@ function QuranReaderContent() {
     await voice.play(id, ayah.numberInSurah, times)
   }
 
-  /** The ayah the tafsir panel is open on, so switching style can reload it. */
-  const [tafsirAyah, setTafsirAyah] = useState<number | null>(null)
-  /**
-   * The tafsir the panel's tabs are on. Kept apart from the reader's own
-   * setting: that one also sets the tafsir printed under every ayah, and
-   * changing it reloads the whole surah — which threw the reader back to the
-   * first ayah on every tab. The tabs only ever reload the panel. Remembered
-   * while the surah is open.
-   */
-  const [panelStyle, setPanelStyle] = useState<TafsirStyle | null>(null)
-
-  /** Loads the tafsir for this ayah, in the chosen style, into the panel. */
-  const showTafsir = async (ayahNum: number, style: TafsirStyle) => {
-    setTafsirAyah(ayahNum)
-    setPanelStyle(style)
-    const simple = style === 'simple'
-    setFooter({
-      title: 'تفسير الآية ' + toArabicNum(ayahNum),
-      // Which tafsir it is now shows on the tabs, so the line keeps to the surah.
-      subtitle: surahName,
-      body: '',
-      loading: true,
-    })
-    const settle = (patch: Partial<FooterContent>) =>
-      setFooter((f) => (f ? { ...f, loading: false, ...patch } : f))
-
-    if (style === 'easy') {
-      // Shipped inside the app: no connection needed, ever.
-      const easy = await getEasyAyah(id, ayahNum).catch(() => null)
-      settle(easy
-        ? { easy, body: '' }
-        : { body: 'الشرح «السهل جدًا» للسورة دي لسه بيتكتب. جرّب «مبسّط» أو «الميسّر» من التابات اللي فوق.' })
-      return
-    }
-
-    if (simple) {
-      try {
-        const explanation = await getSimpleExplanation(id, ayahNum, true)
-        settle({ explanation, body: '' })
-      } catch {
-        settle({
-          body: 'الشرح المبسّط للسورة دي لسه مش متحمّل على جهازك. افتحه مرة وانت متصل بالنت، أو حمّله كله من الإعدادات ← القراءة بدون إنترنت.'
-            + '\n\nاضغط تاب «الميسّر» فوق لو المصحف متحمّل.',
-        })
-      }
-      return
-    }
-    try {
-      const text = await getAyahTafsir(id, ayahNum)
-      settle({ explanation: undefined, body: text || 'لا يتوفّر تفسير لهذه الآية.' })
-    } catch {
-      settle({
-        explanation: undefined,
-        body: 'التفسير محتاج نت، أو حمّل المصحف من الإعدادات ← القراءة بدون إنترنت عشان يشتغل من غير نت.',
-      })
-    }
-  }
-
-  const handleShowTafsir = async () => {
+  const handleShowTafsir = () => {
     if (!selectedAyah) return
-    const ayahNum = selectedAyah.numberInSurah
     closeTooltip()
-    await showTafsir(ayahNum, panelStyle ?? tafsirStyle)
-  }
-
-  /** A tab in the panel: the panel alone changes; the page stays where it is. */
-  const switchPanelStyle = (next: TafsirStyle) => {
-    if (tafsirAyah != null) void showTafsir(tafsirAyah, next)
+    void tafsir.show(id, selectedAyah.numberInSurah)
   }
 
   /** Switched from the reader menu: the page's tafsir, remembered; an open panel follows. */
   const switchTafsirStyle = (next: TafsirStyle) => {
     setTafsirStyle(next)
-    if (tafsirAyah != null) void showTafsir(tafsirAyah, next)
+    tafsir.switchTo(next)
   }
 
   const handleAyahAction = (action: AyahAction) => {
     switch (action) {
       case 'listen': return handleListenAyah()
       case 'listenRepeat': return handleListenRepeat()
-      case 'tafsir': return void handleShowTafsir()
+      case 'tafsir': return handleShowTafsir()
       case 'bookmark': return handleBookmark()
       case 'share': return handleShare()
       case 'favorite': return handleFavorite()
@@ -2151,6 +2089,12 @@ function QuranReaderContent() {
           setMenuOpen(false)
           setSurahListenOpen(true)
         }}
+        onMushafStyle={() => {
+          setMenuOpen(false)
+          // The Madani mushaf, if it is picked, opens on the page being read.
+          if (markerAyah) router.setParams({ ayah: String(markerAyah.numberInSurah) })
+          router.push('/settings/mushaf' as never)
+        }}
         onTest={() => {
           setMenuOpen(false)
           // The surah travels with it, so the test only offers the
@@ -2190,7 +2134,7 @@ function QuranReaderContent() {
       />
 
       {/* The listening card, for as long as Al-Husary is reciting. */}
-      {voice.session && voice.session.surah === id && !footer ? (
+      {voice.session && voice.session.surah === id && !tafsir.footer ? (
         <AyahListenCard
           session={voice.session}
           surahName={surahName}
@@ -2204,13 +2148,12 @@ function QuranReaderContent() {
       ) : null}
 
       {/* Whatever an action produced, docked below the page. */}
-      {footer ? (
+      {tafsir.footer ? (
         <AyahFooter
-          content={footer}
-          onClose={() => { setFooter(null); setSelectedAyah(null); setTafsirAyah(null) }}
-          tafsirStyle={panelStyle ?? tafsirStyle}
-          // Only while it is a tafsir that is open — the tabs belong to it.
-          onTafsirStyle={tafsirAyah != null ? switchPanelStyle : undefined}
+          content={tafsir.footer}
+          onClose={() => { tafsir.close(); setSelectedAyah(null) }}
+          tafsirStyle={tafsir.style}
+          onTafsirStyle={tafsir.switchTo}
         />
       ) : null}
     </Screen>
@@ -2224,10 +2167,15 @@ function QuranReaderContent() {
  * `QuranReaderContent` for why the scope lives out here and not inside it.
  */
 export default function QuranReaderScreen() {
+  const style = useQuranStore((st) => st.mushafStyle)
+  const { memo, focusFrom } = useLocalSearchParams<{ memo?: string; focusFrom?: string }>()
+  // Memorizing a section blurs the ayat around it, which only the flowing
+  // page does, so those links open it whichever mushaf is chosen.
+  const madani = style === 'madani' && !memo && !focusFrom
   return (
     <ThemeScope mode="light">
       <StatusBar style="dark" />
-      <QuranReaderContent />
+      {madani ? <MadaniReader /> : <QuranReaderContent />}
     </ThemeScope>
   )
 }

@@ -31,7 +31,7 @@ export default function SettingsScreen() {
   } = useSettings()
   const {
     keepAwake, setKeepAwake, nightShift, setNightShift,
-    readerBrightness, setReaderBrightness,
+    readerBrightness, setReaderBrightness, mushafStyle,
   } = useQuranStore()
   const voice = useAyahAudio((s) => s.voice)
   const offline = useOfflineQuran()
@@ -51,6 +51,12 @@ export default function SettingsScreen() {
       </SettingsGroup>
 
       <SettingsGroup title="القرآن">
+        <SettingsRow
+          icon="mushaf"
+          label="شكل المصحف"
+          value={mushafStyle === 'madani' ? 'مصحف المدينة' : 'مصحف التطبيق'}
+          onPress={() => router.push('/settings/mushaf' as never)}
+        />
         <SettingsRow
           icon="headphones"
           label="القارئ في المصحف"
