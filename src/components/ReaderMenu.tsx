@@ -335,7 +335,7 @@ export function ReaderMenu({
 }
 
 /** A named option with a switch on the end. */
-function OptionRow({
+export function OptionRow({
   icon, title, hint, active, onPress,
 }: {
   icon: IconName
@@ -369,7 +369,7 @@ function OptionRow({
 }
 
 /** A row that opens something else, rather than switching it on or off. */
-function LinkRow({
+export function LinkRow({
   icon, title, hint, onPress,
 }: {
   icon: IconName
@@ -404,7 +404,7 @@ function LinkRow({
   )
 }
 
-function RowIcon({ icon, active }: { icon: IconName; active: boolean }) {
+export function RowIcon({ icon, active }: { icon: IconName; active: boolean }) {
   const { colors, radius } = useTokens()
   const tint = active ? colors.primary : colors.textSecondary
   return (
@@ -450,7 +450,7 @@ function Switch({ active }: { active: boolean }) {
 }
 
 /** The أ− / أ+ pair, held to the size bounds of the typography scale. */
-function SizeButton({
+export function SizeButton({
   label, onPress, disabled,
 }: {
   label: string
@@ -479,7 +479,8 @@ function SizeButton({
 
 const borderWidth = Platform.OS === 'android' ? StyleSheet.hairlineWidth : 1
 
-const s = StyleSheet.create({
+/** The sheet's own styles, shared with the Madani mushaf's options. */
+export const menuStyles = StyleSheet.create({
   flex: { flex: 1 },
   styleList: { gap: 8 },
   tafsirCard: { borderWidth, padding: 12, gap: 10 },
@@ -563,3 +564,4 @@ const s = StyleSheet.create({
   },
   doneText: { fontSize: 15, lineHeight: 20, fontWeight: '700' },
 })
+const s = menuStyles

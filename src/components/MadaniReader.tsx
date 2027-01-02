@@ -17,10 +17,12 @@ import { AyahShareCard, type ShareAyah } from '@/components/AyahShareCard'
 import { AyahTooltip, type AyahAction, type TooltipAnchor } from '@/components/AyahTooltip'
 import { Icon, type IconName } from '@/components/Icons'
 import { ListenPicker } from '@/components/ListenPicker'
+import { MadaniMenu } from '@/components/MadaniMenu'
 import { MadaniPage } from '@/components/MadaniPage'
 import { PressableScale } from '@/components/PressableScale'
 import { openSave } from '@/components/SaveSheet'
 import { SurahListenSheet } from '@/components/SurahListenSheet'
+import { TajweedLegend } from '@/components/TajweedLegend'
 import { Screen } from '@/components/ui'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { hifzOfSurah } from '@/hifz'
@@ -29,15 +31,18 @@ import { useAyatTiming } from '@/hooks/useAyatTiming'
 import { useGoBack } from '@/hooks/useGoBack'
 import { useKeepAwakeWhile, useNightShift, useReaderBrightness } from '@/hooks/useReadingComfort'
 import { useTafsirPanel } from '@/hooks/useTafsirPanel'
-import { MADANI_PAGES } from '@/madani'
+import {
+  ayahKey, ayatOn, MADANI_PAGES, madaniPageOf, madaniStart, type MadaniPrint,
+} from '@/madani'
 import { ayahsIn } from '@/services/ayahAudio'
 import { warmMadaniPage } from '@/services/madaniFonts'
 import { useDaily } from '@/store/daily'
 import { useFocus } from '@/store/focus'
 import { useMemorize } from '@/store/memorize'
 import { pagesToday, useQuranStore } from '@/store/quran'
+import { MADANI_TAJWEED } from '@/tajweed'
 import { useTokens } from '@/theme/ThemeProvider'
-import { pageOf, pageStart, type AyahPos } from '@/wird'
+import { pageOf, type AyahPos } from '@/wird'
 
 function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
@@ -49,6 +54,19 @@ const TURN_MS = 240
 /** Clear of the listening card, and of the app's own player bar. */
 const CARD_ROOM = 270
 const PLAYER_ROOM = 84
+const MAX_ZOOM = 3
+/** How far past its edge a zoomed page is pulled before it turns. */
+const PULL = 70
+
+/** How far a zoomed page may be moved either way before its edge comes into sight. */
+const reach = (size: number, zoom: number) => {
+  'worklet'
+  return (size * (zoom - 1)) / 2
+}
+const within = (v: number, lo: number, hi: number) => {
+  'worklet'
+  return Math.max(lo, Math.min(hi, v))
+}
 
 /** The plain text that ships with the app, for when the Uthmani one is out of reach. */
 function plainSurah(surah: number): string[] {
@@ -82,9 +100,14 @@ export function MadaniReader() {
   const repeatAyahCount = useQuranStore((st) => st.repeatAyahCount)
   const repeatSurahCount = useQuranStore((st) => st.repeatSurahCount)
   const {
-    markHere, removeBookmark, noteWirdMark, setLastRead, markPageRead,
+    setMemorizeMode, setTajweed, markHere, removeBookmark, noteWirdMark, setLastRead, markPageRead,
     setRepeatAyahCount, setRepeatSurahCount,
   } = useQuranStore.getState()
+  const memorizeMode = useQuranStore((st) => st.memorizeMode)
+  const tajweed = useQuranStore((st) => st.tajweed)
+  // A hidden verse is written in the colour of the block over it, which a
+  // coloured letter does not take: memorizing is done on the plain print.
+  const print: MadaniPrint = tajweed && !memorizeMode ? 'tajweed' : 'plain'
   const mem = useMemorize()
 
   useKeepAwakeWhile(keepAwake)
@@ -101,20 +124,25 @@ export function MadaniReader() {
     return [surah, Math.min(n, ayahsIn(surah))]
   }
   const [at, setAt] = useState<AyahPos>(wanted)
-  const page = pageOf(at)
+  const page = madaniPageOf(at, print)
   const turn = useSharedValue(page)
+  // The other print may have this verse on the page beside it.
+  useEffect(() => {
+    turn.value = madaniPageOf(at, print)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [print])
 
   /** To a page, or to an ayah on it. `slide`: turned, rather than jumped to. */
   const goTo = useCallback((pos: AyahPos, slide = false) => {
-    const next = pageOf(pos)
+    const next = madaniPageOf(pos, print)
     setAt(pos)
     turn.value = slide ? withTiming(next, { duration: TURN_MS }) : next
-  }, [turn])
+  }, [turn, print])
   const settle = useCallback((next: number) => {
-    setAt((cur) => (pageOf(cur) === next ? cur : pageStart(next)))
+    setAt((cur) => (madaniPageOf(cur, print) === next ? cur : madaniStart(next, print)))
     setAnchor(null)
     setSelected(null)
-  }, [])
+  }, [print])
 
   /** The ayah arrived at, lit for a few seconds so the eye finds it. */
   const [jumped, setJumped] = useState<AyahPos | null>(null)
@@ -136,15 +164,24 @@ export function MadaniReader() {
       setLastRead({ surahId: surah, ayahNum: ayah, surahName: SURAH_NAMES[surah], savedAt: Date.now() })
       markPageRead(page)
     }, 1200)
-    void warmMadaniPage(page + 2)
+    void warmMadaniPage(page + 2, print)
     return () => clearTimeout(timer)
-  }, [surah, ayah, page, setLastRead, markPageRead])
+  }, [surah, ayah, page, print, setLastRead, markPageRead])
+
+  // ── Listening ─────────────────────────────────────────────────────────────
+
+  const voice = useAyahVoice(() =>
+    showAlert(
+      'تعذّر تشغيل الآية',
+      'تأكد من الاتصال بالإنترنت، أو حمّل صوت القارئ للمصحف كله من الإعدادات.',
+    ))
 
   // ── Turning the page ──────────────────────────────────────────────────────
 
   const [box, setBox] = useState({ w: 0, h: 0 })
   const from = useSharedValue(page)
   const pan = useMemo(() => Gesture.Pan()
+    .maxPointers(1)
     .activeOffsetX([-14, 14])
     .failOffsetY([-24, 24])
     .onStart(() => { from.value = Math.round(turn.value) })
@@ -153,7 +190,9 @@ export function MadaniReader() {
       const moved = Math.max(-1, Math.min(1, e.translationX / box.w))
       turn.value = Math.max(0.85, Math.min(MADANI_PAGES + 0.15, from.value + moved))
     })
-    .onEnd((e) => {
+    .onEnd((e, ok) => {
+      // A second finger ends the turn: it is a pinch, and the page goes back.
+      if (!ok) return
       const far = Math.abs(e.translationX) > box.w * 0.25
       const flung = Math.abs(e.velocityX) > 450 && e.velocityX * e.translationX > 0
       const dir = far || flung ? Math.sign(e.translationX) : 0
@@ -167,13 +206,114 @@ export function MadaniReader() {
       }
     }), [box.w, from, turn, settle])
 
-  // ── Listening ─────────────────────────────────────────────────────────────
+  // ── The page, larger ──────────────────────────────────────────────────────
 
-  const voice = useAyahVoice(() =>
-    showAlert(
-      'تعذّر تشغيل الآية',
-      'تأكد من الاتصال بالإنترنت، أو حمّل صوت القارئ للمصحف كله من الإعدادات.',
-    ))
+  /*
+   * The whole page is drawn larger and moved under the finger, lines and all:
+   * larger letters alone would break the lines where the print does not.
+   */
+  const [zoom, setZoom] = useState(1)
+  const zoomed = zoom > 1
+  const scale = useSharedValue(1)
+  const dx = useSharedValue(0)
+  const dy = useSharedValue(0)
+  const was = useSharedValue({ k: 1, x: 0, y: 0, fx: 0, fy: 0 })
+  /** The listening card covers this much of the page's foot, so it can be raised clear. */
+  const under = voice.session ? CARD_ROOM : 0
+  const look = useAnimatedStyle(() => ({
+    transform: [{ translateX: dx.value }, { translateY: dy.value }, { scale: scale.value }],
+  }))
+
+  /** To the page's first words: its top, from the right. */
+  const toTop = useCallback((k: number) => {
+    dx.value = withTiming(-reach(box.w, k), { duration: TURN_MS })
+    dy.value = withTiming(reach(box.h, k), { duration: TURN_MS })
+  }, [box.w, box.h, dx, dy])
+  const zoomTo = useCallback((k: number) => {
+    setZoom(k)
+    scale.value = withTiming(k, { duration: TURN_MS })
+    toTop(k)
+  }, [scale, toTop])
+  // Each page is begun from its first words, however it was come to.
+  useEffect(() => {
+    if (zoom > 1) toTop(zoom)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page])
+  useEffect(() => { zoomTo(1) }, [box.w, zoomTo])
+
+  const pinch = useMemo(() => Gesture.Pinch()
+    .onStart((e) => {
+      was.value = {
+        k: scale.value, x: dx.value, y: dy.value,
+        fx: e.focalX - box.w / 2, fy: e.focalY - box.h / 2,
+      }
+    })
+    .onUpdate((e) => {
+      const { k: k0, x, y, fx, fy } = was.value
+      const k = within(k0 * e.scale, 1, MAX_ZOOM)
+      const mx = reach(box.w, k)
+      const my = reach(box.h, k)
+      // What was between the fingers stays between them.
+      scale.value = k
+      dx.value = within(e.focalX - box.w / 2 - (fx - x) * (k / k0), -mx, mx)
+      dy.value = within(e.focalY - box.h / 2 - (fy - y) * (k / k0), -my - under, my)
+    })
+    .onEnd(() => {
+      const k = scale.value < 1.08 ? 1 : scale.value
+      if (k === 1) {
+        scale.value = withTiming(1)
+        dx.value = withTiming(0)
+        dy.value = withTiming(0)
+      }
+      runOnJS(setZoom)(k)
+    }), [box.w, box.h, under, was, scale, dx, dy])
+
+  /** One finger on a zoomed page moves it; pulled past its edge, it turns. */
+  const move = useMemo(() => Gesture.Pan()
+    .maxPointers(1)
+    .minDistance(8)
+    .onStart(() => { was.value = { k: scale.value, x: dx.value, y: dy.value, fx: 0, fy: 0 } })
+    .onUpdate((e) => {
+      const mx = reach(box.w, scale.value)
+      const my = reach(box.h, scale.value)
+      const x = was.value.x + e.translationX
+      const inside = within(x, -mx, mx)
+      dx.value = inside + (x - inside) * 0.25
+      dy.value = within(was.value.y + e.translationY, -my - under, my)
+    })
+    .onEnd((e, ok) => {
+      const mx = reach(box.w, scale.value)
+      const x = was.value.x + e.translationX
+      const over = x - within(x, -mx, mx)
+      dx.value = withTiming(within(x, -mx, mx), { duration: TURN_MS })
+      if (!ok || Math.abs(over) < PULL || Math.abs(e.translationX) < Math.abs(e.translationY)) return
+      const cur = Math.round(turn.value)
+      const next = within(cur + Math.sign(over), 1, MADANI_PAGES)
+      if (next === cur) return
+      turn.value = withTiming(next, { duration: TURN_MS })
+      runOnJS(settle)(next)
+    }), [box.w, box.h, under, was, scale, dx, dy, turn, settle])
+
+  const touch = useMemo(
+    () => Gesture.Simultaneous(pinch, zoomed ? move : pan), [pinch, move, pan, zoomed])
+
+  // ── Memorizing ────────────────────────────────────────────────────────────
+
+  const [revealed, setRevealed] = useState<Set<string>>(new Set())
+  useEffect(() => { setRevealed(new Set()) }, [memorizeMode])
+  const reveal = useCallback(([sn, n]: AyahPos) => {
+    setRevealed((prev) => new Set(prev).add(ayahKey(sn, n)))
+  }, [])
+  const here = useMemo(() => ayatOn(page, print), [page, print])
+  const covered = here.filter(([sn, n]) => !revealed.has(ayahKey(sn, n)))
+  const coverPage = () => setRevealed((prev) => {
+    const next = new Set(prev)
+    for (const [sn, n] of here) next.delete(ayahKey(sn, n))
+    return next
+  })
+
+  // ── What is being heard ───────────────────────────────────────────────────
+
   const { current: track } = usePlayer()
   const recited = useAyatTiming(surah)
   const heardS = voice.playing?.surah ?? (recited != null ? surah : jumped?.[0]) ?? 0
@@ -182,7 +322,7 @@ export function MadaniReader() {
 
   // The page turns with the recitation — unless the reader has turned away
   // from it, in which case they are left where they are.
-  const voicePage = voice.playing ? pageOf([voice.playing.surah, voice.playing.ayah]) : null
+  const voicePage = voice.playing ? madaniPageOf([voice.playing.surah, voice.playing.ayah], print) : null
   const lastVoicePage = useRef<number | null>(null)
   useEffect(() => {
     const was = lastVoicePage.current
@@ -261,6 +401,8 @@ export function MadaniReader() {
 
   // ── Nothing but the page ──────────────────────────────────────────────────
 
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [legendOpen, setLegendOpen] = useState(false)
   const [focusMode, setFocusMode] = useState(false)
   const setGlobalFocus = useFocus((st) => st.set)
   useEffect(() => {
@@ -285,6 +427,7 @@ export function MadaniReader() {
   const target = Math.max(1, khatmah.dailyPages)
   const read = pagesToday(khatmah)
   const foot = insets.bottom + (track && !focusMode && !voice.session ? PLAYER_ROOM : 0)
+  const memoBar = memorizeMode && !focusMode && !voice.session && !tafsir.footer
 
   return (
     <Screen
@@ -301,7 +444,7 @@ export function MadaniReader() {
           }]}
         >
           <HeaderBtn icon="arrow" label="رجوع" onPress={goBack} />
-          <HeaderBtn icon="expand" label="وضع التركيز" onPress={() => setFocusMode(true)} />
+          <HeaderBtn icon="options" label="خيارات القراءة" onPress={() => setMenuOpen(true)} />
           <View style={s.headText}>
             <Text style={[s.headName, { color: colors.textPrimary, fontSize: typography.subtitle }]}>
               {SURAH_NAMES[surah]}
@@ -315,33 +458,79 @@ export function MadaniReader() {
         </View>
       )}
 
-      <GestureDetector gesture={pan}>
+      <GestureDetector gesture={touch}>
         <View
-          style={[s.pager, { marginBottom: foot }]}
+          style={[s.pager, { marginBottom: memoBar ? 0 : foot }]}
           onLayout={(e) => {
             const { width: w, height: h } = e.nativeEvent.layout
             setBox((b) => (Math.abs(b.w - w) < 1 && Math.abs(b.h - h) < 1 ? b : { w, h }))
           }}
         >
-          {box.w > 0 ? [page - 1, page, page + 1]
-            .filter((p) => p >= 1 && p <= MADANI_PAGES)
-            .map((p) => (
-              <Sheet key={p} page={p} turn={turn} width={box.w}>
-                <MadaniPage
-                  page={p}
-                  current={p === page}
-                  width={box.w}
-                  height={box.h}
-                  bottomPad={voice.session ? CARD_ROOM : 0}
-                  active={active}
-                  selected={selected}
-                  marks={marks}
-                  onPress={openMenu}
-                />
-              </Sheet>
-            )) : null}
+          <Animated.View style={[StyleSheet.absoluteFill, look]}>
+            {box.w > 0 ? [page - 1, page, page + 1]
+              .filter((p) => p >= 1 && p <= MADANI_PAGES)
+              .map((p) => (
+                <Sheet key={`${print}${p}`} page={p} turn={turn} width={box.w}>
+                  <MadaniPage
+                    page={p}
+                    print={print}
+                    current={p === page}
+                    width={box.w}
+                    height={box.h}
+                    bottomPad={voice.session ? CARD_ROOM : 0}
+                    active={active}
+                    selected={selected}
+                    marks={marks}
+                    onPress={openMenu}
+                    revealed={memorizeMode ? revealed : null}
+                    onReveal={reveal}
+                    held={zoomed}
+                  />
+                </Sheet>
+              )) : null}
+          </Animated.View>
+          {zoomed ? (
+            <View style={s.zoomed}>
+              <PressableScale onPress={() => zoomTo(1)} haptic="Light" scaleTo={0.94} accessibilityLabel="رجّع الصفحة لحجمها">
+                <View style={[s.zoomPill, { backgroundColor: colors.surfaceSolid, borderColor: colors.borderControl, borderRadius: radius.full }]}>
+                  <Text style={[s.zoomTxt, { color: colors.textPrimary }]}>{toArabicNum(Math.round(zoom * 100))}٪</Text>
+                  <Icon name="x" size={14} color={colors.textPrimary} />
+                </View>
+              </PressableScale>
+            </View>
+          ) : null}
         </View>
       </GestureDetector>
+
+      {memoBar ? (
+        <View style={[s.memo, { marginBottom: foot, backgroundColor: colors.surfaceSolid, borderTopColor: colors.border }]}>
+          <View style={s.memoText}>
+            <Text style={[s.memoTitle, { color: colors.textPrimary }]}>وضع الحفظ</Text>
+            <Text style={[s.headSub, s.memoSub, { color: colors.textSecondary }]}>
+              {covered.length
+                ? `كشفت ${toArabicNum(here.length - covered.length)} من ${toArabicNum(here.length)} في الصفحة`
+                : 'كشفت الصفحة كلها'}
+            </Text>
+          </View>
+          {covered.length < here.length ? (
+            <HeaderBtn icon="repeat" label="غطّي الصفحة تاني" onPress={coverPage} />
+          ) : null}
+          {covered.length || page < MADANI_PAGES ? (
+            <PressableScale
+              onPress={() => (covered.length ? reveal(covered[0]) : goTo(madaniStart(page + 1, print), true))}
+              haptic="Light"
+              scaleTo={0.95}
+            >
+              <View style={[s.memoBtn, { backgroundColor: colors.primary, borderRadius: radius.md }]}>
+                <Text style={[s.memoTitle, { color: colors.textOnPrimary }]}>
+                  {covered.length ? 'اكشف الآية الجاية' : 'الصفحة الجاية'}
+                </Text>
+              </View>
+            </PressableScale>
+          ) : null}
+          <HeaderBtn icon="x" label="اقفل وضع الحفظ" onPress={() => setMemorizeMode(false)} />
+        </View>
+      ) : null}
 
       {warmth > 0 ? (
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: NIGHT_TINT, opacity: warmth }]} />
@@ -394,6 +583,26 @@ export function MadaniReader() {
         }}
         onClose={() => setListenFor(null)}
       />
+
+      <MadaniMenu
+        visible={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        zoom={zoom}
+        minZoom={1}
+        maxZoom={MAX_ZOOM}
+        onZoom={zoomTo}
+        memorizeMode={memorizeMode}
+        onMemorizeMode={setMemorizeMode}
+        tajweed={tajweed}
+        onTajweed={setTajweed}
+        onTajweedLegend={() => { setMenuOpen(false); setLegendOpen(true) }}
+        onTest={() => { setMenuOpen(false); router.push(`/quran/test?surah=${surah}` as never) }}
+        onMushafStyle={() => { setMenuOpen(false); openStyles() }}
+        onListenSurah={() => { setMenuOpen(false); setListenOpen(true) }}
+        onFocusMode={() => { setMenuOpen(false); setFocusMode(true) }}
+      />
+
+      <TajweedLegend visible={legendOpen} onClose={() => setLegendOpen(false)} groups={MADANI_TAJWEED} />
 
       <SurahListenSheet
         visible={listenOpen}
@@ -459,6 +668,17 @@ const s = StyleSheet.create({
   headName: { fontWeight: '700' },
   headSub: { fontSize: 11, marginTop: 1 },
   pager: { flex: 1, overflow: 'hidden' },
+  zoomed: { position: 'absolute', top: 8, end: 12 },
+  zoomPill: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 34, paddingHorizontal: 12, borderWidth: 1 },
+  zoomTxt: { fontSize: 13, fontWeight: '700' },
+  memo: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    paddingHorizontal: 12, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  memoText: { flex: 1 },
+  memoTitle: { fontSize: 13, fontWeight: '700' },
+  memoSub: { textAlign: 'left' },
+  memoBtn: { minHeight: 38, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   exit: { position: 'absolute', start: 14 },
   toastWrap: { position: 'absolute', start: 16, end: 16, alignItems: 'center' },
   toast: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 12, borderWidth: 1 },

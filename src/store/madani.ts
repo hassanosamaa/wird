@@ -1,9 +1,9 @@
 import { create } from 'zustand'
 import { appVisible } from '@/appVisible'
 import { askDownload } from '@/downloadConsent'
-import { MADANI_PAGES } from '@/madani'
+import { MADANI_PAGES, type MadaniPrint } from '@/madani'
 import {
-  countMadaniSaved, deleteMadani, downloadMadani, MADANI_BYTES,
+  countMadaniSaved, deleteMadani, downloadMadani, madaniBytes,
 } from '@/services/madaniFonts'
 
 interface MadaniStore {
@@ -18,14 +18,14 @@ interface MadaniStore {
 }
 
 /**
- * The Madani mushaf on the phone. Here rather than in the settings page so a
+ * One print of the Madani mushaf on the phone. Here rather than in the settings page so a
  * download carries on after leaving it; what is on the disk is the truth, so
  * nothing is persisted.
  */
-export const useMadani = create<MadaniStore>()((set, get) => {
+const downloadsOf = (print: MadaniPrint) => create<MadaniStore>()((set, get) => {
   let controller: AbortController | null = null
   const settle = (failed = 0) => {
-    const done = countMadaniSaved()
+    const done = countMadaniSaved(print)
     set({ done, failed, status: done >= MADANI_PAGES ? 'done' : 'idle' })
   }
   return {
@@ -36,8 +36,10 @@ export const useMadani = create<MadaniStore>()((set, get) => {
     start: async () => {
       if (get().status === 'downloading') return
       const agreed = await askDownload({
-        what: 'مصحف المدينة كله (٦٠٤ صفحة)',
-        bytes: MADANI_BYTES * (1 - countMadaniSaved() / MADANI_PAGES),
+        what: print === 'tajweed'
+          ? 'مصحف المدينة الملوّن كله (٦٠٤ صفحة)'
+          : 'مصحف المدينة كله (٦٠٤ صفحة)',
+        bytes: madaniBytes(print) * (1 - countMadaniSaved(print) / MADANI_PAGES),
         note: 'الأفضل تكون على واي فاي.',
       })
       if (!agreed || get().status === 'downloading') return
@@ -45,7 +47,7 @@ export const useMadani = create<MadaniStore>()((set, get) => {
       controller = mine
       set({ status: 'downloading', failed: 0 })
       let last = 0
-      downloadMadani((done) => {
+      downloadMadani(print, (done) => {
         const now = Date.now()
         if (mine.signal.aborted || now - last < 300 || !appVisible()) return
         last = now
@@ -62,8 +64,11 @@ export const useMadani = create<MadaniStore>()((set, get) => {
     remove: () => {
       controller?.abort()
       controller = null
-      deleteMadani()
+      deleteMadani(print)
       settle()
     },
   }
 })
+
+export const useMadani = downloadsOf('plain')
+export const useMadaniTajweed = downloadsOf('tajweed')

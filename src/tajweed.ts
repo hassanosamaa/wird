@@ -60,6 +60,34 @@ export const TAJWEED_GROUPS: { title: string; rules: TajweedRule[] }[] = [
   },
 ]
 
+/**
+ * What the colours of the Madani mushaf's coloured print stand for. It has
+ * fewer than the edition above — the nasal sounds share one — and one that it
+ * lacks, for the heavy letters. Each was checked against that edition's rules
+ * word by word over the whole mushaf. The inks are the font's own.
+ */
+export const MADANI_TAJWEED: typeof TAJWEED_GROUPS = [
+  {
+    title: 'المدود',
+    rules: [
+      { code: 'lazim', name: 'المد اللازم', what: 'حرف مد بعده سكون أو شدّة: ٦ حركات دايمًا (زي: الٓمٓ)', light: '#B50000', dark: '#B50000' },
+      { code: 'wajib', name: 'المد المتصل والمنفصل', what: 'حرف مد بعده همزة، في نفس الكلمة أو أول اللي بعدها: ٤ أو ٥ حركات', light: '#F40000', dark: '#F40000' },
+      { code: 'arid', name: 'المد العارض ومد اللين', what: 'حرف مد أو لين قبل آخر حرف وقفت عليه: ٢ أو ٤ أو ٦ حركات', light: '#FF7B00', dark: '#FF7B00' },
+      { code: 'tabii', name: 'المد الطبيعي', what: 'حرف مد صغير مرسوم فوق السطر أو جنبه: حركتين بس (زي: ٱلرَّحْمَـٰنِ)', light: '#CE9E00', dark: '#CE9E00' },
+    ],
+  },
+  {
+    title: 'باقي الأحكام',
+    rules: [
+      { code: 'ghunna', name: 'الغنة والإخفاء والإقلاب والإدغام بغنة', what: 'صوت من الأنف بمقدار حركتين: النون والميم المشدّدتين، والنون الساكنة والتنوين مع حروف الإخفاء والإقلاب والإدغام بغنة', light: '#09B000', dark: '#09B000' },
+      { code: 'qalqala', name: 'القلقلة', what: 'حروف «قطب جد» الساكنة: نبرة خفيفة كأن الحرف بيرتد', light: '#2FADFF', dark: '#2FADFF' },
+      { code: 'tafkheem', name: 'التفخيم', what: 'حروف بتتقال تخينة: «خص ضغط قظ»، والراء واللام المفخّمتين', light: '#3F48E6', dark: '#3F48E6' },
+      { code: 'silent', name: 'حرف لا يُنطق', what: 'همزة الوصل واللام الشمسية، والحرف اللي دخل في اللي بعده، وكل حرف مكتوب ومش بيتقري', light: '#A3A5A5', dark: '#A3A5A5' },
+      { code: 'box', name: 'مربّع صغير قبل علامة الوقف', what: 'آخر الكلمة بيتقري بشكل لو وقفت عليها، وبشكل تاني لو وصلتها باللي بعدها (زي التنوين)', light: '#000000', dark: '#000000' },
+    ],
+  },
+]
+
 const BY_CODE: Record<string, TajweedRule> = Object.fromEntries(
   TAJWEED_GROUPS.flatMap((g) => g.rules).map((r) => [r.code, r]),
 )

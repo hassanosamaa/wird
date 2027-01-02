@@ -1,10 +1,15 @@
 """Builds src/data/madani.json: the 604 pages of the Madani mushaf, line by line.
 
     python scripts/build-madani.py <cache folder>
+    python scripts/build-madani.py <cache folder> tajweed
+
+The second builds src/data/madani-tajweed.json, the same mushaf with the
+tajweed rules in colour. It is a later print: its lines break elsewhere, and a
+few verses fall on the page before or after.
 
 The words and the line each is printed on come from api.quran.com (the 1405H
-print, "code_v1"), and the page fonts are the King Fahd Complex's own, one a
-page. Both are kept in the cache folder, so a second run fetches nothing.
+print, "code_v1"; the coloured one, "code_v2"), and the page fonts are the King
+Fahd Complex's own, one a page. Both are kept in the cache folder, so a second run fetches nothing.
 Needs fontTools.
 
 A page is { w, b, l }:
@@ -26,14 +31,32 @@ from concurrent.futures import ThreadPoolExecutor
 from fontTools.ttLib import TTFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-API = ('https://api.quran.com/api/v4/verses/by_page/{}?words=true'
-       '&word_fields=code_v1,line_number,v1_page,text_uthmani&per_page=50&mushaf=2')
-FONT = 'https://verses.quran.foundation/fonts/quran/hafs/v1/ttf/p{}.ttf'
+FONTS = 'https://verses.quran.foundation/fonts/quran/hafs/'
+EDITIONS = {
+    'plain': {
+        'api': ('https://api.quran.com/api/v4/verses/by_page/{}?words=true'
+                '&word_fields=code_v1,line_number,v1_page,text_uthmani&per_page=50&mushaf=2'),
+        'font': FONTS + 'v1/ttf/p{}.ttf',
+        'code': 'code_v1', 'page': 'v1_page', 'cache': '', 'out': 'madani.json',
+    },
+    # Only this door of the API knows the lines of this print: /v4 gives the other's.
+    'tajweed': {
+        'api': ('https://api.quran.com/api/qdc/verses/by_page/{}?words=true'
+                '&word_fields=code_v2,line_number,v2_page,text_uthmani&per_page=all&mushaf=19'),
+        'font': FONTS + 'v4/colrv1/ttf/p{}.ttf',
+        'code': 'code_v2', 'page': 'v2_page', 'cache': '/tajweed', 'out': 'madani-tajweed.json',
+    },
+}
 
 # Glyphs the source puts at the end of a line that open the next one in print.
 # The widths prove it: each pair of lines comes out even once they are moved.
 # (page, line): how many glyphs go down.
-MOVE_DOWN = {(177, 11): 1, (443, 12): 1, (454, 11): 1}
+MOVE_DOWN = {
+    'plain': {(177, 11): 1, (443, 12): 1, (454, 11): 1},
+    'tajweed': {(254, 6): 1},
+}
+# The other way about: a line's first glyphs that close the one before.
+MOVE_UP = {'plain': {}, 'tajweed': {(92, 13): 1}}
 
 
 def fetch(job):
@@ -41,15 +64,17 @@ def fetch(job):
     if os.path.exists(path) and os.path.getsize(path) > 2000:
         return
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with urllib.request.urlopen(url, timeout=60) as r, open(path, 'wb') as f:
+    with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'}), timeout=60) as r, open(path, 'wb') as f:
         f.write(r.read())
 
 
-def main(cache):
+def main(cache, name='plain'):
+    ed = EDITIONS[name]
+    cache += ed['cache']
     jobs = []
     for p in range(1, 605):
-        jobs.append((API.format(p), f'{cache}/pages/{p}.json'))
-        jobs.append((FONT.format(p), f'{cache}/fonts/p{p}.ttf'))
+        jobs.append((ed['api'].format(p), f'{cache}/pages/{p}.json'))
+        jobs.append((ed['font'].format(p), f'{cache}/fonts/p{p}.ttf'))
     with ThreadPoolExecutor(6) as ex:
         list(ex.map(fetch, jobs))
 
@@ -70,23 +95,36 @@ def main(cache):
         for v in verses:
             s, a = map(int, v['verse_key'].split(':'))
             seen.append((s, a))
-            ends = [w for w in v['words'] if w['char_type_name'] == 'end']
+            # By its digits as well: the source calls the number of 2:181 a word.
+            ends = [w for w in v['words'] if w['char_type_name'] == 'end' or w['text_uthmani'].isdigit()]
             assert len(ends) == 1 and v['words'][-1] is ends[0], (p, s, a)
             for w in v['words']:
-                assert w['v1_page'] == p, (p, s, a)
+                assert w[ed['page']] == p, (p, s, a)
                 words += 1
-                for g in w['code_v1']:
+                # Drawn in plain outline too: a phone that cannot colour
+                # letters shows those, and no word may be missing there.
+                assert any(font['glyf'][cmap[ord(g)]].numberOfContours for g in w[ed['code']]), (p, s, a)
+                for g in w[ed['code']]:
                     assert ord(g) in cmap, (p, s, a, hex(ord(g)))
                     assert g == ' ' or unicodedata.bidirectional(g) in ('AL', ''), hex(ord(g))
                     lines.setdefault(w['line_number'], []).append((s, a, g, w is ends[0]))
 
-        for (mp, ml), n in MOVE_DOWN.items():
+        for (mp, ml), n in MOVE_DOWN[name].items():
             if mp == p:
                 moved = lines[ml][-n:]
                 lines[ml] = lines[ml][:-n]
                 lines[ml + 1] = moved + lines[ml + 1]
                 while lines[ml][-1][2] == ' ':
                     lines[ml].pop()
+
+        for (mp, ml), n in MOVE_UP[name].items():
+            if mp == p:
+                lines[ml - 1] += lines[ml][:n]
+                lines[ml] = lines[ml][n:]
+
+        # The coloured print numbers its two short opening pages from mid-page.
+        if p <= 2 and name == 'tajweed':
+            lines = {9 - len(lines) + k: lines[i] for k, i in enumerate(sorted(lines))}
 
         rows, widths = [], []
         for i in range(1, (8 if p <= 2 else 15) + 1):
@@ -143,7 +181,7 @@ def main(cache):
                 row = page['l'][i]
                 print(f'  page {p} line {i + 1}: short, {w / mid:.2f} (ends {row[-3]}:{row[-2]})')
 
-    dest = f'{ROOT}/src/data/madani.json'
+    dest = f'{ROOT}/src/data/{ed["out"]}'
     with open(dest, 'w', encoding='utf8', newline='\n') as f:
         json.dump(pages, f, ensure_ascii=False, separators=(',', ':'))
     print(f'{len(seen)} verses, {words} words, fonts {sum(x["b"] for x in pages) / 2**20:.0f} MB, '
@@ -152,4 +190,4 @@ def main(cache):
 
 if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf8')
-    main(sys.argv[1])
+    main(*sys.argv[1:3])

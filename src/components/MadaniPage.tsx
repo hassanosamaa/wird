@@ -7,7 +7,8 @@ import { SURAH_NAMES } from '@/api'
 import { PageFrame } from '@/components/MushafOrnaments'
 import { PressableScale } from '@/components/PressableScale'
 import {
-  basmalahGlyphs, juzOfPage, madaniPage, samePos, surahsOn, type MadaniLine,
+  ayahKey, basmalahGlyphs, juzOfPage, madaniPage, samePos, surahsOn,
+  type MadaniLine, type MadaniPrint,
 } from '@/madani'
 import { loadMadaniPage, madaniFamily, madaniReady, NotAllowed } from '@/services/madaniFonts'
 import { useTokens } from '@/theme/ThemeProvider'
@@ -30,6 +31,7 @@ const LOOSE = 2.2
 
 interface Props {
   page: number
+  print: MadaniPrint
   /** Whether it is the one being read, not a neighbour waiting its turn. */
   current: boolean
   width: number
@@ -41,19 +43,25 @@ interface Props {
   /** The marked ayah of each surah, by surah number. */
   marks: Record<number, number>
   onPress: (pos: AyahPos, e: GestureResponderEvent) => void
+  /** Memorizing: the verses uncovered so far, the rest being hidden. Null when not. */
+  revealed: Set<string> | null
+  onReveal: (pos: AyahPos) => void
+  /** The page is zoomed and moved by the finger, so it does not scroll too. */
+  held: boolean
 }
 
 /** One page of the Madani mushaf: its fifteen lines, as they are printed. */
 export const MadaniPage = React.memo(function MadaniPage({
-  page, current, width, height, bottomPad, active, selected, marks, onPress,
+  page, print, current, width, height, bottomPad, active, selected, marks, onPress,
+  revealed, onReveal, held,
 }: Props) {
   const { colors, radius, typography } = useTokens()
-  const data = useMemo(() => madaniPage(page), [page])
+  const data = useMemo(() => madaniPage(page, print), [page, print])
   const { lines } = data
   // The basmalah is written in the first page's letters.
   const needsFirst = useMemo(() => lines.some((l) => l.kind === 'basmalah'), [lines])
   const isReady = useCallback(
-    () => madaniReady(page) && (!needsFirst || madaniReady(1)), [page, needsFirst])
+    () => madaniReady(page, print) && (!needsFirst || madaniReady(1, print)), [page, print, needsFirst])
 
   const [state, setState] = useState<'ready' | 'loading' | 'refused' | 'failed'>(
     () => (isReady() ? 'ready' : 'loading'))
@@ -65,11 +73,11 @@ export const MadaniPage = React.memo(function MadaniPage({
   const load = useCallback((ask = false) => {
     if (isReady()) { setState('ready'); return }
     setState('loading')
-    loadMadaniPage(page, ask)
-      .then(() => (needsFirst ? loadMadaniPage(1, ask) : undefined))
+    loadMadaniPage(page, print, ask)
+      .then(() => (needsFirst ? loadMadaniPage(1, print, ask) : undefined))
       .then(() => { if (alive.current) setState('ready') })
       .catch((err) => { if (alive.current) setState(err instanceof NotAllowed ? 'refused' : 'failed') })
-  }, [page, needsFirst, isReady])
+  }, [page, print, needsFirst, isReady])
   // Again when the page is turned to: the answer, or the connection, may have changed.
   useEffect(() => { load() }, [load, current])
 
@@ -104,15 +112,15 @@ export const MadaniPage = React.memo(function MadaniPage({
   return (
     <ScrollView
       ref={scroll}
-      scrollEnabled={tall + bottomPad > height + 1}
+      scrollEnabled={!held && tall + bottomPad > height + 1}
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{ paddingBottom: bottomPad }}
     >
       <View style={{ height: Math.max(tall, height), backgroundColor: colors.quranPaper }}>
         <PageFrame inset={4} />
         <View style={s.strip}>
-          <Text style={head}>{surahsOn(page).map((n) => SURAH_NAMES[n]).join(' · ')}</Text>
-          <Text style={head}>الجزء {toArabicNum(juzOfPage(page))}</Text>
+          <Text style={head}>{surahsOn(page, print).map((n) => SURAH_NAMES[n]).join(' · ')}</Text>
+          <Text style={head}>الجزء {toArabicNum(juzOfPage(page, print))}</Text>
         </View>
 
         <View style={s.body}>
@@ -120,7 +128,8 @@ export const MadaniPage = React.memo(function MadaniPage({
             <Line
               key={i}
               line={line}
-              family={madaniFamily(page)}
+              family={madaniFamily(page, print)}
+              print={print}
               // Lines a hair off the page's width are brought to it, so both
               // edges are straight; the short ones that close a surah stay short.
               size={line.kind === 'words' && line.em > data.em * 0.94 ? size * (data.em / line.em) : size}
@@ -130,6 +139,8 @@ export const MadaniPage = React.memo(function MadaniPage({
               selected={selected}
               marks={marks}
               onPress={onPress}
+              revealed={revealed}
+              onReveal={onReveal}
             />
           )) : state === 'loading' ? (
             <ActivityIndicator size="large" color={colors.primary} />
@@ -162,6 +173,7 @@ export const MadaniPage = React.memo(function MadaniPage({
 interface LineProps {
   line: MadaniLine
   family: string
+  print: MadaniPrint
   size: number
   slot: number
   room: number
@@ -169,9 +181,11 @@ interface LineProps {
   selected: AyahPos | null
   marks: Record<number, number>
   onPress: Props['onPress']
+  revealed: Props['revealed']
+  onReveal: Props['onReveal']
 }
 
-function Line({ line, family, size, slot, room, active, selected, marks, onPress }: LineProps) {
+function Line({ line, family, print, size, slot, room, active, selected, marks, onPress, revealed, onReveal }: LineProps) {
   const { colors, radius, typography } = useTokens()
 
   if (line.kind === 'title') {
@@ -211,8 +225,8 @@ function Line({ line, family, size, slot, room, active, selected, marks, onPress
   if (line.kind === 'basmalah') {
     return (
       <View style={[s.line, { height: slot, width: room }]}>
-        <Text allowFontScaling={false} style={[s.words, face, { fontFamily: madaniFamily(1) }]}>
-          {basmalahGlyphs()}
+        <Text allowFontScaling={false} style={[s.words, face, { fontFamily: madaniFamily(1, print) }]}>
+          {basmalahGlyphs(print)}
         </Text>
       </View>
     )
@@ -230,17 +244,23 @@ function Line({ line, family, size, slot, room, active, selected, marks, onPress
           const on = samePos(selected, r.surah, r.ayah)
           const heard = samePos(active, r.surah, r.ayah)
           const marked = marks[r.surah] === r.ayah
-          const press = (e: GestureResponderEvent) => onPress([r.surah, r.ayah], e)
+          const hidden = revealed != null && !revealed.has(ayahKey(r.surah, r.ayah))
+          const menu = (e: GestureResponderEvent) => onPress([r.surah, r.ayah], e)
+          const press = hidden ? () => onReveal([r.surah, r.ayah]) : menu
           return (
             <Text
               key={`${r.surah}:${r.ayah}`}
               suppressHighlighting
               onPress={press}
-              onLongPress={press}
+              onLongPress={menu}
               // The face is named on every node: applyUIFont sets the UI one on each.
               style={{
                 fontFamily: family,
-                backgroundColor: on ? alpha(colors.primary, 0.2) : heard ? colors.ayahHighlight : undefined,
+                // Ink the shade of the block behind it, so uncovering a verse
+                // moves nothing. Not 'transparent': Android reads that on an
+                // inner span as no colour, and the verse would show.
+                ...(hidden ? { color: colors.surface2 } : null),
+                backgroundColor: hidden ? colors.surface2 : on ? alpha(colors.primary, 0.2) : heard ? colors.ayahHighlight : undefined,
               }}
             >
               {r.glyphs}

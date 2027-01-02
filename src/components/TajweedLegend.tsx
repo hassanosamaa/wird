@@ -14,7 +14,12 @@ import { alpha } from '@/theme/tokens'
  * slides in from the left edge of the mushaf, the way a side menu does, so
  * the page stays half in view behind it.
  */
-export function TajweedLegend({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+export function TajweedLegend({ visible, onClose, groups = TAJWEED_GROUPS }: {
+  visible: boolean
+  onClose: () => void
+  /** The rules of the print being read, when its colours are its own. */
+  groups?: typeof TAJWEED_GROUPS
+}) {
   const { colors, radius, isDark } = useTokens()
   const insets = useSafeAreaInsets()
   const { width } = useWindowDimensions()
@@ -80,7 +85,7 @@ export function TajweedLegend({ visible, onClose }: { visible: boolean; onClose:
             nestedScrollEnabled
             keyboardShouldPersistTaps="handled"
           >
-            {TAJWEED_GROUPS.map((g) => (
+            {groups.map((g) => (
               <View key={g.title} style={s.group}>
                 <Text style={[s.groupTitle, { color: colors.primary }]}>{g.title}</Text>
                 {g.rules.map((r) => (
