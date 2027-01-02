@@ -56,10 +56,11 @@ export function useNoteReading(kicker: string | undefined, title: string | undef
   const save = useLastReading((s) => s.save)
   useEffect(() => {
     if (!kicker || !title) return
-    const note = () => save({ kicker, title, route })
+    const note = () => { save({ kicker, title, route }) }
     // Opened straight on a page, the saved ones may not be back yet: written
     // now, this one would take the place of all of them on the phone.
-    if (useLastReading.persist.hasHydrated()) return note()
-    return useLastReading.persist.onFinishHydration(note)
+    // Never returned: saving hands back a promise, and React would call it as the cleanup.
+    if (!useLastReading.persist.hasHydrated()) return useLastReading.persist.onFinishHydration(note)
+    note()
   }, [kicker, title, route, save])
 }
