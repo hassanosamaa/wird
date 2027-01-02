@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router'
 import Animated, { ZoomIn, useReducedMotion } from 'react-native-reanimated'
 import type { PrayerDay } from '@/api'
 import { clockText, SUNAN, SUNAN_TITLE, toArabicNum, whenOf } from '@/sunan'
-import { isEveryday, remindMinute, slotState } from '@/sunnahDay'
+import { remindMinute, slotState } from '@/sunnahDay'
 import { stageOf, useDoneToday, useRoundDone, useSunan, useTodaySunnah } from '@/store/sunan'
 import { GlassLayers, useGlass } from '@/components/CoverPage'
 import { useGiltInk } from '@/components/GoldFrame'
@@ -24,9 +24,8 @@ const CLEAR = 0.4
 /**
  * «سنة اليوم»: one sunnah, its hour, and one line on doing it. A tap opens
  * the sunnah's own page, where its hadith is read, its reminder set, and
- * «طبّقتها» marks it done: only there, never from the card. Under it,
- * «مش متاحة ليا» puts another in its place; left alone, it is here again
- * tomorrow. The picture stands at the far end and
+ * «طبّقتها» marks it done: only there, never from the card. Left undone, it
+ * is here again tomorrow. The picture stands at the far end and
  * fades toward the words. Done, its plant shows on the card. The line
  * along the foot is how many of the hundred are done; all of them done, a
  * button starts them over. `named` heads it with «أحيِ سنة», for the home page.
@@ -37,7 +36,7 @@ export function SunnahTodayCard({ day, named = false }: { day: PrayerDay | null;
   return <Card {...today} named={named} />
 }
 
-function Card({ sunnah, eve, times, minute, skip, named }: NonNullable<ReturnType<typeof useTodaySunnah>> & { named: boolean }) {
+function Card({ sunnah, eve, times, minute, named }: NonNullable<ReturnType<typeof useTodaySunnah>> & { named: boolean }) {
   const router = useRouter()
   const { colors, radius, spacing, typography } = useTokens()
   const glass = useGlass()
@@ -104,15 +103,16 @@ function Card({ sunnah, eve, times, minute, skip, named }: NonNullable<ReturnTyp
           onPress={() => router.push(`/sunan/${sunnah.n}` as never)}
           haptic="Light"
           scaleTo={0.99}
-          accessibilityLabel={`${sunnah.name}. اقرا الحديث`}
+          accessibilityLabel={`${sunnah.name}. ${done || eve ? 'اقرا الحديث' : 'افتحها وطبّقها'}`}
         >
           <View style={{ paddingEnd: box.w * CLEAR }}>
             <Text style={[s.title, { color: colors.textPrimary, fontSize: typography.bodyLarge }]}>{sunnah.name}</Text>
             <Text style={[s.how, { color: colors.textSecondary }]}>{sunnah.meta.how}</Text>
+            {done ? <Text style={[s.how, { color: colors.success }]}>تقبّل الله. بكرة معاك سنة جديدة.</Text> : null}
             <View style={s.foot}>
               <View style={[s.more, { borderColor: ink.rim, borderRadius: radius.full }]}>
                 <Text style={[s.moreTxt, { color: colors.primary, fontSize: typography.caption }]}>
-                  اقرا الحديث
+                  {done || eve ? 'اقرا الحديث' : 'افتحها وطبّقها'}
                 </Text>
               </View>
               {done ? (
@@ -141,21 +141,6 @@ function Card({ sunnah, eve, times, minute, skip, named }: NonNullable<ReturnTyp
           </View>
         ) : null}
       </View>
-      {/* Under the picture, which keeps its shape. On the eve there is nothing to have done yet. */}
-      {eve ? null : (
-        <View style={{ gap: spacing.sm, paddingTop: spacing.md }}>
-          <Text style={[s.how, { color: colors.textSecondary }]}>
-            {done ? 'تقبّل الله. بكرة معاك سنة جديدة.' : isEveryday(sunnah.meta) ? 'هتفضل تظهرلك كل يوم لحد ما تطبّقها وتعلّم عليها من جوه.' : 'لما تطبّقها، افتحها وعلّم عليها من جوه.'}
-          </Text>
-          {done ? null : (
-            <PressableScale onPress={skip} haptic="Light" scaleTo={0.96} style={s.again} accessibilityLabel="مش متاحة ليا دلوقتي — هات سنة غيرها">
-              <View style={[s.againBtn, { borderColor: colors.borderControl, borderRadius: radius.full }]}>
-                <Text style={[s.moreTxt, { color: colors.textSecondary, fontSize: typography.body }]}>مش متاحة ليا</Text>
-              </View>
-            </PressableScale>
-          )}
-        </View>
-      )}
       <View style={[s.track, { backgroundColor: colors.border }]}>
         <View style={[s.fill, { width: `${(roundDone / SUNAN.length) * 100}%`, backgroundColor: colors.primary }]} />
       </View>
