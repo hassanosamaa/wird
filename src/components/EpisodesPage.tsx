@@ -7,12 +7,14 @@ import type { useSeriesPlay } from '@/hooks/useSeriesPlay'
 import { clock } from '@/prophetStories'
 import { showAlert } from '@/components/AppAlert'
 import { CoverListPage, GlassNum, GlassRow } from '@/components/CoverPage'
+import { DoneCheck } from '@/components/DoneCheck'
 import { Icon } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
 import { SeriesHeroActions, useSeriesNote, type AudioSeries } from '@/components/SeriesActions'
 import { Stagger } from '@/components/ui'
 import { formatBytes } from '@/services/offlineAudio'
 import { canStoreFiles } from '@/services/storage'
+import type { Done } from '@/store/habibDone'
 import { useTokens } from '@/theme/ThemeProvider'
 
 function toArabicNum(n: number) {
@@ -23,7 +25,7 @@ function toArabicNum(n: number) {
  * A series to listen to: its episodes in order. It opens on the last one
  * heard, which shows how far it was heard and carries on from there.
  */
-export function EpisodesPage({ series, playing: { play, at, reached, isPlaying }, cover, title, reader, count }: {
+export function EpisodesPage({ series, playing: { play, at, reached, isPlaying }, cover, title, reader, count, done, onToggleDone }: {
   series: AudioSeries
   /** The series' own hook, as called by its page. */
   playing: ReturnType<typeof useSeriesPlay>
@@ -32,18 +34,22 @@ export function EpisodesPage({ series, playing: { play, at, reached, isPlaying }
   reader: string
   /** How many there are, in words: «٣٠ حلقة». */
   count: string
+  /** The episodes marked done, by slug. */
+  done: Done
+  onToggleDone: (slug: string) => void
 }) {
   // Where it was on opening, and only then: an episode started here is already in view.
   const [start] = useState(() => (at ? series.items.indexOf(at) : null))
   const { listRef, onScrollToIndexFailed } = useResumeAt<AudioItem>(start, true)
   const note = useSeriesNote(series, reader)
+  const finished = series.items.filter((it) => done[it.slug] != null).length
 
   return (
     <CoverListPage
       cover={cover}
       gilt="rows"
       title={title}
-      meta={count}
+      meta={finished ? `${count} · خلّصت ${finished === series.items.length ? 'كلها' : toArabicNum(finished)}` : count}
       note={note}
       right={<SeriesHeroActions series={series} />}
       data={series.items}
@@ -73,6 +79,11 @@ export function EpisodesPage({ series, playing: { play, at, reached, isPlaying }
                     label={`${playing ? 'إيقاف' : 'تشغيل'} ${item.title}`}
                     onPress={() => play(item)}
                   />
+                  <DoneCheck
+                    done={done[item.slug] != null}
+                    label={`خلّصت الحلقة ${toArabicNum(item.order)}`}
+                    onPress={() => onToggleDone(item.slug)}
+                  />
                 </View>
               }
               onPress={() => play(item)}
@@ -84,7 +95,7 @@ export function EpisodesPage({ series, playing: { play, at, reached, isPlaying }
   )
 }
 
-function RowIcon({ icon, text, label, color, onPress }: {
+export function RowIcon({ icon, text, label, color, onPress }: {
   icon: React.ComponentProps<typeof Icon>['name']
   /** Said in the icon's place: how far a download is. */
   text?: string
@@ -138,6 +149,6 @@ export function SaveButton({ item, bytes, color }: { item: AudioItem; bytes: num
 
 const s = StyleSheet.create({
   sep: { height: 10 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  actions: { flexDirection: 'row', alignItems: 'center' },
   button: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
 })

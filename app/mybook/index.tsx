@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useMemo } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { bookById } from '@/tazkiyahBooks'
@@ -10,7 +10,9 @@ import {
   EmptyState, HeaderAction, Stagger, useFogPalette,
 } from '@/components/ui'
 import { PressableScale } from '@/components/PressableScale'
-import { CoverListPage, GlassNum, GlassRow } from '@/components/CoverPage'
+import { CoverListPage, GlassNum } from '@/components/CoverPage'
+import { ContinueReading, ReadRow, type BookItem } from '@/components/ContinueCard'
+import { libraryBookKey } from '@/store/readingPlace'
 import { BOOKS_ART } from '@/libraryArt'
 import { useTokens } from '@/theme/ThemeProvider'
 
@@ -40,6 +42,12 @@ export default function MyBookScreen() {
   useEffect(() => {
     if (book) ensureStarted(key)
   }, [book, key, ensureStarted])
+
+  const placeKey = libraryBookKey(bookId ?? '')
+  const items = useMemo<BookItem[]>(
+    () => (book?.chapters ?? []).map((c, i) => ({ id: String(i), title: c.titleAr, route: `/mybook/chapter/${i}` })),
+    [book],
+  )
 
   const pick = () => router.push('/mybook/pick' as never)
 
@@ -83,7 +91,9 @@ export default function MyBookScreen() {
       data={book.chapters}
       keyExtractor={(c) => String(c.chapterId)}
       ListHeaderComponent={
-        finished ? <View style={s.done}><BookDoneCard title={book.titleAr} /></View> : <View style={s.gap} />
+        finished
+          ? <View style={s.done}><BookDoneCard title={book.titleAr} /></View>
+          : <ContinueReading book={placeKey} items={items} />
       }
       renderItem={({ item, index }) => {
         const day = index + 1
@@ -91,7 +101,9 @@ export default function MyBookScreen() {
         const isToday = day === unlocked
         return (
           <Stagger index={index}>
-            <GlassRow
+            <ReadRow
+              book={placeKey}
+              item={String(index)}
               title={open ? item.titleAr : `الباب ${toArabicNum(day)}`}
               subtitle={open ? undefined : 'يُفتح غدًا'}
               leading={<GlassNum value={toArabicNum(day)} today={isToday} locked={!open} />}
@@ -108,7 +120,6 @@ export default function MyBookScreen() {
 }
 
 const s = StyleSheet.create({
-  gap: { height: 12 },
   done: { paddingTop: 12, paddingBottom: 14 },
   empty: { gap: 14, paddingTop: 8 },
   pickBtn: { paddingVertical: 15, alignItems: 'center' },

@@ -1,6 +1,7 @@
 import React from 'react'
 import { useLocalSearchParams } from 'expo-router'
 import { useNoteReading } from '@/store/lastReading'
+import { libraryBookKey } from '@/store/readingPlace'
 import { bookById } from '@/tazkiyahBooks'
 import { useMyBook } from '@/store/myBook'
 import { useUnlocks, useItemMarked } from '@/store/unlocks'
@@ -66,7 +67,7 @@ function MyBookChapterScreenContent() {
     ),
   }
 
-  return <BookReader key={`${bookId}/${id}`} book={book.titleAr} blocks={text && [...text, end]} />
+  return <BookReader key={`${bookId}/${id}`} book={book.titleAr} mark={{ book: libraryBookKey(book.id), item: String(id) }} blocks={text && [...text, end]} />
 }
 
 /**

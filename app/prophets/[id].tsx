@@ -64,7 +64,7 @@ function ProphetStoryContent() {
     ),
   }
 
-  return <BookReader key={id} book={PROPHETS_TITLE} blocks={[...text, end]} />
+  return <BookReader key={id} book={PROPHETS_TITLE} mark={{ book: 'prophets', item: String(id) }} blocks={[...text, end]} />
 }
 
 /** The series' opening, before the first story. */

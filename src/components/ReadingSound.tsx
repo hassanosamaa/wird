@@ -1,11 +1,11 @@
-import React, { useCallback, useEffect, useId, useState } from 'react'
+import React, { useEffect, useId, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { useIsFocused } from 'expo-router'
 import { Icon } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { useScrub } from '@/hooks/useScrub'
-import { previewReadingSound, readingOff, readingOn, turnOnReadingSound } from '@/services/readingSound'
+import { readingOff, readingOn, turnOnReadingSound } from '@/services/readingSound'
 import { useReadingSound } from '@/store/readingSound'
 
 const arabic = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
@@ -38,27 +38,17 @@ export interface SoundLook {
 }
 
 /** The sound's switch and, once it is on, its volume beside it. */
-export function ReadingSoundControl({ look, preview = false }: {
-  look: SoundLook
-  /** Heard for a moment as it is set, where no book is open to hear it over. */
-  preview?: boolean
-}) {
+export function ReadingSoundControl({ look }: { look: SoundLook }) {
   const enabled = useReadingSound((s) => s.enabled)
   const volume = useReadingSound((s) => s.volume)
   const progress = useReadingSound((s) => s.progress)
   const setVolume = useReadingSound((s) => s.setVolume)
-  const voice = usePlayer().playing
-  const hear = useCallback(() => { if (preview && !voice) previewReadingSound() }, [preview, voice])
   const [w, setW] = useState(0)
 
-  const change = (v: number) => {
-    setVolume(v)
-    hear()
-  }
-  const bar = useScrub(change, true)
+  const bar = useScrub(setVolume, true)
   const toggle = async () => {
     if (enabled) useReadingSound.getState().setEnabled(false)
-    else if (await turnOnReadingSound()) hear()
+    else await turnOnReadingSound()
   }
 
   const at = Math.max(0, Math.min(1, volume))
@@ -93,7 +83,7 @@ export function ReadingSoundControl({ look, preview = false }: {
             accessibilityLabel="علو صوت القراءة"
             accessibilityValue={{ min: 0, max: 100, now: pct }}
             accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-            onAccessibilityAction={(e) => change(at + (e.nativeEvent.actionName === 'increment' ? 0.1 : -0.1))}
+            onAccessibilityAction={(e) => setVolume(at + (e.nativeEvent.actionName === 'increment' ? 0.1 : -0.1))}
           >
             <View style={[s.track, { backgroundColor: look.track }]} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
               <View style={[s.level, { width: `${pct}%`, backgroundColor: look.accent }]} />

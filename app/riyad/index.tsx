@@ -1,9 +1,12 @@
 import React from 'react'
 import { FlatList, StyleSheet } from 'react-native'
 import { useRouter } from 'expo-router'
-import { RIYAD_BOOKS, sectionsOf } from '@/riyadSalihin'
+import { RIYAD, RIYAD_BOOKS, sectionsOf } from '@/riyadSalihin'
 import { ScreenHeader, ListRow, NumberTile, Stagger } from '@/components/ui'
 import { BookScreen } from '@/components/BookScreen'
+import { ContinueReading, type BookItem } from '@/components/ContinueCard'
+
+const ITEMS: BookItem[] = RIYAD.map((x, i) => ({ id: String(i), title: x.section, route: `/riyad/section/${i}` }))
 
 function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
@@ -18,6 +21,7 @@ export default function RiyadBooksScreen() {
       <ScreenHeader title="رياض الصالحين" subtitle={`${toArabicNum(RIYAD_BOOKS.length)} كتابًا`} />
       <FlatList
         data={RIYAD_BOOKS}
+        ListHeaderComponent={<ContinueReading book="riyad" items={ITEMS} />}
         keyExtractor={(b, i) => `${i}-${b}`}
         contentContainerStyle={s.list}
         showsVerticalScrollIndicator={false}

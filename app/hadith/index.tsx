@@ -5,7 +5,8 @@ import { HADITHS } from '@/hadithNawawi'
 import { useUnlocks, useLap, useMarks } from '@/store/unlocks'
 import { lapTitle } from '@/components/LapStage'
 import { Stagger } from '@/components/ui'
-import { CoverListPage, GlassNum, GlassRow } from '@/components/CoverPage'
+import { CoverListPage, GlassNum } from '@/components/CoverPage'
+import { ContinueReading, ReadRow, type BookItem } from '@/components/ContinueCard'
 import { HADITH_ART } from '@/libraryArt'
 import { NAWAWI_NOTE, NAWAWI_SERIES, NawawiPlayButton } from '@/components/NawawiAudio'
 import { SeriesHeroActions, useSeriesNote } from '@/components/SeriesActions'
@@ -13,6 +14,7 @@ import { Icon } from '@/components/Icons'
 import { useTokens } from '@/theme/ThemeProvider'
 
 const KEY = 'hadith'
+const ITEMS: BookItem[] = HADITHS.map((h) => ({ id: String(h.index), title: h.name, route: `/hadith/${h.index}` }))
 
 function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
@@ -54,13 +56,16 @@ export default function HadithListScreen() {
       note={note}
       right={<SeriesHeroActions series={NAWAWI_SERIES} />}
       data={HADITHS}
+      ListHeaderComponent={<ContinueReading book={KEY} items={ITEMS} />}
       keyExtractor={(h) => String(h.index)}
       renderItem={({ item, index }) => {
         const open = true
         const isToday = item.index === lap.today
         return (
           <Stagger index={index}>
-            <GlassRow
+            <ReadRow
+              book={KEY}
+              item={String(item.index)}
               title={open ? item.name : `الحديث ${toArabicNum(item.index)}`}
               subtitle={open ? excerpt(item.text) : 'يُفتح غدًا'}
               leading={

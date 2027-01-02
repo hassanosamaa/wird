@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Image, PixelRatio, Pressable, ScrollView, StyleSheet, Text, View, type ViewInstance } from 'react-native'
+import { ActivityIndicator, Image, PixelRatio, Pressable, ScrollView, StyleSheet, Text, View, type ViewInstance } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
 import { StatusBar } from 'expo-status-bar'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
@@ -18,6 +18,8 @@ import { usePlayer } from '@/contexts/PlayerContext'
 import { isNode, layOut, pieceKey, type Block, type Heights, type Piece, type TextBlock } from '@/reading/pages'
 import { shareView } from '@/services/shareImage'
 import { useReadingStyle } from '@/store/readingPrefs'
+import { turnOnReadingSound } from '@/services/readingSound'
+import { usePlacesReady, useReadingPlaces } from '@/store/readingPlace'
 import { useReadingSound } from '@/store/readingSound'
 import { ThemeOverride } from '@/theme/ThemeProvider'
 import { BOOK_PT, VINTAGE, VINTAGE_FONTS, vintageTheme } from '@/theme/vintage'
@@ -40,9 +42,13 @@ const TURN_MS = 320
 /** How much of the page a finger must drag to turn it, or how fast it must flick. */
 const TURN_AT = 0.22
 const FLICK = 450
+/** How long «من الأول» stays over the page a chapter was reopened at. */
+const BACK_MS = 7000
 
 /** Where the reader is: a block, and how far into its text. It outlives a change of type size. */
 interface Place { block: number; from: number }
+
+interface Mark { book: string; item: string }
 
 /**
  * A book, read by turning its pages: each fills the screen, its paragraphs
@@ -51,25 +57,30 @@ interface Place { block: number; from: number }
  * Pages turn as an Arabic book's do — the finger drags toward the right for
  * the next one — and nothing scrolls. Each page can be sent as a picture.
  *
- * `blocks` is null while the text is still being fetched.
+ * `blocks` is null while the text is still being fetched. Given `mark`, it
+ * opens on the page it was left at, and keeps the place as pages turn.
  */
-export function BookReader({ book, blocks, turnTo }: {
+export function BookReader({ book, blocks, turnTo, mark }: {
   /** The running title. */
   book: string
   blocks: Block[] | null
   /** A block to turn to when it changes. */
   turnTo?: number | null
+  /** The book and the chapter its place is kept under. */
+  mark?: Mark
 }) {
+  const ready = usePlacesReady() || !mark
   return (
     <ThemeOverride theme={vintageTheme}>
       <StatusBar style="dark" />
       <ReadingSound />
-      <Reader book={book} blocks={blocks} turnTo={turnTo} />
+      {/* Mounted anew once the places are read: it takes its own only as it opens. */}
+      <Reader key={ready ? 'open' : 'wait'} book={book} blocks={ready ? blocks : null} turnTo={turnTo} mark={mark} />
     </ThemeOverride>
   )
 }
 
-function Reader({ book, blocks, turnTo }: { book: string; blocks: Block[] | null; turnTo?: number | null }) {
+function Reader({ book, blocks, turnTo, mark }: { book: string; blocks: Block[] | null; turnTo?: number | null; mark?: Mark }) {
   const insets = useSafeAreaInsets()
   const r = useReadingStyle()
   const reduced = useReducedMotion()
@@ -107,7 +118,11 @@ function Reader({ book, blocks, turnTo }: { book: string; blocks: Block[] | null
 
   /* ── where the reader is ── */
 
-  const [place, setPlace] = useState<Place>({ block: 0, from: 0 })
+  const [opened] = useState<Place>(() => {
+    const kept = mark && useReadingPlaces.getState().places[mark.book]?.[mark.item]
+    return kept ? { block: kept.block, from: kept.from } : { block: 0, from: 0 }
+  })
+  const [place, setPlace] = useState<Place>(opened)
   const index = useMemo(() => {
     const last = pages[pages.length - 1]
     // Not laid out as far as the reader's place yet.
@@ -148,9 +163,33 @@ function Reader({ book, blocks, turnTo }: { book: string; blocks: Block[] | null
     arrive(to)
   }
 
+  // Only when it changes: on opening, the kept place comes first.
+  const turnedTo = useRef(turnTo)
   useEffect(() => {
+    if (turnTo === turnedTo.current) return
+    turnedTo.current = turnTo
     if (turnTo != null) setPlace({ block: turnTo, from: 0 })
   }, [turnTo])
+
+  // A page with no text yet — today's, before it is uncovered — is no place to keep.
+  const hasText = !!blocks?.some((b) => !isNode(b))
+  const markBook = mark?.book
+  const markItem = mark?.item
+  useEffect(() => {
+    if (!markBook || markItem == null || !hasText || index < 0) return
+    useReadingPlaces.getState().save(markBook, markItem, {
+      ...place, page: index + 1, ...(done ? { pages: pages.length } : null),
+    })
+  }, [markBook, markItem, hasText, place, index, done, pages.length])
+
+  // Reopened midway: a way back to the first page, until a page is turned.
+  const [back, setBack] = useState(opened.block > 0 || opened.from > 0)
+  const offered = back && place === opened && index > 0
+  useEffect(() => {
+    if (!offered) return
+    const t = setTimeout(() => setBack(false), BACK_MS)
+    return () => clearTimeout(t)
+  }, [offered])
 
   // Letting go of a page over a verse's place is not a tap on it.
   const turnedAt = useRef(0)
@@ -191,6 +230,12 @@ function Reader({ book, blocks, turnTo }: { book: string; blocks: Block[] | null
   const [sizing, setSizing] = useState(false)
   const [sounding, setSounding] = useState(false)
   const soundOn = useReadingSound((x) => x.enabled)
+  const fetching = useReadingSound((x) => x.progress != null)
+  // Off, a press turns it on, and only then does its volume come up: an iPhone
+  // cannot show the question about the download over an open sheet.
+  const openSound = async () => {
+    if (soundOn || (await turnOnReadingSound())) setSounding(true)
+  }
   const page = index < 0 ? null : pages[index]
   const readable = !!page && page.some((p) => p.text)
 
@@ -278,9 +323,24 @@ function Reader({ book, blocks, turnTo }: { book: string; blocks: Block[] | null
         <View style={[s.tools, band, { bottom: insets.bottom }]} pointerEvents="box-none">
           <View style={s.toolPair}>
             <Tool icon="textSize" label="حجم الخط" onPress={() => setSizing(true)} />
-            <Tool icon={soundOn ? 'volumeHigh' : 'volumeOff'} label="صوت مع القراءة" onPress={() => setSounding(true)} />
+            <Tool icon={soundOn ? 'volumeHigh' : 'volumeOff'} label={fetching ? 'صوت القراءة بيتحمّل' : 'صوت مع القراءة'} onPress={() => void openSound()} busy={fetching} />
           </View>
           {readable ? <Tool icon="share" label="مشاركة الصفحة صورة" onPress={() => void share()} faded={busy} /> : null}
+        </View>
+      ) : null}
+      {offered ? (
+        // Over the running title, where it hides none of the text.
+        <View style={[s.backRow, { top: insets.top, height: BAND * k }]} pointerEvents="box-none">
+          <PressableScale
+            onPress={() => { setBack(false); setPlace({ block: 0, from: 0 }) }}
+            haptic="Light"
+            scaleTo={0.95}
+            accessibilityLabel="وقفت هنا المرة اللي فاتت — اضغط ترجع لأول صفحة"
+          >
+            <View style={s.back}>
+              <Text style={s.backText} maxFontSizeMultiplier={1.2}>وقفت هنا · ابدأ من الأول</Text>
+            </View>
+          </PressableScale>
         </View>
       ) : null}
       {sizing ? <ReadingPrefsSheet onClose={() => setSizing(false)} /> : null}
@@ -347,11 +407,11 @@ function Controls({ children }: { children: React.ReactNode }) {
   )
 }
 
-function Tool({ icon, label, onPress, faded }: { icon: IconName; label: string; onPress: () => void; faded?: boolean }) {
+function Tool({ icon, label, onPress, faded, busy }: { icon: IconName; label: string; onPress: () => void; faded?: boolean; busy?: boolean }) {
   return (
     <PressableScale onPress={onPress} haptic="Light" scaleTo={0.9} accessibilityLabel={label}>
       <View style={[s.tool, faded && s.faded]}>
-        <Icon name={icon} size={18} color={VINTAGE.control} />
+        {busy ? <ActivityIndicator size="small" color={VINTAGE.control} /> : <Icon name={icon} size={18} color={VINTAGE.control} />}
       </View>
     </PressableScale>
   )
@@ -425,6 +485,9 @@ const s = StyleSheet.create({
   number: { color: VINTAGE.muted, fontFamily: VINTAGE_FONTS.amiriBold, fontSize: 14, lineHeight: 22 },
   tools: { position: 'absolute', start: 0, end: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   toolPair: { flexDirection: 'row' },
+  backRow: { position: 'absolute', start: 0, end: 0, alignItems: 'center', justifyContent: 'center' },
+  back: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 18, borderRadius: 22, borderWidth: 1, borderColor: VINTAGE.control, backgroundColor: VINTAGE.paper },
+  backText: { color: VINTAGE.control, fontFamily: VINTAGE_FONTS.ui, fontSize: 14, lineHeight: 22, textAlign: 'center' },
   tool: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   faded: { opacity: 0.4 },
   controls: { flexGrow: 1, justifyContent: 'center', gap: 14, paddingVertical: 8 },

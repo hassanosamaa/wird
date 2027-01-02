@@ -5,6 +5,7 @@ import { RIYAD, RIYAD_BOOKS, sectionsOf } from '@/riyadSalihin'
 import { useUnlocks } from '@/store/unlocks'
 import { Icon } from '@/components/Icons'
 import { Screen, ScreenHeader, ListRow, NumberTile, EmptyState, Stagger } from '@/components/ui'
+import { useRowPlace } from '@/components/ContinueCard'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 
@@ -44,7 +45,8 @@ export default function RiyadBookScreen() {
           const isToday = day === unlocked
           return (
             <Stagger index={index}>
-              <ListRow
+              <SectionRow
+                item={String(globalIndex)}
                 title={open ? item.section : `باب ${toArabicNum(index + 1)}`}
                 subtitle={open ? undefined : 'يُفتح غدًا'}
                 leading={
@@ -80,6 +82,11 @@ export default function RiyadBookScreen() {
       />
     </Screen>
   )
+}
+
+/** A chapter's row, with the page it was left at. */
+function SectionRow({ item, subtitle, ...row }: React.ComponentProps<typeof ListRow> & { item: string }) {
+  return <ListRow {...row} subtitle={useRowPlace(KEY, item, subtitle).subtitle} />
 }
 
 const st = StyleSheet.create({

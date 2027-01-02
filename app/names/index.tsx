@@ -5,10 +5,12 @@ import { useUnlocks, useLap, useMarks } from '@/store/unlocks'
 import { DoneTick } from '@/components/DoneTick'
 import { lapTitle } from '@/components/LapStage'
 import { Stagger } from '@/components/ui'
-import { CoverListPage, GlassNum, GlassRow } from '@/components/CoverPage'
+import { CoverListPage, GlassNum } from '@/components/CoverPage'
+import { ContinueReading, ReadRow, type BookItem } from '@/components/ContinueCard'
 import { NAMES_ART } from '@/libraryArt'
 
 const KEY = 'names'
+const ITEMS: BookItem[] = NAMES.map((n) => ({ id: String(n.id), title: n.name, route: `/names/${n.id}` }))
 
 function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
@@ -37,13 +39,16 @@ export default function NamesListScreen() {
           : `${toArabicNum(NAMES.length)} اسم · اسم اليوم ${toArabicNum(lap.today)}`
       }
       data={NAMES}
+      ListHeaderComponent={<ContinueReading book={KEY} items={ITEMS} />}
       keyExtractor={(n) => String(n.id)}
       renderItem={({ item, index }) => {
         const open = true
         const isToday = item.id === lap.today
         return (
           <Stagger index={index}>
-            <GlassRow
+            <ReadRow
+              book={KEY}
+              item={String(item.id)}
               title={open ? item.name : `اسم ${toArabicNum(item.id)}`}
               subtitle={open ? item.transliteration : 'يُفتح غدًا'}
               leading={<GlassNum value={toArabicNum(item.id)} today={isToday} locked={!open} />}

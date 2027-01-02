@@ -9,6 +9,7 @@ import { PROPHET_ART, PROPHET_GLASS } from '@/prophetArt'
 import { PROPHETS_ART } from '@/libraryArt'
 import { showAlert } from '@/components/AppAlert'
 import { CoverListPage, GlassLayers, useGlass } from '@/components/CoverPage'
+import { ContinueReading, type BookItem } from '@/components/ContinueCard'
 import { GoldFrame } from '@/components/GoldFrame'
 import { Icon } from '@/components/Icons'
 import { PressableScale } from '@/components/PressableScale'
@@ -39,6 +40,8 @@ function toArabicNum(n: number | string) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
 }
 
+const ITEMS: BookItem[] = PROPHET_STORIES.map((p) => ({ id: p.file, title: p.item.title, route: `/prophets/${p.file}` }))
+
 /** Which part a card is, where a name has more than one: Musa's three would otherwise look the same. */
 const PART = new Map(PROPHET_STORIES.flatMap((p) => {
   const parts = PROPHET_STORIES.filter((o) => o.name === p.name)
@@ -60,7 +63,8 @@ export default function ProphetsScreen() {
       right={<SeriesHeroActions series={SERIES} />}
       gilt="full"
       ListHeaderComponent={
-        <View style={s.header}>
+        <View>
+          <ContinueReading book="prophets" items={ITEMS} />
           {resume && last ? <ResumeCard story={resume} last={last} onPress={() => play(resume)} /> : null}
         </View>
       }
@@ -236,7 +240,6 @@ function SaveButton({ story }: { story: ProphetStory }) {
 const PART_FILL = alpha('#000000', 0.4)
 
 const s = StyleSheet.create({
-  header: { paddingTop: 12 },
   card: { overflow: 'hidden', justifyContent: 'flex-end' },
   // The one playing glows.
   lit: { boxShadow: `0px 0px 14px ${FOG_GOLD.glow}` },

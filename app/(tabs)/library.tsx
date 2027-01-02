@@ -1,7 +1,6 @@
 import React, { useCallback } from 'react'
-import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions, type ImageSourcePropType } from 'react-native'
+import { Pressable, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native'
 import { useFocusEffect, useRouter } from 'expo-router'
-import { LinearGradient } from 'expo-linear-gradient'
 import { SEERAH, SEERAH_TITLE } from '@/seerah'
 import { HADITHS } from '@/hadithNawawi'
 import { NAMES } from '@/namesOfAllah'
@@ -14,16 +13,12 @@ import { BOOKS_ART, HADITH_ART, LIBRARY_COVER, NAMES_ART, PROPHETS_ART, SAHABA_A
 import { Stagger } from '@/components/ui'
 import { PlaylistPage } from '@/components/Playlist'
 import { FogScreen } from '@/components/CoverPage'
-import { FOG_GOLD, useFogPalette } from '@/components/ui/FogScope'
-import { ReadingSoundControl } from '@/components/ReadingSound'
-import { PressableScale } from '@/components/PressableScale'
+import { FOG_GOLD } from '@/components/ui/FogScope'
+import { SHELF_GAP, SHELF_PAD, ShelfCard } from '@/components/ShelfCard'
 import { Icon } from '@/components/Icons'
 import { LIBRARY_NEWS, useHeroNews, useNews } from '@/store/news'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
-
-const PAD = 16
-const GAP = 12
 
 function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
@@ -69,7 +64,6 @@ export default function LibraryScreen() {
           cover={LIBRARY_COVER}
           fog
           heroBadge={fresh ? <NewsBadge onPress={openNews} onClose={() => useNews.getState().seeHero()} /> : null}
-          heroFoot={<HeroSound />}
           title="المكتبة"
           meta="السيرة · قصص الأنبياء · الصحابة · السنن · أسماء الله · الأحاديث · الكتب · العلوم الشرعية"
           data={rows}
@@ -84,28 +78,16 @@ export default function LibraryScreen() {
           renderItem={({ item, index }) => (
             <Stagger index={index}>
               <ShelfCard
-                item={item}
-                fresh={fresh && item.key === LIBRARY_NEWS.shelf}
+                title={item.title}
+                subtitle={item.subtitle}
+                art={item.art}
+                tag={fresh && item.key === LIBRARY_NEWS.shelf ? LIBRARY_NEWS.label : undefined}
                 onPress={() => (item.key === LIBRARY_NEWS.shelf ? openNews() : router.push(item.route as never))}
               />
             </Stagger>
           )}
         />
     </FogScreen>
-  )
-}
-
-/** The soft sound under the reading, set here for every book. */
-function HeroSound() {
-  const { colors } = useTokens()
-  const { ON_FOG, FOG_GLASS } = useFogPalette()
-  return (
-    <View style={s.sound}>
-      <ReadingSoundControl
-        preview
-        look={{ text: ON_FOG.text, accent: colors.primary, track: alpha(ON_FOG.text, 0.25), fill: FOG_GLASS.fill, rim: FOG_GLASS.rim }}
-      />
-    </View>
   )
 }
 
@@ -138,56 +120,11 @@ function NewsBadge({ onPress, onClose }: { onPress: () => void; onClose: () => v
   )
 }
 
-/** One picture card: the picture whole, its name over the foot of it. */
-// On the picture's dark foot, so its gold is the bright one in every theme.
-function ShelfCard({ item, fresh, onPress }: { item: Shelf; fresh?: boolean; onPress: () => void }) {
-  const win = useWindowDimensions()
-  const w = Math.floor((win.width - PAD * 2 - GAP) / 2)
-  // A little under square: smaller than the old tall cards, the picture still whole enough to read.
-  const h = Math.round(w * 1.12)
-  return (
-    <PressableScale onPress={onPress} haptic="Light" scaleTo={0.97}>
-      <View style={[s.card, { width: w, height: h, borderColor: alpha('#FFFFFF', 0.14) }]}>
-        {/* Pixel sizes: on Android a filled image keeps its own shape. */}
-        <Image source={item.art} style={{ width: w, height: h }} resizeMode="cover" />
-        <LinearGradient
-          colors={['transparent', alpha('#000000', 0.55), alpha('#000000', 0.88)]}
-          locations={[0.45, 0.72, 1]}
-          style={StyleSheet.absoluteFill}
-        />
-        {fresh ? (
-          <View style={[s.cardTag, { borderColor: FOG_GOLD.mid }]}>
-            <Text style={[s.cardTagTxt, { color: FOG_GOLD.mid }]}>{LIBRARY_NEWS.label}</Text>
-          </View>
-        ) : null}
-        <View style={s.text}>
-          <Text style={[s.title, { color: '#FFFFFF' }]}>
-            {item.title}
-          </Text>
-          <Text style={[s.sub, { color: FOG_GOLD.mid }]}>
-            {item.subtitle}
-          </Text>
-        </View>
-      </View>
-    </PressableScale>
-  )
-}
-
 const s = StyleSheet.create({
-  list: { paddingHorizontal: PAD, paddingBottom: 200, paddingTop: 8 },
-  columns: { gap: GAP },
+  list: { paddingHorizontal: SHELF_PAD, paddingBottom: 200, paddingTop: 8 },
+  columns: { gap: SHELF_GAP },
   gap: { height: 12 },
-  sound: { marginTop: 10 },
-  sep: { height: GAP },
-  card: { borderRadius: 20, overflow: 'hidden', borderWidth: 1 },
-  text: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 12, paddingBottom: 12, gap: 2 },
-  title: { fontSize: 15, fontWeight: '800', textAlign: 'left' },
-  sub: { fontSize: 11, fontWeight: '700', textAlign: 'left' },
-  cardTag: {
-    position: 'absolute', top: 10, start: 10, borderWidth: 1, borderRadius: 999,
-    paddingHorizontal: 9, paddingVertical: 2, backgroundColor: alpha('#000000', 0.6),
-  },
-  cardTagTxt: { fontSize: 11, fontWeight: '800' },
+  sep: { height: SHELF_GAP },
   news: {
     alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', marginBottom: 10,
     borderRadius: 999, borderWidth: 1, backgroundColor: alpha('#000000', 0.62), paddingStart: 5, paddingEnd: 4,

@@ -84,3 +84,6 @@ expo-env.d.ts
 
 # The reels as they came: scripts/build-reels.mjs readies them for R2, and the app plays them from there.
 /assets/ريلز/
+
+# The seerah's videos as they came (about 1.7 GB): readied in r2/seerah, and the app plays them from R2.
+/assets/سيره فيديوهات/

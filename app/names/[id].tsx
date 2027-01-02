@@ -93,7 +93,7 @@ function NameDetailScreenContent() {
     ? [{ node: <>{today}<RevealGate onReveal={() => setRevealed(true)} /></> }]
     : text && [...text, end]
 
-  return <BookReader key={id} book="أسماء الله الحسنى" blocks={blocks} />
+  return <BookReader key={id} book="أسماء الله الحسنى" mark={{ book: KEY, item: String(id) }} blocks={blocks} />
 }
 
 /**

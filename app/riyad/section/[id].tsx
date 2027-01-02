@@ -74,7 +74,7 @@ function RiyadSectionScreenContent() {
     ),
   }
 
-  return <BookReader key={id} book="رياض الصالحين" blocks={text && [...text, end]} />
+  return <BookReader key={id} book="رياض الصالحين" mark={{ book: KEY, item: String(id) }} blocks={text && [...text, end]} />
 }
 
 /**

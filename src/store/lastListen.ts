@@ -5,6 +5,7 @@ import type { AudioItem } from '@/data'
 import { isHabibSlug } from '@/habibAudio'
 import { isSeerahAudioSlug } from '@/seerahAudio'
 import { useHabibDone } from '@/store/habibDone'
+import { useSeerahDone } from '@/store/seerahDone'
 
 export interface LastListen {
   item: AudioItem
@@ -64,6 +65,7 @@ export const useLastListen = create<LastListenStore>()(
 
       finish: (item) => {
         if (isHabibSlug(item.slug)) useHabibDone.getState().mark(item.slug)
+        if (isSeerahAudioSlug(item.slug)) useSeerahDone.getState().mark(item.slug)
         set((s) => ({
           entry: s.entry?.item.slug === item.slug ? null : s.entry,
           seerah: isSeerahAudioSlug(item.slug)

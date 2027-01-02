@@ -7,6 +7,7 @@ import { useVideoPlayer, VideoView } from 'expo-video'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { NoNetOverlay, useNoNet } from '@/components/NoNet'
+import { useVideoPlace } from '@/hooks/useVideoPlace'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { dailyPlan, useDailyVideo } from '@/dailyVideo'
 
@@ -30,6 +31,7 @@ export default function DailyPlayScreen() {
     p.play()
   })
   const net = useNoNet(player, source)
+  useVideoPlace(player, video)
 
   useEffect(() => {
     markSeen()

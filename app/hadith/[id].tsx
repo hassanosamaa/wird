@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
 import { useNoteReading } from '@/store/lastReading'
+import { usePlace } from '@/store/readingPlace'
 import { HADITHS } from '@/hadithNawawi'
 import { useUnlocks, useLap, useItemMarked } from '@/store/unlocks'
 import { toggleItem } from '@/store/progress'
@@ -30,7 +31,8 @@ function HadithDetailScreenContent() {
   const isToday = hadith?.index === lap.today
   const [revealed, setRevealed] = useState(false)
   /** The long commentary, folded until asked for. */
-  const [full, setFull] = useState(false)
+  const [asked, setFull] = useState<boolean | null>(null)
+  const place = usePlace(KEY, String(id))
   const audio = nawawiAudioOf(hadith?.index ?? 0)
   const hidden = isToday && lap.stage === 'recite' && !revealed
 
@@ -60,6 +62,12 @@ function HadithDetailScreenContent() {
     () => textBlocks((hadith?.description ?? '').replace(/^شرح وفوائد الحديث\s*/, ''), { heading: 'شرح وفوائد الحديث' }),
     [hadith],
   )
+
+  // Left off inside the commentary: it opens with it, until it is folded by hand.
+  const leftInside = asked == null && (place?.block ?? 0) > text.length
+  const full = asked ?? leftInside
+  // Kept open from then on, though the reader turns back to the hadith itself.
+  useEffect(() => { if (leftInside) setFull(true) }, [leftInside])
 
   if (!hadith) {
     return (
@@ -103,7 +111,7 @@ function HadithDetailScreenContent() {
               icon: full ? 'x' : 'book',
               caption: full ? 'اقفل الشرح' : 'الشرح الكامل',
               label: full ? 'اقفل الشرح الكامل' : 'اقرا الشرح الكامل',
-              onPress: () => setFull((f) => !f),
+              onPress: () => setFull(!full),
             },
             isToday && lap.stage === 'teach' && {
               icon: 'share',
@@ -121,7 +129,7 @@ function HadithDetailScreenContent() {
     ? [{ node: <>{today}<RevealGate onReveal={() => setRevealed(true)} /></> }]
     : [...text, end, ...(full ? commentary : [])]
 
-  return <BookReader key={id} book="الأربعون النووية" blocks={blocks} turnTo={full ? text.length + 1 : null} />
+  return <BookReader key={id} book="الأربعون النووية" mark={{ book: KEY, item: String(id) }} blocks={blocks} turnTo={full ? text.length + 1 : null} />
 }
 
 const s = StyleSheet.create({

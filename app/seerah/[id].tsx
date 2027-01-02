@@ -112,5 +112,5 @@ export default function SeerahChapterScreen() {
     ),
   }
 
-  return <BookReader key={id} book={SEERAH_TITLE} blocks={[...text, end]} />
+  return <BookReader key={id} book={SEERAH_TITLE} mark={{ book: SEERAH_KEY, item: String(id) }} blocks={[...text, end]} />
 }

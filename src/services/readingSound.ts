@@ -140,8 +140,6 @@ export async function turnOnReadingSound(): Promise<boolean> {
 const START_MS = 500
 /** After the last page closes: the next chapter opens within this. */
 const LINGER_MS = 700
-/** How long a change of volume is heard outside a book. */
-const PREVIEW_MS = 4000
 
 type Player = ReturnType<typeof createAudioPlayer>
 let player: Player | null = null
@@ -149,7 +147,6 @@ let player: Player | null = null
 const pages = new Map<string, boolean>()
 let starting: ReturnType<typeof setTimeout> | null = null
 let ending: ReturnType<typeof setTimeout> | null = null
-let previewing: ReturnType<typeof setTimeout> | null = null
 let visible = AppState.currentState !== 'background'
 
 /** The ear hears loudness by ratios: squared, the bar's low half is soft enough to read over. */
@@ -218,15 +215,6 @@ export function readingOn(page: string, quiet: boolean) {
 export function readingOff(page: string) {
   pages.delete(page)
   settle()
-}
-
-const PREVIEW = 'preview'
-
-/** Lets it be heard for a moment where no book is open, to set its volume by ear. */
-export function previewReadingSound() {
-  previewing = cancel(previewing)
-  previewing = setTimeout(() => { previewing = null; readingOff(PREVIEW) }, PREVIEW_MS)
-  if (!pages.has(PREVIEW)) readingOn(PREVIEW, false)
 }
 
 useReadingSound.subscribe((now, was) => {

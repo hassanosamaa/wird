@@ -75,7 +75,7 @@ export async function refreshSeerahVideos(): Promise<void> {
     const got = parseList(json)
     useSeerahVideos.setState({ ...got, fetchedAt: Date.now() })
     // While nothing is listed, the copies on the phone are left: they cannot be had again.
-    if (Object.keys(got.videos).length) dropOldSeerahVideos(got.videos)
+    if (Object.keys(got.videos).length) dropOldSeerahVideos(Object.values(got.videos))
   } catch { /* no network: the copy on the phone stands */ }
 }
 

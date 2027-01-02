@@ -8,6 +8,7 @@ import { useEvent } from 'expo'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { Icon } from '@/components/Icons'
 import { NoNetOverlay, useNoNet } from '@/components/NoNet'
+import { useVideoPlace } from '@/hooks/useVideoPlace'
 import { Screen, ScreenHeader, SurfaceCard, EmptyState } from '@/components/ui'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
@@ -49,6 +50,7 @@ export default function WatchScreen() {
   }, [])
 
   const net = useNoNet(player, source)
+  useVideoPlace(player, isLive ? null : url)
 
   // useEvent seeds from the initial value, so this is never null.
   const { status, error } = useEvent(player, 'statusChange', {

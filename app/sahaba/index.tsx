@@ -6,6 +6,7 @@ import { SAHABA, SAHABA_KEY, SAHABA_SOURCE, SAHABA_TITLE } from '@/sahaba'
 import { useUnlocks, useMarks } from '@/store/unlocks'
 import { EmptyState, SearchField, Stagger } from '@/components/ui'
 import { CoverListPage, GlassNum, GlassRow } from '@/components/CoverPage'
+import { ContinueReading, ReadRow, type BookItem } from '@/components/ContinueCard'
 import { Icon } from '@/components/Icons'
 import { useTokens } from '@/theme/ThemeProvider'
 import { SAHABA_ART } from '@/libraryArt'
@@ -20,6 +21,8 @@ const ROWS = SAHABA.map((sahabi, index) => {
   // Also without spaces, so «عبدالله» finds «عبد الله».
   return { sahabi, index, text: `${text} ${text.replace(/ /g, '')}` }
 })
+
+const ITEMS: BookItem[] = SAHABA.map((x, i) => ({ id: String(i), title: x.name, route: `/sahaba/${i}` }))
 
 /** The Companions' stories, in the cover look of the other reading lists; a tick on each one read. */
 export default function SahabaScreen() {
@@ -55,7 +58,8 @@ export default function SahabaScreen() {
       ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
       // The map of how they are tied to one another, before the stories; out of the way of a search.
       ListHeaderComponent={query ? <View style={{ height: 12 }} /> : (
-        <View style={{ paddingTop: 12, paddingBottom: 10 }}>
+        <View style={{ paddingBottom: 10 }}>
+          <ContinueReading book={SAHABA_KEY} items={ITEMS} />
           <GlassRow
             title="خريطة الصحابة"
             subtitle="مين قريب مين؟ ومين أسلم على إيد مين؟"
@@ -68,7 +72,9 @@ export default function SahabaScreen() {
       ListEmptyComponent={<EmptyState icon="search" title="مفيش صحابي بالاسم ده" />}
       renderItem={({ item: { sahabi, index }, index: position }) => (
         <Stagger index={position}>
-          <GlassRow
+          <ReadRow
+            book={SAHABA_KEY}
+            item={String(index)}
             title={sahabi.name}
             subtitle={sahabi.title}
             leading={<GlassNum value={toArabicNum(index + 1)} />}

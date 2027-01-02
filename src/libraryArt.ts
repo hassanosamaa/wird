@@ -1,6 +1,11 @@
 /** The library's pictures: each section's card, and the cover its list opens under. */
 export const LIBRARY_COVER = require('../assets/reading.jpg')
 export const SEERAH_ART = require('../assets/seerah.jpg')
+/** The seerah's four doors, each cut to its card's shape. */
+export const SEERAH_HABIB_ART = require('../assets/habib-shelf.jpg')
+export const SEERAH_READ_ART = require('../assets/seerah-read.jpg')
+export const SEERAH_AUDIO_ART = require('../assets/seerah-audio.jpg')
+export const SEERAH_VIDEOS_ART = require('../assets/seerah-videos.jpg')
 /** «الحبيب… كأنك تراه»: its picture on the home page's card, and the cover its episodes open under. */
 export const HABIB_CARD_ART = require('../assets/habib-card.png')
 /** The sky behind it, apart so the card can move it on its own. */

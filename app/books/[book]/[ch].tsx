@@ -1,6 +1,7 @@
 import React from 'react'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useNoteReading } from '@/store/lastReading'
+import { libraryBookKey } from '@/store/readingPlace'
 import { bookById } from '@/tazkiyahBooks'
 import { ScreenHeader, EmptyState } from '@/components/ui'
 import { ThemeScope } from '@/theme/ThemeProvider'
@@ -51,7 +52,7 @@ function BookChapterContent() {
     ),
   }
 
-  return <BookReader key={`${bookId}/${ch}`} book={book.titleAr} blocks={text && [...text, end]} />
+  return <BookReader key={`${bookId}/${ch}`} book={book.titleAr} mark={{ book: libraryBookKey(book.id), item: String(ch) }} blocks={text && [...text, end]} />
 }
 
 /** Read inside the sepia scope, like every book page. */

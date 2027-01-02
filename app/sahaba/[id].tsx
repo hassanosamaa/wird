@@ -70,5 +70,5 @@ export default function SahabiScreen() {
     ),
   }
 
-  return <BookReader key={id} book={SAHABA_TITLE} blocks={[...text, end]} />
+  return <BookReader key={id} book={SAHABA_TITLE} mark={{ book: SAHABA_KEY, item: String(id) }} blocks={[...text, end]} />
 }

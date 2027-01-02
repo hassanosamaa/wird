@@ -7,18 +7,20 @@ import { useVideoPlayer, VideoView } from 'expo-video'
 import { PressableScale } from '@/components/PressableScale'
 import { Icon } from '@/components/Icons'
 import { NoNetOverlay, useNoNet } from '@/components/NoNet'
+import { useVideoPlace } from '@/hooks/useVideoPlace'
 import { usePlayer } from '@/contexts/PlayerContext'
 import { useSeerahVideo } from '@/seerahVideos'
 import { localVideo } from '@/services/seerahVideoFiles'
 import { useLandscape } from '@/services/landscape'
+import { useSeerahDone } from '@/store/seerahDone'
 import { DESERT } from '@/theme/vintage'
 
 const LOGO = require('../../assets/logo-mark.png')
 
 /**
  * One of the seerah's videos on the whole screen, played from start to end with the
- * player's own controls. Only to watch: no scenes, no questions, and nothing
- * is marked done.
+ * player's own controls. Only to watch: no scenes and no questions. Watched to
+ * its end, it is marked done in the list.
  */
 export default function SeerahVideoScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
@@ -34,13 +36,20 @@ export default function SeerahVideoScreen() {
   // download that finishes midway does not restart the video.
   const source = useMemo(() => {
     if (!video) return null
-    return { uri: localVideo(String(index + 1), video) ?? video }
-  }, [video, index])
+    return { uri: localVideo(video) ?? video }
+  }, [video])
   const player = useVideoPlayer(source, (p) => {
     p.loop = false
     p.play()
   })
   const net = useNoNet(player, source)
+  useVideoPlace(player, video)
+
+  useEffect(() => {
+    if (!video) return
+    const sub = player.addListener('playToEnd', () => useSeerahDone.getState().mark(video))
+    return () => sub.remove()
+  }, [player, video])
 
   useEffect(() => {
     // The recitation never sounds over the video.

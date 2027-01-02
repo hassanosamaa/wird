@@ -7,6 +7,8 @@ import { PressableScale } from '@/components/PressableScale'
 import {
   Screen, ScreenHeader, SurfaceCard, SkeletonList, ErrorState, EmptyState, Stagger,
 } from '@/components/ui'
+import { clock } from '@/prophetStories'
+import { useVideoPlaces } from '@/store/videoPlace'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 
@@ -31,6 +33,7 @@ function videoLabel(video: ApiVideo, reciter: string, index: number) {
 
 export default function VideosScreen() {
   const router = useRouter()
+  const places = useVideoPlaces((st) => st.places)
   const { colors, radius, typography } = useTokens()
 
   const [sections, setSections] = useState<Section[]>([])
@@ -79,6 +82,7 @@ export default function VideosScreen() {
       {!loading && !error ? (
         <SectionList
           sections={sections}
+          extraData={places}
           keyExtractor={(item, i) => String(item.id ?? `${item.video_url}-${i}`)}
           contentContainerStyle={s.list}
           stickySectionHeadersEnabled={false}
@@ -99,6 +103,7 @@ export default function VideosScreen() {
           )}
           renderItem={({ item, index, section }) => {
             const label = videoLabel(item, section.title, index)
+            const place = item.video_url ? places[item.video_url] : undefined
             return (
               <Stagger index={index}>
                 <PressableScale
@@ -147,7 +152,7 @@ export default function VideosScreen() {
                         {label}
                       </Text>
                       <Text style={[s.videoMeta, { color: colors.textSecondary }]}>
-                        {section.title} · يُشغَّل داخل التطبيق
+                        {section.title} · {place ? `وقفت عند ${clock(place.position)} من ${clock(place.duration)}` : 'يُشغَّل داخل التطبيق'}
                       </Text>
                     </View>
                   </SurfaceCard>
