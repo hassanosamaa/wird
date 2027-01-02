@@ -4,7 +4,7 @@ import {
   type GestureResponderEvent, type ScrollViewInstance,
 } from 'react-native'
 import { SURAH_NAMES } from '@/api'
-import { PageFrame } from '@/components/MushafOrnaments'
+import { MadaniFrame, OpeningFrame, openingBox, SurahBanner } from '@/components/MadaniOrnaments'
 import { PressableScale } from '@/components/PressableScale'
 import {
   ayahKey, basmalahGlyphs, flowPage, juzOfPage, madaniPage, samePos, surahsOn,
@@ -19,12 +19,13 @@ function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
 }
 
-/** From the screen's edge to the words, clear of the frame. */
-const GUTTER = 18
+/** From the screen's edge to the frame, and from the frame to the words. */
+const EDGE = 2
+const CLEAR = 5
 /** Spare room either side of a line, so rounding can never cost it a word. */
 const SLACK = 12
-/** The strip over the words (surah, juz) and the one under them (the number). */
-const STRIP = 30
+/** The strip over the frame (surah, juz) and the one under it (the number). */
+const STRIP = 24
 /** A line's height in ems: what the letters need, and as loose as it may get. */
 const TIGHT = 1.6
 const LOOSE = 2.2
@@ -89,13 +90,22 @@ export const MadaniPage = React.memo(function MadaniPage({
   // Again when the page is turned to: the answer, or the connection, may have changed.
   useEffect(() => { load() }, [load, current])
 
-  const room = width - GUTTER * 2
-  const space = height - STRIP * 2
+  const thick = Math.min(20, Math.max(11, Math.min(width, height) * 0.034))
+  const top = STRIP + thick + CLEAR
+  // The first two pages have a frame of their own, which carries the title too.
+  const first = lines[0]
   const flowing = scale > 1
+  const opening = !flowing && page <= 2 && first.kind === 'title' ? first.surah : 0
+  const box = openingBox(width - EDGE * 2, width > height ? Infinity : height - STRIP * 2)
+  const room = opening ? box.room : width - (EDGE + thick + CLEAR) * 2
+  const space = opening ? box.space : height - top * 2
+  const count = opening ? lines.length - 1 : Math.max(lines.length, 15)
   const { size, slot, shown } = useMemo(() => {
-    // The two opening pages' few words are not blown up to the full width.
-    const byWidth = room / (lines.length < 15 ? data.em * 1.2 : data.em)
-    const each = space / (flowing ? 15 : lines.length)
+    const own = opening ? lines.slice(1) : lines
+    // The opening pages' lines are of every length, set in one size that the longest fits.
+    const em = page <= 2 ? Math.max(...own.map((l) => (l.kind === 'words' ? l.em : 0))) : data.em
+    const byWidth = room / em
+    const each = space / count
     // Lying on its side the page keeps its width, and is scrolled.
     const side = width > height
     const fit = side ? byWidth : Math.min(byWidth, each / TIGHT)
@@ -106,15 +116,15 @@ export const MadaniPage = React.memo(function MadaniPage({
     }
     return {
       size: fit,
-      slot: side ? byWidth * 1.9 : Math.min(each, fit * LOOSE),
+      slot: side ? byWidth * 1.9 : Math.min(each, fit * (opening ? LOOSE * 1.25 : LOOSE)),
       // Lines a hair off the page's width are brought to it, so both edges
       // are straight; the short ones that close a surah stay short.
-      shown: lines.map((l): MadaniLine => (
-        l.kind === 'words' && l.em > data.em * 0.94 ? { ...l, fit: data.em / l.em } : l)),
+      shown: own.map((l): MadaniLine => (
+        !opening && l.kind === 'words' && l.em > em * 0.94 ? { ...l, fit: em / l.em } : l)),
     }
-  }, [room, space, width, height, lines, data.em, flowing, scale, page, print])
+  }, [room, space, width, height, count, lines, data.em, opening, flowing, scale, page, print])
 
-  const tall = slot * shown.length + STRIP * 2
+  const tall = opening ? box.height + STRIP * 2 : slot * shown.length + top * 2
   const full = Math.max(tall, height)
   /** Where the first line starts. */
   const from = (full - slot * shown.length) / 2
@@ -182,13 +192,23 @@ export const MadaniPage = React.memo(function MadaniPage({
       contentContainerStyle={{ paddingBottom: bottomPad }}
     >
       <View style={{ height: full, backgroundColor: colors.quranPaper }}>
-        <PageFrame inset={4} />
         <View style={s.strip}>
           <Text style={head}>{surahsOn(page, print).map((n) => SURAH_NAMES[n]).join(' · ')}</Text>
           <Text style={head}>الجزء {toArabicNum(juzOfPage(page, print))}</Text>
         </View>
 
-        <View style={s.body}>{body}</View>
+        {opening ? (
+          <View style={s.body}>
+            <OpeningFrame surah={opening} width={box.width} height={box.height}>{body}</OpeningFrame>
+          </View>
+        ) : (
+          <View style={s.body}>
+            <View style={s.frame} pointerEvents="none">
+              <MadaniFrame width={width - EDGE * 2} height={full - STRIP * 2} thick={thick} />
+            </View>
+            {body}
+          </View>
+        )}
 
         <View style={[s.strip, s.foot]}>
           <Text style={head}>{toArabicNum(page)}</Text>
@@ -214,26 +234,12 @@ interface LineProps {
 }
 
 function Line({ line, family, print, size, slot, room, active, selected, marks, onPress, revealed, onReveal }: LineProps) {
-  const { colors, radius, typography } = useTokens()
+  const { colors } = useTokens()
 
   if (line.kind === 'title') {
     return (
       <View style={[s.line, { height: slot, width: room }]}>
-        <View
-          style={[s.title, {
-            height: slot * 0.84,
-            borderColor: alpha(colors.quranOrnament, 0.6),
-            backgroundColor: alpha(colors.quranOrnament, 0.08),
-            borderRadius: radius.sm,
-          }]}
-        >
-          <Text
-            allowFontScaling={false}
-            style={{ fontFamily: typography.arabicQuran, color: colors.quranOrnament, fontSize: size * 0.8, lineHeight: slot * 0.84 }}
-          >
-            سورة {SURAH_NAMES[line.surah]}
-          </Text>
-        </View>
+        <SurahBanner surah={line.surah} width={room} slot={slot} />
       </View>
     )
   }
@@ -323,14 +329,14 @@ function Line({ line, family, print, size, slot, room, active, selected, marks, 
 
 const s = StyleSheet.create({
   strip: {
-    height: STRIP, paddingHorizontal: GUTTER, paddingTop: 8,
+    height: STRIP, paddingHorizontal: 16,
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
   },
-  foot: { justifyContent: 'center', paddingTop: 0, paddingBottom: 8 },
+  foot: { justifyContent: 'center' },
   body: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   line: { alignItems: 'center', justifyContent: 'center' },
   words: { flexShrink: 0, textAlign: 'center', writingDirection: 'rtl' },
-  title: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
+  frame: { position: 'absolute', top: 0, start: EDGE },
   wait: { alignItems: 'center', gap: 16, paddingHorizontal: 40 },
   waitTxt: { textAlign: 'center', lineHeight: 24 },
   waitBtn: { paddingHorizontal: 24, paddingVertical: 12 },
