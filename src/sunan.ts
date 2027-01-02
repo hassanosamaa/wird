@@ -67,6 +67,12 @@ const SEASON_LABEL = {
   whiteDays: 'الأيام البيض', arafah: 'يوم عرفة', ashura: 'يوم عاشوراء', tenDays: 'عشر ذي الحجة',
 } as const
 
+/** «طبّقتها ٣ مرات», or that it is still to be done. */
+export const appliedText = (count: number | undefined) =>
+  !count ? 'لسه ما طبّقتهاش'
+    : count === 1 ? 'طبّقتها مرة' : count === 2 ? 'طبّقتها مرتين'
+      : `طبّقتها ${toArabicNum(count)} ${count < 11 ? 'مرات' : 'مرة'}`
+
 /** When it is done, in a few words: its hour, its season, or what brings it. */
 export function whenOf(s: Sunnah): string {
   const { slot = 'any', season, occasion } = s.meta

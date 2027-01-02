@@ -36,6 +36,8 @@ interface SunanState {
   /** What was done today. */
   today: { day: string; ids: number[] }
   pick: DayPick | null
+  /** Put off today because they were out of reach: others take their place until tomorrow. */
+  skipped: { day: string; ids: number[] }
   /** The everyday sunnah that stays until it is done, and its count when it was put forward. */
   held: { id: number; count: number } | null
   /** The reminder last asked for, to say it on the card. */
@@ -48,6 +50,8 @@ interface SunanState {
   restart: () => void
   setRemind: (r: { id: number; at: number } | null) => void
   setEves: (on: boolean) => void
+  /** Not within reach now: another is put forward, and this one comes round again later. */
+  skip: (id: number, now: Date, times: DayTimes, hijri: Hijri | null) => void
   settle: (now: Date, times: DayTimes, hijri: Hijri | null) => void
 }
 
@@ -87,6 +91,7 @@ export const useSunan = create<SunanState>()(
       shown: {},
       today: { day: '', ids: [] },
       pick: null,
+      skipped: { day: '', ids: [] },
       held: null,
       remind: null,
       eves: true,
@@ -117,6 +122,19 @@ export const useSunan = create<SunanState>()(
       setRemind: (remind) => set({ remind }),
       setEves: (eves) => set({ eves }),
 
+      skip: (id, now, times, hijri) => {
+        const s = get()
+        const day = dayKey(now)
+        const held = waiting(s)
+        set({
+          skipped: { day, ids: [...(s.skipped.day === day ? s.skipped.ids : []), id] },
+          // Passing over a season's own leaves the everyday one waiting behind it.
+          held: held?.id === id ? null : held,
+          pick: null,
+        })
+        get().settle(now, times, hijri)
+      },
+
       settle: (now, times, hijri) => {
         const s = get()
         const day = dayKey(now)
@@ -136,7 +154,8 @@ export const useSunan = create<SunanState>()(
           }
           if (!late && !over) return
         }
-        const choice = chooseSunnah(SUNAN, {
+        const skipped = s.skipped.day === day ? s.skipped.ids : []
+        const choice = chooseSunnah(SUNAN.filter((x) => !skipped.includes(x.n)), {
           minute, weekday: now.getDay(), times, hijri,
           counts: Object.fromEntries(SUNAN.map((x) => [x.n, inRound(s, x.n)])), shown: s.shown,
           held: held?.id,
@@ -155,6 +174,10 @@ export const useSunan = create<SunanState>()(
 
 export const useDoneToday = (id: number) =>
   useSunan((s) => s.today.day === dayKey() && s.today.ids.includes(id))
+
+/** Whether it is only tomorrow's, so there is nothing to have done yet. */
+export const useIsEve = (id: number) =>
+  useSunan((s) => s.pick?.id === id && s.pick.day === dayKey() && !!s.pick.eve)
 
 /** How many of the hundred have been done at least once. */
 export const useGrown = () => useSunan((s) => Object.values(s.counts).filter((n) => n > 0).length)
@@ -205,5 +228,9 @@ export function useTodaySunnah(day: PrayerDay | null) {
   }, [ready, now, day])
 
   const sunnah = pick && pick.day === dayKey(now) ? sunnahById(pick.id) : undefined
-  return sunnah ? { sunnah, eve: !!pick?.eve, times, minute: now.getHours() * 60 + now.getMinutes() } : null
+  if (!sunnah) return null
+  return {
+    sunnah, eve: !!pick?.eve, times, minute: now.getHours() * 60 + now.getMinutes(),
+    skip: () => useSunan.getState().skip(sunnah.n, new Date(), times, parseHijri(day?.hijri)),
+  }
 }

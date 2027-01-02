@@ -45,6 +45,14 @@ export async function cancelRemind() {
   await loadNotifications()?.cancelScheduledNotificationAsync('sunnah-later').catch(() => {})
 }
 
+/** Marks it done today, or takes that back; done, its reminder is called off. */
+export function applySunnah(id: number) {
+  const { toggle, remind } = useSunan.getState()
+  toggle(id)
+  const { today } = useSunan.getState()
+  if (remind?.id === id && today.ids.includes(id)) void cancelRemind()
+}
+
 /** Asks when: in its own hour where that is still to come, or in an hour. */
 export function askRemind(s: Sunnah, times: DayTimes, eve = false) {
   const now = new Date()

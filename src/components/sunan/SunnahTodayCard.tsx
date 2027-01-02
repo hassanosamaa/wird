@@ -4,7 +4,8 @@ import { useRouter } from 'expo-router'
 import Animated, { ZoomIn, useReducedMotion } from 'react-native-reanimated'
 import type { PrayerDay } from '@/api'
 import { clockText, SUNAN, SUNAN_TITLE, toArabicNum, whenOf } from '@/sunan'
-import { remindMinute, slotState } from '@/sunnahDay'
+import { applySunnah } from '@/sunnahRemind'
+import { isEveryday, remindMinute, slotState } from '@/sunnahDay'
 import { stageOf, useDoneToday, useRoundDone, useSunan, useTodaySunnah } from '@/store/sunan'
 import { GlassLayers, useGlass } from '@/components/CoverPage'
 import { useGiltInk } from '@/components/GoldFrame'
@@ -23,8 +24,9 @@ const CLEAR = 0.4
 
 /**
  * «سنة اليوم»: one sunnah, its hour, and one line on doing it. A tap opens
- * the sunnah's own page, where its hadith is read, it is marked done and its
- * reminder set. The picture stands at the far end and
+ * the sunnah's own page, where its hadith is read and its reminder set. Under
+ * it, «طبّقتها» marks it done, and «مش متاحة ليا» puts another in its place;
+ * left alone, it is here again tomorrow. The picture stands at the far end and
  * fades toward the words. Done, its plant shows beside the button. The line
  * along the foot is how many of the hundred are done; all of them done, a
  * button starts them over. `named` heads it with «أحيِ سنة», for the home page.
@@ -35,7 +37,7 @@ export function SunnahTodayCard({ day, named = false }: { day: PrayerDay | null;
   return <Card {...today} named={named} />
 }
 
-function Card({ sunnah, eve, times, minute, named }: NonNullable<ReturnType<typeof useTodaySunnah>> & { named: boolean }) {
+function Card({ sunnah, eve, times, minute, skip, named }: NonNullable<ReturnType<typeof useTodaySunnah>> & { named: boolean }) {
   const router = useRouter()
   const { colors, radius, spacing, typography } = useTokens()
   const glass = useGlass()
@@ -139,6 +141,35 @@ function Card({ sunnah, eve, times, minute, named }: NonNullable<ReturnType<type
           </View>
         ) : null}
       </View>
+      {/* Under the picture, which keeps its shape. On the eve there is nothing to have done yet. */}
+      {eve ? null : (
+        <View style={{ gap: spacing.sm, paddingTop: spacing.md }}>
+          <Text style={[s.how, { color: colors.textSecondary }]}>
+            {done ? 'تقبّل الله. بكرة معاك سنة جديدة.' : isEveryday(sunnah.meta) ? 'طبّقتها؟ هتفضل تظهرلك كل يوم لحد ما تطبّقها.' : 'طبّقتها ولا لسه؟'}
+          </Text>
+          <View style={s.answers}>
+            <PressableScale
+              onPress={() => applySunnah(sunnah.n)}
+              haptic="Medium"
+              scaleTo={0.96}
+              accessibilityState={{ checked: done }}
+              accessibilityLabel={done ? 'طبّقتها النهارده — اضغط لو عايز تشيل العلامة' : 'طبّقتها'}
+            >
+              <View style={[s.againBtn, { backgroundColor: colors.surface, borderColor: done ? colors.success : colors.borderControl, borderRadius: radius.full }]}>
+                <Icon name="check" size={16} color={done ? colors.success : colors.primary} />
+                <Text style={[s.moreTxt, { color: done ? colors.success : colors.primary, fontSize: typography.body }]}>طبّقتها</Text>
+              </View>
+            </PressableScale>
+            {done ? null : (
+              <PressableScale onPress={skip} haptic="Light" scaleTo={0.96} accessibilityLabel="مش متاحة ليا دلوقتي — هات سنة غيرها">
+                <View style={[s.againBtn, { borderColor: colors.borderControl, borderRadius: radius.full }]}>
+                  <Text style={[s.moreTxt, { color: colors.textSecondary, fontSize: typography.body }]}>مش متاحة ليا</Text>
+                </View>
+              </PressableScale>
+            )}
+          </View>
+        </View>
+      )}
       <View style={[s.track, { backgroundColor: colors.border }]}>
         <View style={[s.fill, { width: `${(roundDone / SUNAN.length) * 100}%`, backgroundColor: colors.primary }]} />
       </View>
@@ -162,6 +193,7 @@ const s = StyleSheet.create({
   how: { fontSize: 13.5, lineHeight: 21, textAlign: 'left', writingDirection: 'rtl', marginTop: 2 },
   more: { borderWidth: 1, paddingHorizontal: 14, minHeight: 34, justifyContent: 'center' },
   moreTxt: { fontWeight: '700' },
+  answers: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   again: { alignSelf: 'flex-start' },
   againBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, paddingHorizontal: 16, minHeight: 44 },
   track: { position: 'absolute', start: 0, end: 0, bottom: 0, height: 3 },

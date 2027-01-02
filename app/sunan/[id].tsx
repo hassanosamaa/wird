@@ -7,9 +7,9 @@ import { useApi } from '@/hooks/useApi'
 import { usePrayerSettings } from '@/store/prayer'
 import { useNoteReading } from '@/store/lastReading'
 import { textKey, useIsSaved, useSavedTexts } from '@/store/savedTexts'
-import { dayKey, stageOf, timesOf, useDoneToday, useSunan } from '@/store/sunan'
-import { askRemind, cancelRemind } from '@/sunnahRemind'
-import { clockText, refText, SUNAN, SUNAN_TITLE, sunnahById, toArabicNum, whenOf } from '@/sunan'
+import { stageOf, timesOf, useDoneToday, useIsEve, useSunan } from '@/store/sunan'
+import { applySunnah, askRemind, cancelRemind } from '@/sunnahRemind'
+import { appliedText, clockText, refText, SUNAN, SUNAN_TITLE, sunnahById, whenOf } from '@/sunan'
 import { EmptyState, ScreenHeader } from '@/components/ui'
 import { actionsHeight, BookActions, BookScreen, pageOf } from '@/components/BookScreen'
 import { BookReader } from '@/components/BookReader'
@@ -28,7 +28,7 @@ export default function SunnahScreen() {
   const n = sunnah?.n ?? 0
   const done = useDoneToday(n)
   const count = useSunan((s) => s.counts[n])
-  const eve = useSunan((s) => s.pick?.id === n && s.pick.day === dayKey() && !!s.pick.eve)
+  const eve = useIsEve(n)
   const remind = useSunan((s) => s.remind)
   const reminded = remind?.id === n && remind.at > Date.now() ? remind.at : null
   const reduced = useReducedMotion()
@@ -45,10 +45,7 @@ export default function SunnahScreen() {
     )
   }
 
-  const apply = () => {
-    useSunan.getState().toggle(n)
-    if (!done && reminded) void cancelRemind()
-  }
+  const apply = () => applySunnah(n)
 
   const source = `${SUNAN_TITLE} · ${sunnah.name}`
   const toggleSaved = () => {
@@ -63,7 +60,7 @@ export default function SunnahScreen() {
     { text: sunnah.text, source: refText(sunnah) },
     ...(sunnah.note ? textBlocks(sunnah.note) : []),
   ]
-  const meta = `${count ? `طبّقتها ${toArabicNum(count)} ${count > 2 && count < 11 ? 'مرات' : 'مرة'} · ` : ''}السنة ${pageOf(n, SUNAN.length)}`
+  const meta = `${appliedText(count)} · السنة ${pageOf(n, SUNAN.length)}`
 
   const end = {
     height: PLANT + actionsHeight(meta) + (sunnah.meta.count ? COUNTER : 0),
