@@ -4,10 +4,10 @@ import {
   type GestureResponderEvent, type ScrollViewInstance,
 } from 'react-native'
 import { SURAH_NAMES } from '@/api'
-import { PageFrame } from '@/components/MushafOrnaments'
+import { MadaniFrame, OpeningFrame, openingBox, SurahBanner } from '@/components/MadaniOrnaments'
 import { PressableScale } from '@/components/PressableScale'
 import {
-  ayahKey, basmalahGlyphs, juzOfPage, madaniPage, samePos, surahsOn,
+  ayahKey, basmalahGlyphs, flowPage, juzOfPage, madaniPage, samePos, surahsOn,
   type MadaniLine, type MadaniPrint,
 } from '@/madani'
 import { loadMadaniPage, madaniFamily, madaniReady, NotAllowed } from '@/services/madaniFonts'
@@ -19,15 +19,24 @@ function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
 }
 
-/** From the screen's edge to the words, clear of the frame. */
-const GUTTER = 18
+/** From the screen's edge to the frame, and from the frame to the words. */
+const EDGE = 2
+const CLEAR = 5
 /** Spare room either side of a line, so rounding can never cost it a word. */
 const SLACK = 12
-/** The strip over the words (surah, juz) and the one under them (the number). */
-const STRIP = 30
+/** The strip over the frame (surah, juz) and the one under it (the number). */
+const STRIP = 24
 /** A line's height in ems: what the letters need, and as loose as it may get. */
 const TIGHT = 1.6
 const LOOSE = 2.2
+/** And in letters larger than the print's, where the page scrolls. */
+const FLOW = 2
+/** The width of a full page's lines in each print, in ems. */
+const FULL: Record<MadaniPrint, number> = { plain: 14.1, tajweed: 16.05 }
+/** The space put between words there: one from a font whose width is known. */
+const SPACE = '\u00A0'
+const SPACE_FONT = 'UthmanicHafs'
+const SPACE_EM = 0.2197
 
 interface Props {
   page: number
@@ -46,14 +55,14 @@ interface Props {
   /** Memorizing: the verses uncovered so far, the rest being hidden. Null when not. */
   revealed: Set<string> | null
   onReveal: (pos: AyahPos) => void
-  /** The page is zoomed and moved by the finger, so it does not scroll too. */
-  held: boolean
+  /** How much larger than the print's its letters are; past 1 the lines are set again. */
+  scale: number
 }
 
 /** One page of the Madani mushaf: its fifteen lines, as they are printed. */
 export const MadaniPage = React.memo(function MadaniPage({
   page, print, current, width, height, bottomPad, active, selected, marks, onPress,
-  revealed, onReveal, held,
+  revealed, onReveal, scale,
 }: Props) {
   const { colors, radius, typography } = useTokens()
   const data = useMemo(() => madaniPage(page, print), [page, print])
@@ -81,86 +90,125 @@ export const MadaniPage = React.memo(function MadaniPage({
   // Again when the page is turned to: the answer, or the connection, may have changed.
   useEffect(() => { load() }, [load, current])
 
-  const room = width - GUTTER * 2
-  const space = height - STRIP * 2
-  const { size, slot } = useMemo(() => {
-    const byWidth = room / (lines.length < 15 ? data.em * 1.2 : data.em)
+  const thick = Math.min(20, Math.max(11, Math.min(width, height) * 0.034))
+  const top = STRIP + thick + CLEAR
+  // The first two pages have a frame of their own, which carries the title too.
+  const first = lines[0]
+  const flowing = scale > 1
+  const opening = !flowing && page <= 2 && first.kind === 'title' ? first.surah : 0
+  const box = openingBox(width - EDGE * 2, width > height ? Infinity : height - STRIP * 2)
+  const room = opening ? box.room : width - (EDGE + thick + CLEAR) * 2
+  const space = opening ? box.space : height - top * 2
+  const count = opening ? lines.length - 1 : Math.max(lines.length, 15)
+  const { size, slot, shown } = useMemo(() => {
+    const own = opening ? lines.slice(1) : lines
+    // The opening pages' lines are of every length, set in one size that the longest fits.
+    const em = page <= 2 ? Math.max(...own.map((l) => (l.kind === 'words' ? l.em : 0))) : data.em
+    const byWidth = room / em
+    const each = space / count
     // Lying on its side the page keeps its width, and is scrolled.
-    if (width > height) return { size: byWidth, slot: byWidth * 1.9 }
-    const each = space / lines.length
-    const fit = Math.min(byWidth, each / TIGHT)
-    return { size: fit, slot: Math.min(each, fit * LOOSE) }
-  }, [room, space, width, height, lines.length, data.em])
+    const side = width > height
+    const fit = side ? byWidth : Math.min(byWidth, each / TIGHT)
+    if (flowing) {
+      // From the size a full page has, the openings' few words included.
+      const size = (page <= 2 ? Math.min(fit, room / FULL[print]) : fit) * scale
+      return { size, slot: size * FLOW, shown: flowPage(page, print, room / size) }
+    }
+    return {
+      size: fit,
+      slot: side ? byWidth * 1.9 : Math.min(each, fit * (opening ? LOOSE * 1.25 : LOOSE)),
+      // Lines a hair off the page's width are brought to it, so both edges
+      // are straight; the short ones that close a surah stay short.
+      shown: own.map((l): MadaniLine => (
+        !opening && l.kind === 'words' && l.em > em * 0.94 ? { ...l, fit: em / l.em } : l)),
+    }
+  }, [room, space, width, height, count, lines, data.em, opening, flowing, scale, page, print])
+
+  const tall = opening ? box.height + STRIP * 2 : slot * shown.length + top * 2
+  const full = Math.max(tall, height)
+  /** Where the first line starts. */
+  const from = (full - slot * shown.length) / 2
 
   // While something is recited under the card, its line is kept in sight.
   const scroll = useRef<ScrollViewInstance>(null)
   const heardLine = active
-    ? lines.findIndex((l) => l.kind === 'words' && l.runs.some((r) => samePos(active, r.surah, r.ayah)))
+    ? shown.findIndex((l) => l.kind === 'words' && l.runs.some((r) => samePos(active, r.surah, r.ayah)))
     : -1
   useEffect(() => {
-    if (!current) return
-    if (bottomPad > 0 && heardLine >= 0) {
-      scroll.current?.scrollTo({ y: Math.max(0, STRIP + (heardLine - 2) * slot), animated: true })
-    } else if (bottomPad === 0) {
-      scroll.current?.scrollTo({ y: 0, animated: true })
+    // A page that has been turned away from begins from its top when turned back to.
+    if (!current) { if (flowing) scroll.current?.scrollTo({ y: 0, animated: false }); return }
+    if ((bottomPad > 0 || flowing) && heardLine >= 0) {
+      // Once it is laid out: a page just opened has nowhere to scroll to yet.
+      const timer = setTimeout(() => {
+        scroll.current?.scrollTo({ y: Math.max(0, from + (heardLine - 2) * slot), animated: true })
+      }, 80)
+      return () => clearTimeout(timer)
     }
-  }, [current, heardLine, bottomPad, slot])
+    if (bottomPad === 0 && !flowing) scroll.current?.scrollTo({ y: 0, animated: true })
+  }, [current, heardLine, bottomPad, slot, from, flowing])
 
-  const tall = slot * lines.length + STRIP * 2
   const head = { color: colors.quranOrnament, fontSize: typography.caption }
+
+  const body = state === 'ready' ? shown.map((line, i) => (
+    <Line
+      key={i}
+      line={line}
+      family={madaniFamily(page, print)}
+      print={print}
+      size={line.kind === 'words' ? size * (line.fit ?? 1) : size}
+      slot={slot}
+      room={room}
+      active={active}
+      selected={selected}
+      marks={marks}
+      onPress={onPress}
+      revealed={revealed}
+      onReveal={onReveal}
+    />
+  )) : state === 'loading' ? (
+    <ActivityIndicator size="large" color={colors.primary} />
+  ) : (
+    <View style={s.wait}>
+      <Text style={[s.waitTxt, { color: colors.textSecondary, fontSize: typography.body }]}>
+        {state === 'refused'
+          ? 'الصفحة دي محتاجة تنزل مرة واحدة، وبعدها تفتح من غير نت.'
+          : 'الصفحة ما نزلتش. اتأكد من النت وجرّب تاني.'}
+      </Text>
+      <PressableScale onPress={() => load(true)} haptic="Light" scaleTo={0.96}>
+        <View style={[s.waitBtn, { backgroundColor: colors.primary, borderRadius: radius.md }]}>
+          <Text style={[s.waitBtnTxt, { color: colors.textOnPrimary }]}>
+            {state === 'refused' ? 'حمّل الصفحة' : 'جرّب تاني'}
+          </Text>
+        </View>
+      </PressableScale>
+    </View>
+  )
 
   return (
     <ScrollView
       ref={scroll}
-      scrollEnabled={!held && tall + bottomPad > height + 1}
+      scrollEnabled={tall + bottomPad > height + 1}
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{ paddingBottom: bottomPad }}
     >
-      <View style={{ height: Math.max(tall, height), backgroundColor: colors.quranPaper }}>
-        <PageFrame inset={4} />
+      <View style={{ height: full, backgroundColor: colors.quranPaper }}>
         <View style={s.strip}>
           <Text style={head}>{surahsOn(page, print).map((n) => SURAH_NAMES[n]).join(' · ')}</Text>
           <Text style={head}>الجزء {toArabicNum(juzOfPage(page, print))}</Text>
         </View>
 
-        <View style={s.body}>
-          {state === 'ready' ? lines.map((line, i) => (
-            <Line
-              key={i}
-              line={line}
-              family={madaniFamily(page, print)}
-              print={print}
-              // Lines a hair off the page's width are brought to it, so both
-              // edges are straight; the short ones that close a surah stay short.
-              size={line.kind === 'words' && line.em > data.em * 0.94 ? size * (data.em / line.em) : size}
-              slot={slot}
-              room={room}
-              active={active}
-              selected={selected}
-              marks={marks}
-              onPress={onPress}
-              revealed={revealed}
-              onReveal={onReveal}
-            />
-          )) : state === 'loading' ? (
-            <ActivityIndicator size="large" color={colors.primary} />
-          ) : (
-            <View style={s.wait}>
-              <Text style={[s.waitTxt, { color: colors.textSecondary, fontSize: typography.body }]}>
-                {state === 'refused'
-                  ? 'الصفحة دي محتاجة تنزل مرة واحدة، وبعدها تفتح من غير نت.'
-                  : 'الصفحة ما نزلتش. اتأكد من النت وجرّب تاني.'}
-              </Text>
-              <PressableScale onPress={() => load(true)} haptic="Light" scaleTo={0.96}>
-                <View style={[s.waitBtn, { backgroundColor: colors.primary, borderRadius: radius.md }]}>
-                  <Text style={[s.waitBtnTxt, { color: colors.textOnPrimary }]}>
-                    {state === 'refused' ? 'حمّل الصفحة' : 'جرّب تاني'}
-                  </Text>
-                </View>
-              </PressableScale>
+        {opening ? (
+          <View style={s.body}>
+            <OpeningFrame surah={opening} width={box.width} height={box.height}>{body}</OpeningFrame>
+          </View>
+        ) : (
+          <View style={s.body}>
+            <View style={s.frame} pointerEvents="none">
+              <MadaniFrame width={width - EDGE * 2} height={full - STRIP * 2} thick={thick} />
             </View>
-          )}
-        </View>
+            {body}
+          </View>
+        )}
 
         <View style={[s.strip, s.foot]}>
           <Text style={head}>{toArabicNum(page)}</Text>
@@ -186,26 +234,12 @@ interface LineProps {
 }
 
 function Line({ line, family, print, size, slot, room, active, selected, marks, onPress, revealed, onReveal }: LineProps) {
-  const { colors, radius, typography } = useTokens()
+  const { colors } = useTokens()
 
   if (line.kind === 'title') {
     return (
       <View style={[s.line, { height: slot, width: room }]}>
-        <View
-          style={[s.title, {
-            height: slot * 0.84,
-            borderColor: alpha(colors.quranOrnament, 0.6),
-            backgroundColor: alpha(colors.quranOrnament, 0.08),
-            borderRadius: radius.sm,
-          }]}
-        >
-          <Text
-            allowFontScaling={false}
-            style={{ fontFamily: typography.arabicQuran, color: colors.quranOrnament, fontSize: size * 0.8, lineHeight: slot * 0.84 }}
-          >
-            سورة {SURAH_NAMES[line.surah]}
-          </Text>
-        </View>
+        <SurahBanner surah={line.surah} width={room} slot={slot} />
       </View>
     )
   }
@@ -231,6 +265,13 @@ function Line({ line, family, print, size, slot, room, active, selected, marks, 
       </View>
     )
   }
+
+  // Small spaces and several of them, so the line's height stays its letters' own.
+  const gap = line.gap ? line.gap / SPACE_EM : 0
+  const spaces = Math.ceil(gap / 0.6)
+  const space = gap > 0 ? (
+    <Text style={{ fontFamily: SPACE_FONT, fontSize: (size * gap) / spaces }}>{SPACE.repeat(spaces)}</Text>
+  ) : null
 
   // Never numberOfLines here: a line a hair too wide would lose its last word
   // to an ellipsis. It has SLACK to spare instead, and nothing may trim it.
@@ -263,7 +304,10 @@ function Line({ line, family, print, size, slot, room, active, selected, marks, 
                 backgroundColor: hidden ? colors.surface2 : on ? alpha(colors.primary, 0.2) : heard ? colors.ayahHighlight : undefined,
               }}
             >
-              {r.glyphs}
+              {r.follows ? space : null}
+              {space && r.words
+                ? r.words.map((w, i) => <React.Fragment key={i}>{i ? space : null}{w}</React.Fragment>)
+                : r.glyphs}
               {r.end ? (
                 <Text
                   style={{
@@ -285,14 +329,14 @@ function Line({ line, family, print, size, slot, room, active, selected, marks, 
 
 const s = StyleSheet.create({
   strip: {
-    height: STRIP, paddingHorizontal: GUTTER, paddingTop: 8,
+    height: STRIP, paddingHorizontal: 16,
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
   },
-  foot: { justifyContent: 'center', paddingTop: 0, paddingBottom: 8 },
+  foot: { justifyContent: 'center' },
   body: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   line: { alignItems: 'center', justifyContent: 'center' },
   words: { flexShrink: 0, textAlign: 'center', writingDirection: 'rtl' },
-  title: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
+  frame: { position: 'absolute', top: 0, start: EDGE },
   wait: { alignItems: 'center', gap: 16, paddingHorizontal: 40 },
   waitTxt: { textAlign: 'center', lineHeight: 24 },
   waitBtn: { paddingHorizontal: 24, paddingVertical: 12 },
