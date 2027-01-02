@@ -12,9 +12,11 @@ print, "code_v1"; the coloured one, "code_v2"), and the page fonts are the King
 Fahd Complex's own, one a page. Both are kept in the cache folder, so a second run fetches nothing.
 Needs fontTools.
 
-A page is { w, b, l }:
+A page is { w, b, g, l }:
   w  the width of each line in ems, x1000 (0 where no words are)
   b  the exact size of the page's font file, to know a whole download by
+  g  each glyph's own width, for setting the page in larger letters than the
+     print's: two characters a glyph, in the order of the lines (see measure)
   l  its lines: null (blank), a surah number (its title), "b" (the basmalah),
      or [surah, ayah, glyphs, ...] with "|" before the verse's number
 
@@ -59,6 +61,21 @@ MOVE_DOWN = {
 MOVE_UP = {'plain': {}, 'tajweed': {(92, 13): 1}}
 
 
+# Printable, and nothing JSON has to escape.
+DIGITS = [chr(i) for i in range(35, 127) if chr(i) != '\\']
+
+
+def measure(em, joined):
+    """A glyph's width in 1/600 em, doubled, and odd if no line may break before it."""
+    n = round(em * 600) * 2 + joined
+    assert n < len(DIGITS) ** 2, em
+    return DIGITS[n // len(DIGITS)] + DIGITS[n % len(DIGITS)]
+
+
+def letters(text):
+    return any('\u0621' <= x <= '\u064a' or x == '\u0671' for x in text)
+
+
 def fetch(job):
     url, path = job
     if os.path.exists(path) and os.path.getsize(path) > 2000:
@@ -90,7 +107,7 @@ def main(cache, name='plain'):
         font = TTFont(font_path, lazy=True)
         cmap, hmtx, upm = font.getBestCmap(), font['hmtx'], font['head'].unitsPerEm
 
-        # Each line as a run of (surah, ayah, glyph, is the verse's number).
+        # Each line as a run of (surah, ayah, glyph, is the verse's number, is it held to the one before).
         lines = {}
         for v in verses:
             s, a = map(int, v['verse_key'].split(':'))
@@ -104,10 +121,16 @@ def main(cache, name='plain'):
                 # Drawn in plain outline too: a phone that cannot colour
                 # letters shows those, and no word may be missing there.
                 assert any(font['glyf'][cmap[ord(g)]].numberOfContours for g in w[ed['code']]), (p, s, a)
+                # A word keeps its pause mark, and the last one the verse's number.
+                # Two words the source gives as one may still be parted.
+                two = sum(map(letters, w['text_uthmani'].split())) > 1
+                held, gap = w is ends[0], False
                 for g in w[ed['code']]:
                     assert ord(g) in cmap, (p, s, a, hex(ord(g)))
                     assert g == ' ' or unicodedata.bidirectional(g) in ('AL', ''), hex(ord(g))
-                    lines.setdefault(w['line_number'], []).append((s, a, g, w is ends[0]))
+                    lines.setdefault(w['line_number'], []).append((s, a, g, w is ends[0], held and not (two and gap)))
+                    gap = g == ' '
+                    held = held or not gap
 
         for (mp, ml), n in MOVE_DOWN[name].items():
             if mp == p:
@@ -126,7 +149,7 @@ def main(cache, name='plain'):
         if p <= 2 and name == 'tajweed':
             lines = {9 - len(lines) + k: lines[i] for k, i in enumerate(sorted(lines))}
 
-        rows, widths = [], []
+        rows, widths, wide = [], [], ''
         for i in range(1, (8 if p <= 2 else 15) + 1):
             run = lines.pop(i, None)
             if run is None:
@@ -134,14 +157,15 @@ def main(cache, name='plain'):
                 widths.append(0)
                 continue
             out = []
-            for s, a, g, end in run:
+            for s, a, g, end, _ in run:
                 if not out or out[-3:-1] != [s, a]:
                     out += [s, a, '']
                 out[-1] += ('|' if end else '') + g
             rows.append(out)
-            widths.append(round(sum(hmtx[cmap[ord(g)]][0] for _, _, g, _ in run) / upm * 1000))
+            widths.append(round(sum(hmtx[cmap[ord(g)]][0] for _, _, g, _, _ in run) / upm * 1000))
+            wide += ''.join(measure(hmtx[cmap[ord(g)]][0] / upm, held) for _, _, g, _, held in run if g != ' ')
         assert not lines, (p, 'lines past the page', list(lines))
-        pages.append({'w': widths, 'b': os.path.getsize(font_path), 'l': rows})
+        pages.append({'w': widths, 'b': os.path.getsize(font_path), 'g': wide, 'l': rows})
 
     assert seen == expected, 'verses missing or out of order'
 

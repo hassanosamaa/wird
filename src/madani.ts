@@ -4,6 +4,7 @@
 // scripts/build-madani.py.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import COUNTS from '@/data/ayahCounts.json'
 import JUZ_STARTS from '@/data/juzStarts.json'
 import { indexOf, type AyahPos } from '@/wird'
 
@@ -27,13 +28,21 @@ export interface MadaniRun {
   glyphs: string
   /** The glyph of the verse's number, on the line where the verse ends. */
   end: string
+  /** In larger letters only: the words apart, for the spaces put between them. */
+  words?: string[]
+  /** In larger letters only: another verse's words come before it on the line. */
+  follows?: boolean
 }
 
 export type MadaniLine =
   | { kind: 'title'; surah: number }
   | { kind: 'basmalah' }
-  /** `em`: the line's width in the page font, per unit of font size. */
-  | { kind: 'words'; runs: MadaniRun[]; em: number }
+  /**
+   * `em`: the line's width in the page font, per unit of font size. In larger
+   * letters also `fit`, what the size is brought to so the line fills its room,
+   * and `gap`, the space added between its words, in ems of that size.
+   */
+  | { kind: 'words'; runs: MadaniRun[]; em: number; fit?: number; gap?: number }
 
 export interface MadaniPage {
   page: number
@@ -45,6 +54,7 @@ export interface MadaniPage {
 interface RawPage {
   w: number[]
   b: number
+  g: string
   l: (number | 'b' | (number | string)[])[]
 }
 
@@ -80,6 +90,101 @@ export function madaniPage(page: number, print: MadaniPrint = 'plain'): MadaniPa
     }),
   }
   built.set(key, out)
+  return out
+}
+
+// ── In larger letters ────────────────────────────────────────────────────────
+
+interface Word { surah: number; ayah: number; glyphs: string; end: string; em: number }
+
+/** One digit of a width, as the builder writes it: printable, without the backslash. */
+const digit = (ch: number) => (ch > 92 ? ch - 36 : ch - 35)
+
+/** A page's words with their widths, in stretches parted by titles and basmalahs. */
+function stretches(page: number, print: MadaniPrint): (MadaniLine | Word[])[] {
+  const { g } = book(print)[page - 1]
+  const out: (MadaniLine | Word[])[] = []
+  let at = 0
+  for (const line of madaniPage(page, print).lines) {
+    if (line.kind !== 'words') { out.push(line); continue }
+    let words = out[out.length - 1]
+    if (!Array.isArray(words)) { words = []; out.push(words) }
+    for (const r of line.runs) {
+      for (const [text, isEnd] of [[r.glyphs, false], [r.end, true]] as const) {
+        for (const ch of text) {
+          if (ch === ' ') continue
+          const n = digit(g.charCodeAt(at)) * 91 + digit(g.charCodeAt(at + 1))
+          at += 2
+          const em = (n >> 1) / 600
+          const last = words[words.length - 1]
+          if (n & 1 && last) {
+            if (isEnd) last.end += ch
+            else last.glyphs += ch
+            last.em += em
+          } else {
+            words.push({ surah: r.surah, ayah: r.ayah, glyphs: ch, end: '', em })
+          }
+        }
+      }
+    }
+  }
+  return out
+}
+
+/** A line may be drawn this much smaller or larger to fill its room, and its words parted this far. */
+const SQUEEZE = 0.96
+const STRETCH = 1.05
+const MAX_GAP = 0.45
+
+/**
+ * A page's words set again for lines `room` ems wide: the letters larger than
+ * the print's, so its own lines no longer fit. Every word is still there, in
+ * order, and none is cut; the breaks are chosen together, so the lines come
+ * out as even as they can.
+ */
+export function flowPage(page: number, print: MadaniPrint, room: number): MadaniLine[] {
+  return stretches(page, print).flatMap((part) => (Array.isArray(part) ? setLines(part, room) : [part]))
+}
+
+function setLines(words: Word[], room: number): MadaniLine[] {
+  const last = words[words.length - 1]
+  const closes = last.end !== '' && last.ayah === (COUNTS as number[])[last.surah - 1]
+  // best[i]: the least uneven way to set the words from i on, and where its first line ends.
+  const best: { cost: number; to: number }[] = Array(words.length + 1)
+  best[words.length] = { cost: 0, to: words.length }
+  for (let i = words.length - 1; i >= 0; i--) {
+    best[i] = { cost: Infinity, to: i + 1 }
+    let em = 0
+    for (let to = i + 1; to <= words.length; to++) {
+      em += words[to - 1].em
+      const fill = em / room
+      if (to > i + 1 && fill * SQUEEZE > 1) break
+      const short = Math.abs(1 - fill)
+      // The line that closes a surah may be short.
+      const cost = (closes && to === words.length ? 0.1 : 1) * short * short + best[to].cost
+      if (cost < best[i].cost) best[i] = { cost, to }
+    }
+  }
+  const out: MadaniLine[] = []
+  for (let i = 0; i < words.length; i = best[i].to) {
+    const line = words.slice(i, best[i].to)
+    const em = line.reduce((n, w) => n + w.em, 0)
+    const loose = closes && best[i].to === words.length && em < room * 0.85
+    const fit = loose ? 1 : Math.min(STRETCH, room / em)
+    const gap = loose || line.length < 2 ? 0 : Math.min(MAX_GAP, Math.max(0, (room / fit - em) / (line.length - 1)))
+    const runs: MadaniRun[] = []
+    for (const w of line) {
+      const run = runs[runs.length - 1]
+      if (run && run.surah === w.surah && run.ayah === w.ayah) {
+        run.words!.push(w.glyphs)
+        run.glyphs += w.glyphs
+        run.end = w.end
+      } else {
+        runs.push({ surah: w.surah, ayah: w.ayah, glyphs: w.glyphs, end: w.end, words: [w.glyphs], follows: runs.length > 0 })
+      }
+    }
+    out.push({ kind: 'words', runs, em, fit, gap })
+  }
   return out
 }
 

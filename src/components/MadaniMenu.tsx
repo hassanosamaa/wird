@@ -16,11 +16,11 @@ function toArabicNum(n: number) {
 interface Props {
   visible: boolean
   onClose: () => void
-  /** How large the page is drawn, as a multiple of the screen's width. */
-  zoom: number
-  minZoom: number
-  maxZoom: number
-  onZoom: (next: number) => void
+  /** The letters' size, as a multiple of the one the print's own lines take. */
+  scale: number
+  minScale: number
+  maxScale: number
+  onScale: (next: number) => void
   memorizeMode: boolean
   onMemorizeMode: (next: boolean) => void
   tajweed: boolean
@@ -34,14 +34,14 @@ interface Props {
 
 /** The reading options of the Madani mushaf, in the same sheet as the other one's. */
 export function MadaniMenu({
-  visible, onClose, zoom, minZoom, maxZoom, onZoom,
+  visible, onClose, scale, minScale, maxScale, onScale,
   memorizeMode, onMemorizeMode, tajweed, onTajweed, onTajweedLegend,
   onTest, onMushafStyle, onListenSurah, onFocusMode,
 }: Props) {
   const { colors, radius, shadows, typography } = useTokens()
   const insets = useSafeAreaInsets()
   const step = (by: number) =>
-    onZoom(Math.max(minZoom, Math.min(maxZoom, Math.round((zoom + by) * 4) / 4)))
+    onScale(Math.max(minScale, Math.min(maxScale, Math.round((scale + by) * 10) / 10)))
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -83,16 +83,18 @@ export function MadaniMenu({
             />
 
             <View style={[s.row, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.md }]}>
-              <RowIcon icon="textSize" active={zoom > minZoom} />
+              <RowIcon icon="textSize" active={scale > minScale} />
               <View style={s.rowText}>
-                <Text style={[s.rowTitle, { color: colors.textPrimary }]}>تكبير الصفحة</Text>
+                <Text style={[s.rowTitle, { color: colors.textPrimary }]}>حجم الخط</Text>
                 <Text style={[s.rowHint, { color: colors.textSecondary }]}>
-                  من هنا أو بصباعين على الصفحة، والسطور بتفضل زي المطبوع — الآن {toArabicNum(Math.round(zoom * 100))}٪
+                  {scale > minScale
+                    ? `الآن ${toArabicNum(Math.round(scale * 100))}٪ — السطور متوزّعة من جديد، واسحب لتحت تكمّل الصفحة`
+                    : 'الآن زي المطبوع — كبّره من هنا أو بصباعين على الصفحة'}
                 </Text>
               </View>
               <View style={s.steppers}>
-                <SizeButton label="أ−" disabled={zoom <= minZoom} onPress={() => step(-0.25)} />
-                <SizeButton label="أ+" disabled={zoom >= maxZoom} onPress={() => step(0.25)} />
+                <SizeButton label="أ−" disabled={scale <= minScale} onPress={() => step(-0.1)} />
+                <SizeButton label="أ+" disabled={scale >= maxScale} onPress={() => step(0.1)} />
               </View>
             </View>
 

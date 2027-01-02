@@ -111,6 +111,9 @@ interface QuranStore {
 
   mushafStyle: MushafStyle
   setMushafStyle: (m: MushafStyle) => void
+  /** The Madani mushaf's letters, as a multiple of the size its own lines take. */
+  madaniScale: number
+  setMadaniScale: (n: number) => void
 
   // Tab toggle in surahs tab
   tabMode: TabMode
@@ -285,6 +288,8 @@ export const useQuranStore = create<QuranStore>()(
 
       mushafStyle: 'flow',
       setMushafStyle: (mushafStyle) => set({ mushafStyle }),
+      madaniScale: 1,
+      setMadaniScale: (madaniScale) => set({ madaniScale }),
 
       tabMode: 'reading',
       setTabMode: (tabMode) => set({ tabMode }),

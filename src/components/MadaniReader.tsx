@@ -54,19 +54,8 @@ const TURN_MS = 240
 /** Clear of the listening card, and of the app's own player bar. */
 const CARD_ROOM = 270
 const PLAYER_ROOM = 84
-const MAX_ZOOM = 3
-/** How far past its edge a zoomed page is pulled before it turns. */
-const PULL = 70
-
-/** How far a zoomed page may be moved either way before its edge comes into sight. */
-const reach = (size: number, zoom: number) => {
-  'worklet'
-  return (size * (zoom - 1)) / 2
-}
-const within = (v: number, lo: number, hi: number) => {
-  'worklet'
-  return Math.max(lo, Math.min(hi, v))
-}
+/** The letters, from the size the print's lines take to twice it. */
+const MAX_SCALE = 2
 
 /** The plain text that ships with the app, for when the Uthmani one is out of reach. */
 function plainSurah(surah: number): string[] {
@@ -100,7 +89,7 @@ export function MadaniReader() {
   const repeatAyahCount = useQuranStore((st) => st.repeatAyahCount)
   const repeatSurahCount = useQuranStore((st) => st.repeatSurahCount)
   const {
-    setMemorizeMode, setTajweed, markHere, removeBookmark, noteWirdMark, setLastRead, markPageRead,
+    setMemorizeMode, setTajweed, setMadaniScale, markHere, removeBookmark, noteWirdMark, setLastRead, markPageRead,
     setRepeatAyahCount, setRepeatSurahCount,
   } = useQuranStore.getState()
   const memorizeMode = useQuranStore((st) => st.memorizeMode)
@@ -206,96 +195,25 @@ export function MadaniReader() {
       }
     }), [box.w, from, turn, settle])
 
-  // ── The page, larger ──────────────────────────────────────────────────────
+  // ── Larger letters ────────────────────────────────────────────────────────
 
-  /*
-   * The whole page is drawn larger and moved under the finger, lines and all:
-   * larger letters alone would break the lines where the print does not.
-   */
-  const [zoom, setZoom] = useState(1)
-  const zoomed = zoom > 1
-  const scale = useSharedValue(1)
-  const dx = useSharedValue(0)
-  const dy = useSharedValue(0)
-  const was = useSharedValue({ k: 1, x: 0, y: 0, fx: 0, fy: 0 })
-  /** The listening card covers this much of the page's foot, so it can be raised clear. */
-  const under = voice.session ? CARD_ROOM : 0
-  const look = useAnimatedStyle(() => ({
-    transform: [{ translateX: dx.value }, { translateY: dy.value }, { scale: scale.value }],
-  }))
-
-  /** To the page's first words: its top, from the right. */
-  const toTop = useCallback((k: number) => {
-    dx.value = withTiming(-reach(box.w, k), { duration: TURN_MS })
-    dy.value = withTiming(reach(box.h, k), { duration: TURN_MS })
-  }, [box.w, box.h, dx, dy])
-  const zoomTo = useCallback((k: number) => {
-    setZoom(k)
-    scale.value = withTiming(k, { duration: TURN_MS })
-    toTop(k)
-  }, [scale, toTop])
-  // Each page is begun from its first words, however it was come to.
-  useEffect(() => {
-    if (zoom > 1) toTop(zoom)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page])
-  useEffect(() => { zoomTo(1) }, [box.w, zoomTo])
-
+  const scale = useQuranStore((st) => st.madaniScale)
+  /** The size the fingers are at, said on the page; it is set once they lift. */
+  const [pinched, setPinched] = useState<number | null>(null)
+  const aimed = useSharedValue(scale)
   const pinch = useMemo(() => Gesture.Pinch()
-    .onStart((e) => {
-      was.value = {
-        k: scale.value, x: dx.value, y: dy.value,
-        fx: e.focalX - box.w / 2, fy: e.focalY - box.h / 2,
-      }
-    })
+    .onStart(() => { aimed.value = scale; runOnJS(setPinched)(scale) })
     .onUpdate((e) => {
-      const { k: k0, x, y, fx, fy } = was.value
-      const k = within(k0 * e.scale, 1, MAX_ZOOM)
-      const mx = reach(box.w, k)
-      const my = reach(box.h, k)
-      // What was between the fingers stays between them.
-      scale.value = k
-      dx.value = within(e.focalX - box.w / 2 - (fx - x) * (k / k0), -mx, mx)
-      dy.value = within(e.focalY - box.h / 2 - (fy - y) * (k / k0), -my - under, my)
+      const next = Math.max(1, Math.min(MAX_SCALE, Math.round(scale * e.scale * 10) / 10))
+      if (next === aimed.value) return
+      aimed.value = next
+      runOnJS(setPinched)(next)
     })
-    .onEnd(() => {
-      const k = scale.value < 1.08 ? 1 : scale.value
-      if (k === 1) {
-        scale.value = withTiming(1)
-        dx.value = withTiming(0)
-        dy.value = withTiming(0)
-      }
-      runOnJS(setZoom)(k)
-    }), [box.w, box.h, under, was, scale, dx, dy])
-
-  /** One finger on a zoomed page moves it; pulled past its edge, it turns. */
-  const move = useMemo(() => Gesture.Pan()
-    .maxPointers(1)
-    .minDistance(8)
-    .onStart(() => { was.value = { k: scale.value, x: dx.value, y: dy.value, fx: 0, fy: 0 } })
-    .onUpdate((e) => {
-      const mx = reach(box.w, scale.value)
-      const my = reach(box.h, scale.value)
-      const x = was.value.x + e.translationX
-      const inside = within(x, -mx, mx)
-      dx.value = inside + (x - inside) * 0.25
-      dy.value = within(was.value.y + e.translationY, -my - under, my)
-    })
-    .onEnd((e, ok) => {
-      const mx = reach(box.w, scale.value)
-      const x = was.value.x + e.translationX
-      const over = x - within(x, -mx, mx)
-      dx.value = withTiming(within(x, -mx, mx), { duration: TURN_MS })
-      if (!ok || Math.abs(over) < PULL || Math.abs(e.translationX) < Math.abs(e.translationY)) return
-      const cur = Math.round(turn.value)
-      const next = within(cur + Math.sign(over), 1, MADANI_PAGES)
-      if (next === cur) return
-      turn.value = withTiming(next, { duration: TURN_MS })
-      runOnJS(settle)(next)
-    }), [box.w, box.h, under, was, scale, dx, dy, turn, settle])
-
-  const touch = useMemo(
-    () => Gesture.Simultaneous(pinch, zoomed ? move : pan), [pinch, move, pan, zoomed])
+    .onFinalize((_e, ok) => {
+      if (ok && aimed.value !== scale) runOnJS(setMadaniScale)(aimed.value)
+      runOnJS(setPinched)(null)
+    }), [scale, aimed, setMadaniScale])
+  const touch = useMemo(() => Gesture.Simultaneous(pinch, pan), [pinch, pan])
 
   // ── Memorizing ────────────────────────────────────────────────────────────
 
@@ -466,37 +384,32 @@ export function MadaniReader() {
             setBox((b) => (Math.abs(b.w - w) < 1 && Math.abs(b.h - h) < 1 ? b : { w, h }))
           }}
         >
-          <Animated.View style={[StyleSheet.absoluteFill, look]}>
-            {box.w > 0 ? [page - 1, page, page + 1]
-              .filter((p) => p >= 1 && p <= MADANI_PAGES)
-              .map((p) => (
-                <Sheet key={`${print}${p}`} page={p} turn={turn} width={box.w}>
-                  <MadaniPage
-                    page={p}
-                    print={print}
-                    current={p === page}
-                    width={box.w}
-                    height={box.h}
-                    bottomPad={voice.session ? CARD_ROOM : 0}
-                    active={active}
-                    selected={selected}
-                    marks={marks}
-                    onPress={openMenu}
-                    revealed={memorizeMode ? revealed : null}
-                    onReveal={reveal}
-                    held={zoomed}
-                  />
-                </Sheet>
-              )) : null}
-          </Animated.View>
-          {zoomed ? (
-            <View style={s.zoomed}>
-              <PressableScale onPress={() => zoomTo(1)} haptic="Light" scaleTo={0.94} accessibilityLabel="رجّع الصفحة لحجمها">
-                <View style={[s.zoomPill, { backgroundColor: colors.surfaceSolid, borderColor: colors.borderControl, borderRadius: radius.full }]}>
-                  <Text style={[s.zoomTxt, { color: colors.textPrimary }]}>{toArabicNum(Math.round(zoom * 100))}٪</Text>
-                  <Icon name="x" size={14} color={colors.textPrimary} />
-                </View>
-              </PressableScale>
+          {box.w > 0 ? [page - 1, page, page + 1]
+            .filter((p) => p >= 1 && p <= MADANI_PAGES)
+            .map((p) => (
+              <Sheet key={`${print}${p}`} page={p} turn={turn} width={box.w}>
+                <MadaniPage
+                  page={p}
+                  print={print}
+                  current={p === page}
+                  width={box.w}
+                  height={box.h}
+                  bottomPad={voice.session ? CARD_ROOM : 0}
+                  active={active}
+                  selected={selected}
+                  marks={marks}
+                  onPress={openMenu}
+                  revealed={memorizeMode ? revealed : null}
+                  onReveal={reveal}
+                  scale={scale}
+                />
+              </Sheet>
+            )) : null}
+          {pinched != null ? (
+            <View style={s.sizing} pointerEvents="none">
+              <View style={[s.sizePill, { backgroundColor: colors.surfaceSolid, borderColor: colors.borderControl, borderRadius: radius.full }]}>
+                <Text style={[s.sizeTxt, { color: colors.textPrimary }]}>حجم الخط {toArabicNum(Math.round(pinched * 100))}٪</Text>
+              </View>
             </View>
           ) : null}
         </View>
@@ -587,10 +500,10 @@ export function MadaniReader() {
       <MadaniMenu
         visible={menuOpen}
         onClose={() => setMenuOpen(false)}
-        zoom={zoom}
-        minZoom={1}
-        maxZoom={MAX_ZOOM}
-        onZoom={zoomTo}
+        scale={scale}
+        minScale={1}
+        maxScale={MAX_SCALE}
+        onScale={setMadaniScale}
         memorizeMode={memorizeMode}
         onMemorizeMode={setMemorizeMode}
         tajweed={tajweed}
@@ -668,9 +581,9 @@ const s = StyleSheet.create({
   headName: { fontWeight: '700' },
   headSub: { fontSize: 11, marginTop: 1 },
   pager: { flex: 1, overflow: 'hidden' },
-  zoomed: { position: 'absolute', top: 8, end: 12 },
-  zoomPill: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 34, paddingHorizontal: 12, borderWidth: 1 },
-  zoomTxt: { fontSize: 13, fontWeight: '700' },
+  sizing: { position: 'absolute', top: 24, start: 0, end: 0, alignItems: 'center' },
+  sizePill: { minHeight: 40, paddingHorizontal: 18, justifyContent: 'center', borderWidth: 1 },
+  sizeTxt: { fontSize: 15, fontWeight: '700' },
   memo: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
     paddingHorizontal: 12, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth,
