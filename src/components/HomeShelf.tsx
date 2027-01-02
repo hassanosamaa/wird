@@ -7,14 +7,10 @@ import { useRouter } from 'expo-router'
 import type { PrayerTimings } from '@/api'
 import { SURAH_NAMES } from '@/api'
 import { usePlayer } from '@/contexts/PlayerContext'
-import { useLastListen } from '@/store/lastListen'
-import { useLastReading } from '@/store/lastReading'
-import { useLastAdhkar } from '@/store/lastAdhkar'
+import { isLibraryAudio, useLastListen } from '@/store/lastListen'
+import { useLibraryContinue, type LibraryPlace } from '@/hooks/useLibraryContinue'
 import { useQuranStore } from '@/store/quran'
-import { useLastTajweed } from '@/store/lastTajweed'
-import { useMarks } from '@/store/unlocks'
 import { useMemorize } from '@/store/memorize'
-import { TAJWEED_KEY, TAJWEED_LESSONS, lessonById } from '@/tajweedLessons'
 import { MEMORIZE_COVER, planTree } from '@/memorizeMap'
 import { CAIRO_QURAN_RADIO } from '@/data/liveStations'
 import { useRadioRecorder } from '@/services/radioRecorder'
@@ -32,10 +28,7 @@ import { LIGHT_GLASS } from '@/theme/glass'
 
 const RADIO_ART = require('../../assets/bgSounds/RadioBg.jpg')
 const READING_ART = require('../../assets/reading.jpg')
-const ADHKAR_ART = require('../../assets/scenes/sceneFajr.jpg')
-const DUAS_ART = require('../../assets/duas-cover.jpg')
 const MUSHAF_ART = require('../../assets/bgSounds/quranMiniCard.jpg')
-const TAJWEED_ART = require('../../assets/tajweed-cover.jpg')
 
 const CARD_W = 136
 const ART_H = 92
@@ -53,9 +46,9 @@ function leftLabel(seconds: number): string {
 
 /**
  * The things to pick back up, as a row of picture cards that scrolls
- * sideways: إذاعة القرآن الكريم من القاهرة live, «رحلتي إلى الله», the
- * last page read in the library, the place the mushaf reading stopped, and the
- * last recitation listened to, where it left off.
+ * sideways: إذاعة القرآن الكريم من القاهرة live, «رحلتي إلى الله», what was
+ * read, heard or watched last in the library, the place the mushaf reading
+ * stopped, the surah being memorized, and the last recitation listened to.
  */
 // `timings` is still accepted, so the home page need not change, though
 // the radio no longer follows the prayer times.
@@ -66,14 +59,8 @@ export function HomeShelf({ timings }: { timings?: PrayerTimings }) {
   const { colors } = useTokens()
   const { lastRead, bookmarks } = useQuranStore()
   const lastListen = useLastListen((s) => s.entry)
-  const lastBook = useLastReading((s) => s.entry)
-  const lastDhikr = useLastAdhkar((s) => s.entry)
-
-  // ── The tajweed lesson opened last, and how far the lessons have come ──
-  const lastTajweedId = useLastTajweed((s) => s.id)
-  const tajweed = lastTajweedId ? lessonById(lastTajweedId) : null
-  const tajweedMarks = useMarks(TAJWEED_KEY, TAJWEED_LESSONS.length)
-  const tajweedDone = Object.keys(tajweedMarks).length
+  // What is playing now is in the player's bar already.
+  const library = useLibraryContinue().filter((p) => p.kind !== 'listen' || p.listen.item.slug !== player.current?.slug)
 
   // ── The surah being memorized, and its next section not yet marked ──
   const memPlan = useMemorize((s) => s.plan)
@@ -156,9 +143,11 @@ export function HomeShelf({ timings }: { timings?: PrayerTimings }) {
       : null
 
   // ── The listening: not while it is the very thing already playing, nor
-  // an episode of «الحبيب… كأنك تراه», whose own card above the shelf says where it stopped ──
+  // an episode of «الحبيب… كأنك تراه», whose own card above the shelf says where it stopped,
+  // nor the library's recordings, which have theirs among its cards ──
   const listening =
-    lastListen && lastListen.item.slug !== player.current?.slug && !isHabibSlug(lastListen.item.slug)
+    lastListen && lastListen.item.slug !== player.current?.slug
+      && !isHabibSlug(lastListen.item.slug) && !isLibraryAudio(lastListen.item)
       ? lastListen : null
 
   return (
@@ -194,27 +183,25 @@ export function HomeShelf({ timings }: { timings?: PrayerTimings }) {
         onPress={() => router.push('/journey' as never)}
       />
 
-      {/* The last page read in the library: a hadith, a Name, the seerah, a book. */}
-      <ShelfCard
-        art={READING_ART}
-        kicker={lastBook ? 'كمّل القراءة' : 'المكتبة'}
-        kickerIcon="read"
-        title={lastBook ? lastBook.title : 'ابدأ القراءة'}
-        meta={lastBook ? lastBook.kicker : 'السيرة · الكتب · الأحاديث'}
-        onPress={() => router.push((lastBook ? lastBook.route : '/library') as never)}
-      />
-
-      {/* The dhikr or dua the reader left off at. */}
-      {lastDhikr ? (
-        <ShelfCard
-          art={lastDhikr.kind === 'duas' ? DUAS_ART : ADHKAR_ART}
-          kicker={lastDhikr.kind === 'duas' ? 'كمّل الأدعية' : 'كمّل الأذكار'}
-          kickerIcon="beads"
-          title={lastDhikr.title}
-          meta={lastDhikr.kicker}
-          onPress={() => router.push(lastDhikr.route as never)}
+      {/* The library: what was read, heard or watched in it last, the latest first. */}
+      {library.length ? library.map((p) => (
+        <LibraryCard
+          key={p.key}
+          place={p}
+          onPress={() => (p.kind === 'listen'
+            ? player.play(p.listen.item, undefined, p.listen.position)
+            : router.push(p.route as never))}
         />
-      ) : null}
+      )) : (
+        <ShelfCard
+          art={READING_ART}
+          kicker="المكتبة"
+          kickerIcon="read"
+          title="ابدأ القراءة"
+          meta="السيرة · الكتب · الأحاديث"
+          onPress={() => router.push('/library' as never)}
+        />
+      )}
 
       <ShelfCard
         art={MUSHAF_ART}
@@ -244,19 +231,6 @@ export function HomeShelf({ timings }: { timings?: PrayerTimings }) {
         />
       ) : null}
 
-      {/* The tajweed lesson opened last. */}
-      {tajweed ? (
-        <ShelfCard
-          art={TAJWEED_ART}
-          kicker="كمّل التجويد"
-          kickerIcon="school"
-          title={tajweed.lesson.title}
-          meta={`${tajweed.branch.title} · ${toArabicNum(tajweedDone)}/${toArabicNum(TAJWEED_LESSONS.length)}`}
-          progress={tajweedDone / TAJWEED_LESSONS.length}
-          onPress={() => router.push(`/tajweed/${tajweed.lesson.id}` as never)}
-        />
-      ) : null}
-
       {listening ? (
         <ShelfCard
           art={artFor(listening.item.slug)}
@@ -279,6 +253,35 @@ export function HomeShelf({ timings }: { timings?: PrayerTimings }) {
       onStart={(m) => { setPicking(false); void rec.start(m) }}
     />
     </>
+  )
+}
+
+/** One thing left midway in the library: a page to read on, a recording or a video with what is left of it. */
+function LibraryCard({ place, onPress }: { place: LibraryPlace; onPress: () => void }) {
+  const card = { art: place.art, title: place.title, onPress }
+  if (place.kind === 'read') return <ShelfCard {...card} kicker="كمّل القراءة" kickerIcon="read" meta={place.section} />
+  if (place.kind === 'watch') {
+    return (
+      <ShelfCard
+        {...card}
+        kicker="كمّل الفرجة"
+        kickerIcon="play"
+        meta={`السيرة · ${leftLabel(place.duration - place.position)}`}
+        progress={place.position / place.duration}
+        play="play"
+      />
+    )
+  }
+  const { item, position, duration } = place.listen
+  return (
+    <ShelfCard
+      {...card}
+      kicker="أكمل السماع"
+      kickerIcon="headphones"
+      meta={`${item.sheikh ? `${item.sheikh} · ` : ''}${leftLabel(duration - position)}`}
+      progress={duration > 0 ? position / duration : 0}
+      play="play"
+    />
   )
 }
 

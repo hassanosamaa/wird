@@ -1,6 +1,5 @@
-import React, { useRef, useState } from 'react'
+import React from 'react'
 import { useLocalSearchParams } from 'expo-router'
-import { useNoteAdhkar, openingWords } from '@/store/lastAdhkar'
 import { useResumeAt } from '@/hooks/useResumeAt'
 import { StyleSheet, Text, View } from 'react-native'
 import { SUNNAH_DUAS, DUA_NOTES } from '@/sunnahDuas'
@@ -27,19 +26,9 @@ export default function SunnahDuasScreen() {
   const marked = useDaily((s) => (s.todayProgress()['dua'] ?? 0) > 0)
   const toggle = useDaily((s) => s.toggle)
 
-  // The dua in view, written down for «تابع»; opened from there, straight to it.
+  // Opened at one dua, straight to it.
   const { at } = useLocalSearchParams<{ at?: string }>()
   const { listRef, onScrollToIndexFailed } = useResumeAt<(typeof SUNNAH_DUAS)[number]>(at != null ? Number(at) : null, true)
-  const [inView, setInView] = useState<number | null>(null)
-  const onViewable = useRef(({ viewableItems }: { viewableItems: { index?: number | null }[] }) => {
-    const first = viewableItems.find((v) => v.index != null)
-    if (first?.index != null) setInView(first.index)
-  }).current
-  useNoteAdhkar(
-    inView != null && SUNNAH_DUAS[inView]
-      ? { kind: 'duas', kicker: 'أدعية من السنة', title: openingWords(SUNNAH_DUAS[inView].text), route: `/sunnah-duas?at=${inView}` }
-      : null,
-  )
 
   const size = typography.quranDefault * 0.82
   const textStyle = {
@@ -63,8 +52,6 @@ export default function SunnahDuasScreen() {
         initialNumToRender={8}
         listRef={listRef}
         onScrollToIndexFailed={onScrollToIndexFailed}
-        onViewableItemsChanged={onViewable}
-        viewabilityConfig={{ itemVisiblePercentThreshold: 60 }}
         ListHeaderComponent={
           // All of them, the same: no dua of the day. The wird is ticked from here.
           <View style={s.headerGap}>

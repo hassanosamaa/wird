@@ -13,7 +13,6 @@ import { TAJWEED_KEY, TAJWEED_LESSONS, lessonById } from '@/tajweedLessons'
 import { useLessonVoice } from '@/services/tajweedAudio'
 import { useItemMarked, useUnlocks } from '@/store/unlocks'
 import { toggleItem } from '@/store/progress'
-import { useLastTajweed } from '@/store/lastTajweed'
 
 function toArabicNum(n: number) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])
@@ -35,9 +34,6 @@ export default function TajweedLessonScreen() {
   const marked = useItemMarked(TAJWEED_KEY, n, TOTAL)
   const ensureStarted = useUnlocks((s) => s.ensureStarted)
   useEffect(() => { ensureStarted(TAJWEED_KEY) }, [ensureStarted])
-  // Noted as the lesson to pick back up from the home shelf's «تابع».
-  const noteLesson = useLastTajweed((s) => s.save)
-  useEffect(() => { if (found) noteLesson(found.lesson.id) }, [found?.lesson.id, noteLesson])
 
   const main = usePlayer()
   const pauseMain = useCallback(() => { if (main.playing) main.toggle() }, [main])

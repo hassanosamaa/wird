@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { AppState, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
-import { useNoteAdhkar, openingWords } from '@/store/lastAdhkar'
 import { useResumeAt } from '@/hooks/useResumeAt'
 import {
   getAzkarDetail, getPrayerDay, AZKAR_MORNING_ID, AZKAR_EVENING_ID, AZKAR_AFTER_PRAYER_ID,
@@ -248,18 +247,6 @@ export default function AzkarDetailScreen() {
   }
 
   const pageTitle = title ?? (Number(id) === AZKAR_MORNING_ID ? AZKAR_MORNING_TITLE : Number(id) === AZKAR_EVENING_ID ? AZKAR_EVENING_TITLE : 'الأذكار')
-  // The dhikr in hand, written down for «تابع» on the home page.
-  const inHand = detail?.items[Math.min(active, (detail?.items.length ?? 1) - 1)]
-  useNoteAdhkar(
-    inHand
-      ? {
-          kind: 'adhkar',
-          kicker: pageTitle,
-          title: openingWords(inHand.ARABIC_TEXT),
-          route: `/azkar/${id}?title=${encodeURIComponent(pageTitle)}&at=${active}`,
-        }
-      : null,
-  )
   const pageMeta = detail && afterPrayer
     ? slot < 0
       ? 'تبدأ بعد أذان الفجر'

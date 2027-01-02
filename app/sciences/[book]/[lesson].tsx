@@ -17,6 +17,7 @@ import { BuyBookSheet } from '@/components/BuyBookSheet'
 import { DrawnCheck, EvidenceSheet, GlassBackdrop, GlossSheet, SciButton, rtl } from '@/components/sciences/SciParts'
 import Svg, { Path } from 'react-native-svg'
 import { CloseHead, LookBack, MindMap, Practice, TestYourself, Threads } from '@/components/sciences/ChapterEnd'
+import { useNoteReading } from '@/store/lastReading'
 import { useAyahVoice } from '@/hooks/useAyahVoice'
 import { BAR, Believe, GOLD, Look, NAVY, Pinned, Think } from '@/components/sciences/Scenes'
 import { Reveal, ScrollContext, Section, useInView, useSideInset } from '@/components/sciences/Scroll'
@@ -82,6 +83,7 @@ function ChapterPage({ entry, chapter, focus, enter }: { entry: SciBookEntry; ch
   // The chapter's own light behind the glass.
   const c = useMemo(() => withChapter(base, chapter.order), [base, chapter.order])
   const book = useSciBook(entry.id)!
+  useNoteReading(entry.title, chapter.title, `/sciences/${entry.id}/${focus}`)
   // Only what the page shows: the size and the night. Progress is read
   // and written straight on the store, so scrolling never re-renders it.
   const fs = useSciences((st) => st.fontPx)

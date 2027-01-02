@@ -25,6 +25,10 @@ export interface SeriesPlace {
   done?: boolean
 }
 
+/** The library's recordings, by the `parentId` on them. «الحبيب… كأنك تراه» is not among them: its own card on the home page says where it stopped. */
+const LIBRARY_SERIES = ['seerah', 'prophets', 'nawawi']
+export const isLibraryAudio = (item: AudioItem) => LIBRARY_SERIES.includes(item.parentId)
+
 interface LastListenStore {
   entry: LastListen | null
   /**
@@ -34,6 +38,8 @@ interface LastListenStore {
   seerah: SeriesPlace | null
   /** «الحبيب… كأنك تراه» keeps its own too, for the same reason. */
   habib: SeriesPlace | null
+  /** The last recording of each of the library's series, left midway. */
+  library: Record<string, LastListen>
   /**
    * Remembers where playback was, so "تابع الاستماع" can pick it back up.
    *
@@ -53,14 +59,17 @@ export const useLastListen = create<LastListenStore>()(
       entry: null,
       seerah: null,
       habib: null,
+      library: {},
 
       save: (item, position, duration) => {
         if (!item.url || item.duration === 'مباشر' || duration <= 0) return
-        set({
-          entry: { item, position, duration, savedAt: Date.now() },
+        const entry = { item, position, duration, savedAt: Date.now() }
+        set((s) => ({
+          entry,
+          ...(isLibraryAudio(item) ? { library: { ...s.library, [item.parentId]: entry } } : null),
           ...(isSeerahAudioSlug(item.slug) ? { seerah: { slug: item.slug, position, duration } } : null),
           ...(isHabibSlug(item.slug) ? { habib: { slug: item.slug, position, duration } } : null),
-        })
+        }))
       },
 
       finish: (item) => {
@@ -68,6 +77,7 @@ export const useLastListen = create<LastListenStore>()(
         if (isSeerahAudioSlug(item.slug)) useSeerahDone.getState().mark(item.slug)
         set((s) => ({
           entry: s.entry?.item.slug === item.slug ? null : s.entry,
+          library: Object.fromEntries(Object.entries(s.library).filter(([, l]) => l.item.slug !== item.slug)),
           seerah: isSeerahAudioSlug(item.slug)
             ? { slug: item.slug, position: 0, duration: s.seerah?.duration ?? 0, done: true }
             : s.seerah,

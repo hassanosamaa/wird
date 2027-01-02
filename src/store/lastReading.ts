@@ -15,8 +15,13 @@ export interface ReadingEntry {
   at: number
 }
 
+/** How many sections keep their last page. */
+const RECENT = 8
+
 interface LastReadingStore {
   entry: ReadingEntry | null
+  /** The last page of each section, the latest first: reading one does not lose the place in another. */
+  recent: ReadingEntry[]
   save: (e: Omit<ReadingEntry, 'at'>) => void
 }
 
@@ -24,7 +29,13 @@ export const useLastReading = create<LastReadingStore>()(
   persist(
     (set) => ({
       entry: null,
-      save: (e) => set({ entry: { ...e, at: Date.now() } }),
+      recent: [],
+      save: (e) => set((s) => {
+        const entry = { ...e, at: Date.now() }
+        // `entry` alone is what was kept before each section had its own.
+        const had = s.recent.length ? s.recent : s.entry ? [s.entry] : []
+        return { entry, recent: [entry, ...had.filter((r) => r.kicker !== e.kicker)].slice(0, RECENT) }
+      }),
     }),
     {
       name: 'islamic-last-reading',
