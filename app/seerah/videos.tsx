@@ -17,6 +17,7 @@ import {
   useSeerahVideoFiles,
 } from '@/services/seerahVideoFiles'
 import { canStoreFiles } from '@/services/storage'
+import { useSeesNews } from '@/store/news'
 import { useSeerahDone } from '@/store/seerahDone'
 import { useVideoPlaces } from '@/store/videoPlace'
 import { clock } from '@/prophetStories'
@@ -33,6 +34,7 @@ export default function SeerahVideosScreen() {
   const listed = useSeerahVideos()
   const { videos } = listed
   useEffect(() => { void refreshSeerahVideos() }, [])
+  useSeesNews('videos')
   const list = useMemo(() => seerahVideoList(listed), [listed])
   const links = useMemo(() => list.map((x) => videos[x.key]), [list, videos])
   const note = useNote(links)

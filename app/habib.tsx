@@ -8,6 +8,7 @@ import { HABIB_READER, HABIB_TITLE, refreshHabib, useHabibEpisodes } from '@/hab
 import { useHabibPlay } from '@/hooks/useHabibPlay'
 import { HABIB_ART } from '@/libraryArt'
 import { useHabibDone } from '@/store/habibDone'
+import { useSeesNews } from '@/store/news'
 
 const art = (width: number, height: number) => <HabibScene shot="cover" width={width} height={height} />
 
@@ -18,6 +19,7 @@ export default function HabibScreen() {
   const { items, bytesOf, secondsOf, count } = useHabibEpisodes()
   const series = useMemo<AudioSeries>(() => ({ id: 'habib', items, bytesOf }), [items, bytesOf])
   useEffect(() => { void refreshHabib() }, [])
+  useSeesNews('habib')
   const { done, toggle } = useHabibDone()
   return (
     <PodcastPage

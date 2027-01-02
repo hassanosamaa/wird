@@ -65,6 +65,11 @@ async function read(): Promise<unknown> {
 
 /** Fetches the list again, at most every half hour. */
 export async function refreshSeerahVideos(): Promise<void> {
+  // Before the saved copy is back, it would land on top of what is fetched.
+  if (!useSeerahVideos.persist.hasHydrated()) {
+    const off = useSeerahVideos.persist.onFinishHydration(() => { off(); void refreshSeerahVideos() })
+    return
+  }
   const { titles, fetchedAt } = useSeerahVideos.getState()
   // Nothing listed yet: asked each time, so the first video shows at once.
   if (Object.keys(titles).length && Date.now() - fetchedAt < 30 * 60_000) return

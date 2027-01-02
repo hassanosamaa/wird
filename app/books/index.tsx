@@ -4,6 +4,7 @@ import { TAZKIYAH_BOOKS, type TazkiyahBook } from '@/tazkiyahBooks'
 import { Stagger } from '@/components/ui'
 import { CoverListPage, GlassNum, GlassRow } from '@/components/CoverPage'
 import { libraryBookKey, useLastPlace } from '@/store/readingPlace'
+import { useSeesNews } from '@/store/news'
 import { BOOKS_ART } from '@/libraryArt'
 
 function toArabicNum(n: number) {
@@ -16,6 +17,7 @@ function toArabicNum(n: number) {
  * and nothing is counted.
  */
 export default function BooksScreen() {
+  useSeesNews('books')
   const router = useRouter()
   return (
     <CoverListPage

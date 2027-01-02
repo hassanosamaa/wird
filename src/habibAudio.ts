@@ -93,6 +93,9 @@ export function useHabibEpisodes(): HabibEpisodes {
   return made.list
 }
 
+/** Whether the server's list has been read, now or before: until then the list is the one the app was built with. */
+export const useHabibListed = () => useHabibList((s) => s.rows != null)
+
 /** Reads the server's list; null if any line is not an episode, so a damaged file changes nothing. */
 function parse(json: unknown): Row[] | null {
   if (!Array.isArray(json) || !json.length) return null

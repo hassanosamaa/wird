@@ -8,6 +8,7 @@ import { HABIB_READER, HABIB_TITLE, refreshHabib, useHabibEpisodes } from '@/hab
 import { useHabibPlay } from '@/hooks/useHabibPlay'
 import { useSeerahPlay } from '@/hooks/useSeerahPlay'
 import { useHabibDone } from '@/store/habibDone'
+import { useLibraryNews } from '@/store/news'
 import { useSeerahDone } from '@/store/seerahDone'
 import { useMarks } from '@/store/unlocks'
 import { SEERAH_ART, SEERAH_AUDIO_ART, SEERAH_HABIB_ART, SEERAH_READ_ART, SEERAH_VIDEOS_ART } from '@/libraryArt'
@@ -35,6 +36,7 @@ interface Way {
 /** The seerah's door: four ways into it as picture cards, two by two, each on a page of its own. */
 export default function SeerahScreen() {
   const router = useRouter()
+  const news = useLibraryNews()
   const habib = useHabibEpisodes()
   const habibOn = useHabibPlay().at != null
   const audioOn = useSeerahPlay().at != null
@@ -83,6 +85,7 @@ export default function SeerahScreen() {
             subtitle={item.subtitle}
             active={item.active}
             art={item.art}
+            tag={news.some((n) => n.route === item.route) ? 'جديد' : undefined}
             onPress={() => router.push(item.route as never)}
           />
         </Stagger>

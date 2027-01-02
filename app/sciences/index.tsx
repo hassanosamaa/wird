@@ -5,6 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient'
 import { SCIENCE_BOOKS, SCIENCES_ART, SCIENCES_TITLE, toArabicNum, type SciBookEntry } from '@/sciences'
 import { Stagger, useFogPalette } from '@/components/ui'
 import { CoverListPage } from '@/components/CoverPage'
+import { useSeesNews } from '@/store/news'
 import { useTokens } from '@/theme/ThemeProvider'
 import { PressableScale } from '@/components/PressableScale'
 
@@ -19,6 +20,7 @@ const ASPECT = 2481 / 1747
  * to follow — standing on the shelf by their covers, two by two.
  */
 export default function SciencesScreen() {
+  useSeesNews('sciences')
   const router = useRouter()
   return (
     <CoverListPage

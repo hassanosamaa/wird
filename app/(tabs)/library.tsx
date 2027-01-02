@@ -1,6 +1,6 @@
-import React, { useCallback } from 'react'
+import React from 'react'
 import { Pressable, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native'
-import { useFocusEffect, useRouter } from 'expo-router'
+import { useRouter } from 'expo-router'
 import { SEERAH, SEERAH_TITLE } from '@/seerah'
 import { HADITHS } from '@/hadithNawawi'
 import { NAMES } from '@/namesOfAllah'
@@ -16,7 +16,8 @@ import { FogScreen } from '@/components/CoverPage'
 import { FOG_GOLD } from '@/components/ui/FogScope'
 import { SHELF_GAP, SHELF_PAD, ShelfCard } from '@/components/ShelfCard'
 import { Icon } from '@/components/Icons'
-import { LIBRARY_NEWS, useHeroNews, useNews } from '@/store/news'
+import type { News } from '@/newsDiff'
+import { closeNews, useLibraryOpened } from '@/store/news'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 
@@ -39,13 +40,7 @@ interface Shelf {
  */
 export default function LibraryScreen() {
   const router = useRouter()
-  const fresh = useHeroNews()
-  // Opening the library is seeing that something came: the tab's dot goes.
-  useFocusEffect(useCallback(() => useNews.getState().seeTab(), []))
-  const openNews = () => {
-    useNews.getState().seeHero()
-    router.push(LIBRARY_NEWS.route as never)
-  }
+  const news = useLibraryOpened()
 
   const rows: Shelf[] = [
     { key: 'seerah', title: SEERAH_TITLE, subtitle: `${toArabicNum(SEERAH.length)} بابًا · قراءة وصوت`, art: SEERAH_ART, route: '/seerah' },
@@ -63,7 +58,7 @@ export default function LibraryScreen() {
         <PlaylistPage
           cover={LIBRARY_COVER}
           fog
-          heroBadge={fresh ? <NewsBadge onPress={openNews} onClose={() => useNews.getState().seeHero()} /> : null}
+          heroBadge={news.length ? <NewsNote news={news} onOpen={(n) => router.push(n.route as never)} onClose={() => closeNews(news)} /> : null}
           title="المكتبة"
           meta="السيرة · قصص الأنبياء · الصحابة · السنن · أسماء الله · الأحاديث · الكتب · العلوم الشرعية"
           data={rows}
@@ -81,8 +76,8 @@ export default function LibraryScreen() {
                 title={item.title}
                 subtitle={item.subtitle}
                 art={item.art}
-                tag={fresh && item.key === LIBRARY_NEWS.shelf ? LIBRARY_NEWS.label : undefined}
-                onPress={() => (item.key === LIBRARY_NEWS.shelf ? openNews() : router.push(item.route as never))}
+                tag={news.some((n) => n.card === item.key) ? 'جديد' : undefined}
+                onPress={() => router.push(item.route as never)}
               />
             </Stagger>
           )}
@@ -91,29 +86,36 @@ export default function LibraryScreen() {
   )
 }
 
+/** As many lines as the cover has room for over its title. */
+const NOTE_LINES = 3
+
 /**
- * «جديد» on the library's cover, over its title: what came, in a line, and
- * a tap that goes there. Closed by its ×, or gone once what came is opened.
+ * «جديد» on the library's cover, over its title: a line for each shelf with
+ * something new, and a tap that goes there. Closed by its ×, or a line at a
+ * time as the pages are opened.
  */
-function NewsBadge({ onPress, onClose }: { onPress: () => void; onClose: () => void }) {
-  const { colors } = useTokens()
+function NewsNote({ news, onOpen, onClose }: { news: News[]; onOpen: (n: News) => void; onClose: () => void }) {
+  const { colors, radius } = useTokens()
   return (
-    <View style={[s.news, { borderColor: alpha(FOG_GOLD.mid, 0.6) }]}>
-      <Pressable
-        onPress={onPress}
-        style={s.newsMain}
-        accessibilityRole="button"
-        accessibilityLabel={`${LIBRARY_NEWS.label}: ${LIBRARY_NEWS.title} — ${LIBRARY_NEWS.line}`}
-      >
-        <View style={[s.newsTag, { backgroundColor: colors.primary }]}>
-          <Text style={[s.newsTagTxt, { color: colors.textOnPrimary }]}>{LIBRARY_NEWS.label}</Text>
-        </View>
-        <View style={s.newsText}>
-          <Text style={s.newsTitle} numberOfLines={1}>{LIBRARY_NEWS.title}</Text>
-          <Text style={[s.newsLine, { color: FOG_GOLD.mid }]} numberOfLines={1}>{LIBRARY_NEWS.line}</Text>
-        </View>
-      </Pressable>
-      <Pressable onPress={onClose} hitSlop={10} style={s.newsClose} accessibilityRole="button" accessibilityLabel="إخفاء">
+    <View style={[s.news, { borderColor: alpha(FOG_GOLD.mid, 0.6), borderRadius: radius.lg }]}>
+      <View style={[s.newsTag, { backgroundColor: colors.primary }]}>
+        <Text style={[s.newsTagTxt, { color: colors.textOnPrimary }]}>جديد</Text>
+      </View>
+      <View style={s.newsLines}>
+        {news.slice(0, NOTE_LINES).map((n) => (
+          <Pressable
+            key={n.source}
+            onPress={() => onOpen(n)}
+            style={s.newsMain}
+            accessibilityRole="button"
+            accessibilityLabel={`${n.title} — ${n.line}`}
+          >
+            <Text style={s.newsTitle} numberOfLines={1}>{n.title}</Text>
+            <Text style={[s.newsLine, { color: FOG_GOLD.mid }]} numberOfLines={1}>{n.line}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <Pressable onPress={onClose} hitSlop={8} style={s.newsClose} accessibilityRole="button" accessibilityLabel="إخفاء">
         <Icon name="x" size={14} color={alpha('#FFFFFF', 0.75)} />
       </Pressable>
     </View>
@@ -126,13 +128,13 @@ const s = StyleSheet.create({
   gap: { height: 12 },
   sep: { height: SHELF_GAP },
   news: {
-    alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', marginBottom: 10,
-    borderRadius: 999, borderWidth: 1, backgroundColor: alpha('#000000', 0.62), paddingStart: 5, paddingEnd: 4,
+    alignSelf: 'flex-start', maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10,
+    borderWidth: 1, backgroundColor: alpha('#000000', 0.62), paddingStart: 10, paddingEnd: 4,
   },
-  newsMain: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 5 },
+  newsLines: { flexShrink: 1 },
+  newsMain: { minHeight: 46, justifyContent: 'center' },
   newsTag: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   newsTagTxt: { fontSize: 12, fontWeight: '800' },
-  newsText: { flexShrink: 1 },
   newsTitle: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '800', textAlign: 'left' },
   newsLine: { fontSize: 11, fontWeight: '700', textAlign: 'left' },
   newsClose: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },

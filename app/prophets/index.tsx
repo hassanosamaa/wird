@@ -19,6 +19,7 @@ import { FOG_GLASS, FOG_GOLD, ON_FOG, useFogPalette } from '@/components/ui/FogS
 import { formatBytes } from '@/services/offlineAudio'
 import { canStoreFiles } from '@/services/storage'
 import type { LastListen } from '@/store/lastListen'
+import { useSeesNews } from '@/store/news'
 import { useTokens } from '@/theme/ThemeProvider'
 import { alpha } from '@/theme/tokens'
 
@@ -50,6 +51,7 @@ const PART = new Map(PROPHET_STORIES.flatMap((p) => {
 
 /** The stories of the prophets, to read and to listen to: picture cards two by two, and the one left midway on top. */
 export default function ProphetsScreen() {
+  useSeesNews('prophets')
   const router = useRouter()
   const { play, current, playing, resume, last } = useProphetPlay()
   const note = useSeriesNote(SERIES, PROPHETS_READER)
