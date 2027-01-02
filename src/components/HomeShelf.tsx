@@ -7,7 +7,7 @@ import { useRouter } from 'expo-router'
 import type { PrayerTimings } from '@/api'
 import { SURAH_NAMES } from '@/api'
 import { usePlayer } from '@/contexts/PlayerContext'
-import { isLibraryAudio, useLastListen } from '@/store/lastListen'
+import { isLibraryAudio, useLastListen, type LastListen } from '@/store/lastListen'
 import { useLibraryContinue, type LibraryPlace } from '@/hooks/useLibraryContinue'
 import { useQuranStore } from '@/store/quran'
 import { useMemorize } from '@/store/memorize'
@@ -59,8 +59,11 @@ export function HomeShelf({ timings }: { timings?: PrayerTimings }) {
   const { colors } = useTokens()
   const { lastRead, bookmarks } = useQuranStore()
   const lastListen = useLastListen((s) => s.entry)
-  // What is playing now is in the player's bar already.
-  const library = useLibraryContinue().filter((p) => p.kind !== 'listen' || p.listen.item.slug !== player.current?.slug)
+  const library = useLibraryContinue()
+  // What is playing keeps its card, with a pause on it: gone at a tap, it looked lost.
+  const isOn = (l: LastListen) => l.item.slug === player.current?.slug && player.playing
+  const listen = (l: LastListen) =>
+    (l.item.slug === player.current?.slug ? player.toggle() : player.play(l.item, undefined, l.position))
 
   // ── The surah being memorized, and its next section not yet marked ──
   const memPlan = useMemorize((s) => s.plan)
@@ -142,17 +145,19 @@ export function HomeShelf({ timings }: { timings?: PrayerTimings }) {
       ? { surahId: lastRead.surahId, ayahNum: lastRead.ayahNum, name: lastRead.surahName }
       : null
 
-  // ── The listening: not while it is the very thing already playing, nor
-  // an episode of «الحبيب… كأنك تراه», whose own card above the shelf says where it stopped,
-  // nor the library's recordings, which have theirs among its cards ──
-  const listening =
-    lastListen && lastListen.item.slug !== player.current?.slug
-      && !isHabibSlug(lastListen.item.slug) && !isLibraryAudio(lastListen.item)
-      ? lastListen : null
+  // ── The listening: not an episode of «الحبيب… كأنك تراه», whose own card
+  // above the shelf says where it stopped, nor the library's recordings,
+  // which have theirs among its cards ──
+  const listening = lastListen && !isHabibSlug(lastListen.item.slug) && !isLibraryAudio(lastListen.item) ? lastListen : null
+
+  // Begun again from its start when a card comes or goes: on Android, right to
+  // left, the row could be left standing past its own cards, looking empty.
+  const row = [...library.map((p) => p.key).sort(), memPlan ? 'memorize' : '', listening ? 'listening' : ''].join('|')
 
   return (
     <>
     <ScrollView
+      key={row}
       horizontal
       showsHorizontalScrollIndicator={false}
       nestedScrollEnabled
@@ -188,8 +193,9 @@ export function HomeShelf({ timings }: { timings?: PrayerTimings }) {
         <LibraryCard
           key={p.key}
           place={p}
+          playing={p.kind === 'listen' && isOn(p.listen)}
           onPress={() => (p.kind === 'listen'
-            ? player.play(p.listen.item, undefined, p.listen.position)
+            ? listen(p.listen)
             : router.push(p.route as never))}
         />
       )) : (
@@ -242,8 +248,8 @@ export function HomeShelf({ timings }: { timings?: PrayerTimings }) {
             + leftLabel(listening.duration - listening.position)
           }
           progress={listening.duration > 0 ? listening.position / listening.duration : 0}
-          play="play"
-          onPress={() => player.play(listening.item, undefined, listening.position)}
+          play={isOn(listening) ? 'pause' : 'play'}
+          onPress={() => listen(listening)}
         />
       ) : null}
     </ScrollView>
@@ -257,7 +263,7 @@ export function HomeShelf({ timings }: { timings?: PrayerTimings }) {
 }
 
 /** One thing left midway in the library: a page to read on, a recording or a video with what is left of it. */
-function LibraryCard({ place, onPress }: { place: LibraryPlace; onPress: () => void }) {
+function LibraryCard({ place, playing, onPress }: { place: LibraryPlace; playing: boolean; onPress: () => void }) {
   const card = { art: place.art, title: place.title, onPress }
   if (place.kind === 'read') return <ShelfCard {...card} kicker="كمّل القراءة" kickerIcon="read" meta={place.section} />
   if (place.kind === 'watch') {
@@ -280,7 +286,7 @@ function LibraryCard({ place, onPress }: { place: LibraryPlace; onPress: () => v
       kickerIcon="headphones"
       meta={`${item.sheikh ? `${item.sheikh} · ` : ''}${leftLabel(duration - position)}`}
       progress={duration > 0 ? position / duration : 0}
-      play="play"
+      play={playing ? 'pause' : 'play'}
     />
   )
 }
